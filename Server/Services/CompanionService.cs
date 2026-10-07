@@ -10,6 +10,7 @@ public class CompanionService(
     CompanionStore store,
     TraitCatalog traits,
     CharacterCatalog characters,
+    TraderAvatarService avatars,
     CompanionConfig config,
     LlmClient llm,
     ChatService chat)
@@ -164,9 +165,11 @@ public class CompanionService(
 
         var extension = DetectImage(bytes) ?? throw new ChatException("Portraits must be PNG or JPG images.");
 
+        string? builtIn = null;
         var version = await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            builtIn = companion.BuiltIn;
             DeletePortraitFiles(scope, companionId);
             Directory.CreateDirectory(scope.PortraitFolder);
             var fileName = $"{CompanionStore.SafeId(companionId)}{extension}";
@@ -177,6 +180,9 @@ public class CompanionService(
             scope.MarkDataDirty();
             return companion.PortraitVersion;
         });
+
+        // A story character wears the same face on the trader screen
+        avatars.Update(builtIn, bytes, extension);
 
         return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = null };
     }

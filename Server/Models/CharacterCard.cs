@@ -31,6 +31,15 @@ public record CharacterCard
     [JsonPropertyName("hideout")] public HideoutScene? Hideout { get; set; }
 
     /// <summary>
+    /// Set when the character is also a trader. The trader itself (trader/base.json, assort.json,
+    /// quests.json, locale.json, avatar.png next to the card) is in the game's own data formats.
+    /// </summary>
+    [JsonPropertyName("traderId")] public string? TraderId { get; set; }
+
+    /// <summary>What the character knows about the quests they give, so chat stays consistent with them.</summary>
+    [JsonPropertyName("jobs")] public List<StoryJob> Jobs { get; set; } = [];
+
+    /// <summary>
     /// Extra card text from &lt;mod folder&gt;/characters/&lt;id&gt;.local.md. Never shipped: it is
     /// the player's own addition and stays on their machine.
     /// </summary>
@@ -43,6 +52,18 @@ public record StoryStage
 
     /// <summary>Where the two of them stand at this point, including what the character keeps to themselves.</summary>
     [JsonPropertyName("relationship")] public string Relationship { get; set; } = "";
+}
+
+public record StoryJob
+{
+    [JsonPropertyName("questId")] public string QuestId { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+
+    /// <summary>What was asked and why, from the character's side.</summary>
+    [JsonPropertyName("brief")] public string Brief { get; set; } = "";
+
+    /// <summary>How it went and what it meant to them, once the quest is completed.</summary>
+    [JsonPropertyName("done")] public string Done { get; set; } = "";
 }
 
 /// <summary>How the character experiences the hideout, so the scene follows what the player has built.</summary>

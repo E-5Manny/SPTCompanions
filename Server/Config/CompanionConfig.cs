@@ -66,8 +66,12 @@ public record CompanionConfig
     [JsonPropertyName("postHideoutChatNote")]
     public bool PostHideoutChatNote { get; set; } = true;
 
+    /// <summary>Post a note into the active companion's chat when you complete a trader's task.</summary>
+    [JsonPropertyName("postQuestChatNote")]
+    public bool PostQuestChatNote { get; set; } = true;
+
     /// <summary>
-    /// Let the companion comment on new raid and hideout notes when you open their chat, without
+    /// Let the companion comment on new raid, hideout and task notes when you open their chat, without
     /// being asked. Costs one AI reply each time there are new notes.
     /// </summary>
     [JsonPropertyName("reactToEvents")]

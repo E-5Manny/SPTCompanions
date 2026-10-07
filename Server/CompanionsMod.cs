@@ -15,7 +15,8 @@ public class CompanionsMod(
     CompanionStore store,
     CharacterCatalog characters,
     EndLocalRaidPatch endRaidPatch,
-    HideoutUpgradePatch hideoutPatch) : IOnLoad
+    HideoutUpgradePatch hideoutPatch,
+    QuestCompletePatch questPatch) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -37,6 +38,15 @@ public class CompanionsMod(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Hideout notes disabled, could not hook hideout upgrades: {ex.Message}");
+        }
+
+        try
+        {
+            questPatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Task notes disabled, could not hook quest completion: {ex.Message}");
         }
 
         if (characters.All.Count == 0)

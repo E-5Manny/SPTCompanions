@@ -21,6 +21,7 @@ public partial class ChatService(
     LlmClient llm,
     CompanionConfig config,
     HideoutReportService hideout,
+    QuestReportService quests,
     ProfileHelper profileHelper)
 {
     private const int MaxMessageChars = 4000;
@@ -114,7 +115,7 @@ public partial class ChatService(
     }
 
     /// <summary>
-    /// True when the conversation ends on notes (raid, hideout) the companion hasn't answered yet.
+    /// True when the conversation ends on notes (raid, hideout, task) the companion hasn't answered yet.
     /// Each note triggers at most one attempt, so a failing AI call isn't retried on every visit.
     /// </summary>
     private bool ShouldReact(ChatLog chat) =>
@@ -299,14 +300,14 @@ public partial class ChatService(
         try
         {
             var player = GetPlayer(job.SessionId);
-            var hideoutState = hideout.Snapshot(job.SessionId);
+            var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId));
             List<LlmMessage>? messages = null;
             Companion? snapshot = null;
             await store.WithProfileAsync(job.SessionId, scope =>
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
-                messages = prompts.BuildChat(companion, player, scope.Data.Raids, hideoutState, scope.Chat(job.CompanionId).Messages);
+                messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scope.Chat(job.CompanionId).Messages);
             });
 
             if (config.DebugLogPrompts)

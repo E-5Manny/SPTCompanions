@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Enums.Hideout;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
@@ -8,6 +9,9 @@ using SPTCompanions.Server.Models;
 namespace SPTCompanions.Server.Services;
 
 public record PlayerContext(string Name, string Side, int Level);
+
+/// <summary>Facts about the player's game the companion should know: the hideout as built, and quest progress.</summary>
+public record WorldState(IReadOnlyList<HideoutAreaState> Hideout, IReadOnlyDictionary<string, QuestStatusEnum> Quests);
 
 /// <summary>
 /// Turns a companion's character card + memory + raid debriefs + chat history into the message list
@@ -20,10 +24,10 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         Companion companion,
         PlayerContext player,
         IReadOnlyList<RaidReport> raids,
-        IReadOnlyList<HideoutAreaState> hideout,
+        WorldState world,
         IReadOnlyList<ChatMessage> log)
     {
-        var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids, hideout), companion, player)) };
+        var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids, world), companion, player)) };
 
         // History not yet folded into memory, newest last, trimmed to the budget.
         var start = Math.Clamp(companion.MemorizedMessageCount, 0, log.Count);
@@ -100,7 +104,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         return [new LlmMessage("system", system), new LlmMessage("user", user)];
     }
 
-    private string BuildSystemPrompt(Companion c, PlayerContext player, IReadOnlyList<RaidReport> raids, IReadOnlyList<HideoutAreaState> hideout)
+    private string BuildSystemPrompt(Companion c, PlayerContext player, IReadOnlyList<RaidReport> raids, WorldState world)
     {
         var card = characters.Get(c.BuiltIn);
         var sb = new StringBuilder();
@@ -173,7 +177,15 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             }
         }
 
-        var hideoutSection = DescribeHideout(card?.Hideout, hideout);
+        var jobs = DescribeJobs(card, world.Quests);
+        if (jobs.Length > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## Jobs {{char}} has given {{user}} (through the trade screen; these are the only ones)");
+            sb.AppendLine(jobs);
+        }
+
+        var hideoutSection = DescribeHideout(card?.Hideout, world.Hideout);
         if (hideoutSection.Length > 0)
         {
             sb.AppendLine();
@@ -204,6 +216,34 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             sb.AppendLine();
             sb.AppendLine("## Example dialogue (style reference only, not real past events)");
             sb.AppendLine(c.ExampleDialogue.Trim());
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// The character's own quests and where the player stands on each, so chat never contradicts the
+    /// quest log. The quests themselves are run by the game; this only describes them.
+    /// </summary>
+    public static string DescribeJobs(CharacterCard? card, IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    {
+        if (card == null || card.Jobs.Count == 0)
+        {
+            return "";
+        }
+
+        var sb = new StringBuilder();
+        foreach (var job in card.Jobs)
+        {
+            var known = quests.TryGetValue(job.QuestId, out var status);
+            var (state, text) = !known || status is QuestStatusEnum.Locked or QuestStatusEnum.AvailableForStart or QuestStatusEnum.AvailableAfter
+                ? ("offered, {{user}} has not taken it yet", job.Brief)
+                : status is QuestStatusEnum.Success
+                    ? ("done", string.IsNullOrWhiteSpace(job.Done) ? job.Brief : job.Done)
+                    : status is QuestStatusEnum.Started or QuestStatusEnum.AvailableForFinish
+                        ? ("{{user}} took it and has not delivered yet", job.Brief)
+                        : ("it fell through", job.Brief);
+            sb.AppendLine($"- {job.Name} ({state}): {text.Trim()}");
         }
 
         return sb.ToString().TrimEnd();

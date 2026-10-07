@@ -1,0 +1,129 @@
+{
+  "178ae93c72b50cd2a3474176": {
+    "QuestName": "Field Dressing",
+    "_id": "178ae93c72b50cd2a3474176",
+    "acceptPlayerMessage": "178ae93c72b50cd2a3474176 acceptPlayerMessage",
+    "acceptanceAndFinishingSource": "eft",
+    "arenaLocations": [],
+    "canShowNotificationsInGame": true,
+    "changeQuestMessageText": "178ae93c72b50cd2a3474176 changeQuestMessageText",
+    "completePlayerMessage": "178ae93c72b50cd2a3474176 completePlayerMessage",
+    "conditions": {
+      "AvailableForFinish": [
+        {
+          "conditionType": "HandoverItem",
+          "dogtagLevel": 0,
+          "dynamicLocale": false,
+          "globalQuestCounterId": "",
+          "id": "4a7ea660eeb19c69e90ecd23",
+          "index": 0,
+          "isEncoded": false,
+          "maxDurability": 100,
+          "minDurability": 0,
+          "onlyFoundInRaid": false,
+          "parentId": "",
+          "target": [
+            "544fb25a4bdc2dfb738b4567"
+          ],
+          "value": 2,
+          "visibilityConditions": []
+        },
+        {
+          "conditionType": "HandoverItem",
+          "dogtagLevel": 0,
+          "dynamicLocale": false,
+          "globalQuestCounterId": "",
+          "id": "7315a826bbf69e3302d56346",
+          "index": 1,
+          "isEncoded": false,
+          "maxDurability": 100,
+          "minDurability": 0,
+          "onlyFoundInRaid": false,
+          "parentId": "",
+          "target": [
+            "544fb37f4bdc2dee738b4567"
+          ],
+          "value": 1,
+          "visibilityConditions": []
+        }
+      ],
+      "AvailableForStart": [],
+      "Fail": []
+    },
+    "declinePlayerMessage": "178ae93c72b50cd2a3474176 declinePlayerMessage",
+    "description": "178ae93c72b50cd2a3474176 description",
+    "failMessageText": "178ae93c72b50cd2a3474176 failMessageText",
+    "gameModes": [],
+    "image": "/files/quest/icon/59689e1c86f7740d14064725.jpg",
+    "instantComplete": false,
+    "isKey": false,
+    "location": "any",
+    "name": "178ae93c72b50cd2a3474176 name",
+    "note": "178ae93c72b50cd2a3474176 note",
+    "progressSource": "eft",
+    "rankingModes": [],
+    "restartable": false,
+    "rewards": {
+      "Fail": [],
+      "Started": [],
+      "Success": [
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "4c0bf4f3bef37f9dcaf7d0ab",
+          "isHidden": false,
+          "type": "Experience",
+          "unknown": false,
+          "value": 1200
+        },
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "a454682b67c3e96d40a59ccd",
+          "isHidden": false,
+          "type": "TraderStanding",
+          "unknown": false,
+          "target": "067805d9262a57290d3276df",
+          "value": 0.05
+        },
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "2e97a57bd74827cb9d8bfa8e",
+          "isHidden": false,
+          "type": "Item",
+          "unknown": false,
+          "findInRaid": false,
+          "isEncoded": false,
+          "target": "da9130b00251533cadf69a5a",
+          "value": 1,
+          "items": [
+            {
+              "_id": "da9130b00251533cadf69a5a",
+              "_tpl": "590c661e86f7741e566b646a",
+              "upd": {
+                "StackObjectsCount": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "secretQuest": false,
+    "side": "Pmc",
+    "startedMessageText": "178ae93c72b50cd2a3474176 startedMessageText",
+    "status": 0,
+    "successMessageText": "178ae93c72b50cd2a3474176 successMessageText",
+    "traderId": "067805d9262a57290d3276df",
+    "type": "PickUp"
+  }
+}

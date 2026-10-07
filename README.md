@@ -21,7 +21,10 @@ hideout. With an AI key she talks back; without one her story text and notes sti
 | **COMPANIONS** button in the main menu and a tab in the bottom taskbar (both cloned from the game's own HIDEOUT ones), plus an F7 hotkey | client |
 | **Rhea**, a built-in story character: her card ships inside the mod and is added to every profile | server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
-| She speaks first: open her chat after a raid or hideout upgrade and she comments without being asked | server |
+| Rhea is a **trader**: basic medical supplies on the game's own trader screen, wearing the portrait you gave her | server |
+| Her first **quest**, "Field Dressing", with written text and real rewards. No AI key needed | server |
+| Task awareness: a chat note when you complete a task for any trader, and her own jobs listed in her context | server |
+| She speaks first: open her chat after a raid, hideout upgrade or completed task and she comments without being asked | server |
 | Roster with multiple companions, one marked *active* (you can still create your own) | client + server |
 | Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
 | Profile editor: name, callsign, tagline, traits, personality, scenario, speech style, first message, example dialogue | client + server |
@@ -30,8 +33,8 @@ hideout. With an AI key she talks back; without one her story text and notes sti
 | Raid debriefs: map, outcome, kills, killer, found-in-raid loot, fed to the AI and posted in chat | server |
 | Your API key stays on the server and is never sent to the game client | server |
 
-Not built yet: Rhea as a trader, her questline, and the story stages that open her up over time. See
-the roadmap at the end.
+Not built yet: the rest of her questline, and the story stages that open her up over time. See the
+roadmap at the end.
 
 ---
 
@@ -118,6 +121,15 @@ Start the server once. It creates `config.json` and `traits.json` next to the se
 [Companions] 0.1.0 loaded, but AI chat is off: No API key set...
 ```
 
+### Before you uninstall
+
+Rhea is a trader, and SPT refuses to start a save that knows a trader who no longer exists. Once a
+save has been loaded with this mod, removing the mod means that save won't start until you open
+`SPT_Runtime\SPT_Data\configs\core.json`, set both `removeModItemsFromProfile` and
+`removeInvalidTradersFromProfile` to `true`, and start the server once. That removes her from the
+save (her stock, standing and quest progress are lost; your other progress is kept). Back up
+`SPT_Runtime\user\profiles` before trying the mod on a save you care about.
+
 ---
 
 ## Configure the AI
@@ -153,7 +165,8 @@ launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.j
 | `raidsInContext` | 3 | How many recent raid debriefs the companion knows |
 | `postRaidChatNote` | true | Post a "back from raid" note in the active companion's chat |
 | `postHideoutChatNote` | true | Post a note in the active companion's chat when a hideout upgrade completes |
-| `reactToEvents` | true | Let the companion comment on new raid and hideout notes when you open their chat. Costs one AI reply each time there are new notes |
+| `postQuestChatNote` | true | Post a note in the active companion's chat when you complete a trader's task |
+| `reactToEvents` | true | Let the companion comment on new raid, hideout and task notes when you open their chat. Costs one AI reply each time there are new notes |
 | `maxPortraitKilobytes` | 4096 | Upload size limit |
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
@@ -167,9 +180,11 @@ raid debriefs are sent to the AI provider you configure.
 1. Main menu → **COMPANIONS**, the **COMPANIONS** tab in the bottom taskbar, or **F7** in the main menu.
 2. **Rhea** is already there. **Change portrait** → pick an image or **Browse files…**.
 3. **Talk** tab: Enter sends, Shift+Enter adds a new line. **Regenerate** rerolls the last reply.
-4. Play. After a raid or a hideout upgrade, a note appears in her chat, and she brings it up herself
-   the next time you open it.
-5. **Recruit** still lets you write a companion of your own on the **Profile** tab.
+4. Play. After a raid, a hideout upgrade or a completed task, a note appears in her chat, and she
+   brings it up herself the next time you open it.
+5. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her picture there is the portrait
+   you chose for her (the game caches trader pictures, so a changed portrait can take a restart to show).
+6. **Recruit** still lets you write a companion of your own on the **Profile** tab.
 
 Rhea can't be dismissed. You can edit her text on the Profile tab, but an update of the mod that
 changes her card replaces your edits. For additions that should survive updates, put them in
@@ -246,6 +261,9 @@ python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 # The built-in character, hideout upgrade notes, and her unprompted reaction to them
 python3 tools/hideout_test.py --session <profileId>
 
+# Rhea as a trader: stock, buying, and her first quest from accept to completion
+python3 tools/trader_test.py --session <profileId>
+
 # A fake AI provider, for testing replies and error messages without a key or credits
 python3 tools/mock_llm.py
 ```
@@ -261,7 +279,8 @@ positions it.
 ```
 Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages)
   CompanionsMod.cs           startup: traits, raid and hideout hooks, status log
-  Characters/rhea/           the shipped character: card.json (stages, hideout scene) + long texts
+  Characters/rhea/           the shipped character: card.json (stages, hideout scene, jobs) + long texts
+  Characters/rhea/trader/    her trader in the game's own formats: base, assort, quests, locale, avatar
   Config/                    config.json + SIC config editor registration
   Models/                    stored data and API contracts
   Routes/CompanionRouter.cs  /companions/* HTTP routes
@@ -273,8 +292,11 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     LlmClient.cs             OpenAI-compatible client with friendly errors
     RaidReportService.cs     end-of-raid debriefs
     HideoutReportService.cs  hideout state and upgrade notes
+    QuestReportService.cs    quest progress and completed-task notes
     CharacterCatalog.cs      shipped characters: loading, seeding into profiles, local notes
-  Patches/                   read-only hooks on raid end and hideout upgrade completion
+    StoryTraderRegistration.cs  adds a character's trader, stock, quests and texts to the game
+    TraderAvatarService.cs   trader picture: the player's portrait, or the shipped placeholder
+  Patches/                   read-only hooks on raid end, hideout upgrades and quest completion
 Client/                      BepInEx plugin (netstandard2.1)
   CompanionsPlugin.cs        entry point, config, hotkey
   Patches/MenuPatches.cs     menu button, menu state, input blocking
@@ -290,9 +312,9 @@ build.ps1 / build.sh         build both and package the release zip (Windows / L
 The plan changed from "create any companion, later bring them into raids" to one fleshed-out
 character with a story you play through outside raids.
 
-- Rhea as a **trader**: medical stock and services on the game's own trader screen
-- A **questline** that carries her story. Quests and rewards are authored and work without an AI key;
-  the AI only gives her a voice
+- More of her **questline**. The trader and her first quest exist; quests and rewards are authored
+  and work without an AI key, the AI only gives her a voice
+- Medical **services** and stock that grows with her loyalty levels
 - **Story stages**: the four relationship stages already written in her card (`Server/Characters/rhea/`)
   unlock through quests. Everyone starts at the first, a few days after the rescue
 - More things she notices: quests finished for other traders, level-ups, trader loyalty

@@ -1,0 +1,19 @@
+{
+  "067805d9262a57290d3276df FullName": "Rhea Mercer",
+  "067805d9262a57290d3276df FirstName": "Rhea",
+  "067805d9262a57290d3276df Nickname": "Rhea",
+  "067805d9262a57290d3276df Location": "The bunker",
+  "067805d9262a57290d3276df Description": "Rhea \"Rook\" Mercer, a former USEC combat medic. She pulled you out of a raid that went wrong and took a bullet doing it. While her leg heals she runs the bunker you both live in, and trades medical supplies through the few old contacts who still answer her.",
+  "178ae93c72b50cd2a3474176 name": "Field Dressing",
+  "178ae93c72b50cd2a3474176 description": "You're on your feet. Good, because I need something and I can't exactly walk to a pharmacy. I used the last of my kit getting this leg to stop bleeding, and it isn't healing the way I'd like. I need clean bandages, two of them, the aseptic kind. And painkillers. The painkillers are for the inventory. Obviously. Buy them, find them, I don't care. Just don't take them off anyone who still needs them.",
+  "178ae93c72b50cd2a3474176 startedMessageText": "You're on your feet. Good, because I need something and I can't exactly walk to a pharmacy. I used the last of my kit getting this leg to stop bleeding, and it isn't healing the way I'd like. I need clean bandages, two of them, the aseptic kind. And painkillers. The painkillers are for the inventory. Obviously. Buy them, find them, I don't care. Just don't take them off anyone who still needs them.",
+  "178ae93c72b50cd2a3474176 successMessageText": "Sealed, in date, and you didn't make me ask twice. Not bad. Sit down, I'll change your dressing while I've got clean hands. And take this. I was keeping it for somebody who'd earn it.",
+  "178ae93c72b50cd2a3474176 failMessageText": "",
+  "178ae93c72b50cd2a3474176 acceptPlayerMessage": "",
+  "178ae93c72b50cd2a3474176 declinePlayerMessage": "",
+  "178ae93c72b50cd2a3474176 completePlayerMessage": "",
+  "178ae93c72b50cd2a3474176 note": "",
+  "178ae93c72b50cd2a3474176 changeQuestMessageText": "",
+  "4a7ea660eeb19c69e90ecd23": "Hand over Aseptic bandages",
+  "7315a826bbf69e3302d56346": "Hand over Analgin painkillers"
+}

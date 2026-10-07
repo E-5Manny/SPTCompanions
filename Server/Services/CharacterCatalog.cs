@@ -20,6 +20,9 @@ public class CharacterCatalog
     private readonly ISptLogger<CharacterCatalog> _logger;
     private readonly Dictionary<string, CharacterCard> _cards = new(StringComparer.OrdinalIgnoreCase);
 
+    // "<card id>/<path>" -> embedded resource name
+    private Dictionary<string, string> _resources = new(StringComparer.OrdinalIgnoreCase);
+
     public CharacterCatalog(ISptLogger<CharacterCatalog> logger)
     {
         _logger = logger;
@@ -29,6 +32,31 @@ public class CharacterCatalog
     public IReadOnlyCollection<CharacterCard> All => _cards.Values;
 
     public CharacterCard? Get(string? id) => id != null && _cards.TryGetValue(id, out var card) ? card : null;
+
+    /// <summary>A file shipped next to a card, e.g. ("rhea", "trader/base.json"). Null when the card has no such file.</summary>
+    public string? ReadText(string cardId, string path)
+    {
+        var bytes = ReadBytes(cardId, path);
+        return bytes == null ? null : new StreamReader(new MemoryStream(bytes)).ReadToEnd();
+    }
+
+    public byte[]? ReadBytes(string cardId, string path)
+    {
+        if (!_resources.TryGetValue($"{cardId}/{path}", out var resource))
+        {
+            return null;
+        }
+
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
+        if (stream == null)
+        {
+            return null;
+        }
+
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
 
     /// <summary>
     /// Makes sure every shipped character exists in this profile with the current card text.
@@ -105,6 +133,7 @@ public class CharacterCatalog
             .Select(name => (Name: name, Path: name.Replace('\\', '/')))
             .Where(r => r.Path.StartsWith(ResourceRoot, StringComparison.Ordinal))
             .ToDictionary(r => r.Path[ResourceRoot.Length..], r => r.Name, StringComparer.OrdinalIgnoreCase);
+        _resources = resources;
 
         foreach (var (path, resource) in resources.Where(r => r.Key.EndsWith("/card.json", StringComparison.OrdinalIgnoreCase)))
         {
