@@ -40,6 +40,15 @@ public record CharacterCard
     [JsonPropertyName("jobs")] public List<StoryJob> Jobs { get; set; } = [];
 
     /// <summary>
+    /// What each story flag means, told to the model once the player has earned it. Flags are set by
+    /// the replies the player picks in scenes.
+    /// </summary>
+    [JsonPropertyName("flagNotes")] public Dictionary<string, string> FlagNotes { get; set; } = [];
+
+    /// <summary>Scripted scenes from the scenes/ folder next to the card, keyed by scene id.</summary>
+    [JsonIgnore] public Dictionary<string, StoryScene> Scenes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Extra card text from &lt;mod folder&gt;/characters/&lt;id&gt;.local.md. Never shipped: it is
     /// the player's own addition and stays on their machine.
     /// </summary>

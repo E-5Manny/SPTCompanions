@@ -151,6 +151,7 @@ public class CharacterCatalog
                 card.Greeting = Text(card.Greeting, folder + "greeting.md");
                 card.ExampleDialogue = Text(card.ExampleDialogue, folder + "examples.md");
                 card.LocalNotes = ReadLocalNotes(card.Id);
+                LoadScenes(card, assembly, resources, folder + "scenes/");
                 _cards[card.Id] = card;
             }
             catch (Exception ex)
@@ -163,6 +164,31 @@ public class CharacterCatalog
             !string.IsNullOrWhiteSpace(inline) ? inline.Trim()
             : resources.TryGetValue(file, out var name) ? Read(assembly, name).Replace("\r\n", "\n").Trim()
             : "";
+    }
+
+    private void LoadScenes(CharacterCard card, Assembly assembly, Dictionary<string, string> resources, string folder)
+    {
+        foreach (var (path, resource) in resources.Where(r =>
+                     r.Key.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && r.Key.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+        {
+            var scene = JsonSerializer.Deserialize<StoryScene>(Read(assembly, resource), CompanionConfigRegistration.FileJson);
+            if (scene == null || string.IsNullOrWhiteSpace(scene.Id) || !scene.Nodes.ContainsKey(scene.Start))
+            {
+                _logger.Warning($"[Companions] Scene {path} has no id or no start node; skipped.");
+                continue;
+            }
+
+            // A reply or a node that points nowhere would strand the player mid-scene
+            var targets = scene.Nodes.Values.SelectMany(n => n.Choices.Select(c => c.Next).Append(n.Next)).Where(t => !string.IsNullOrEmpty(t));
+            var missing = targets.FirstOrDefault(t => !scene.Nodes.ContainsKey(t!));
+            if (missing != null)
+            {
+                _logger.Warning($"[Companions] Scene {path} points to a missing node '{missing}'; skipped.");
+                continue;
+            }
+
+            card.Scenes[scene.Id] = scene;
+        }
     }
 
     private string ReadLocalNotes(string id)

@@ -25,9 +25,10 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         PlayerContext player,
         IReadOnlyList<RaidReport> raids,
         WorldState world,
+        IReadOnlyList<string> storyNotes,
         IReadOnlyList<ChatMessage> log)
     {
-        var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids, world), companion, player)) };
+        var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids, world, storyNotes), companion, player)) };
 
         // History not yet folded into memory, newest last, trimmed to the budget.
         var start = Math.Clamp(companion.MemorizedMessageCount, 0, log.Count);
@@ -104,7 +105,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         return [new LlmMessage("system", system), new LlmMessage("user", user)];
     }
 
-    private string BuildSystemPrompt(Companion c, PlayerContext player, IReadOnlyList<RaidReport> raids, WorldState world)
+    private string BuildSystemPrompt(Companion c, PlayerContext player, IReadOnlyList<RaidReport> raids, WorldState world, IReadOnlyList<string> storyNotes)
     {
         var card = characters.Get(c.BuiltIn);
         var sb = new StringBuilder();
@@ -174,6 +175,16 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                 sb.AppendLine();
                 sb.AppendLine("## Where things stand between {{char}} and {{user}} right now");
                 sb.AppendLine(stage.Relationship.Trim());
+            }
+        }
+
+        if (storyNotes.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## How {{user}} has dealt with {{char}} so far (she remembers)");
+            foreach (var note in storyNotes)
+            {
+                sb.AppendLine($"- {note.Trim()}");
             }
         }
 

@@ -101,6 +101,29 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("text")] public string Text;
         [JsonProperty("createdAt")] public long CreatedAt;
         [JsonProperty("clientMessageId")] public string ClientMessageId;
+
+        // True for lines from a scripted scene
+        [JsonProperty("scripted")] public bool Scripted;
+    }
+
+    public class SceneChoice
+    {
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("text")] public string Text;
+    }
+
+    /// <summary>A scripted moment waiting for the player: the replies they can pick from.</summary>
+    public class SceneView
+    {
+        [JsonProperty("sceneId")] public string SceneId;
+        [JsonProperty("nodeId")] public string NodeId;
+        [JsonProperty("choices")] public List<SceneChoice> Choices = new List<SceneChoice>();
+    }
+
+    public class SceneChooseResponse : ApiResult
+    {
+        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
+        [JsonProperty("scene")] public SceneView Scene;
     }
 
     public static class JobStates
@@ -124,5 +147,6 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
         [JsonProperty("hasMore")] public bool HasMore;
         [JsonProperty("pendingClientMessageId")] public string PendingClientMessageId;
+        [JsonProperty("scene")] public SceneView Scene;
     }
 }

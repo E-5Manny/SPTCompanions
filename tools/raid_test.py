@@ -135,12 +135,13 @@ def main():
 
     def survived(character, stats):
         stats["TotalSessionExperience"] = 4321
+        # The game always sends a profile and account id per victim; SPT needs them when a killed PMC "messages" you
         stats["Victims"] = [
-            {"Name": "Vasya", "Side": "Savage", "Role": "assault", "BodyPart": "Head", "Distance": 41.6, "Level": 1,
+            {"Name": "Vasya", "ProfileId": mongo_id(), "AccountId": str(secrets.randbelow(9000000) + 1000000), "Side": "Savage", "Role": "assault", "BodyPart": "Head", "Distance": 41.6, "Level": 1,
              "Weapon": f"{AK74N} ShortName", "Time": "00:03:10", "Location": "bigmap"},
-            {"Name": "Chadwick", "Side": "Usec", "Role": "pmcUSEC", "BodyPart": "Chest", "Distance": 12.2, "Level": 23,
+            {"Name": "Chadwick", "ProfileId": mongo_id(), "AccountId": str(secrets.randbelow(9000000) + 1000000), "Side": "Usec", "Role": "pmcUSEC", "BodyPart": "Chest", "Distance": 12.2, "Level": 23,
              "Weapon": f"{AK74N} ShortName", "Time": "00:11:45", "Location": "bigmap"},
-            {"Name": "Reshala", "Side": "Savage", "Role": "bossBully", "BodyPart": "Head", "Distance": 77.0, "Level": 1,
+            {"Name": "Reshala", "ProfileId": mongo_id(), "AccountId": str(secrets.randbelow(9000000) + 1000000), "Side": "Savage", "Role": "bossBully", "BodyPart": "Head", "Distance": 77.0, "Level": 1,
              "Weapon": f"{AK74N} ShortName", "Time": "00:19:02", "Location": "bigmap"},
         ]
         survived.loot = add_found_in_raid_loot(character)

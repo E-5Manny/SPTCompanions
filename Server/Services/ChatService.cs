@@ -22,6 +22,7 @@ public partial class ChatService(
     CompanionConfig config,
     HideoutReportService hideout,
     QuestReportService quests,
+    SceneService scenes,
     ProfileHelper profileHelper)
 {
     private const int MaxMessageChars = 4000;
@@ -77,17 +78,21 @@ public partial class ChatService(
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
             var chat = scope.Chat(companionId);
 
-            // Character-card style: a conversation opens with the greeting. Notes may already be
-            // there (a raid before the first visit), so the greeting goes in front of them.
-            if (chat.Messages.All(m => m.Role == ChatRoles.Event) && !string.IsNullOrWhiteSpace(companion.Greeting))
+            // A scripted scene that is due goes first: the first meeting, or one a quest lined up
+            var sceneStarted = scenes.Begin(scope, companion, chat, player);
+
+            // Otherwise, character-card style: a conversation opens with the greeting. Notes may
+            // already be there (a raid before the first visit), so the greeting goes in front of them.
+            if (!sceneStarted && chat.Messages.All(m => m.Role == ChatRoles.Event) && !string.IsNullOrWhiteSpace(companion.Greeting))
             {
                 chat.Messages.Insert(0, NewMessage(ChatRoles.Companion, PromptBuilder.Fill(companion.Greeting.Trim(), companion, player)));
                 scope.MarkChatDirty(companionId);
             }
 
+            var scene = scenes.Current(scope, companion);
             _activeByCompanion.TryGetValue(Key(sessionId, companionId), out var active);
             var pending = active?.State == JobStates.Pending ? active : null;
-            if (pending == null && ShouldReact(chat))
+            if (pending == null && scene == null && ShouldReact(chat))
             {
                 // Something happened since they last talked: let the companion bring it up first
                 pending = reaction = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = Guid.NewGuid().ToString("N") };
@@ -103,6 +108,7 @@ public partial class ChatService(
                 Messages = chat.Messages.Skip(skip).ToList(),
                 HasMore = skip > 0,
                 PendingClientMessageId = pending?.ClientMessageId,
+                Scene = scene,
             };
         });
 
@@ -160,7 +166,8 @@ public partial class ChatService(
                 return (raced, false);
             }
 
-            _ = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            RequireNoScene(scope, companion);
             var chat = scope.Chat(companionId);
 
             // Retried after a server restart: message already stored, nothing to do.
@@ -234,9 +241,11 @@ public partial class ChatService(
                 throw new ChatException("Still waiting on the last reply.", "busy");
             }
 
+            RequireNoScene(scope, companion);
             var chat = scope.Chat(companionId);
-            if (chat.Messages.Count == 0)
+            if (chat.Messages.Count == 0 || chat.Messages[^1].Scripted)
             {
+                // Scripted lines are the story as written; only her free replies can be rerolled
                 throw new ChatException("Nothing to regenerate yet.");
             }
 
@@ -259,6 +268,26 @@ public partial class ChatService(
         }
 
         return ToResponse(job);
+    }
+
+    /// <summary>The player picked one of the written replies in a scripted scene.</summary>
+    public async Task<SceneChooseResponse> ChooseAsync(string sessionId, SceneChooseRequest request)
+    {
+        var player = GetPlayer(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(request.CompanionId) ?? throw new CompanionNotFoundException();
+            var messages = scenes.Choose(scope, companion, scope.Chat(companion.Id), player, request);
+            return new SceneChooseResponse { Messages = messages, Scene = scenes.Current(scope, companion) };
+        });
+    }
+
+    private void RequireNoScene(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (scenes.Current(scope, companion) != null)
+        {
+            throw new ChatException($"{companion.Name} is waiting for your answer.", "scene_active");
+        }
     }
 
     public ChatJobResponse Poll(string sessionId, ChatPollRequest request)
@@ -284,6 +313,7 @@ public partial class ChatService(
         await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            scenes.Interrupt(scope, companion);
             scope.DeleteChat(companionId);
             companion.MemorizedMessageCount = 0;
             if (request.ClearMemory)
@@ -307,7 +337,8 @@ public partial class ChatService(
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
-                messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scope.Chat(job.CompanionId).Messages);
+                messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scenes.FlagNotes(scope, companion),
+                    scope.Chat(job.CompanionId).Messages);
             });
 
             if (config.DebugLogPrompts)

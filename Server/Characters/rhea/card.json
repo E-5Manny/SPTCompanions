@@ -1,6 +1,6 @@
 {
   "id": "rhea",
-  "version": 1,
+  "version": 2,
   "name": "Rhea Mercer",
   "callsign": "Rook",
   "tagline": "Ex-USEC combat medic",
@@ -16,6 +16,17 @@
       "done": "{{user}} brought the bandages and painkillers she asked for. She redressed her leg properly for the first time, and gave {{user}} a car first aid kit she had been saving. It is the first time {{user}} did something for her instead of the other way around, and she noticed."
     }
   ],
+
+  "flagNotes": {
+      "stubborn": "When {{user}} first woke up they ignored her advice and tried to sit up at once. She was right, and she has not let it go.",
+      "grateful": "{{user}} thanked her for saving them. She hates being thanked and brushed it off, but it registered.",
+      "asked_why": "{{user}} asked why she saved a stranger. She gave half an answer: she has left people behind before.",
+      "asked_about_loot": "The first thing {{user}} asked about was the bag of loot. She found that funny, and files {{user}} under \"practical\".",
+      "saw_through_painkillers": "{{user}} guessed straight away that the painkillers were for her. She denied it. She knows {{user}} knows.",
+      "asked_about_squad": "{{user}} asked about her old squad when she let it slip. She closed the subject, but noted that {{user}} listens.",
+      "asked_about_leg": "{{user}} asked how bad her leg really is, and she gave them the honest answer she gives nobody else: about three weeks.",
+      "let_her_be": "When she let something slip about her old squad, {{user}} did not push. She noticed, and it counted for a lot."
+  },
 
   "stages": [
     {

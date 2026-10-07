@@ -50,6 +50,18 @@ def complete_upgrade(area):
     })
 
 
+def finish_scene(companion_id, log):
+    """Scripted scenes come first and close free chat, so play any waiting one through (first reply each time)."""
+    scene = log.get("scene")
+    played = 0
+    while scene and played < 30:
+        result = post("/companions/scene/choose", {"companionId": companion_id, "sceneId": scene["sceneId"],
+                                                      "nodeId": scene["nodeId"], "choiceId": scene["choices"][0]["id"]})
+        scene = result.get("scene")
+        played += 1
+    return played
+
+
 def wait_for(companion_id, client_id):
     deadline = time.time() + args.reply_timeout
     while True:
@@ -89,6 +101,9 @@ def main():
 
     print("\n== hideout upgrade notes")
     first = history(cid)
+    if finish_scene(cid, first):
+        print("  (played through a waiting scripted scene first)")
+        first = history(cid)
     if first.get("pendingClientMessageId"):
         wait_for(cid, first["pendingClientMessageId"])  # an older note she is still answering
     before = history(cid)["messages"]

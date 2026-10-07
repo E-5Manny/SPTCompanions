@@ -74,6 +74,9 @@ public record ChatMessage
 
     /// <summary>Idempotency key from the client, so retried requests never double-post.</summary>
     [JsonPropertyName("clientMessageId")] public string? ClientMessageId { get; set; }
+
+    /// <summary>True for lines from a scripted scene (the character's and the player's picked replies).</summary>
+    [JsonPropertyName("scripted")] public bool Scripted { get; set; }
 }
 
 public record ChatLog
@@ -109,6 +112,9 @@ public record CompanionProfileData
     [JsonPropertyName("activeCompanionId")] public string? ActiveCompanionId { get; set; }
     [JsonPropertyName("companions")] public List<Companion> Companions { get; set; } = [];
     [JsonPropertyName("raids")] public List<RaidReport> Raids { get; set; } = [];
+
+    /// <summary>Story progress per shipped character, keyed by card id.</summary>
+    [JsonPropertyName("story")] public Dictionary<string, StoryProgress> Story { get; set; } = [];
 }
 
 public record TraitDefinition

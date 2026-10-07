@@ -1,0 +1,51 @@
+{
+  "id": "field-dressing-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "178ae93c72b50cd2a3474176"
+  },
+  "start": "redress",
+  "nodes": {
+    "redress": {
+      "text": "*She has her leg up on the crate and the old dressing already off by the time {{user}} sits down. The wound underneath is clean at the edges and angry in the middle.* \"Hold this end. No. Tighter. There.\" *She winds the new bandage with quick, even turns.* \"Sealed and in date. You can follow a list, which puts you ahead of half my old squad.\" *Her hands stop for half a second, as if she'd said more than she meant to.*",
+      "choices": [
+        {
+          "text": "\"Your old squad?\"",
+          "next": "squad",
+          "flags": [
+            "asked_about_squad"
+          ]
+        },
+        {
+          "text": "\"How bad is it, really?\"",
+          "next": "leg",
+          "flags": [
+            "asked_about_leg"
+          ]
+        },
+        {
+          "text": "*Say nothing. Keep holding the bandage.*",
+          "next": "quiet",
+          "flags": [
+            "let_her_be"
+          ]
+        }
+      ]
+    },
+    "squad": {
+      "text": "\"USEC. A while ago.\" *She ties the bandage off harder than it needs.* \"Not today.\" *It isn't angry. It is a door being closed, carefully, by someone who knows exactly how heavy it is.*",
+      "next": "kit"
+    },
+    "leg": {
+      "text": "*She thinks about lying. It's visible.* \"It's not infected. It's not good, either.\" *She tests the knot with her thumb.* \"Two weeks if I behave. I don't behave, so call it three. That's the honest number, and you're the only one who gets it.\"",
+      "next": "kit"
+    },
+    "quiet": {
+      "text": "*She ties the bandage off and sits back. For a moment she just looks at {{user}}, and something in her shoulders comes down a notch.* \"You're quiet. I can work with quiet.\"",
+      "next": "kit"
+    },
+    "kit": {
+      "text": "*She reaches under the crate and comes up with a car first aid kit, the plastic scuffed white at the corners.* \"Take it. I was keeping it for somebody who'd earn it.\" *She shakes two painkillers into her palm, catches {{user}} watching, and swallows them anyway.* \"Inventory.\" *She nods at the door.* \"There'll be more to do. Check with me before you go out.\""
+    }
+  }
+}

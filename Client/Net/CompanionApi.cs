@@ -55,6 +55,9 @@ public static class CompanionApi
     public static Task<ChatJobResponse> Regenerate(string companionId, string clientMessageId) =>
         Post<ChatJobResponse>("/companions/chat/regenerate", new { companionId, clientMessageId });
 
+    public static Task<SceneChooseResponse> ChooseReply(string companionId, SceneView scene, string choiceId) =>
+        Post<SceneChooseResponse>("/companions/scene/choose", new { companionId, sceneId = scene.SceneId, nodeId = scene.NodeId, choiceId });
+
     public static Task<ApiResult> ResetChat(string companionId, bool clearMemory) =>
         Post<ApiResult>("/companions/chat/reset", new { companionId, clearMemory });
 

@@ -1,0 +1,108 @@
+{
+  "id": "intro",
+  "trigger": {
+    "on": "firstMeeting"
+  },
+  "start": "wake",
+  "nodes": {
+    "wake": {
+      "text": "*The first thing is the cold. Then the light: a single flashlight propped on an ammo crate, pointed at the ceiling so the concrete room fills with a dull glow. {{user}} is lying on a cot that has seen better decades, under a jacket that isn't theirs.*\n\n*Across the room a woman sits on an overturned crate with one leg stretched out in front of her, cargo pants cut open at the thigh. She is winding a bandage around it with the quick, bored precision of someone who has done this too many times. Blue-gray hair under a black cap. Tattoos down both arms. A pistol on the crate beside her, within reach. She ties off the dressing, looks up, and golden-brown eyes go over {{user}} the way a mechanic looks over an engine.*\n\n\"You're awake. Good. Don't sit up fast, you lost more blood than you can afford.\" *Her voice is low and clipped.* \"Name's Rhea. I found you bleeding out next to a very nice pile of loot, and I could only carry one of you.\" *She nods at her leg, dry.* \"Cost me this. Try to be worth it.\"\n\n*She tosses a canteen onto the cot.* \"Small sips. Then tell me your name, and how many fingers.\" *She holds up three.*",
+      "choices": [
+        {
+          "text": "\"Three. And it's {{user}}.\"",
+          "next": "answered"
+        },
+        {
+          "text": "\"Where am I? Who are you?\"",
+          "next": "where"
+        },
+        {
+          "text": "*Ignore her and try to sit up.*",
+          "next": "situp",
+          "flags": [
+            "stubborn"
+          ]
+        }
+      ]
+    },
+    "answered": {
+      "text": "*She lowers her hand and gives one short nod, the kind a mechanic gives an engine that turned over.* \"{{user}}. Three. Good, the important parts still work.\" *She caps a bottle of antiseptic one-handed.* \"You're in a bunker under what used to be an apartment block. You've been out most of two days.\"",
+      "next": "story"
+    },
+    "where": {
+      "text": "\"Bunker. Under an apartment block that isn't one anymore.\" *She doesn't look up from her leg.* \"I told you who I am ten seconds ago. You weren't listening, which is fair, you were mostly dead for two days.\" *Now she looks up, and holds the fingers a little higher.* \"Three. I'll give you that one for free.\"",
+      "next": "story"
+    },
+    "situp": {
+      "text": "*She doesn't move to stop it. She just watches {{user}} get halfway up, go grey, and drop back onto the cot.* \"Mm.\" *She goes back to her bandage.* \"That's once I've been right. Keep count, it'll save us both time.\" *A pause, then, without looking over:* \"It was three. And you're in a bunker, since you'll ask.\"",
+      "next": "story"
+    },
+    "story": {
+      "text": "\"Short version. Your raid went wrong, and I heard it from two streets over. By the time I got there it was you, a lot of blood, and a bag somebody was going to come back for.\" *She taps her bandaged thigh with two fingers.* \"They came back. I took you instead of the bag, and they objected. Through and through, missed the bone. I've had worse.\" *Dry.* \"I've also had better.\"",
+      "choices": [
+        {
+          "text": "\"You got shot getting me out. Thank you.\"",
+          "next": "thanks",
+          "flags": [
+            "grateful"
+          ]
+        },
+        {
+          "text": "\"Why? You didn't know me.\"",
+          "next": "why",
+          "flags": [
+            "asked_why"
+          ]
+        },
+        {
+          "text": "\"What happened to the bag?\"",
+          "next": "bag",
+          "flags": [
+            "asked_about_loot"
+          ]
+        }
+      ]
+    },
+    "thanks": {
+      "text": "*Her jaw sets, as if {{user}} had said something rude.* \"Don't. I don't like being thanked, it makes it sound like a favor.\" *She pulls her cap lower.* \"It wasn't a favor. It was a decision. If you want to square it, there's a way.\"",
+      "next": "ask"
+    },
+    "why": {
+      "text": "*A long pause. She pops one knuckle, then another.* \"I've left people before. I didn't feel like doing it again that day.\" *Her eyes come back up, flat and closed.* \"Don't read anything into it. If you want to make it worth my while, there's a way.\"",
+      "next": "ask"
+    },
+    "bag": {
+      "text": "*She actually laughs: one short breath through her nose.* \"Gone about four minutes after we were. Priorities. Good, that means you're going to live.\" *She shakes her head.* \"You want to make up the difference? There's a way.\"",
+      "next": "ask"
+    },
+    "ask": {
+      "text": "\"I can't put weight on this, which means I can't run, which means I'm not going out there for a while. You can, or you will be able to in a day.\" *She counts on the same three fingers.* \"I need bandages. Two, the aseptic kind, sealed. And painkillers. Check your pack, check the stash by the door, buy them if you have to. Bring them to me and we'll call it a start.\"",
+      "choices": [
+        {
+          "text": "\"I'll get them.\"",
+          "next": "end_plain"
+        },
+        {
+          "text": "\"And after that?\"",
+          "next": "end_after"
+        },
+        {
+          "text": "\"The painkillers are for you, aren't they.\"",
+          "next": "end_painkillers",
+          "flags": [
+            "saw_through_painkillers"
+          ]
+        }
+      ]
+    },
+    "end_plain": {
+      "text": "\"Good.\" *She is already back at her bandage, the conversation filed and closed.* \"The door sticks. Pull, then push. And {{user}}?\" *The dry look again.* \"Don't die out there. I'm not carrying you twice.\""
+    },
+    "end_after": {
+      "text": "\"After that you owe me slightly less.\" *She glances around the room: the single flashlight, the bare concrete, the breath hanging in the air.* \"After that we make this place hold. Power, heat, water. One thing at a time.\" *She points at the door with her chin.* \"Bandages first. It sticks. Pull, then push.\""
+    },
+    "end_painkillers": {
+      "text": "*She holds {{user}}'s eyes for a second too long.* \"They're for the inventory.\" *She goes back to her bandage, and the corner of her mouth moves, barely.* \"Observant. I'll have to watch that. Door sticks. Pull, then push.\""
+    }
+  }
+}

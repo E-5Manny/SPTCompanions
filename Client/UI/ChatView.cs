@@ -23,7 +23,12 @@ public class ChatView
     private ScrollRect _scroll;
     private RectTransform _content;
     private GameObject _banner;
+    private Image _bannerBackground;
     private TextMeshProUGUI _bannerText;
+    private GameObject _choicePanel;
+    private RectTransform _choiceList;
+    private GameObject _composerRow;
+    private GameObject _actionsRow;
     private GameObject _typingRow;
     private TextMeshProUGUI _typingText;
     private GameObject _errorRow;
@@ -41,6 +46,9 @@ public class ChatView
     private int _loadToken;
     private bool _busy;
     private bool _sendRequested;
+    private ServiceStatus _status;
+    private SceneView _scene;
+    private bool _loading;
 
     public ChatView(CompanionScreen screen)
     {
@@ -58,6 +66,7 @@ public class ChatView
         var banner = UIKit.Box(_root, "Banner", Theme.DangerDim);
         UIKit.HStack(banner, 0, UIKit.Pad(16, 10), expandWidth: true);
         _bannerText = UIKit.Text(banner.transform, "", Theme.FontS, Theme.Text);
+        _bannerBackground = banner;
         _banner = banner.gameObject;
         _banner.SetActive(false);
 
@@ -82,8 +91,18 @@ public class ChatView
         _errorRow = error.gameObject;
         _errorRow.SetActive(false);
 
+        // Replies to pick from during a scripted scene (takes the composer's place)
+        var choices = UIKit.Node("Choices", _root);
+        UIKit.VStack(choices, 8);
+        UIKit.Caption(choices, "Your reply");
+        _choiceList = UIKit.Node("List", choices);
+        UIKit.VStack(_choiceList, 6);
+        _choicePanel = choices.gameObject;
+        _choicePanel.SetActive(false);
+
         // Composer
         var composer = UIKit.Node("Composer", _root);
+        _composerRow = composer.gameObject;
         UIKit.HStack(composer, 10, null, controlHeight: true, expandHeight: true);
         _composerSize = UIKit.Layout(composer, minHeight: ComposerMinHeight, preferredHeight: ComposerMinHeight);
         _input = UIKit.Input(composer, "Say something...", multiline: true, height: ComposerMinHeight, characterLimit: 4000);
@@ -92,6 +111,7 @@ public class ChatView
         _sendButton = UIKit.Button(composer, "Send", () => _sendRequested = true, ButtonStyle.Primary, height: ComposerMinHeight, width: 132);
 
         var actions = UIKit.Node("Actions", _root);
+        _actionsRow = actions.gameObject;
         UIKit.HStack(actions, 6, null, expandHeight: false);
         _regenerateButton = UIKit.Button(actions, "Regenerate", Regenerate, ButtonStyle.Ghost, height: 32);
         _resetButton = UIKit.Button(actions, "New conversation", ConfirmReset, ButtonStyle.Ghost, height: 32);
@@ -161,9 +181,129 @@ public class ChatView
 
     public void UpdateStatus(ServiceStatus status)
     {
-        var ok = status == null || status.AiConfigured;
-        _banner.SetActive(!ok);
-        _bannerText.text = ok ? "" : $"<b>AI chat is off.</b> {status.Problem}";
+        _status = status;
+        RefreshInput();
+    }
+
+    /// <summary>
+    /// Decides what sits under the messages: reply buttons during a scripted scene, the text box
+    /// when free chat is available, or a line saying there is nothing more to say without AI.
+    /// </summary>
+    private void RefreshInput()
+    {
+        var inScene = _scene != null && _scene.Choices.Count > 0;
+        var aiReady = _status == null || _status.AiConfigured;
+
+        // Until the history arrives we don't know whether a scene is waiting, so show nothing yet
+        var free = !inScene && !_loading;
+        _choicePanel.SetActive(inScene);
+        _composerRow.SetActive(free && aiReady);
+        _actionsRow.SetActive(free && aiReady);
+
+        _banner.SetActive(free && !aiReady);
+        if (free && !aiReady)
+        {
+            var story = _companion != null && !string.IsNullOrEmpty(_companion.BuiltIn);
+            _bannerBackground.color = story ? Theme.PanelRaised : Theme.DangerDim;
+            _bannerText.text = story
+                ? $"{Escape(_companion.Name)} has nothing more to say for now. Her story continues as you play. " +
+                  $"<color=#{Theme.ToHex(Theme.TextDim)}>To talk freely, add an AI key in the Companions config.</color>"
+                : $"<b>AI chat is off.</b> {_status?.Problem}";
+        }
+    }
+
+    private void ShowScene(SceneView scene)
+    {
+        _scene = scene;
+        UIKit.DestroyChildren(_choiceList);
+        RefreshInput();
+        if (scene == null)
+        {
+            return;
+        }
+
+        foreach (var choice in scene.Choices)
+        {
+            var id = choice.Id;
+            ChoiceButton(choice.Text, () => Choose(scene, id));
+        }
+
+        ScrollToBottom(force: true);
+    }
+
+    /// <summary>A full-width button whose text can wrap, for a written reply.</summary>
+    private void ChoiceButton(string text, Action onClick)
+    {
+        var background = UIKit.Box(_choiceList, "Choice", Color.white, raycast: true);
+        var button = background.gameObject.AddComponent<Button>();
+        button.targetGraphic = background;
+        UIKit.ApplyStyle(button, ButtonStyle.Secondary);
+        UIKit.VStack(background, 0, UIKit.Pad(18, 18, 11, 11));
+        UIKit.Layout(background, minHeight: 44, flexibleWidth: 1);
+        UIKit.Text(background.transform, Format(text), Theme.FontS + 1, Theme.Text);
+        button.onClick.AddListener(() => onClick());
+    }
+
+    private async void Choose(SceneView scene, string choiceId)
+    {
+        if (_busy || _companion == null)
+        {
+            return;
+        }
+
+        var token = _loadToken;
+        SetBusy(true);
+        HideError();
+        try
+        {
+            var result = await CompanionApi.ChooseReply(_companion.Id, scene, choiceId);
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            // Your reply appears at once; hers follows after a beat, as if she were answering
+            _choicePanel.SetActive(false);
+            foreach (var message in result.Messages)
+            {
+                if (message.Role == Roles.Companion)
+                {
+                    SetTyping(true);
+                    await Task.Delay(TimeSpan.FromMilliseconds(Mathf.Clamp(400 + message.Text.Length * 3, 600, 1600)));
+                    if (token != _loadToken)
+                    {
+                        return;
+                    }
+
+                    SetTyping(false);
+                }
+
+                AddRow(message);
+                ScrollToBottom(force: true);
+            }
+
+            SetBusy(false);
+            ShowScene(result.Scene);
+        }
+        catch (ApiException ex)
+        {
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            // The scene moved on without us (e.g. answered from another window): resync
+            SetTyping(false);
+            SetBusy(false);
+            if (ex.Code == "scene_stale")
+            {
+                Load(_companion);
+            }
+            else
+            {
+                ShowError(ex.Message, canRetry: false);
+            }
+        }
     }
 
     public async void Load(Companion companion)
@@ -174,6 +314,8 @@ public class ChatView
         SetBusy(false);
         HideError();
         SetTyping(false);
+        _loading = companion != null;
+        ShowScene(null);
         if (companion == null)
         {
             return;
@@ -192,6 +334,8 @@ public class ChatView
                 AddRow(message);
             }
 
+            _loading = false;
+            ShowScene(history.Scene);
             ScrollToBottom(force: true);
 
             if (!string.IsNullOrEmpty(history.PendingClientMessageId))
@@ -204,6 +348,8 @@ public class ChatView
         {
             if (token == _loadToken)
             {
+                _loading = false;
+                RefreshInput();
                 ShowError(ex.Message, canRetry: false);
             }
         }
@@ -559,6 +705,11 @@ public class ChatView
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        foreach (var choice in _choiceList.GetComponentsInChildren<Button>(true))
+        {
+            choice.interactable = !busy;
+        }
+
         _sendButton.interactable = !busy;
         _regenerateButton.interactable = !busy;
         _resetButton.interactable = !busy;

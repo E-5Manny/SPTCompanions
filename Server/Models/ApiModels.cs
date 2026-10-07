@@ -41,6 +41,16 @@ public record ChatPollRequest : IRequestData
     [JsonPropertyName("clientMessageId")] public string? ClientMessageId { get; set; }
 }
 
+public record SceneChooseRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>The scene and node the buttons were shown for, so a stale click can't answer a later question.</summary>
+    [JsonPropertyName("sceneId")] public string? SceneId { get; set; }
+    [JsonPropertyName("nodeId")] public string? NodeId { get; set; }
+    [JsonPropertyName("choiceId")] public string? ChoiceId { get; set; }
+}
+
 public record ChatResetRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -122,6 +132,31 @@ public record ChatJobResponse
     [JsonPropertyName("error")] public string? Error { get; init; }
 }
 
+public record SceneChoiceView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("text")] public string Text { get; init; } = "";
+}
+
+/// <summary>A scripted moment waiting for the player: the replies they can pick from.</summary>
+public record SceneView
+{
+    [JsonPropertyName("sceneId")] public string SceneId { get; init; } = "";
+    [JsonPropertyName("nodeId")] public string NodeId { get; init; } = "";
+    [JsonPropertyName("choices")] public List<SceneChoiceView> Choices { get; init; } = [];
+}
+
+public record SceneChooseResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>The player's reply as posted, then what the character said next.</summary>
+    [JsonPropertyName("messages")] public List<ChatMessage> Messages { get; init; } = [];
+
+    /// <summary>The next replies to pick from. Null when the scene is over and free chat is open again.</summary>
+    [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
+}
+
 public record ChatHistoryResponse
 {
     [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
@@ -131,6 +166,9 @@ public record ChatHistoryResponse
 
     /// <summary>A reply still being generated (e.g. the screen was closed mid-reply).</summary>
     [JsonPropertyName("pendingClientMessageId")] public string? PendingClientMessageId { get; init; }
+
+    /// <summary>Set while a scripted scene is waiting for the player to pick a reply. Free chat is closed until then.</summary>
+    [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
 }
 
 public record OkResponse

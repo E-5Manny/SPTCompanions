@@ -20,6 +20,7 @@ public class QuestReportService(
     CompanionStore store,
     CompanionConfig config,
     CharacterCatalog characters,
+    SceneService scenes,
     ProfileHelper profileHelper,
     TemplateTable templateTable,
     LocaleService localeService)
@@ -50,7 +51,7 @@ public class QuestReportService(
         try
         {
             // Daily and weekly tasks aren't in the quest templates; they would only be noise here
-            if (!config.PostQuestChatNote || !templateTable.Quests.TryGetValue(questId, out var quest))
+            if (!templateTable.Quests.TryGetValue(questId, out var quest))
             {
                 return;
             }
@@ -63,7 +64,8 @@ public class QuestReportService(
             _ = store.WithProfileAsync(sessionId.ToString(), scope =>
             {
                 characters.EnsureSeeded(scope);
-                if (scope.Find(scope.Data.ActiveCompanionId) is { } active)
+                scenes.QueueForQuest(scope, questId.ToString());
+                if (config.PostQuestChatNote && scope.Find(scope.Data.ActiveCompanionId) is { } active)
                 {
                     scope.Chat(active.Id).Messages.Add(new ChatMessage
                     {

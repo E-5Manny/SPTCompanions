@@ -51,6 +51,18 @@ def check(name, ok, detail=""):
     return ok
 
 
+def finish_scene(companion_id, log):
+    """Scripted scenes come first and close free chat, so play any waiting one through (first reply each time)."""
+    scene = log.get("scene")
+    played = 0
+    while scene and played < 30:
+        result = call("/companions/scene/choose", {"companionId": companion_id, "sceneId": scene["sceneId"],
+                                                      "nodeId": scene["nodeId"], "choiceId": scene["choices"][0]["id"]})
+        scene = result.get("scene")
+        played += 1
+    return played
+
+
 def pmc():
     return next(p for p in call("/client/game/profile/list")["data"] if p.get("Info", {}).get("Side") != "Savage")
 
@@ -105,6 +117,12 @@ def main():
         after = sum(1 for i in pmc()["Inventory"]["items"] if i["_tpl"] == offer["_tpl"])
         check("the item arrived in the stash", after == before + 1, f"{before} -> {after}")
 
+    # Her first-meeting scene, if it hasn't been played yet, would otherwise be in the way later
+    boot = call("/companions/bootstrap")
+    story = boot.get("activeCompanionId")
+    if story:
+        finish_scene(story, call("/companions/chat/history", {"companionId": story, "limit": 500}))
+
     print("\n== quest")
     quests = [q for q in call("/client/quest/list")["data"] if q.get("traderId") == tid]
     if not check("she offers a quest", len(quests) > 0, f"{len(quests)} available"):
@@ -151,7 +169,14 @@ def main():
     log = call("/companions/chat/history", {"companionId": active, "limit": 500}) if active else {"messages": []}
     notes = [m["text"] for m in log["messages"] if m["role"] == "event"]
     check("task note in the active companion's chat", any(args.trader in n and "Task completed" in n for n in notes), str(notes[-2:]))
-    if log.get("pendingClientMessageId"):
+    if log.get("scene"):
+        after_note = log["messages"][-1]
+        check("handing it in starts a scripted scene", after_note["role"] == "companion" and after_note.get("scripted") is True,
+              after_note["text"][:90])
+        played = finish_scene(active, log)
+        check("the scene plays to its end", played > 0 and call("/companions/chat/history", {"companionId": active, "limit": 500}).get("scene") is None,
+              f"{played} replies picked")
+    elif log.get("pendingClientMessageId"):
         deadline = time.time() + 120
         while time.time() < deadline:
             job = call("/companions/chat/poll", {"companionId": active, "clientMessageId": log["pendingClientMessageId"]})

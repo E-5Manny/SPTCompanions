@@ -1,0 +1,217 @@
+using SPTarkov.DI.Annotations;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// Runs scripted scenes: starts the one that is due, walks it as the player picks replies, and
+/// remembers what they chose. Everything here is deterministic; no model is involved. Call only
+/// inside a profile scope.
+/// </summary>
+[Injectable(InjectionType.Singleton)]
+public class SceneService(CharacterCatalog characters)
+{
+    /// <summary>The replies the player can pick right now, or null when no scene is waiting on them.</summary>
+    public SceneView? Current(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || !scope.Data.Story.TryGetValue(card.Id, out var progress) || progress.ActiveScene == null)
+        {
+            return null;
+        }
+
+        if (!card.Scenes.TryGetValue(progress.ActiveScene, out var scene)
+            || progress.ActiveNode == null
+            || !scene.Nodes.TryGetValue(progress.ActiveNode, out var node)
+            || node.Choices.Count == 0)
+        {
+            // The scene was changed or removed by an update: drop it rather than strand the player
+            progress.ActiveScene = null;
+            progress.ActiveNode = null;
+            scope.MarkDataDirty();
+            return null;
+        }
+
+        return new SceneView
+        {
+            SceneId = scene.Id,
+            NodeId = progress.ActiveNode,
+            Choices = node.Choices.Select((c, i) => new SceneChoiceView { Id = i.ToString(), Text = c.Text }).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Starts the next scene that is due, if none is running, by posting the character's opening
+    /// lines. Returns true when it did.
+    /// </summary>
+    public bool Begin(CompanionStore.ProfileScope scope, Companion companion, ChatLog chat, PlayerContext player)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || card.Scenes.Count == 0)
+        {
+            return false;
+        }
+
+        var progress = Progress(scope, card);
+        if (progress.ActiveScene != null)
+        {
+            return false;
+        }
+
+        progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
+        var scene = progress.Queued.Count > 0
+            ? card.Scenes[progress.Queued[0]]
+            : chat.Messages.All(m => m.Role == ChatRoles.Event)
+                ? card.Scenes.Values.FirstOrDefault(s => s.Trigger.On == SceneTriggers.FirstMeeting && !progress.Done.Contains(s.Id))
+                : null;
+        if (scene == null)
+        {
+            return false;
+        }
+
+        progress.Queued.Remove(scene.Id);
+        Play(scene, scene.Start, progress, companion, chat, player, []);
+        scope.MarkDataDirty();
+        scope.MarkChatDirty(companion.Id);
+        return true;
+    }
+
+    /// <summary>Applies the reply the player picked and returns the new messages (theirs, then the character's).</summary>
+    public List<ChatMessage> Choose(CompanionStore.ProfileScope scope, Companion companion, ChatLog chat, PlayerContext player, SceneChooseRequest request)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        var progress = card == null ? null : Progress(scope, card);
+        if (card == null
+            || progress?.ActiveScene == null
+            || progress.ActiveScene != request.SceneId
+            || progress.ActiveNode != request.NodeId
+            || !card.Scenes.TryGetValue(progress.ActiveScene, out var scene)
+            || !scene.Nodes.TryGetValue(progress.ActiveNode!, out var node))
+        {
+            throw new ChatException("That moment has passed.", "scene_stale");
+        }
+
+        if (!int.TryParse(request.ChoiceId, out var index) || index < 0 || index >= node.Choices.Count)
+        {
+            throw new ChatException("That isn't one of the replies.", "scene_stale");
+        }
+
+        var choice = node.Choices[index];
+        var added = new List<ChatMessage> { Line(ChatRoles.User, choice.Text, companion, player) };
+        chat.Messages.Add(added[0]);
+
+        foreach (var flag in choice.Flags.Where(f => !progress.Flags.Contains(f)))
+        {
+            progress.Flags.Add(flag);
+        }
+
+        Play(scene, choice.Next, progress, companion, chat, player, added);
+        scope.MarkDataDirty();
+        scope.MarkChatDirty(companion.Id);
+        return added;
+    }
+
+    /// <summary>A quest was turned in: line up the scenes that answer it, for when the player next opens the chat.</summary>
+    public void QueueForQuest(CompanionStore.ProfileScope scope, string questId)
+    {
+        foreach (var card in characters.All)
+        {
+            foreach (var scene in card.Scenes.Values.Where(s => s.Trigger.On == SceneTriggers.QuestCompleted && s.Trigger.Quest == questId))
+            {
+                var progress = Progress(scope, card);
+                if (!progress.Done.Contains(scene.Id) && !progress.Queued.Contains(scene.Id) && progress.ActiveScene != scene.Id)
+                {
+                    progress.Queued.Add(scene.Id);
+                    scope.MarkDataDirty();
+                }
+            }
+        }
+    }
+
+    /// <summary>The chat was cleared mid-scene: the scene starts over the next time it is due.</summary>
+    public void Interrupt(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || !scope.Data.Story.TryGetValue(card.Id, out var progress) || progress.ActiveScene == null)
+        {
+            return;
+        }
+
+        if (card.Scenes.TryGetValue(progress.ActiveScene, out var scene) && scene.Trigger.On != SceneTriggers.FirstMeeting)
+        {
+            progress.Queued.Insert(0, scene.Id);
+        }
+
+        progress.ActiveScene = null;
+        progress.ActiveNode = null;
+        scope.MarkDataDirty();
+    }
+
+    /// <summary>What the model should know about the replies the player picked so far.</summary>
+    public IReadOnlyList<string> FlagNotes(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || !scope.Data.Story.TryGetValue(card.Id, out var progress))
+        {
+            return [];
+        }
+
+        return progress.Flags
+            .Select(flag => card.FlagNotes.GetValueOrDefault(flag))
+            .Where(note => !string.IsNullOrWhiteSpace(note))
+            .Select(note => note!)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Posts the character's lines from <paramref name="nodeId"/> on, following nodes that lead
+    /// straight into another, until the player has to pick a reply or the scene is over.
+    /// </summary>
+    private static void Play(StoryScene scene, string? nodeId, StoryProgress progress, Companion companion, ChatLog chat, PlayerContext player, List<ChatMessage> added)
+    {
+        for (var guard = 0; guard < 16 && nodeId != null && scene.Nodes.TryGetValue(nodeId, out var node); guard++)
+        {
+            if (!string.IsNullOrWhiteSpace(node.Text))
+            {
+                var line = Line(ChatRoles.Companion, node.Text, companion, player);
+                chat.Messages.Add(line);
+                added.Add(line);
+            }
+
+            if (node.Choices.Count > 0)
+            {
+                progress.ActiveScene = scene.Id;
+                progress.ActiveNode = nodeId;
+                return;
+            }
+
+            nodeId = node.Next;
+        }
+
+        progress.ActiveScene = null;
+        progress.ActiveNode = null;
+        if (!progress.Done.Contains(scene.Id))
+        {
+            progress.Done.Add(scene.Id);
+        }
+    }
+
+    private static StoryProgress Progress(CompanionStore.ProfileScope scope, CharacterCard card)
+    {
+        if (!scope.Data.Story.TryGetValue(card.Id, out var progress))
+        {
+            scope.Data.Story[card.Id] = progress = new StoryProgress();
+        }
+
+        return progress;
+    }
+
+    private static ChatMessage Line(string role, string text, Companion companion, PlayerContext player) => new()
+    {
+        Id = Guid.NewGuid().ToString("N"),
+        Role = role,
+        Text = PromptBuilder.Fill(text.Trim(), companion, player),
+        CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        Scripted = true,
+    };
+}

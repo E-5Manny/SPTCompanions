@@ -5,7 +5,11 @@ An AI companion system for **Single Player Tushonka 4.1.x** (built against 4.1.6
 The mod ships with **Rhea "Rook" Mercer**, an ex-USEC combat medic who dragged you out of a raid gone
 wrong and now runs the bunker you both live in. She has her own section in the main menu, remembers
 your conversations, hears about every raid you come back from, and notices what you build in the
-hideout. With an AI key she talks back; without one her story text and notes still work.
+hideout.
+
+Her story is told in **scripted scenes**: at the moments that matter she speaks written lines and you
+pick your reply from a few options, so the story plays the same for everyone and works with no AI
+key. Between scenes, with an AI key, you can talk to her about anything.
 
 > **Status: working on SPT 4.1.6.** The menu button, taskbar tab, Companions screen and AI chat have
 > been used in game, and every server route, long-term memory and raid debriefs pass the scripts in
@@ -20,6 +24,7 @@ hideout. With an AI key she talks back; without one her story text and notes sti
 |---|---|
 | **COMPANIONS** button in the main menu and a tab in the bottom taskbar (both cloned from the game's own HIDEOUT ones), plus an F7 hotkey | client |
 | **Rhea**, a built-in story character: her card ships inside the mod and is added to every profile | server |
+| **Scripted scenes** with reply choices at story moments: waking up in the bunker, and handing in her first quest. Your choices are remembered and colour how she talks to you later | client + server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, wearing the portrait you gave her | server |
 | Her first **quest**, "Field Dressing", with written text and real rewards. No AI key needed | server |
@@ -179,12 +184,17 @@ raid debriefs are sent to the AI provider you configure.
 
 1. Main menu → **COMPANIONS**, the **COMPANIONS** tab in the bottom taskbar, or **F7** in the main menu.
 2. **Rhea** is already there. **Change portrait** → pick an image or **Browse files…**.
-3. **Talk** tab: Enter sends, Shift+Enter adds a new line. **Regenerate** rerolls the last reply.
-4. Play. After a raid, a hideout upgrade or a completed task, a note appears in her chat, and she
+3. **Talk** tab: the first time, you wake up in the bunker and answer her by picking replies. A scene
+   like this also starts when you hand in one of her quests. While one is running, the text box is
+   replaced by the reply buttons.
+4. Between scenes, with AI configured: Enter sends, Shift+Enter adds a new line, **Regenerate** rerolls
+   her last free reply (written story lines can't be rerolled). Without AI, her story still plays;
+   the Talk tab just has nothing between scenes.
+5. Play. After a raid, a hideout upgrade or a completed task, a note appears in her chat, and she
    brings it up herself the next time you open it.
-5. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her picture there is the portrait
+6. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her picture there is the portrait
    you chose for her (the game caches trader pictures, so a changed portrait can take a restart to show).
-6. **Recruit** still lets you write a companion of your own on the **Profile** tab.
+7. **Recruit** still lets you write a companion of your own on the **Profile** tab.
 
 Rhea can't be dismissed. You can edit her text on the Profile tab, but an update of the mod that
 changes her card replaces your edits. For additions that should survive updates, put them in
@@ -261,6 +271,9 @@ python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 # The built-in character, hideout upgrade notes, and her unprompted reaction to them
 python3 tools/hideout_test.py --session <profileId>
 
+# Scripted scenes: the first meeting, the rules around it, and free chat opening afterwards
+python3 tools/scene_test.py --session <profileId> --transcript
+
 # Rhea as a trader: stock, buying, and her first quest from accept to completion
 python3 tools/trader_test.py --session <profileId>
 
@@ -280,6 +293,7 @@ positions it.
 Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages)
   CompanionsMod.cs           startup: traits, raid and hideout hooks, status log
   Characters/rhea/           the shipped character: card.json (stages, hideout scene, jobs) + long texts
+  Characters/rhea/scenes/    scripted scenes: her lines, the replies you can pick, the flags they set
   Characters/rhea/trader/    her trader in the game's own formats: base, assort, quests, locale, avatar
   Config/                    config.json + SIC config editor registration
   Models/                    stored data and API contracts
@@ -293,6 +307,7 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     RaidReportService.cs     end-of-raid debriefs
     HideoutReportService.cs  hideout state and upgrade notes
     QuestReportService.cs    quest progress and completed-task notes
+    SceneService.cs          scripted scenes: starting, walking and remembering choices
     CharacterCatalog.cs      shipped characters: loading, seeding into profiles, local notes
     StoryTraderRegistration.cs  adds a character's trader, stock, quests and texts to the game
     TraderAvatarService.cs   trader picture: the player's portrait, or the shipped placeholder
@@ -312,10 +327,10 @@ build.ps1 / build.sh         build both and package the release zip (Windows / L
 The plan changed from "create any companion, later bring them into raids" to one fleshed-out
 character with a story you play through outside raids.
 
-- More of her **questline**. The trader and her first quest exist; quests and rewards are authored
-  and work without an AI key, the AI only gives her a voice
+- More of her **questline**, each quest with its scripted scenes. The trader, her first quest and
+  the first two scenes exist; quests, rewards and scenes are authored and work without an AI key
 - Medical **services** and stock that grows with her loyalty levels
 - **Story stages**: the four relationship stages already written in her card (`Server/Characters/rhea/`)
   unlock through quests. Everyone starts at the first, a few days after the rescue
 - More things she notices: quests finished for other traders, level-ups, trader loyalty
-- An unread marker on the taskbar tab when she has something to say
+- An unread marker on the taskbar tab when a scene or a comment from her is waiting
