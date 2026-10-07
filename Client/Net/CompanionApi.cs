@@ -1,0 +1,101 @@
+using System;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using SPT.Common.Http;
+
+namespace SPTCompanions.Client.Net;
+
+public class ApiException : Exception
+{
+    public string Code { get; }
+
+    public ApiException(string message, string code = "error")
+        : base(message)
+    {
+        Code = code;
+    }
+}
+
+/// <summary>
+/// Calls the Companions server mod through SPT's own request handler (same session, same server).
+/// Requests run off the main thread; awaiting them from Unity code resumes on the main thread.
+/// </summary>
+public static class CompanionApi
+{
+    public static Task<BootstrapResponse> Bootstrap() => Post<BootstrapResponse>("/companions/bootstrap", new { });
+
+    public static Task<CompanionResponse> Get(string companionId) =>
+        Post<CompanionResponse>("/companions/get", new { companionId });
+
+    public static Task<CompanionResponse> Save(Companion companion) =>
+        Post<CompanionResponse>("/companions/save", new { companion });
+
+    public static Task<ApiResult> Delete(string companionId) => Post<ApiResult>("/companions/delete", new { companionId });
+
+    public static Task<ApiResult> SetActive(string companionId) => Post<ApiResult>("/companions/setActive", new { companionId });
+
+    public static Task<PortraitResponse> GetPortrait(string companionId) =>
+        Post<PortraitResponse>("/companions/portrait/get", new { companionId });
+
+    public static Task<PortraitResponse> SetPortrait(string companionId, string fileName, byte[] data) =>
+        Post<PortraitResponse>("/companions/portrait/set", new { companionId, fileName, dataBase64 = Convert.ToBase64String(data) });
+
+    public static Task<PortraitResponse> ClearPortrait(string companionId) =>
+        Post<PortraitResponse>("/companions/portrait/clear", new { companionId });
+
+    public static Task<ChatHistoryResponse> History(string companionId, int limit = 120) =>
+        Post<ChatHistoryResponse>("/companions/chat/history", new { companionId, limit });
+
+    public static Task<ChatJobResponse> Send(string companionId, string clientMessageId, string text) =>
+        Post<ChatJobResponse>("/companions/chat/send", new { companionId, clientMessageId, text });
+
+    public static Task<ChatJobResponse> Poll(string companionId, string clientMessageId) =>
+        Post<ChatJobResponse>("/companions/chat/poll", new { companionId, clientMessageId });
+
+    public static Task<ChatJobResponse> Regenerate(string companionId, string clientMessageId) =>
+        Post<ChatJobResponse>("/companions/chat/regenerate", new { companionId, clientMessageId });
+
+    public static Task<ApiResult> ResetChat(string companionId, bool clearMemory) =>
+        Post<ApiResult>("/companions/chat/reset", new { companionId, clearMemory });
+
+    public static string NewClientId() => Guid.NewGuid().ToString("N");
+
+    private static async Task<T> Post<T>(string path, object body)
+        where T : ApiResult
+    {
+        string raw;
+        try
+        {
+            var json = JsonConvert.SerializeObject(body);
+            raw = await Task.Run(() => RequestHandler.PostJsonAsync(path, json));
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Request {path} failed: {ex.Message}");
+            throw new ApiException("Can't reach the SPT server. Is the Companions server mod installed?", "network");
+        }
+
+        T result;
+        try
+        {
+            result = JsonConvert.DeserializeObject<T>(raw);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Bad response from {path}: {ex.Message}\n{raw}");
+            throw new ApiException("The server sent an unexpected response. Is the Companions server mod up to date?", "bad_response");
+        }
+
+        if (result == null)
+        {
+            throw new ApiException("Empty response from the server.", "bad_response");
+        }
+
+        if (!result.Ok)
+        {
+            throw new ApiException(string.IsNullOrEmpty(result.Error) ? "Request failed." : result.Error, result.Code ?? "error");
+        }
+
+        return result;
+    }
+}

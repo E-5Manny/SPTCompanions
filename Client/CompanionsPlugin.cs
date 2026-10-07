@@ -1,0 +1,59 @@
+using System.IO;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using SPTCompanions.Client.Patches;
+using SPTCompanions.Client.UI;
+using UnityEngine;
+
+namespace SPTCompanions.Client;
+
+[BepInPlugin(Guid, "Companions", Version)]
+[BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
+public class CompanionsPlugin : BaseUnityPlugin
+{
+    public const string Guid = "com.daddyfrostt.companions";
+    public const string Version = "0.1.0";
+
+    internal static ManualLogSource Log;
+    internal static ConfigEntry<KeyboardShortcut> OpenShortcut;
+    internal static ConfigEntry<bool> ShowMenuButton;
+    internal static ConfigEntry<bool> ShowTaskBarButton;
+
+    /// <summary>Folder players drop their own portrait images into.</summary>
+    internal static string PortraitFolder { get; private set; }
+
+    private void Awake()
+    {
+        Log = Logger;
+
+        OpenShortcut = Config.Bind("General", "Open Companions", new KeyboardShortcut(KeyCode.F7),
+            "Opens the Companions screen from the main menu.");
+        ShowMenuButton = Config.Bind("General", "Show menu button", true,
+            "Adds a COMPANIONS button next to the other main menu buttons.");
+        ShowTaskBarButton = Config.Bind("General", "Show taskbar button", true,
+            "Adds a COMPANIONS tab to the bottom taskbar, next to HIDEOUT.");
+
+        var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
+        PortraitFolder = Path.Combine(pluginFolder, "Portraits");
+        Directory.CreateDirectory(PortraitFolder);
+
+        new MenuScreenAwakePatch().Enable();
+        new MenuTaskBarAwakePatch().Enable();
+        new InputBlockPatch().Enable();
+
+        Log.LogInfo($"Companions {Version} loaded");
+    }
+
+    private void Update()
+    {
+        MenuHooks.SyncWithMenu();
+        TaskBarHooks.Sync();
+
+        if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)
+        {
+            CompanionScreen.Open();
+        }
+    }
+}

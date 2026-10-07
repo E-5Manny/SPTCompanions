@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SPTCompanions.Server</RootNamespace>
+    <AssemblyName>SPTCompanions.Server</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Library</OutputType>
+    <LangVersion>latest</LangVersion>
+
+    <!-- Keep in sync with ModMetadata.cs -->
+    <ModAuthor>daddyfrostt</ModAuthor>
+    <ModFolderName>daddyfrostt-Companions</ModFolderName>
+    <Version>0.1.0</Version>
+
+    <OutputPath>bin\$(Configuration)\$(ModFolderName)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+
+    <!--
+      Optional: set this to your SPT install folder (the game folder that contains EscapeFromTarkov.exe)
+      and a Debug build will copy the mod straight into user/mods for testing.
+      e.g. dotnet build -p:SptPath="C:\Games\SPT"
+    -->
+    <SptPath Condition="'$(SptPath)' == ''"></SptPath>
+    <!-- Single Player Tushonka installs keep the server in SPT_Runtime\ -->
+    <SptServerFolder Condition="'$(SptServerFolder)' == ''">SPT_Runtime</SptServerFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Matches the installed server version. Bump all five together and keep ModMetadata.SptVersion in sync. -->
+    <PackageReference Include="SPTushonka.Common" Version="4.1.6" />
+    <PackageReference Include="SPTushonka.DI" Version="4.1.6" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="4.1.6" />
+    <PackageReference Include="SPTushonka.Server.Web" Version="4.1.6" />
+    <PackageReference Include="SPTushonka.Reflection" Version="4.1.6" />
+  </ItemGroup>
+
+  <!--
+    config.json and traits.json are NOT shipped: the mod writes them on first start,
+    so updating the mod never overwrites your API key or custom traits.
+  -->
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+
+  <!-- Copy to a local SPT install on Debug builds when SptPath is set -->
+  <Target Name="CopyToSpt" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' and '$(SptPath)' != ''">
+    <ItemGroup>
+      <ModFiles Include="$(TargetDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModFiles)" DestinationFiles="@(ModFiles->'$(SptPath)\$(SptServerFolder)\user\mods\$(ModFolderName)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Importance="High" Text="Copied server mod to $(SptPath)\$(SptServerFolder)\user\mods\$(ModFolderName)" />
+  </Target>
+
+  <!-- Release packaging (server + client in one zip) is done by build.ps1 / build.sh in the repo root. -->
+
+</Project>

@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using EFT.UI;
+using HarmonyLib;
+using SPT.Reflection.Patching;
+using SPTCompanions.Client.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace SPTCompanions.Client.Patches;
+
+/// <summary>
+/// Adds a COMPANIONS tab to the bottom taskbar, right after HIDEOUT.
+///
+/// The taskbar's row ("Tabs") is a horizontal layout group, and each tab is a wrapper object
+/// (tooltip + dimming) around an AnimatedToggle with an Icon and a Text. We copy the HIDEOUT wrapper,
+/// so ours matches the others, and the row lays it out by itself.
+/// </summary>
+public static class TaskBarHooks
+{
+    private static readonly FieldInfo ToggleButtonsField = AccessTools.Field(typeof(MenuTaskBar), "_toggleButtons");
+
+    private static GameObject _tab;
+    private static CanvasGroup _tabGroup;
+    private static GameObject _hideoutTab;
+    private static CanvasGroup _hideoutGroup;
+    private static Sprite _icon;
+
+    internal static void InjectTab(MenuTaskBar taskBar)
+    {
+        if (_tab != null)
+        {
+            return;
+        }
+
+        var toggles = ToggleButtonsField?.GetValue(taskBar) as Dictionary<EMenuType, AnimatedToggle>;
+        if (toggles == null || !toggles.TryGetValue(EMenuType.Hideout, out var hideoutToggle) || hideoutToggle == null)
+        {
+            CompanionsPlugin.Log.LogWarning("Taskbar hideout tab not found; no Companions tab added.");
+            return;
+        }
+
+        var template = hideoutToggle.transform.parent;
+
+        // Copy it into an inactive holder first, so nothing in the copy wakes up while it still is a
+        // hideout tab (a live toggle would join the taskbar's toggle group and could switch screens).
+        var holder = new GameObject("CompanionsTabHolder");
+        holder.SetActive(false);
+        var tab = UnityEngine.Object.Instantiate(template.gameObject, holder.transform, false);
+        tab.name = "Companions";
+
+        var toggle = tab.GetComponentInChildren<AnimatedToggle>(true);
+        if (toggle == null)
+        {
+            UnityEngine.Object.Destroy(holder);
+            CompanionsPlugin.Log.LogWarning("Taskbar tab has an unexpected structure; no Companions tab added.");
+            return;
+        }
+
+        // Drop what belongs to the hideout: its craft counters, its tooltip and its localized label
+        foreach (var child in tab.transform.Cast<Transform>().Where(c => c != toggle.transform).ToList())
+        {
+            UnityEngine.Object.DestroyImmediate(child.gameObject);
+        }
+
+        foreach (var tooltip in tab.GetComponentsInChildren<HoverTooltipArea>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(tooltip);
+        }
+
+        foreach (var localized in tab.GetComponentsInChildren<LocalizedText>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(localized);
+        }
+
+        // Swap the toggle for a plain button that keeps the same hover/press look
+        var buttonObject = toggle.gameObject;
+        var offTrigger = toggle.OffTrigger;
+        var graphic = toggle.targetGraphic;
+        var transition = toggle.transition;
+        var triggers = toggle.animationTriggers;
+        var colors = toggle.colors;
+        var sprites = toggle.spriteState;
+        UnityEngine.Object.DestroyImmediate(toggle);
+
+        var button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = graphic;
+        button.transition = transition;
+        button.animationTriggers = triggers;
+        button.colors = colors;
+        button.spriteState = sprites;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(() =>
+        {
+            // Don't leave the tab looking pressed after the screen closes
+            EventSystem.current?.SetSelectedGameObject(null);
+            CompanionScreen.Open();
+        });
+
+        var label = buttonObject.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null)
+        {
+            label.text = "COMPANIONS";
+        }
+
+        var icon = buttonObject.transform.Find("Icon")?.GetComponent<Image>();
+        if (icon != null)
+        {
+            icon.sprite = _icon ??= BuildIcon();
+            icon.preserveAspect = true;
+        }
+
+        // In case the hideout tab's width was pinned to its own label
+        var size = buttonObject.GetComponent<LayoutElement>();
+        if (size != null)
+        {
+            size.minWidth = -1;
+            size.preferredWidth = -1;
+        }
+
+        tab.transform.SetParent(template.parent, false);
+        tab.transform.SetSiblingIndex(template.GetSiblingIndex() + 1);
+        tab.SetActive(true);
+        UnityEngine.Object.Destroy(holder);
+
+        // Without a toggle nothing tells the animator to start in the unselected look
+        var animator = buttonObject.GetComponent<Animator>();
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null && !string.IsNullOrEmpty(offTrigger))
+        {
+            animator.SetTrigger(offTrigger);
+        }
+
+        _tab = tab;
+        _tabGroup = tab.GetComponent<CanvasGroup>();
+        _hideoutTab = template.gameObject;
+        _hideoutGroup = template.GetComponent<CanvasGroup>();
+        CompanionsPlugin.Log.LogInfo($"Taskbar tab added after '{template.name}' in '{template.parent.name}'.");
+    }
+
+    /// <summary>
+    /// Called every frame: our tab is shown, dimmed and disabled exactly when HIDEOUT is, which is how
+    /// the game marks things that aren't available (in raid, while matching, ...).
+    /// </summary>
+    internal static void Sync()
+    {
+        if (_tab == null || _hideoutTab == null)
+        {
+            return;
+        }
+
+        var show = CompanionsPlugin.ShowTaskBarButton.Value && _hideoutTab.activeSelf;
+        if (_tab.activeSelf != show)
+        {
+            _tab.SetActive(show);
+        }
+
+        if (show && _tabGroup != null && _hideoutGroup != null)
+        {
+            _tabGroup.alpha = _hideoutGroup.alpha;
+            _tabGroup.interactable = _hideoutGroup.interactable;
+            _tabGroup.blocksRaycasts = _hideoutGroup.blocksRaycasts;
+        }
+    }
+
+    /// <summary>A small white "person" glyph (head and shoulders), tinted by the tab like the other icons.</summary>
+    private static Sprite BuildIcon()
+    {
+        const int size = 48;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "CompanionsTabIcon",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave,
+        };
+
+        var pixels = new Color32[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var px = x + 0.5f;
+                var py = y + 0.5f;
+
+                // Head: a circle. Shoulders: the top half of an ellipse resting near the bottom edge.
+                var head = Mathf.Clamp01(9f - Vector2.Distance(new Vector2(px, py), new Vector2(24f, 33.5f)));
+                var dx = (px - 24f) / 18f;
+                var dy = (py - 4f) / 15f;
+                var shoulders = py >= 4f ? Mathf.Clamp01((1f - Mathf.Sqrt(dx * dx + dy * dy)) * 15f) : 0f;
+
+                var alpha = (byte)Mathf.RoundToInt(Mathf.Max(head, shoulders) * 255f);
+                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        // The tab's layout takes the icon's size from the sprite: 48 px at 200 px/unit = 24 units, like its neighbours
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 200f);
+    }
+}
+
+public class MenuTaskBarAwakePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(MenuTaskBar), "Awake");
+
+    [PatchPostfix]
+    public static void Postfix(MenuTaskBar __instance)
+    {
+        try
+        {
+            if (CompanionsPlugin.ShowTaskBarButton.Value)
+            {
+                TaskBarHooks.InjectTab(__instance);
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Couldn't add the Companions taskbar tab: {ex}");
+        }
+    }
+}

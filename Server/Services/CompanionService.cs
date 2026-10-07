@@ -1,0 +1,237 @@
+using SPTarkov.DI.Annotations;
+using SPTCompanions.Server.Config;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>Roster management: create/edit/delete companions and their portraits.</summary>
+[Injectable(InjectionType.Singleton)]
+public class CompanionService(CompanionStore store, TraitCatalog traits, CompanionConfig config, LlmClient llm, ChatService chat)
+{
+    private const int MaxCompanions = 12;
+    private const int MaxTraits = 8;
+
+    public async Task<BootstrapResponse> BootstrapAsync(string sessionId)
+    {
+        var player = chat.GetPlayer(sessionId);
+        var problem = llm.GetConfigurationProblem();
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var data = scope.Data;
+            if (data.ActiveCompanionId != null && scope.Find(data.ActiveCompanionId) == null)
+            {
+                data.ActiveCompanionId = data.Companions.FirstOrDefault()?.Id;
+                scope.MarkDataDirty();
+            }
+
+            return new BootstrapResponse
+            {
+                ModVersion = new ModMetadata().Version.ToString(),
+                Status = new ServiceStatus
+                {
+                    AiConfigured = problem == null,
+                    Problem = problem,
+                    Model = config.Model,
+                    Provider = llm.ProviderName,
+                },
+                PlayerName = player.Name,
+                Traits = traits.All.ToList(),
+                Companions = data.Companions.Select(Summarize).ToList(),
+                ActiveCompanionId = data.ActiveCompanionId,
+            };
+        });
+    }
+
+    public Task<Companion> GetAsync(string sessionId, string companionId) =>
+        store.WithProfileAsync(sessionId, scope => (scope.Find(companionId) ?? throw new CompanionNotFoundException()) with { });
+
+    public Task<Companion> SaveAsync(string sessionId, Companion incoming) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var data = scope.Data;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var target = scope.Find(incoming.Id);
+            if (target == null)
+            {
+                if (data.Companions.Count >= MaxCompanions)
+                {
+                    throw new ChatException($"You can have up to {MaxCompanions} companions.");
+                }
+
+                target = new Companion { Id = Guid.NewGuid().ToString("N"), CreatedAt = now };
+                data.Companions.Add(target);
+                data.ActiveCompanionId ??= target.Id;
+            }
+
+            // Player-editable fields only; ids, counters and portrait data stay server-owned.
+            target.Name = Clean(incoming.Name, 40);
+            if (target.Name.Length == 0)
+            {
+                target.Name = "Unnamed";
+            }
+
+            target.Callsign = Clean(incoming.Callsign, 30);
+            target.Tagline = Clean(incoming.Tagline, 90);
+            target.Personality = Clean(incoming.Personality, 12000, multiline: true);
+            target.Scenario = Clean(incoming.Scenario, 4000, multiline: true);
+            target.SpeechStyle = Clean(incoming.SpeechStyle, 1000, multiline: true);
+            target.ExampleDialogue = Clean(incoming.ExampleDialogue, 6000, multiline: true);
+            target.Greeting = Clean(incoming.Greeting, 3000, multiline: true);
+            target.Memory = Clean(incoming.Memory, Math.Max(config.MemoryMaxChars * 3, 4000), multiline: true);
+            target.Traits = (incoming.Traits ?? [])
+                .Where(id => traits.Get(id) != null)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(MaxTraits)
+                .ToList();
+            target.UpdatedAt = now;
+
+            scope.MarkDataDirty();
+            return target with { };
+        });
+
+    public Task DeleteAsync(string sessionId, string companionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var data = scope.Data;
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            data.Companions.Remove(companion);
+            if (data.ActiveCompanionId == companionId)
+            {
+                data.ActiveCompanionId = data.Companions.FirstOrDefault()?.Id;
+            }
+
+            scope.DeleteChat(companionId);
+            DeletePortraitFiles(scope, companionId);
+            scope.MarkDataDirty();
+        });
+
+    public Task SetActiveAsync(string sessionId, string companionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            _ = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            scope.Data.ActiveCompanionId = companionId;
+            scope.MarkDataDirty();
+        });
+
+    public async Task<PortraitResponse> GetPortraitAsync(string sessionId, string companionId)
+    {
+        var (path, version) = await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            var file = companion.PortraitFile == null ? null : Path.Combine(scope.PortraitFolder, companion.PortraitFile);
+            return (file, companion.PortraitVersion);
+        });
+
+        string? data = null;
+        if (path != null && File.Exists(path))
+        {
+            data = Convert.ToBase64String(await File.ReadAllBytesAsync(path));
+        }
+
+        return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = data };
+    }
+
+    public async Task<PortraitResponse> SetPortraitAsync(string sessionId, SetPortraitRequest request)
+    {
+        var companionId = request.CompanionId ?? "";
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(request.DataBase64 ?? "");
+        }
+        catch (FormatException)
+        {
+            throw new ChatException("That image couldn't be read.");
+        }
+
+        var maxBytes = Math.Max(64, config.MaxPortraitKilobytes) * 1024;
+        if (bytes.Length == 0 || bytes.Length > maxBytes)
+        {
+            throw new ChatException($"Portraits must be under {config.MaxPortraitKilobytes / 1024.0:0.#} MB.");
+        }
+
+        var extension = DetectImage(bytes) ?? throw new ChatException("Portraits must be PNG or JPG images.");
+
+        var version = await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            DeletePortraitFiles(scope, companionId);
+            Directory.CreateDirectory(scope.PortraitFolder);
+            var fileName = $"{CompanionStore.SafeId(companionId)}{extension}";
+            File.WriteAllBytes(Path.Combine(scope.PortraitFolder, fileName), bytes);
+            companion.PortraitFile = fileName;
+            companion.PortraitVersion++;
+            companion.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            scope.MarkDataDirty();
+            return companion.PortraitVersion;
+        });
+
+        return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = null };
+    }
+
+    public Task<PortraitResponse> ClearPortraitAsync(string sessionId, string companionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            DeletePortraitFiles(scope, companionId);
+            companion.PortraitFile = null;
+            companion.PortraitVersion++;
+            scope.MarkDataDirty();
+            return new PortraitResponse { CompanionId = companionId, Version = companion.PortraitVersion };
+        });
+
+    private static CompanionSummary Summarize(Companion c) => new()
+    {
+        Id = c.Id,
+        Name = c.Name,
+        Callsign = c.Callsign,
+        Tagline = c.Tagline,
+        PortraitVersion = c.PortraitFile == null ? 0 : c.PortraitVersion,
+    };
+
+    private static void DeletePortraitFiles(CompanionStore.ProfileScope scope, string companionId)
+    {
+        if (!Directory.Exists(scope.PortraitFolder))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.GetFiles(scope.PortraitFolder, $"{CompanionStore.SafeId(companionId)}.*"))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch
+            {
+                // best effort
+            }
+        }
+    }
+
+    private static string? DetectImage(byte[] b)
+    {
+        if (b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47)
+        {
+            return ".png";
+        }
+
+        if (b.Length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
+        {
+            return ".jpg";
+        }
+
+        return null;
+    }
+
+    private static string Clean(string? value, int max, bool multiline = false)
+    {
+        var text = (value ?? "").Replace("\r\n", "\n").Trim();
+        if (!multiline)
+        {
+            text = text.Replace('\n', ' ');
+        }
+
+        return text.Length > max ? text[..max] : text;
+    }
+}

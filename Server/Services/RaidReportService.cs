@@ -1,0 +1,278 @@
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Match;
+using SPTarkov.Server.Core.Models.Enums;
+using SPTCompanions.Server.Config;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// Builds a readable debrief when a raid ends, so companions can talk about what happened.
+/// Fed by <see cref="Patches.EndLocalRaidPatch"/>.
+/// </summary>
+[Injectable(InjectionType.Singleton)]
+public class RaidReportService(
+    ISptLogger<RaidReportService> logger,
+    CompanionStore store,
+    CompanionConfig config,
+    ItemHelper itemHelper,
+    HandbookHelper handbookHelper)
+{
+    private const int KeepRaids = 20;
+
+    private static readonly Dictionary<string, string> MapNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["bigmap"] = "Customs",
+        ["factory4_day"] = "Factory",
+        ["factory4_night"] = "Factory (night)",
+        ["interchange"] = "Interchange",
+        ["laboratory"] = "The Lab",
+        ["lighthouse"] = "Lighthouse",
+        ["rezervbase"] = "Reserve",
+        ["shoreline"] = "Shoreline",
+        ["tarkovstreets"] = "Streets of Tarkov",
+        ["woods"] = "Woods",
+        ["sandbox"] = "Ground Zero",
+        ["sandbox_high"] = "Ground Zero",
+        ["labyrinth"] = "The Labyrinth",
+    };
+
+    private static readonly Dictionary<string, string> RoleNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["assault"] = "Scav",
+        ["cursedAssault"] = "Scav",
+        ["marksman"] = "Scav sniper",
+        ["crazyAssaultEvent"] = "Scav",
+        ["pmcBEAR"] = "BEAR PMC",
+        ["pmcUSEC"] = "USEC PMC",
+        ["pmcBot"] = "Raider",
+        ["exUsec"] = "Rogue",
+        ["arenaFighter"] = "Arena fighter",
+        ["arenaFighterEvent"] = "Bloodhound",
+        ["sectantPriest"] = "Cultist priest",
+        ["sectantWarrior"] = "Cultist",
+        ["bossKilla"] = "Killa",
+        ["bossBully"] = "Reshala",
+        ["followerBully"] = "Reshala's guard",
+        ["bossGluhar"] = "Glukhar",
+        ["bossKojaniy"] = "Shturman",
+        ["bossSanitar"] = "Sanitar",
+        ["bossTagilla"] = "Tagilla",
+        ["bossKnight"] = "Knight",
+        ["followerBigPipe"] = "Big Pipe",
+        ["followerBirdEye"] = "Birdeye",
+        ["bossZryachiy"] = "Zryachiy",
+        ["bossBoar"] = "Kaban",
+        ["bossKolontay"] = "Kollontay",
+        ["bossPartisan"] = "Partisan",
+        ["bossTagillaAgro"] = "Tagilla",
+        ["bossKillaAgro"] = "Killa",
+    };
+
+    /// <summary>Called from the end-of-raid patch. Never throws: a failure here must not break raid end.</summary>
+    public void Record(MongoId sessionId, EndLocalRaidRequestData request)
+    {
+        try
+        {
+            var report = Build(request);
+            if (report == null)
+            {
+                return;
+            }
+
+            _ = store.WithProfileAsync(sessionId.ToString(), scope =>
+            {
+                var data = scope.Data;
+                data.Raids.Add(report);
+                if (data.Raids.Count > KeepRaids)
+                {
+                    data.Raids.RemoveRange(0, data.Raids.Count - KeepRaids);
+                }
+
+                scope.MarkDataDirty();
+
+                if (config.PostRaidChatNote && scope.Find(data.ActiveCompanionId) is { } active)
+                {
+                    var chat = scope.Chat(active.Id);
+                    chat.Messages.Add(new ChatMessage
+                    {
+                        Id = Guid.NewGuid().ToString("N"),
+                        Role = ChatRoles.Event,
+                        Text = report.Headline,
+                        CreatedAt = report.EndedAt,
+                    });
+                    scope.MarkChatDirty(active.Id);
+                }
+            });
+
+            logger.Info($"[Companions] Raid debrief recorded: {report.Headline}");
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not build raid debrief: {ex.Message}");
+        }
+    }
+
+    private RaidReport? Build(EndLocalRaidRequestData request)
+    {
+        var results = request.Results;
+        if (results == null)
+        {
+            return null;
+        }
+
+        // ServerId looks like "bigmap.Pmc.<...>" (see LocationLifecycleService.EndLocalRaidAsync)
+        var serverDetails = (request.ServerId ?? "").Split('.');
+        var locationId = serverDetails.Length > 0 ? serverDetails[0] : "";
+        var asScav = serverDetails.Length > 1 && !serverDetails[1].Contains("pmc", StringComparison.OrdinalIgnoreCase);
+        var map = MapNames.GetValueOrDefault(locationId, string.IsNullOrEmpty(locationId) ? "an unknown map" : locationId);
+
+        var exit = string.IsNullOrWhiteSpace(results.ExitName) ? null : results.ExitName;
+        var outcome = results.Result switch
+        {
+            ExitStatus.SURVIVED => exit != null ? $"survived and extracted at {exit}" : "survived and extracted",
+            ExitStatus.RUNNER => "extracted, but so fast it counted as a run-through",
+            ExitStatus.TRANSIT => exit != null ? $"transited to another map via {exit}" : "transited to another map",
+            ExitStatus.KILLED => "was killed in action",
+            ExitStatus.MISSINGINACTION => "went missing in action (didn't extract in time)",
+            ExitStatus.LEFT => "left the raid early",
+            _ => "came back from the raid",
+        };
+
+        var stats = results.Profile?.Stats?.Eft;
+        var report = new RaidReport
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            EndedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            Map = map,
+            AsScav = asScav,
+            Outcome = outcome,
+            ExitName = exit,
+            Minutes = (int)Math.Round((results.PlayTime ?? 0) / 60.0),
+            Experience = (int)(stats?.TotalSessionExperience ?? 0),
+        };
+
+        foreach (var victim in stats?.Victims ?? [])
+        {
+            var who = RoleNames.GetValueOrDefault(victim.Role ?? "", victim.Role ?? "someone");
+            if (who.Contains("PMC") && !string.IsNullOrWhiteSpace(victim.Name))
+            {
+                who = $"{who} \"{victim.Name}\"";
+            }
+
+            var detail = new List<string>();
+            var weapon = ItemName(victim.Weapon);
+            if (weapon != null)
+            {
+                detail.Add($"with {weapon}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(victim.BodyPart))
+            {
+                detail.Add($"{victim.BodyPart.ToLowerInvariant()} shot");
+            }
+
+            if (victim.Distance is > 0.0)
+            {
+                detail.Add($"{Math.Round(victim.Distance.Value)} m");
+            }
+
+            report.Kills.Add(detail.Count > 0 ? $"{who} ({string.Join(", ", detail)})" : who);
+        }
+
+        if (results.Result is ExitStatus.KILLED && stats?.Aggressor is { } aggressor)
+        {
+            var killer = RoleNames.GetValueOrDefault(aggressor.Role ?? "", aggressor.Role ?? "");
+            if (string.IsNullOrWhiteSpace(killer))
+            {
+                killer = aggressor.Name ?? "an unknown attacker";
+            }
+            else if (killer.Contains("PMC") && !string.IsNullOrWhiteSpace(aggressor.Name))
+            {
+                killer = $"{killer} \"{aggressor.Name}\"";
+            }
+
+            var weapon = ItemName(aggressor.WeaponName);
+            report.KilledBy = weapon != null ? $"{killer} using {weapon}" : killer;
+        }
+
+        // Found-in-raid items on the character after extraction = loot that came home.
+        if (results.Result is ExitStatus.SURVIVED or ExitStatus.RUNNER or ExitStatus.TRANSIT)
+        {
+            var loot = (results.Profile?.Inventory?.Items ?? [])
+                .Where(i => i.Upd?.SpawnedInSession == true)
+                .Select(i =>
+                {
+                    var count = Math.Max(1, (int)(i.Upd?.StackObjectsCount ?? 1));
+                    double price;
+                    try
+                    {
+                        price = handbookHelper.GetTemplatePrice(i.Template);
+                    }
+                    catch
+                    {
+                        price = 0;
+                    }
+
+                    return (Tpl: i.Template, Count: count, Value: price * count);
+                })
+                .ToList();
+
+            report.LootValue = (long)loot.Sum(l => l.Value);
+            report.Loot = loot
+                .GroupBy(l => l.Tpl)
+                .Select(g => (Tpl: g.Key, Count: g.Sum(x => x.Count), Value: g.Sum(x => x.Value)))
+                .OrderByDescending(g => g.Value)
+                .Take(6)
+                .Select(g => g.Count > 1 ? $"{SafeItemName(g.Tpl)} x{g.Count}" : SafeItemName(g.Tpl))
+                .ToList();
+        }
+
+        var headline = $"{(asScav ? "Scav run" : "Raid")} on {map}: {outcome}";
+        if (report.Minutes > 0)
+        {
+            headline += $" ({report.Minutes} min)";
+        }
+
+        if (report.Kills.Count > 0)
+        {
+            headline += $", {report.Kills.Count} kill{(report.Kills.Count == 1 ? "" : "s")}";
+        }
+
+        if (report.KilledBy != null)
+        {
+            headline += $", killed by {report.KilledBy}";
+        }
+
+        report.Headline = headline + ".";
+        return report;
+    }
+
+    /// <summary>Weapon fields may hold a tpl id or a locale key like "&lt;tpl&gt; ShortName".</summary>
+    private string? ItemName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var token = raw.Split(' ')[0];
+        return MongoId.IsValidMongoId(token) ? SafeItemName(token) : raw;
+    }
+
+    private string SafeItemName(MongoId tpl)
+    {
+        try
+        {
+            return itemHelper.GetItemName(tpl);
+        }
+        catch
+        {
+            return tpl.ToString();
+        }
+    }
+}

@@ -1,0 +1,136 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Web.Models.Configs;
+using SPTarkov.Server.Web.Services;
+
+namespace SPTCompanions.Server.Config;
+
+/// <summary>
+/// User-facing settings. Lives in user/mods/&lt;mod&gt;/config.json and is editable live from the
+/// SIC (Server Information Center) config editor. Kept flat on purpose so the editor shows it cleanly.
+/// </summary>
+public record CompanionConfig
+{
+    /// <summary>OpenAI-compatible endpoint. OpenRouter by default; any provider exposing /chat/completions works.</summary>
+    [JsonPropertyName("apiBaseUrl")]
+    public string ApiBaseUrl { get; set; } = "https://openrouter.ai/api/v1";
+
+    /// <summary>
+    /// Your API key. Leave empty to read it from the COMPANIONS_API_KEY or OPENROUTER_API_KEY
+    /// environment variable instead.
+    /// </summary>
+    [JsonPropertyName("apiKey")]
+    public string ApiKey { get; set; } = "";
+
+    /// <summary>Model id exactly as the provider names it, e.g. an OpenRouter model slug.</summary>
+    [JsonPropertyName("model")]
+    public string Model { get; set; } = "";
+
+    [JsonPropertyName("temperature")]
+    public double Temperature { get; set; } = 0.9;
+
+    /// <summary>Upper bound on reply length in tokens.</summary>
+    [JsonPropertyName("maxReplyTokens")]
+    public int MaxReplyTokens { get; set; } = 500;
+
+    [JsonPropertyName("requestTimeoutSeconds")]
+    public int RequestTimeoutSeconds { get; set; } = 75;
+
+    /// <summary>
+    /// How much recent conversation (in characters, ~4 chars per token) is sent with every message.
+    /// Older messages get folded into the companion's long-term memory.
+    /// </summary>
+    [JsonPropertyName("historyCharBudget")]
+    public int HistoryCharBudget { get; set; } = 16000;
+
+    /// <summary>Summarize old conversation into long-term memory instead of forgetting it.</summary>
+    [JsonPropertyName("enableLongTermMemory")]
+    public bool EnableLongTermMemory { get; set; } = true;
+
+    [JsonPropertyName("memoryMaxChars")]
+    public int MemoryMaxChars { get; set; } = 2500;
+
+    /// <summary>How many recent raid debriefs the companion knows about.</summary>
+    [JsonPropertyName("raidsInContext")]
+    public int RaidsInContext { get; set; } = 3;
+
+    /// <summary>Post a "back from raid" note into the active companion's chat when a raid ends.</summary>
+    [JsonPropertyName("postRaidChatNote")]
+    public bool PostRaidChatNote { get; set; } = true;
+
+    [JsonPropertyName("maxPortraitKilobytes")]
+    public int MaxPortraitKilobytes { get; set; } = 4096;
+
+    /// <summary>Print the full prompt sent to the model in the server console (for tuning characters).</summary>
+    [JsonPropertyName("debugLogPrompts")]
+    public bool DebugLogPrompts { get; set; } = false;
+
+    [JsonIgnore]
+    public string EffectiveApiKey =>
+        !string.IsNullOrWhiteSpace(ApiKey)
+            ? ApiKey.Trim()
+            : Environment.GetEnvironmentVariable("COMPANIONS_API_KEY")
+              ?? Environment.GetEnvironmentVariable("OPENROUTER_API_KEY")
+              ?? "";
+}
+
+/// <summary>Loads config.json (creating it with defaults on first run) and registers it for DI.</summary>
+public class CompanionConfigRegistration : IOnDIConstruct
+{
+    public static readonly JsonSerializerOptions FileJson = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    public static string ModFolder =>
+        Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? throw new InvalidOperationException("Mod folder not found");
+
+    public static string ConfigPath => Path.Combine(ModFolder, "config.json");
+
+    public static async Task OnDIConstructAsync(IServiceCollection serviceCollection, CancellationToken cancellationToken)
+    {
+        var config = await LoadAsync(cancellationToken);
+        serviceCollection.AddSingleton(config);
+    }
+
+    private static async Task<CompanionConfig> LoadAsync(CancellationToken ct)
+    {
+        if (!File.Exists(ConfigPath))
+        {
+            var defaults = new CompanionConfig();
+            await using var created = File.Create(ConfigPath);
+            await JsonSerializer.SerializeAsync(created, defaults, FileJson, ct);
+            return defaults;
+        }
+
+        try
+        {
+            await using var stream = File.OpenRead(ConfigPath);
+            return await JsonSerializer.DeserializeAsync<CompanionConfig>(stream, FileJson, ct) ?? new CompanionConfig();
+        }
+        catch (JsonException ex)
+        {
+            Console.WriteLine($"[Companions] config.json is not valid JSON ({ex.Message}). Using defaults until it is fixed.");
+            return new CompanionConfig();
+        }
+    }
+}
+
+/// <summary>Exposes config.json in the SIC config editor.</summary>
+[Injectable(InjectionType.Singleton)]
+public class CompanionConfigEditorProvider(CompanionConfig config) : IConfigEditorConfigProvider
+{
+    public IEnumerable<ConfigEditorConfigRegistration> GetConfigs()
+    {
+        // The editor expects a path relative to the server root (e.g. user/mods/<folder>/config.json)
+        var relativePath = Path.GetRelativePath(Directory.GetCurrentDirectory(), CompanionConfigRegistration.ConfigPath);
+        yield return ConfigEditorConfigRegistration.Create(ModMetadata.Guid, ModMetadata.DisplayName, config, relativePath);
+    }
+}

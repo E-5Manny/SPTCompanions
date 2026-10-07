@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Server/SPTCompanions.Server.csproj" />
+  <Project Path="Client/SPTCompanions.Client.csproj" />
+</Solution>

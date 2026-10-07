@@ -1,0 +1,503 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTCompanions.Server.Config;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// Chat flow. Replies are generated in the background and the client polls for them, so a slow model
+/// never holds an HTTP request open (the game client retries long requests, which would double-post).
+/// Every send carries a client-generated id, which makes send/poll/regenerate idempotent.
+/// </summary>
+[Injectable(InjectionType.Singleton)]
+public partial class ChatService(
+    ISptLogger<ChatService> logger,
+    CompanionStore store,
+    PromptBuilder prompts,
+    LlmClient llm,
+    CompanionConfig config,
+    ProfileHelper profileHelper)
+{
+    private const int MaxMessageChars = 4000;
+
+    private sealed class Job
+    {
+        public required string SessionId { get; init; }
+        public required string CompanionId { get; init; }
+        public required string ClientMessageId { get; init; }
+        public ChatMessage? UserMessage { get; init; }
+        public volatile string State = JobStates.Pending;
+        public ChatMessage? Reply;
+        public string? Error;
+        public DateTime FinishedAt;
+    }
+
+    // keyed by "<session>/<clientMessageId>"
+    private readonly ConcurrentDictionary<string, Job> _jobs = new();
+
+    // companions currently generating, keyed by "<session>/<companionId>"
+    private readonly ConcurrentDictionary<string, Job> _activeByCompanion = new();
+
+    // companions with a memory update running
+    private readonly ConcurrentDictionary<string, byte> _summarizing = new();
+
+    public PlayerContext GetPlayer(string sessionId)
+    {
+        try
+        {
+            var pmc = profileHelper.GetPmcProfile(sessionId);
+            var info = pmc?.Info;
+            var side = info?.Side ?? "";
+            side = side.Equals("Bear", StringComparison.OrdinalIgnoreCase) ? "BEAR"
+                : side.Equals("Usec", StringComparison.OrdinalIgnoreCase) ? "USEC"
+                : string.IsNullOrWhiteSpace(side) ? "PMC" : side;
+            return new PlayerContext(string.IsNullOrWhiteSpace(info?.Nickname) ? "Operator" : info!.Nickname!, side, info?.Level ?? 1);
+        }
+        catch
+        {
+            return new PlayerContext("Operator", "PMC", 1);
+        }
+    }
+
+    public async Task<ChatHistoryResponse> GetHistoryAsync(string sessionId, string companionId, int limit)
+    {
+        var player = GetPlayer(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            var chat = scope.Chat(companionId);
+
+            // Character-card style: an empty conversation opens with the greeting.
+            if (chat.Messages.Count == 0 && !string.IsNullOrWhiteSpace(companion.Greeting))
+            {
+                chat.Messages.Add(NewMessage(ChatRoles.Companion, PromptBuilder.Fill(companion.Greeting.Trim(), companion, player)));
+                scope.MarkChatDirty(companionId);
+            }
+
+            limit = Math.Clamp(limit, 1, 500);
+            var skip = Math.Max(0, chat.Messages.Count - limit);
+            _activeByCompanion.TryGetValue(Key(sessionId, companionId), out var active);
+            return new ChatHistoryResponse
+            {
+                CompanionId = companionId,
+                Messages = chat.Messages.Skip(skip).ToList(),
+                HasMore = skip > 0,
+                PendingClientMessageId = active?.State == JobStates.Pending ? active.ClientMessageId : null,
+            };
+        });
+    }
+
+    public async Task<ChatJobResponse> SendAsync(string sessionId, ChatSendRequest request)
+    {
+        var companionId = request.CompanionId ?? "";
+        var clientId = Sanitize(request.ClientMessageId);
+        var text = (request.Text ?? "").Trim();
+        if (text.Length == 0)
+        {
+            throw new ChatException("Message is empty.");
+        }
+
+        if (text.Length > MaxMessageChars)
+        {
+            text = text[..MaxMessageChars];
+        }
+
+        // Idempotency: a retried request returns the original job.
+        if (_jobs.TryGetValue(Key(sessionId, clientId), out var existing))
+        {
+            return ToResponse(existing);
+        }
+
+        var problem = llm.GetConfigurationProblem();
+        if (problem != null)
+        {
+            throw new ChatException(problem, "not_configured");
+        }
+
+        var (job, isNew) = await store.WithProfileAsync(sessionId, scope =>
+        {
+            // Re-check under the lock: a retry may have raced the original request.
+            if (_jobs.TryGetValue(Key(sessionId, clientId), out var raced))
+            {
+                return (raced, false);
+            }
+
+            _ = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            var chat = scope.Chat(companionId);
+
+            // Retried after a server restart: message already stored, nothing to do.
+            var stored = chat.Messages.FirstOrDefault(m => m.ClientMessageId == clientId && m.Role == ChatRoles.User);
+            if (stored != null)
+            {
+                var lost = new Job
+                {
+                    SessionId = sessionId, CompanionId = companionId, ClientMessageId = clientId, UserMessage = stored,
+                    State = JobStates.Failed, Error = "This message was interrupted. Use regenerate to get a reply.",
+                    FinishedAt = DateTime.UtcNow,
+                };
+                _jobs[Key(sessionId, clientId)] = lost;
+                return (lost, false);
+            }
+
+            if (_activeByCompanion.TryGetValue(Key(sessionId, companionId), out var busy) && busy.State == JobStates.Pending)
+            {
+                throw new ChatException("Still waiting on the last reply.", "busy");
+            }
+
+            var message = NewMessage(ChatRoles.User, text);
+            message.ClientMessageId = clientId;
+            chat.Messages.Add(message);
+            scope.MarkChatDirty(companionId);
+
+            var created = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = clientId, UserMessage = message };
+            _activeByCompanion[Key(sessionId, companionId)] = created;
+            _jobs[Key(sessionId, clientId)] = created;
+            return (created, true);
+        });
+
+        if (isNew)
+        {
+            _ = Task.Run(() => GenerateAsync(job));
+        }
+
+        PruneJobs();
+        return ToResponse(job);
+    }
+
+    /// <summary>
+    /// Regenerates the companion's last reply (or produces one if the last message is unanswered).
+    /// </summary>
+    public async Task<ChatJobResponse> RegenerateAsync(string sessionId, ChatPollRequest request)
+    {
+        var companionId = request.CompanionId ?? "";
+        var clientId = Sanitize(request.ClientMessageId);
+
+        if (_jobs.TryGetValue(Key(sessionId, clientId), out var existing))
+        {
+            return ToResponse(existing);
+        }
+
+        var problem = llm.GetConfigurationProblem();
+        if (problem != null)
+        {
+            throw new ChatException(problem, "not_configured");
+        }
+
+        var (job, isNew) = await store.WithProfileAsync(sessionId, scope =>
+        {
+            if (_jobs.TryGetValue(Key(sessionId, clientId), out var raced))
+            {
+                return (raced, false);
+            }
+
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            if (_activeByCompanion.TryGetValue(Key(sessionId, companionId), out var busy) && busy.State == JobStates.Pending)
+            {
+                throw new ChatException("Still waiting on the last reply.", "busy");
+            }
+
+            var chat = scope.Chat(companionId);
+            if (chat.Messages.Count == 0)
+            {
+                throw new ChatException("Nothing to regenerate yet.");
+            }
+
+            // Drop the last reply so it can be rewritten (never below what's already in memory).
+            if (chat.Messages[^1].Role == ChatRoles.Companion && chat.Messages.Count > companion.MemorizedMessageCount)
+            {
+                chat.Messages.RemoveAt(chat.Messages.Count - 1);
+                scope.MarkChatDirty(companionId);
+            }
+
+            var created = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = clientId };
+            _activeByCompanion[Key(sessionId, companionId)] = created;
+            _jobs[Key(sessionId, clientId)] = created;
+            return (created, true);
+        });
+
+        if (isNew)
+        {
+            _ = Task.Run(() => GenerateAsync(job));
+        }
+
+        return ToResponse(job);
+    }
+
+    public ChatJobResponse Poll(string sessionId, ChatPollRequest request)
+    {
+        var clientId = Sanitize(request.ClientMessageId);
+        if (_jobs.TryGetValue(Key(sessionId, clientId), out var job))
+        {
+            return ToResponse(job);
+        }
+
+        // Unknown id (e.g. server restarted mid-reply)
+        return new ChatJobResponse
+        {
+            ClientMessageId = clientId,
+            State = JobStates.Failed,
+            Error = "That reply was lost (the server may have restarted). Use regenerate to try again.",
+        };
+    }
+
+    public async Task ResetAsync(string sessionId, ChatResetRequest request)
+    {
+        var companionId = request.CompanionId ?? "";
+        await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            scope.DeleteChat(companionId);
+            companion.MemorizedMessageCount = 0;
+            if (request.ClearMemory)
+            {
+                companion.Memory = "";
+            }
+
+            scope.MarkDataDirty();
+        });
+    }
+
+    private async Task GenerateAsync(Job job)
+    {
+        try
+        {
+            var player = GetPlayer(job.SessionId);
+            List<LlmMessage>? messages = null;
+            Companion? snapshot = null;
+            await store.WithProfileAsync(job.SessionId, scope =>
+            {
+                var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
+                snapshot = companion with { };
+                messages = prompts.BuildChat(companion, player, scope.Data.Raids, scope.Chat(job.CompanionId).Messages);
+            });
+
+            if (config.DebugLogPrompts)
+            {
+                logger.Info($"[Companions] Prompt for {snapshot!.Name}:\n" +
+                            string.Join("\n---\n", messages!.Select(m => $"[{m.Role}]\n{m.Content}")));
+            }
+
+            var raw = await llm.CompleteAsync(messages!, stop: $"\n{player.Name}:");
+            var replyText = CleanReply(raw, snapshot!, player);
+
+            ChatMessage? reply = null;
+            await store.WithProfileAsync(job.SessionId, scope =>
+            {
+                // Companion may have been deleted while we waited
+                if (scope.Find(job.CompanionId) == null)
+                {
+                    return;
+                }
+
+                reply = NewMessage(ChatRoles.Companion, replyText);
+                scope.Chat(job.CompanionId).Messages.Add(reply);
+                scope.MarkChatDirty(job.CompanionId);
+            });
+
+            job.Reply = reply;
+            job.State = JobStates.Done;
+            _ = Task.Run(() => MaybeUpdateMemoryAsync(job.SessionId, job.CompanionId));
+        }
+        catch (LlmException ex)
+        {
+            if (ex.Detail != null)
+            {
+                logger.Warning($"[Companions] AI request failed: {ex.Message} | {ex.Detail}");
+            }
+
+            Fail(job, ex.Message);
+        }
+        catch (CompanionNotFoundException)
+        {
+            Fail(job, "This companion no longer exists.");
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[Companions] Unexpected error while generating a reply: {ex}");
+            Fail(job, "Something went wrong generating the reply. See the server console.");
+        }
+        finally
+        {
+            job.FinishedAt = DateTime.UtcNow;
+            _activeByCompanion.TryRemove(new KeyValuePair<string, Job>(Key(job.SessionId, job.CompanionId), job));
+        }
+    }
+
+    private static void Fail(Job job, string error)
+    {
+        job.Error = error;
+        job.State = JobStates.Failed;
+    }
+
+    /// <summary>
+    /// Folds the oldest unsummarized messages into the companion's long-term memory once the recent
+    /// history outgrows the prompt budget, so nothing important is simply forgotten.
+    /// </summary>
+    private async Task MaybeUpdateMemoryAsync(string sessionId, string companionId)
+    {
+        if (!config.EnableLongTermMemory || !_summarizing.TryAdd(Key(sessionId, companionId), 0))
+        {
+            return;
+        }
+
+        try
+        {
+            var player = GetPlayer(sessionId);
+            List<ChatMessage>? excerpt = null;
+            Companion? snapshot = null;
+            var foldUntil = 0;
+            await store.WithProfileAsync(sessionId, scope =>
+            {
+                var companion = scope.Find(companionId);
+                if (companion == null)
+                {
+                    return;
+                }
+
+                var log = scope.Chat(companionId).Messages;
+                var start = Math.Clamp(companion.MemorizedMessageCount, 0, log.Count);
+                var pending = log.Skip(start).Sum(m => m.Text.Length + 16);
+                if (pending <= config.HistoryCharBudget)
+                {
+                    return;
+                }
+
+                // Keep roughly the newest 60% of the budget verbatim; fold everything older.
+                var keep = (int)(config.HistoryCharBudget * 0.6);
+                var kept = 0;
+                var cut = log.Count;
+                while (cut > start && kept + log[cut - 1].Text.Length + 16 <= keep)
+                {
+                    cut--;
+                    kept += log[cut].Text.Length + 16;
+                }
+
+                if (cut - start < 4)
+                {
+                    return;
+                }
+
+                excerpt = log.Skip(start).Take(cut - start).ToList();
+                snapshot = companion with { };
+                foldUntil = cut;
+            });
+
+            if (excerpt == null || snapshot == null)
+            {
+                return;
+            }
+
+            var memory = await llm.CompleteAsync(
+                prompts.BuildMemoryUpdate(snapshot, player, excerpt),
+                maxTokens: Math.Max(300, config.MemoryMaxChars / 3),
+                temperature: 0.3);
+
+            memory = memory.Trim();
+            if (memory.Length > config.MemoryMaxChars * 1.5)
+            {
+                memory = memory[..(int)(config.MemoryMaxChars * 1.5)];
+            }
+
+            await store.WithProfileAsync(sessionId, scope =>
+            {
+                var companion = scope.Find(companionId);
+                // Only apply if nothing changed underneath us (e.g. a reset)
+                if (companion == null || companion.MemorizedMessageCount != snapshot.MemorizedMessageCount)
+                {
+                    return;
+                }
+
+                companion.Memory = memory;
+                companion.MemorizedMessageCount = foldUntil;
+                companion.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                scope.MarkDataDirty();
+            });
+
+            logger.Info($"[Companions] Updated long-term memory for {snapshot.Name}.");
+        }
+        catch (Exception ex)
+        {
+            // Memory is best effort; history simply stays in the prompt until the next attempt.
+            logger.Warning($"[Companions] Memory update skipped: {ex.Message}");
+        }
+        finally
+        {
+            _summarizing.TryRemove(Key(sessionId, companionId), out _);
+        }
+    }
+
+    /// <summary>Strips "Name:" prefixes and a trailing cut-off speaker line some models produce.</summary>
+    private static string CleanReply(string text, Companion companion, PlayerContext player)
+    {
+        text = text.Trim();
+        var prefix = $"{companion.Name}:";
+        if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            text = text[prefix.Length..].TrimStart();
+        }
+
+        var userTurn = text.IndexOf($"\n{player.Name}:", StringComparison.OrdinalIgnoreCase);
+        if (userTurn > 0)
+        {
+            text = text[..userTurn].TrimEnd();
+        }
+
+        return ExcessBlankLines().Replace(text, "\n\n");
+    }
+
+    private void PruneJobs()
+    {
+        var cutoff = DateTime.UtcNow.AddMinutes(-30);
+        foreach (var (key, job) in _jobs)
+        {
+            if (job.State != JobStates.Pending && job.FinishedAt < cutoff)
+            {
+                _jobs.TryRemove(key, out _);
+            }
+        }
+    }
+
+    private static ChatJobResponse ToResponse(Job job) => new()
+    {
+        ClientMessageId = job.ClientMessageId,
+        State = job.State,
+        UserMessage = job.UserMessage,
+        Reply = job.Reply,
+        Error = job.Error,
+    };
+
+    private static ChatMessage NewMessage(string role, string text) => new()
+    {
+        Id = Guid.NewGuid().ToString("N"),
+        Role = role,
+        Text = text,
+        CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+    };
+
+    private static string Key(string a, string b) => $"{a}/{b}";
+
+    private static string Sanitize(string? clientId)
+    {
+        var clean = new string((clientId ?? "").Where(c => char.IsLetterOrDigit(c) || c == '-').Take(64).ToArray());
+        if (clean.Length == 0)
+        {
+            throw new ChatException("Missing message id.");
+        }
+
+        return clean;
+    }
+
+    [GeneratedRegex(@"\n{3,}")]
+    private static partial Regex ExcessBlankLines();
+}
+
+public class ChatException(string message, string code = "chat_error") : Exception(message)
+{
+    public string Code { get; } = code;
+}
+
+public class CompanionNotFoundException() : Exception("Companion not found.");

@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Plays three fake raids through the server's real raid routes and checks the Companions debriefs.
+
+    python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+ONLY use a throwaway test profile: ending a raid rewrites that profile's inventory and stats, the
+same as a real raid would. The profile needs a created character, and the server must have saved it
+to user/profiles/<profileId>.json (it does on shutdown and after each raid).
+
+Raids: a survived PMC raid on Customs with kills and found-in-raid loot, a PMC death on Factory, and
+a Scav run on Woods. Each goes through /client/match/local/start and /end, so the mod's hook on
+LocationLifecycleService.EndLocalRaidAsync is what records the debrief.
+"""
+import argparse
+import json
+import os
+import secrets
+import ssl
+import sys
+import time
+import urllib.request
+import zlib
+
+AK74N = "5644bd2b4bdc2d3b4c8b4572"
+LEDX = "5c0530ee86f774697952d952"
+BITCOIN = "59faff1d86f7746c51718c9c"
+ROUBLES = "5449016a4bdc2d6f028b456f"
+
+args = None
+failures = 0
+
+
+def post(path, body=None):
+    raw = zlib.compress(json.dumps(body or {}).encode())
+    headers = {"Content-Type": "application/json", "Cookie": f"PHPSESSID={args.session}"}
+    request = urllib.request.Request(args.base + path, data=raw, headers=headers, method="POST")
+    with urllib.request.urlopen(request, context=ssl._create_unverified_context(), timeout=120) as response:
+        return json.loads(zlib.decompress(response.read()).decode("utf-8"))
+
+
+def check(name, ok, detail=""):
+    global failures
+    failures += 0 if ok else 1
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f"  -- {detail}" if detail else ""))
+
+
+def mongo_id():
+    return secrets.token_hex(12)
+
+
+def load_character(kind):
+    path = os.path.join(args.server_dir, "user", "profiles", f"{args.session}.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["characters"][kind]
+
+
+def stored_raids():
+    path = os.path.join(args.server_dir, "user", "profiles", "companions", args.session, "companions.json")
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return json.load(f).get("raids", [])
+
+
+def add_found_in_raid_loot(character):
+    """Puts found-in-raid items into free pocket slots, the way the client reports carried loot."""
+    items = character["Inventory"]["items"]
+    pockets = next(i for i in items if i.get("slotId") == "Pockets")
+    used = {i.get("slotId") for i in items if i.get("parentId") == pockets["_id"]}
+    free = [slot for slot in ("pocket1", "pocket2", "pocket3", "pocket4") if slot not in used]
+    loot = [(LEDX, 1), (BITCOIN, 1), (BITCOIN, 1), (ROUBLES, 15000)]
+    for (tpl, count), slot in zip(loot, free):
+        items.append({
+            "_id": mongo_id(), "_tpl": tpl, "parentId": pockets["_id"], "slotId": slot,
+            "location": {"x": 0, "y": 0, "r": "Horizontal", "isSearched": True},
+            "upd": {"StackObjectsCount": count, "SpawnedInSession": True},
+        })
+    return min(len(loot), len(free))
+
+
+def play_raid(title, location, side, result, exit_name, minutes, prepare):
+    print(f"\n== {title}")
+    before = len(stored_raids())
+    started = post("/client/match/local/start", {
+        "location": location, "timeVariant": "CURR", "mode": "PVE_OFFLINE", "playerSide": side,
+        "sptSkipLootGeneration": True,
+    })
+    server_id = (started.get("data") or {}).get("serverId")
+    check("raid started", bool(server_id), f"serverId={server_id!r} err={started.get('err')} {started.get('errmsg') or ''}")
+    if not server_id:
+        return None
+
+    character = load_character("pmc" if side == "Pmc" else "scav")
+    stats = character["Stats"]["Eft"]
+    stats["Victims"], stats["Aggressor"], stats["TotalSessionExperience"] = [], None, 0
+    killer_id = prepare(character, stats)
+
+    ended = post("/client/match/local/end", {
+        "serverId": server_id,
+        "results": {
+            "profile": character, "result": result, "killerId": killer_id, "killerAid": None,
+            "exitName": exit_name, "inSession": True, "favorite": False, "playTime": minutes * 60,
+        },
+        "lostInsuredItems": [], "transferItems": {}, "locationTransit": None,
+    })
+    check("raid end accepted by the server", ended.get("err") == 0, f"err={ended.get('err')} {ended.get('errmsg') or ''}")
+
+    deadline = time.time() + 10
+    while len(stored_raids()) <= before and time.time() < deadline:
+        time.sleep(0.25)
+    raids = stored_raids()
+    check("debrief recorded", len(raids) == before + 1, f"{before} -> {len(raids)} raids stored")
+    if len(raids) <= before:
+        return None
+    report = raids[-1]
+    print(f"  headline: {report['headline']}")
+    print(f"  stored:   {json.dumps({k: v for k, v in report.items() if k not in ('id', 'headline', 'endedAt')}, ensure_ascii=False)}")
+    return report
+
+
+def main():
+    global args
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--session", required=True, help="profile id of a TEST profile")
+    parser.add_argument("--server-dir", required=True, help="server folder (contains user/)")
+    parser.add_argument("--base", default="https://127.0.0.1:6969")
+    args = parser.parse_args()
+
+    boot = post("/companions/bootstrap")
+    active = boot.get("activeCompanionId")
+    if not active:
+        active = post("/companions/save", {"companion": {"name": "Raid Test Buddy"}})["companion"]["id"]
+        print(f"Created companion {active} to receive the raid notes.")
+    notes_before = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"] if m["role"] == "event"]
+
+    def survived(character, stats):
+        stats["TotalSessionExperience"] = 4321
+        stats["Victims"] = [
+            {"Name": "Vasya", "Side": "Savage", "Role": "assault", "BodyPart": "Head", "Distance": 41.6, "Level": 1,
+             "Weapon": f"{AK74N} ShortName", "Time": "00:03:10", "Location": "bigmap"},
+            {"Name": "Chadwick", "Side": "Usec", "Role": "pmcUSEC", "BodyPart": "Chest", "Distance": 12.2, "Level": 23,
+             "Weapon": f"{AK74N} ShortName", "Time": "00:11:45", "Location": "bigmap"},
+            {"Name": "Reshala", "Side": "Savage", "Role": "bossBully", "BodyPart": "Head", "Distance": 77.0, "Level": 1,
+             "Weapon": f"{AK74N} ShortName", "Time": "00:19:02", "Location": "bigmap"},
+        ]
+        survived.loot = add_found_in_raid_loot(character)
+        return None
+
+    report = play_raid("PMC raid on Customs, survived", "bigmap", "Pmc", "Survived", "Crossroads", 26, survived)
+    if report:
+        check("map name resolved", report["map"] == "Customs", report["map"])
+        check("counted as a PMC raid", report["asScav"] is False)
+        check("outcome mentions the extract", "extracted at Crossroads" in report["outcome"], report["outcome"])
+        check("three kills with readable roles", len(report["kills"]) == 3 and report["kills"][0].startswith("Scav")
+              and 'USEC PMC "Chadwick"' in report["kills"][1] and report["kills"][2].startswith("Reshala"), str(report["kills"]))
+        check("weapon ids turned into names", AK74N not in json.dumps(report["kills"]), report["kills"][0])
+        check("found-in-raid loot listed with a value", survived.loot > 0 and len(report["loot"]) > 0 and report["lootValue"] > 0,
+              f"{report['loot']} ~{report['lootValue']} roubles")
+        check("loot ids turned into names", not any(t in json.dumps(report["loot"]) for t in (LEDX, BITCOIN, ROUBLES)))
+        check("duration and experience", report["minutes"] == 26 and report["experience"] == 4321,
+              f"{report['minutes']} min, {report['experience']} xp")
+
+    def killed(character, stats):
+        stats["Aggressor"] = {"Name": "Tagilla", "Side": "Savage", "Role": "bossTagilla", "BodyPart": "Head",
+                              "HeadSegment": "Top", "WeaponName": f"{AK74N} ShortName", "Category": "Boss"}
+        return mongo_id()
+
+    report = play_raid("PMC raid on Factory, killed", "factory4_day", "Pmc", "Killed", None, 4, killed)
+    if report:
+        check("map name resolved", report["map"] == "Factory", report["map"])
+        check("outcome is a death", "killed" in report["outcome"], report["outcome"])
+        check("killer named with weapon", (report.get("killedBy") or "").startswith("Tagilla using ") and AK74N not in report["killedBy"],
+              str(report.get("killedBy")))
+        check("no loot claimed after dying", report["loot"] == [] and report["lootValue"] == 0)
+
+    report = play_raid("Scav run on Woods, survived", "Woods", "Savage", "Survived", "Outskirts", 15, lambda c, s: None)
+    if report:
+        check("map name resolved", report["map"] == "Woods", report["map"])
+        check("counted as a Scav run", report["asScav"] is True and report["headline"].startswith("Scav run"), report["headline"])
+
+    print("\n== chat notes")
+    notes = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"] if m["role"] == "event"]
+    new_notes = notes[len(notes_before):]
+    headlines = [r["headline"] for r in stored_raids()[-len(new_notes):]] if new_notes else []
+    check("active companion got one note per raid", len(new_notes) == 3 and [n["text"] for n in new_notes] == headlines,
+          f"{len(new_notes)} new notes")
+
+    print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

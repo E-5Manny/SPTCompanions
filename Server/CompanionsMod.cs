@@ -1,0 +1,45 @@
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.DI;
+using SPTCompanions.Server.Patches;
+using SPTCompanions.Server.Services;
+
+namespace SPTCompanions.Server;
+
+/// <summary>Entry point: loads traits, hooks raid end, and reports AI configuration status.</summary>
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 1)]
+public class CompanionsMod(
+    ISptLogger<CompanionsMod> logger,
+    TraitCatalog traits,
+    LlmClient llm,
+    CompanionStore store,
+    EndLocalRaidPatch endRaidPatch) : IOnLoad
+{
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        traits.Load();
+
+        try
+        {
+            endRaidPatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Raid debriefs disabled, could not hook raid end: {ex.Message}");
+        }
+
+        Directory.CreateDirectory(store.RootFolder);
+
+        var problem = llm.GetConfigurationProblem();
+        if (problem == null)
+        {
+            logger.Success($"[Companions] {new ModMetadata().Version} loaded. AI: {llm.ProviderName}.");
+        }
+        else
+        {
+            logger.Warning($"[Companions] {new ModMetadata().Version} loaded, but AI chat is off: {problem}");
+        }
+
+        return Task.CompletedTask;
+    }
+}

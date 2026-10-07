@@ -1,0 +1,51 @@
+<#
+.SYNOPSIS
+  Builds the Companions server mod and client plugin and packages an install-ready zip.
+
+.EXAMPLE
+  .\build.ps1 -GamePath "C:\Games\SPT"
+  .\build.ps1 -GamePath "C:\Games\SPT" -Install   # also copies both parts into your game folder
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$GamePath,
+    [string]$ServerFolder = "SPT_Runtime",
+    [switch]$Install
+)
+
+$ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+$modFolder = "daddyfrostt-Companions"
+$version = "0.1.0"
+
+if (-not (Test-Path (Join-Path $GamePath "EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll"))) {
+    throw "Couldn't find EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll under '$GamePath'. Point -GamePath at your SPT game folder."
+}
+
+Write-Host "Building server mod..." -ForegroundColor Cyan
+dotnet build "$root\Server\SPTCompanions.Server.csproj" -c Release -p:SptServerFolder=$ServerFolder
+if ($LASTEXITCODE -ne 0) { throw "Server build failed" }
+
+Write-Host "Building client plugin..." -ForegroundColor Cyan
+dotnet build "$root\Client\SPTCompanions.Client.csproj" -c Release -p:EFTPath="$GamePath"
+if ($LASTEXITCODE -ne 0) { throw "Client build failed" }
+
+# Stage the release layout
+$stage = Join-Path $root "Release\stage"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+$serverOut = Join-Path $stage "$ServerFolder\user\mods\$modFolder"
+$clientOut = Join-Path $stage "BepInEx\plugins\$modFolder"
+New-Item -ItemType Directory -Force -Path $serverOut, (Join-Path $clientOut "Portraits") | Out-Null
+
+Copy-Item "$root\Server\bin\Release\$modFolder\SPTCompanions.Server.dll" $serverOut
+Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
+Copy-Item "$root\Client\Portraits\README.txt" (Join-Path $clientOut "Portraits")
+
+$zip = Join-Path $root "Release\$modFolder-$version.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
+Write-Host "Created $zip" -ForegroundColor Green
+
+if ($Install) {
+    Copy-Item (Join-Path $stage "*") $GamePath -Recurse -Force
+    Write-Host "Installed into $GamePath" -ForegroundColor Green
+}

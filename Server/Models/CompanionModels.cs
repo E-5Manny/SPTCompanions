@@ -1,0 +1,115 @@
+using System.Text.Json.Serialization;
+
+namespace SPTCompanions.Server.Models;
+
+/// <summary>
+/// A companion's identity and character card. The personality text is the heart of it: like a
+/// SillyTavern / JanitorAI card, it is handed to the model as the character's definition.
+/// {{char}} and {{user}} placeholders are supported in every text field.
+/// </summary>
+public record Companion
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("callsign")] public string Callsign { get; set; } = "";
+
+    /// <summary>Short line shown under the portrait, e.g. "Ex-USEC medic".</summary>
+    [JsonPropertyName("tagline")] public string Tagline { get; set; } = "";
+
+    /// <summary>Main character definition (description + personality), free-form.</summary>
+    [JsonPropertyName("personality")] public string Personality { get; set; } = "";
+
+    /// <summary>Trait ids from traits.json.</summary>
+    [JsonPropertyName("traits")] public List<string> Traits { get; set; } = [];
+
+    /// <summary>Where/how the two of them are, framing for the conversation.</summary>
+    [JsonPropertyName("scenario")] public string Scenario { get; set; } = "";
+
+    /// <summary>How they talk: accent, slang, verbosity.</summary>
+    [JsonPropertyName("speechStyle")] public string SpeechStyle { get; set; } = "";
+
+    /// <summary>Sample exchanges used as style reference (not shown in chat).</summary>
+    [JsonPropertyName("exampleDialogue")] public string ExampleDialogue { get; set; } = "";
+
+    /// <summary>First message, posted when a conversation starts empty.</summary>
+    [JsonPropertyName("greeting")] public string Greeting { get; set; } = "";
+
+    /// <summary>Long-term memory. Written by the summarizer and editable by the player.</summary>
+    [JsonPropertyName("memory")] public string Memory { get; set; } = "";
+
+    /// <summary>How many chat messages (from the start of the log) are already folded into Memory.</summary>
+    [JsonPropertyName("memorizedMessageCount")] public int MemorizedMessageCount { get; set; }
+
+    [JsonPropertyName("portraitVersion")] public int PortraitVersion { get; set; }
+    [JsonPropertyName("portraitFile")] public string? PortraitFile { get; set; }
+
+    [JsonPropertyName("createdAt")] public long CreatedAt { get; set; }
+    [JsonPropertyName("updatedAt")] public long UpdatedAt { get; set; }
+}
+
+public static class ChatRoles
+{
+    public const string User = "user";
+    public const string Companion = "companion";
+
+    /// <summary>Narration/system notes (e.g. "returned from Customs"). Shown centered in the UI.</summary>
+    public const string Event = "event";
+}
+
+public record ChatMessage
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("role")] public string Role { get; set; } = ChatRoles.User;
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+    [JsonPropertyName("createdAt")] public long CreatedAt { get; set; }
+
+    /// <summary>Idempotency key from the client, so retried requests never double-post.</summary>
+    [JsonPropertyName("clientMessageId")] public string? ClientMessageId { get; set; }
+}
+
+public record ChatLog
+{
+    [JsonPropertyName("companionId")] public string CompanionId { get; set; } = "";
+    [JsonPropertyName("messages")] public List<ChatMessage> Messages { get; set; } = [];
+}
+
+/// <summary>A short, human-readable account of one raid, built when the raid ends.</summary>
+public record RaidReport
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("endedAt")] public long EndedAt { get; set; }
+    [JsonPropertyName("map")] public string Map { get; set; } = "";
+    [JsonPropertyName("asScav")] public bool AsScav { get; set; }
+    [JsonPropertyName("outcome")] public string Outcome { get; set; } = "";
+    [JsonPropertyName("exitName")] public string? ExitName { get; set; }
+    [JsonPropertyName("minutes")] public int Minutes { get; set; }
+    [JsonPropertyName("kills")] public List<string> Kills { get; set; } = [];
+    [JsonPropertyName("killedBy")] public string? KilledBy { get; set; }
+    [JsonPropertyName("loot")] public List<string> Loot { get; set; } = [];
+    [JsonPropertyName("lootValue")] public long LootValue { get; set; }
+    [JsonPropertyName("experience")] public int Experience { get; set; }
+
+    /// <summary>One-line summary used for chat notes.</summary>
+    [JsonPropertyName("headline")] public string Headline { get; set; } = "";
+}
+
+/// <summary>Everything Companions stores for one SPT profile (except chat logs and portraits).</summary>
+public record CompanionProfileData
+{
+    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; } = 1;
+    [JsonPropertyName("activeCompanionId")] public string? ActiveCompanionId { get; set; }
+    [JsonPropertyName("companions")] public List<Companion> Companions { get; set; } = [];
+    [JsonPropertyName("raids")] public List<RaidReport> Raids { get; set; } = [];
+}
+
+public record TraitDefinition
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+
+    /// <summary>Shown as a tooltip in the UI.</summary>
+    [JsonPropertyName("description")] public string Description { get; set; } = "";
+
+    /// <summary>What the model is told about this trait.</summary>
+    [JsonPropertyName("prompt")] public string Prompt { get; set; } = "";
+}

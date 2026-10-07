@@ -1,0 +1,106 @@
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Utils;
+using SPTCompanions.Server.Models;
+using SPTCompanions.Server.Services;
+
+namespace SPTCompanions.Server.Routes;
+
+/// <summary>
+/// HTTP routes used by the client plugin. All are POST + JSON through SPT's normal request pipeline,
+/// so the session id identifies the profile. Errors come back as { ok:false, error, code }.
+/// </summary>
+[Injectable]
+public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
+    : StaticRouter(
+        jsonUtil,
+        [
+            new RouteAction<EmptyRequestData>("/companions/bootstrap",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Companions.BootstrapAsync(sessionId))),
+
+            new RouteAction<CompanionIdRequest>("/companions/get",
+                async (_, info, sessionId, _, _) => await cb.Run(async () =>
+                    new CompanionResponse { Companion = await cb.Companions.GetAsync(sessionId, info.CompanionId ?? "") })),
+
+            new RouteAction<SaveCompanionRequest>("/companions/save",
+                async (_, info, sessionId, _, _) => await cb.Run(async () =>
+                    new CompanionResponse
+                    {
+                        Companion = await cb.Companions.SaveAsync(sessionId, info.Companion ?? throw new ChatException("Missing companion.")),
+                    })),
+
+            new RouteAction<CompanionIdRequest>("/companions/delete",
+                async (_, info, sessionId, _, _) => await cb.Run(async () =>
+                {
+                    await cb.Companions.DeleteAsync(sessionId, info.CompanionId ?? "");
+                    return new OkResponse();
+                })),
+
+            new RouteAction<CompanionIdRequest>("/companions/setActive",
+                async (_, info, sessionId, _, _) => await cb.Run(async () =>
+                {
+                    await cb.Companions.SetActiveAsync(sessionId, info.CompanionId ?? "");
+                    return new OkResponse();
+                })),
+
+            new RouteAction<CompanionIdRequest>("/companions/portrait/get",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.GetPortraitAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<SetPortraitRequest>("/companions/portrait/set",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.SetPortraitAsync(sessionId, info))),
+
+            new RouteAction<CompanionIdRequest>("/companions/portrait/clear",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.ClearPortraitAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<ChatHistoryRequest>("/companions/chat/history",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.GetHistoryAsync(sessionId, info.CompanionId ?? "", info.Limit))),
+
+            new RouteAction<ChatSendRequest>("/companions/chat/send",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.SendAsync(sessionId, info))),
+
+            new RouteAction<ChatPollRequest>("/companions/chat/poll",
+                async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Chat.Poll(sessionId, info)))),
+
+            new RouteAction<ChatPollRequest>("/companions/chat/regenerate",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.RegenerateAsync(sessionId, info))),
+
+            new RouteAction<ChatResetRequest>("/companions/chat/reset",
+                async (_, info, sessionId, _, _) => await cb.Run(async () =>
+                {
+                    await cb.Chat.ResetAsync(sessionId, info);
+                    return new OkResponse();
+                })),
+        ]
+    ) { }
+
+[Injectable(InjectionType.Singleton)]
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat)
+{
+    public CompanionService Companions => companions;
+    public ChatService Chat => chat;
+
+    /// <summary>Runs a handler and serializes its result, turning exceptions into a JSON error.</summary>
+    public async ValueTask<string> Run<T>(Func<Task<T>> handler)
+    {
+        try
+        {
+            return Json.Serialize(await handler());
+        }
+        catch (ChatException ex)
+        {
+            return Json.Serialize(new ApiError { Error = ex.Message, Code = ex.Code });
+        }
+        catch (CompanionNotFoundException ex)
+        {
+            return Json.Serialize(new ApiError { Error = ex.Message, Code = "not_found" });
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[Companions] Request failed: {ex}");
+            return Json.Serialize(new ApiError { Error = "Server error. See the SPT server console for details." });
+        }
+    }
+}
