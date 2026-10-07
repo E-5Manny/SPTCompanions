@@ -54,6 +54,48 @@ public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, Charact
         }
     }
 
+    /// <summary>
+    /// A story character without a portrait on this save gets the picture already chosen for them
+    /// (on another save, or dropped into the mod folder), so they don't show up as initials. The
+    /// shipped placeholder doesn't count. Returns true when a portrait was given.
+    /// </summary>
+    public bool GiveDefaultPortrait(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (companion.BuiltIn == null || companion.PortraitFile != null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var picture = Existing(companion.BuiltIn);
+            if (picture == null)
+            {
+                return false;
+            }
+
+            var image = File.ReadAllBytes(picture);
+            var placeholder = characters.ReadBytes(companion.BuiltIn, "trader/avatar.png");
+            if (placeholder != null && image.AsSpan().SequenceEqual(placeholder))
+            {
+                return false;
+            }
+
+            Directory.CreateDirectory(scope.PortraitFolder);
+            var fileName = $"{CompanionStore.SafeId(companion.Id)}{Path.GetExtension(picture).ToLowerInvariant()}";
+            File.WriteAllBytes(Path.Combine(scope.PortraitFolder, fileName), image);
+            companion.PortraitFile = fileName;
+            companion.PortraitVersion++;
+            scope.MarkDataDirty();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not give {companion.Name} a portrait: {ex.Message}");
+            return false;
+        }
+    }
+
     private static string? Existing(string cardId) =>
         Extensions.Select(ext => Path.Combine(Folder, $"{cardId}.avatar{ext}")).FirstOrDefault(File.Exists);
 

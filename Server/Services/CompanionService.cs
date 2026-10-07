@@ -26,6 +26,11 @@ public class CompanionService(
         {
             characters.EnsureSeeded(scope);
             var data = scope.Data;
+            foreach (var companion in data.Companions)
+            {
+                avatars.GiveDefaultPortrait(scope, companion);
+            }
+
             if (data.ActiveCompanionId != null && scope.Find(data.ActiveCompanionId) == null)
             {
                 data.ActiveCompanionId = data.Companions.FirstOrDefault()?.Id;

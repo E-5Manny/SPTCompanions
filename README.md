@@ -281,6 +281,9 @@ python3 tools/trader_test.py --session <profileId>
 python3 tools/mock_llm.py
 ```
 
+`tools/story.py` helps when writing her content: `check` validates scenes, flags and quest texts,
+`id` makes ids for new quests, `item` looks up game items. It needs no server.
+
 `tools/dump_ui.py` (needs `pip install UnityPy`) prints a game UI object's hierarchy from the game's
 asset files. Use it before cloning or moving a game UI element, to see whether a layout group
 positions it.
