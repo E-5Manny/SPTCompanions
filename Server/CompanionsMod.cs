@@ -13,7 +13,9 @@ public class CompanionsMod(
     TraitCatalog traits,
     LlmClient llm,
     CompanionStore store,
-    EndLocalRaidPatch endRaidPatch) : IOnLoad
+    CharacterCatalog characters,
+    EndLocalRaidPatch endRaidPatch,
+    HideoutUpgradePatch hideoutPatch) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -26,6 +28,20 @@ public class CompanionsMod(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Raid debriefs disabled, could not hook raid end: {ex.Message}");
+        }
+
+        try
+        {
+            hideoutPatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Hideout notes disabled, could not hook hideout upgrades: {ex.Message}");
+        }
+
+        if (characters.All.Count == 0)
+        {
+            logger.Warning("[Companions] No character cards found in the mod. Built-in characters are unavailable.");
         }
 
         Directory.CreateDirectory(store.RootFolder);

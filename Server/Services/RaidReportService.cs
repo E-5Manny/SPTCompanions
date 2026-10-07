@@ -19,6 +19,7 @@ public class RaidReportService(
     ISptLogger<RaidReportService> logger,
     CompanionStore store,
     CompanionConfig config,
+    CharacterCatalog characters,
     ItemHelper itemHelper,
     HandbookHelper handbookHelper)
 {
@@ -86,6 +87,7 @@ public class RaidReportService(
 
             _ = store.WithProfileAsync(sessionId.ToString(), scope =>
             {
+                characters.EnsureSeeded(scope);
                 var data = scope.Data;
                 data.Raids.Add(report);
                 if (data.Raids.Count > KeepRaids)

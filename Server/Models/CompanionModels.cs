@@ -45,6 +45,15 @@ public record Companion
 
     [JsonPropertyName("createdAt")] public long CreatedAt { get; set; }
     [JsonPropertyName("updatedAt")] public long UpdatedAt { get; set; }
+
+    /// <summary>Id of the shipped character card this companion comes from. Null for player-made ones.</summary>
+    [JsonPropertyName("builtIn")] public string? BuiltIn { get; set; }
+
+    /// <summary>Version of the shipped card last applied, so card updates reach existing saves.</summary>
+    [JsonPropertyName("cardVersion")] public int CardVersion { get; set; }
+
+    /// <summary>How far this character's story has come. Picks the relationship stage from the card.</summary>
+    [JsonPropertyName("storyStage")] public int StoryStage { get; set; }
 }
 
 public static class ChatRoles
@@ -52,7 +61,7 @@ public static class ChatRoles
     public const string User = "user";
     public const string Companion = "companion";
 
-    /// <summary>Narration/system notes (e.g. "returned from Customs"). Shown centered in the UI.</summary>
+    /// <summary>Notes about things that happened (a raid, hideout work). Shown centered in the UI.</summary>
     public const string Event = "event";
 }
 

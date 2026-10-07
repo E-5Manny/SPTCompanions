@@ -20,6 +20,7 @@ public partial class ChatService(
     PromptBuilder prompts,
     LlmClient llm,
     CompanionConfig config,
+    HideoutReportService hideout,
     ProfileHelper profileHelper)
 {
     private const int MaxMessageChars = 4000;
@@ -45,6 +46,9 @@ public partial class ChatService(
     // companions with a memory update running
     private readonly ConcurrentDictionary<string, byte> _summarizing = new();
 
+    // event notes the companion has already been asked to react to (by message id)
+    private readonly ConcurrentDictionary<string, byte> _reactedTo = new();
+
     public PlayerContext GetPlayer(string sessionId)
     {
         try
@@ -66,30 +70,59 @@ public partial class ChatService(
     public async Task<ChatHistoryResponse> GetHistoryAsync(string sessionId, string companionId, int limit)
     {
         var player = GetPlayer(sessionId);
-        return await store.WithProfileAsync(sessionId, scope =>
+        Job? reaction = null;
+        var response = await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
             var chat = scope.Chat(companionId);
 
-            // Character-card style: an empty conversation opens with the greeting.
-            if (chat.Messages.Count == 0 && !string.IsNullOrWhiteSpace(companion.Greeting))
+            // Character-card style: a conversation opens with the greeting. Notes may already be
+            // there (a raid before the first visit), so the greeting goes in front of them.
+            if (chat.Messages.All(m => m.Role == ChatRoles.Event) && !string.IsNullOrWhiteSpace(companion.Greeting))
             {
-                chat.Messages.Add(NewMessage(ChatRoles.Companion, PromptBuilder.Fill(companion.Greeting.Trim(), companion, player)));
+                chat.Messages.Insert(0, NewMessage(ChatRoles.Companion, PromptBuilder.Fill(companion.Greeting.Trim(), companion, player)));
                 scope.MarkChatDirty(companionId);
+            }
+
+            _activeByCompanion.TryGetValue(Key(sessionId, companionId), out var active);
+            var pending = active?.State == JobStates.Pending ? active : null;
+            if (pending == null && ShouldReact(chat))
+            {
+                // Something happened since they last talked: let the companion bring it up first
+                pending = reaction = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = Guid.NewGuid().ToString("N") };
+                _activeByCompanion[Key(sessionId, companionId)] = reaction;
+                _jobs[Key(sessionId, reaction.ClientMessageId)] = reaction;
             }
 
             limit = Math.Clamp(limit, 1, 500);
             var skip = Math.Max(0, chat.Messages.Count - limit);
-            _activeByCompanion.TryGetValue(Key(sessionId, companionId), out var active);
             return new ChatHistoryResponse
             {
                 CompanionId = companionId,
                 Messages = chat.Messages.Skip(skip).ToList(),
                 HasMore = skip > 0,
-                PendingClientMessageId = active?.State == JobStates.Pending ? active.ClientMessageId : null,
+                PendingClientMessageId = pending?.ClientMessageId,
             };
         });
+
+        if (reaction != null)
+        {
+            _ = Task.Run(() => GenerateAsync(reaction));
+        }
+
+        return response;
     }
+
+    /// <summary>
+    /// True when the conversation ends on notes (raid, hideout) the companion hasn't answered yet.
+    /// Each note triggers at most one attempt, so a failing AI call isn't retried on every visit.
+    /// </summary>
+    private bool ShouldReact(ChatLog chat) =>
+        config.ReactToEvents
+        && chat.Messages.Count > 0
+        && chat.Messages[^1].Role == ChatRoles.Event
+        && llm.GetConfigurationProblem() == null
+        && _reactedTo.TryAdd(chat.Messages[^1].Id, 0);
 
     public async Task<ChatJobResponse> SendAsync(string sessionId, ChatSendRequest request)
     {
@@ -266,13 +299,14 @@ public partial class ChatService(
         try
         {
             var player = GetPlayer(job.SessionId);
+            var hideoutState = hideout.Snapshot(job.SessionId);
             List<LlmMessage>? messages = null;
             Companion? snapshot = null;
             await store.WithProfileAsync(job.SessionId, scope =>
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
-                messages = prompts.BuildChat(companion, player, scope.Data.Raids, scope.Chat(job.CompanionId).Messages);
+                messages = prompts.BuildChat(companion, player, scope.Data.Raids, hideoutState, scope.Chat(job.CompanionId).Messages);
             });
 
             if (config.DebugLogPrompts)

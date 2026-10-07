@@ -2,9 +2,10 @@
 
 An AI companion system for **Single Player Tushonka 4.1.x** (built against 4.1.6).
 
-Companions get their own section in the main menu. Each one has a custom portrait, traits, and a
-character-card personality that drives an AI chat partner. They remember your conversations and hear
-about every raid you come back from.
+The mod ships with **Rhea "Rook" Mercer**, an ex-USEC combat medic who dragged you out of a raid gone
+wrong and now runs the bunker you both live in. She has her own section in the main menu, remembers
+your conversations, hears about every raid you come back from, and notices what you build in the
+hideout. With an AI key she talks back; without one her story text and notes still work.
 
 > **Status: working on SPT 4.1.6.** The menu button, taskbar tab, Companions screen and AI chat have
 > been used in game, and every server route, long-term memory and raid debriefs pass the scripts in
@@ -18,7 +19,10 @@ about every raid you come back from.
 | Feature | Where it lives |
 |---|---|
 | **COMPANIONS** button in the main menu and a tab in the bottom taskbar (both cloned from the game's own HIDEOUT ones), plus an F7 hotkey | client |
-| Roster with multiple companions, one marked *active* | client + server |
+| **Rhea**, a built-in story character: her card ships inside the mod and is added to every profile | server |
+| Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
+| She speaks first: open her chat after a raid or hideout upgrade and she comments without being asked | server |
+| Roster with multiple companions, one marked *active* (you can still create your own) | client + server |
 | Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
 | Profile editor: name, callsign, tagline, traits, personality, scenario, speech style, first message, example dialogue | client + server |
 | AI chat (any OpenAI-compatible API: OpenRouter, OpenAI, DeepSeek, Groq…) with regenerate and new conversation | server |
@@ -26,8 +30,8 @@ about every raid you come back from.
 | Raid debriefs: map, outcome, kills, killer, found-in-raid loot, fed to the AI and posted in chat | server |
 | Your API key stays on the server and is never sent to the game client | server |
 
-Not in v1 yet: loadout management, in-raid companions, hideout presence, 3D appearance (face, voice,
-clothing), loot runs.
+Not built yet: Rhea as a trader, her questline, and the story stages that open her up over time. See
+the roadmap at the end.
 
 ---
 
@@ -148,6 +152,8 @@ launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.j
 | `memoryMaxChars` | 2500 | Target size of the memory summary |
 | `raidsInContext` | 3 | How many recent raid debriefs the companion knows |
 | `postRaidChatNote` | true | Post a "back from raid" note in the active companion's chat |
+| `postHideoutChatNote` | true | Post a note in the active companion's chat when a hideout upgrade completes |
+| `reactToEvents` | true | Let the companion comment on new raid and hideout notes when you open their chat. Costs one AI reply each time there are new notes |
 | `maxPortraitKilobytes` | 4096 | Upload size limit |
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
@@ -159,10 +165,17 @@ raid debriefs are sent to the AI provider you configure.
 ## Using it
 
 1. Main menu → **COMPANIONS**, the **COMPANIONS** tab in the bottom taskbar, or **F7** in the main menu.
-2. **Recruit** → fill in the **Profile** tab → **Save**.
-3. **Change portrait** → pick an image or **Browse files…**.
-4. **Talk** tab: Enter sends, Shift+Enter adds a new line. **Regenerate** rerolls the last reply.
-5. Every companion knows your recent raids. The **active** one also gets a "back from raid" note in their chat.
+2. **Rhea** is already there. **Change portrait** → pick an image or **Browse files…**.
+3. **Talk** tab: Enter sends, Shift+Enter adds a new line. **Regenerate** rerolls the last reply.
+4. Play. After a raid or a hideout upgrade, a note appears in her chat, and she brings it up herself
+   the next time you open it.
+5. **Recruit** still lets you write a companion of your own on the **Profile** tab.
+
+Rhea can't be dismissed. You can edit her text on the Profile tab, but an update of the mod that
+changes her card replaces your edits. For additions that should survive updates, put them in
+`SPT_Runtime\user\mods\daddyfrostt-Companions\characters\rhea.local.md` (restart the server
+afterwards). That file is yours: it is added to her character text on your machine only and is never
+part of a release.
 
 The hotkey, the menu button and the taskbar tab can each be changed or turned off in the BepInEx config
 (`BepInEx\config\com.daddyfrostt.companions.cfg`) or with the F12 configuration manager if installed.
@@ -230,6 +243,9 @@ python3 tools/route_test.py --session <profileId> --memory-test 30
 # Three fake raids through the real raid routes, then check the debriefs and chat notes
 python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
+# The built-in character, hideout upgrade notes, and her unprompted reaction to them
+python3 tools/hideout_test.py --session <profileId>
+
 # A fake AI provider, for testing replies and error messages without a key or credits
 python3 tools/mock_llm.py
 ```
@@ -244,7 +260,8 @@ positions it.
 
 ```
 Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages)
-  CompanionsMod.cs           startup: traits, raid hook, status log
+  CompanionsMod.cs           startup: traits, raid and hideout hooks, status log
+  Characters/rhea/           the shipped character: card.json (stages, hideout scene) + long texts
   Config/                    config.json + SIC config editor registration
   Models/                    stored data and API contracts
   Routes/CompanionRouter.cs  /companions/* HTTP routes
@@ -255,7 +272,9 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     PromptBuilder.cs         character card + memory + raids → messages
     LlmClient.cs             OpenAI-compatible client with friendly errors
     RaidReportService.cs     end-of-raid debriefs
-  Patches/EndLocalRaidPatch.cs  read-only hook on raid end
+    HideoutReportService.cs  hideout state and upgrade notes
+    CharacterCatalog.cs      shipped characters: loading, seeding into profiles, local notes
+  Patches/                   read-only hooks on raid end and hideout upgrade completion
 Client/                      BepInEx plugin (netstandard2.1)
   CompanionsPlugin.cs        entry point, config, hotkey
   Patches/MenuPatches.cs     menu button, menu state, input blocking
@@ -268,6 +287,13 @@ build.ps1 / build.sh         build both and package the release zip (Windows / L
 
 ## Roadmap
 
-- v0.2: loadout tab (companion gear in the game's own item format), 3D appearance preview
-- v0.3: loot runs started from chat, results delivered by mail
-- later: in-raid companion, hideout presence
+The plan changed from "create any companion, later bring them into raids" to one fleshed-out
+character with a story you play through outside raids.
+
+- Rhea as a **trader**: medical stock and services on the game's own trader screen
+- A **questline** that carries her story. Quests and rewards are authored and work without an AI key;
+  the AI only gives her a voice
+- **Story stages**: the four relationship stages already written in her card (`Server/Characters/rhea/`)
+  unlock through quests. Everyone starts at the first, a few days after the rescue
+- More things she notices: quests finished for other traders, level-ups, trader loyalty
+- An unread marker on the taskbar tab when she has something to say

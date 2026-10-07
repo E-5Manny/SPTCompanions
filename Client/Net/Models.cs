@@ -28,6 +28,11 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("portraitVersion")] public int PortraitVersion;
         [JsonProperty("portraitFile")] public string PortraitFile;
 
+        // Server-owned: set for characters that ship with the mod
+        [JsonProperty("builtIn")] public string BuiltIn;
+        [JsonProperty("cardVersion")] public int CardVersion;
+        [JsonProperty("storyStage")] public int StoryStage;
+
         public Companion Clone()
         {
             var copy = (Companion)MemberwiseClone();

@@ -6,7 +6,13 @@ namespace SPTCompanions.Server.Services;
 
 /// <summary>Roster management: create/edit/delete companions and their portraits.</summary>
 [Injectable(InjectionType.Singleton)]
-public class CompanionService(CompanionStore store, TraitCatalog traits, CompanionConfig config, LlmClient llm, ChatService chat)
+public class CompanionService(
+    CompanionStore store,
+    TraitCatalog traits,
+    CharacterCatalog characters,
+    CompanionConfig config,
+    LlmClient llm,
+    ChatService chat)
 {
     private const int MaxCompanions = 12;
     private const int MaxTraits = 8;
@@ -17,6 +23,7 @@ public class CompanionService(CompanionStore store, TraitCatalog traits, Compani
         var problem = llm.GetConfigurationProblem();
         return await store.WithProfileAsync(sessionId, scope =>
         {
+            characters.EnsureSeeded(scope);
             var data = scope.Data;
             if (data.ActiveCompanionId != null && scope.Find(data.ActiveCompanionId) == null)
             {
@@ -94,6 +101,11 @@ public class CompanionService(CompanionStore store, TraitCatalog traits, Compani
         {
             var data = scope.Data;
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            if (companion.BuiltIn != null)
+            {
+                throw new ChatException($"{companion.Name} is part of the story and can't be dismissed.", "built_in");
+            }
+
             data.Companions.Remove(companion);
             if (data.ActiveCompanionId == companionId)
             {

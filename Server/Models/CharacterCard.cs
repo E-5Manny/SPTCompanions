@@ -1,0 +1,64 @@
+using System.Text.Json.Serialization;
+
+namespace SPTCompanions.Server.Models;
+
+/// <summary>
+/// A character that ships with the mod: who they are, how they open, and how their relationship
+/// with the player changes as the story moves on. Lives in Characters/&lt;id&gt;/ (card.json plus
+/// personality.md, greeting.md and examples.md for the long texts) and is embedded in the DLL.
+/// </summary>
+public record CharacterCard
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+
+    /// <summary>Raise this when the card's text changes, so existing saves pick up the new text.</summary>
+    [JsonPropertyName("version")] public int Version { get; set; } = 1;
+
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("callsign")] public string Callsign { get; set; } = "";
+    [JsonPropertyName("tagline")] public string Tagline { get; set; } = "";
+    [JsonPropertyName("traits")] public List<string> Traits { get; set; } = [];
+    [JsonPropertyName("speechStyle")] public string SpeechStyle { get; set; } = "";
+
+    /// <summary>Filled from personality.md, greeting.md and examples.md when left out of card.json.</summary>
+    [JsonPropertyName("personality")] public string Personality { get; set; } = "";
+    [JsonPropertyName("greeting")] public string Greeting { get; set; } = "";
+    [JsonPropertyName("exampleDialogue")] public string ExampleDialogue { get; set; } = "";
+
+    /// <summary>Relationship stages in story order. A companion's StoryStage is an index into this.</summary>
+    [JsonPropertyName("stages")] public List<StoryStage> Stages { get; set; } = [];
+
+    [JsonPropertyName("hideout")] public HideoutScene? Hideout { get; set; }
+
+    /// <summary>
+    /// Extra card text from &lt;mod folder&gt;/characters/&lt;id&gt;.local.md. Never shipped: it is
+    /// the player's own addition and stays on their machine.
+    /// </summary>
+    [JsonIgnore] public string LocalNotes { get; set; } = "";
+}
+
+public record StoryStage
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+
+    /// <summary>Where the two of them stand at this point, including what the character keeps to themselves.</summary>
+    [JsonPropertyName("relationship")] public string Relationship { get; set; } = "";
+}
+
+/// <summary>How the character experiences the hideout, so the scene follows what the player has built.</summary>
+public record HideoutScene
+{
+    [JsonPropertyName("intro")] public string Intro { get; set; } = "";
+
+    /// <summary>Keyed by hideout area name (HideoutAreas enum), in the order they should be described.</summary>
+    [JsonPropertyName("areas")] public Dictionary<string, AreaScene> Areas { get; set; } = [];
+}
+
+public record AreaScene
+{
+    /// <summary>What it is like without this area. Leave empty to say nothing.</summary>
+    [JsonPropertyName("missing")] public string Missing { get; set; } = "";
+
+    /// <summary>What it is like once the area exists.</summary>
+    [JsonPropertyName("built")] public string Built { get; set; } = "";
+}

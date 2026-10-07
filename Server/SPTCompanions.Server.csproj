@@ -36,6 +36,11 @@
     <PackageReference Include="SPTushonka.Reflection" Version="4.1.6" />
   </ItemGroup>
 
+  <!-- Shipped character cards (Characters/<id>/...), read back by CharacterCatalog -->
+  <ItemGroup>
+    <EmbeddedResource Include="Characters\**\*" LogicalName="Characters/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!--
     config.json and traits.json are NOT shipped: the mod writes them on first start,
     so updating the mod never overwrites your API key or custom traits.

@@ -68,7 +68,10 @@ public class CompanionStore(ISptLogger<CompanionStore> logger)
         public Companion? Find(string? companionId) =>
             string.IsNullOrEmpty(companionId) ? null : Data.Companions.FirstOrDefault(c => c.Id == companionId);
 
-        public string PortraitFolder => Path.Combine(store.ProfileFolder(profileId), "portraits");
+        /// <summary>This profile's folder under user/profiles/companions.</summary>
+        public string Folder => store.ProfileFolder(profileId);
+
+        public string PortraitFolder => Path.Combine(Folder, "portraits");
 
         public void DeleteChat(string companionId)
         {

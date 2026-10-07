@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Models.Enums.Hideout;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -13,15 +14,16 @@ public record PlayerContext(string Name, string Side, int Level);
 /// sent to the model. Follows character-card conventions ({{char}}/{{user}}, example dialogue, greeting).
 /// </summary>
 [Injectable(InjectionType.Singleton)]
-public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits)
+public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, CharacterCatalog characters)
 {
     public List<LlmMessage> BuildChat(
         Companion companion,
         PlayerContext player,
         IReadOnlyList<RaidReport> raids,
+        IReadOnlyList<HideoutAreaState> hideout,
         IReadOnlyList<ChatMessage> log)
     {
-        var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids), companion, player)) };
+        var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids, hideout), companion, player)) };
 
         // History not yet folded into memory, newest last, trimmed to the budget.
         var start = Math.Clamp(companion.MemorizedMessageCount, 0, log.Count);
@@ -98,8 +100,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits)
         return [new LlmMessage("system", system), new LlmMessage("user", user)];
     }
 
-    private string BuildSystemPrompt(Companion c, PlayerContext player, IReadOnlyList<RaidReport> raids)
+    private string BuildSystemPrompt(Companion c, PlayerContext player, IReadOnlyList<RaidReport> raids, IReadOnlyList<HideoutAreaState> hideout)
     {
+        var card = characters.Get(c.BuiltIn);
         var sb = new StringBuilder();
         sb.AppendLine("This is an ongoing, immersive roleplay chat set in the world of Escape from Tarkov: the Norvinsk region, sealed off after the TerraGroup scandal, where PMCs of USEC and BEAR, Scavs, Rogues, cultists and bosses fight over loot and survival.");
         sb.AppendLine($"You are {{{{char}}}}. {{{{user}}}} is a {player.Side} PMC (level {player.Level}) and {{{{char}}}}'s partner. The two of you talk between raids, back at the hideout.");
@@ -109,6 +112,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits)
         sb.AppendLine("- Stay in character. Don't mention being an AI, a language model or a video game unless {{char}} would.");
         sb.AppendLine("- Keep it conversational: usually one to three short paragraphs. Match {{user}}'s energy; go longer only when asked or when telling a story.");
         sb.AppendLine("- Use your character, memories and the raid debriefs naturally. Don't invent details of {{user}}'s raids beyond the debriefs; if asked about something you weren't told, react in character (ask, guess, or admit it).");
+        sb.AppendLine("- Lines in [square brackets] are notes about things that just happened (a raid, work on the hideout), not something {{user}} said. If the conversation ends on such notes, open with {{char}}'s own reaction to them, the way someone who lives there would bring it up.");
         sb.AppendLine("- Tarkov is brutal: profanity, dark humor and talk of violence are fine when they fit the character.");
         if (!string.IsNullOrWhiteSpace(c.SpeechStyle))
         {
@@ -133,6 +137,12 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits)
             sb.AppendLine(c.Personality.Trim());
         }
 
+        if (!string.IsNullOrWhiteSpace(card?.LocalNotes))
+        {
+            sb.AppendLine();
+            sb.AppendLine(card!.LocalNotes);
+        }
+
         var traitLines = c.Traits
             .Select(traits.Get)
             .Where(t => t != null)
@@ -150,6 +160,25 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits)
             sb.AppendLine();
             sb.AppendLine("## Scenario");
             sb.AppendLine(c.Scenario.Trim());
+        }
+
+        if (card is { Stages.Count: > 0 })
+        {
+            var stage = card.Stages[Math.Clamp(c.StoryStage, 0, card.Stages.Count - 1)];
+            if (!string.IsNullOrWhiteSpace(stage.Relationship))
+            {
+                sb.AppendLine();
+                sb.AppendLine("## Where things stand between {{char}} and {{user}} right now");
+                sb.AppendLine(stage.Relationship.Trim());
+            }
+        }
+
+        var hideoutSection = DescribeHideout(card?.Hideout, hideout);
+        if (hideoutSection.Length > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## The hideout right now (this is where the two of you are talking)");
+            sb.AppendLine(hideoutSection);
         }
 
         if (!string.IsNullOrWhiteSpace(c.Memory))
@@ -175,6 +204,64 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits)
             sb.AppendLine();
             sb.AppendLine("## Example dialogue (style reference only, not real past events)");
             sb.AppendLine(c.ExampleDialogue.Trim());
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// The hideout as it really is in the player's profile. A character card can say what each area
+    /// (or its absence) is like to live with; anything it doesn't mention is listed plainly.
+    /// </summary>
+    public static string DescribeHideout(HideoutScene? scene, IReadOnlyList<HideoutAreaState> areas)
+    {
+        if (areas.Count == 0)
+        {
+            return "";
+        }
+
+        var sb = new StringBuilder();
+        var described = new HashSet<HideoutAreas>();
+        if (scene != null)
+        {
+            if (!string.IsNullOrWhiteSpace(scene.Intro))
+            {
+                sb.AppendLine(scene.Intro.Trim());
+            }
+
+            foreach (var (areaName, text) in scene.Areas)
+            {
+                if (!Enum.TryParse<HideoutAreas>(areaName, ignoreCase: true, out var type))
+                {
+                    continue;
+                }
+
+                var level = areas.FirstOrDefault(a => a.Type == type)?.Level ?? 0;
+                if (level > 0 && !string.IsNullOrWhiteSpace(text.Built))
+                {
+                    sb.AppendLine($"- {HideoutReportService.AreaName(type)} (level {level}): {text.Built.Trim()}");
+                    described.Add(type);
+                }
+                else if (level == 0 && !string.IsNullOrWhiteSpace(text.Missing))
+                {
+                    sb.AppendLine($"- {text.Missing.Trim()}");
+                }
+            }
+        }
+
+        var others = areas
+            .Where(a => a.Level > 0 && !described.Contains(a.Type))
+            .Select(a => $"{HideoutReportService.AreaName(a.Type)} (level {a.Level})")
+            .ToList();
+        if (others.Count > 0)
+        {
+            sb.AppendLine($"{(described.Count > 0 ? "Also built" : "Built so far")}: {string.Join(", ", others)}.");
+        }
+
+        var building = areas.Where(a => a.Constructing).Select(a => HideoutReportService.AreaName(a.Type)).ToList();
+        if (building.Count > 0)
+        {
+            sb.AppendLine($"Under construction right now: {string.Join(", ", building)}.");
         }
 
         return sb.ToString().TrimEnd();

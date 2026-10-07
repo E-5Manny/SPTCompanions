@@ -1,0 +1,165 @@
+using System.Reflection;
+using System.Text.Json;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTCompanions.Server.Config;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// The characters that ship with the mod. Each one is seeded into every profile as a companion and
+/// kept up to date when its card changes; the card also supplies the parts of the prompt that move
+/// with the story (relationship stage, how the hideout feels).
+/// </summary>
+[Injectable(InjectionType.Singleton)]
+public class CharacterCatalog
+{
+    private const string ResourceRoot = "Characters/";
+
+    private readonly ISptLogger<CharacterCatalog> _logger;
+    private readonly Dictionary<string, CharacterCard> _cards = new(StringComparer.OrdinalIgnoreCase);
+
+    public CharacterCatalog(ISptLogger<CharacterCatalog> logger)
+    {
+        _logger = logger;
+        Load();
+    }
+
+    public IReadOnlyCollection<CharacterCard> All => _cards.Values;
+
+    public CharacterCard? Get(string? id) => id != null && _cards.TryGetValue(id, out var card) ? card : null;
+
+    /// <summary>
+    /// Makes sure every shipped character exists in this profile with the current card text.
+    /// Call inside a profile scope before reading the roster.
+    /// </summary>
+    public void EnsureSeeded(CompanionStore.ProfileScope scope)
+    {
+        var data = scope.Data;
+        foreach (var card in _cards.Values)
+        {
+            var companion = data.Companions.FirstOrDefault(c => c.BuiltIn == card.Id);
+            if (companion != null && companion.CardVersion >= card.Version)
+            {
+                continue;
+            }
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (companion == null)
+            {
+                // A companion the player wrote by hand under the same name becomes the shipped
+                // character (keeping their chat and portrait). Their own text is saved aside first.
+                companion = data.Companions.FirstOrDefault(c =>
+                    c.BuiltIn == null && string.Equals(c.Name.Trim(), card.Name, StringComparison.OrdinalIgnoreCase));
+                if (companion != null)
+                {
+                    BackUp(scope, companion);
+                }
+                else
+                {
+                    companion = new Companion { Id = Guid.NewGuid().ToString("N"), CreatedAt = now };
+                    data.Companions.Insert(0, companion);
+                }
+            }
+
+            companion.BuiltIn = card.Id;
+            companion.CardVersion = card.Version;
+            companion.Name = card.Name;
+            companion.Callsign = card.Callsign;
+            companion.Tagline = card.Tagline;
+            companion.Traits = card.Traits.ToList();
+            companion.Personality = card.Personality;
+            companion.SpeechStyle = card.SpeechStyle;
+            companion.ExampleDialogue = card.ExampleDialogue;
+            companion.Greeting = card.Greeting;
+            companion.Scenario = ""; // the scene comes from the card and the real hideout
+            companion.UpdatedAt = now;
+            data.ActiveCompanionId ??= companion.Id;
+            scope.MarkDataDirty();
+        }
+    }
+
+    private void BackUp(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        try
+        {
+            Directory.CreateDirectory(scope.Folder);
+            var path = Path.Combine(scope.Folder, $"{CompanionStore.SafeId(companion.Id)}.before-builtin.json");
+            if (!File.Exists(path))
+            {
+                File.WriteAllText(path, JsonSerializer.Serialize(companion, Json.Pretty));
+                _logger.Info($"[Companions] {companion.Name} now uses the shipped character card. Your own text was kept in {path}.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning($"[Companions] Could not back up {companion.Name}'s old card: {ex.Message}");
+        }
+    }
+
+    private void Load()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        var resources = assembly.GetManifestResourceNames()
+            .Select(name => (Name: name, Path: name.Replace('\\', '/')))
+            .Where(r => r.Path.StartsWith(ResourceRoot, StringComparison.Ordinal))
+            .ToDictionary(r => r.Path[ResourceRoot.Length..], r => r.Name, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (path, resource) in resources.Where(r => r.Key.EndsWith("/card.json", StringComparison.OrdinalIgnoreCase)))
+        {
+            var folder = path[..^"card.json".Length];
+            try
+            {
+                var card = JsonSerializer.Deserialize<CharacterCard>(Read(assembly, resource), CompanionConfigRegistration.FileJson);
+                if (card == null || string.IsNullOrWhiteSpace(card.Id) || string.IsNullOrWhiteSpace(card.Name))
+                {
+                    _logger.Warning($"[Companions] Character card {path} has no id or name; skipped.");
+                    continue;
+                }
+
+                card.Personality = Text(card.Personality, folder + "personality.md");
+                card.Greeting = Text(card.Greeting, folder + "greeting.md");
+                card.ExampleDialogue = Text(card.ExampleDialogue, folder + "examples.md");
+                card.LocalNotes = ReadLocalNotes(card.Id);
+                _cards[card.Id] = card;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error($"[Companions] Could not load character card {path}: {ex.Message}");
+            }
+        }
+
+        string Text(string inline, string file) =>
+            !string.IsNullOrWhiteSpace(inline) ? inline.Trim()
+            : resources.TryGetValue(file, out var name) ? Read(assembly, name).Replace("\r\n", "\n").Trim()
+            : "";
+    }
+
+    private string ReadLocalNotes(string id)
+    {
+        try
+        {
+            var path = Path.Combine(CompanionConfigRegistration.ModFolder, "characters", $"{id}.local.md");
+            if (!File.Exists(path))
+            {
+                return "";
+            }
+
+            _logger.Info($"[Companions] Using your local additions for {id} ({path}).");
+            return File.ReadAllText(path).Replace("\r\n", "\n").Trim();
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning($"[Companions] Could not read local notes for {id}: {ex.Message}");
+            return "";
+        }
+    }
+
+    private static string Read(Assembly assembly, string resource)
+    {
+        using var stream = assembly.GetManifestResourceStream(resource) ?? throw new FileNotFoundException(resource);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}
