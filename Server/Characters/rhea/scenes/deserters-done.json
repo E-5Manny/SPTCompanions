@@ -12,7 +12,7 @@
   "start": "net",
   "nodes": {
     "net": {
-      "text": "*The handset is back in one piece and turned down low. She has a frequency written on the back of her hand, another under it crossed out, and a third under that.* \"He moves every ninety seconds. Old habit. Sit. When he comes up, let him talk. He hasn't had anyone to say it to.\" *She keys it.* \"Lantern, Rook.\"\n\n*A long hiss. Then a man's voice, quiet and flat, every word measured out as if he pays for them.* \"Rook, Lantern. I counted eight. And somebody left me a pack of Strike in a cabinet I haven't opened in a year.\" *A pause.* \"Is that your runner in the room?\"",
+      "text": "*The handset is back in one piece and turned down low. She has a frequency written on the back of her hand, another under it crossed out, and a third under that.* \"He moves every ninety seconds. Old habit. Sit. When he comes up, let him talk. He hasn't had anyone to say it to.\" *She keys it.* \"Lantern, Rook.\"\n\n[Lantern] *A long hiss. Then a man's voice, quiet and flat, every word measured out as if he pays for them.* \"Rook, Lantern. I counted eight. And somebody left me a pack of Strike in a cabinet I haven't opened in a year.\" *A pause.* \"Is that your runner in the room?\"",
       "choices": [
         {
           "text": "\"I'm here.\"",
@@ -29,19 +29,19 @@
       ]
     },
     "here": {
-      "text": "\"Good. I like to know who I'm in debt to. It's a short list and I keep it that way.\"",
+      "text": "[Lantern] \"Good. I like to know who I'm in debt to. It's a short list and I keep it that way.\"",
       "next": "orders"
     },
     "eight": {
-      "text": "\"As agreed.\" *Something that might be a breath.* \"They were my section, once. I taught half of them to solder. Don't think I enjoyed the count.\"",
+      "text": "[Lantern] \"As agreed.\" *Something that might be a breath.* \"They were my section, once. I taught half of them to solder. Don't think I enjoyed the count.\"",
       "next": "orders"
     },
     "her": {
-      "text": "*{{char}} leans to the handset.* \"They're here, and they're why you're eight to the good. Talk to me.\"\n\n\"Understood.\"",
+      "text": "*{{char}} leans to the handset.* \"They're here, and they're why you're eight to the good. Talk to me.\"\n\n[Lantern] \"Understood.\"",
       "next": "orders"
     },
     "orders": {
-      "text": "\"You asked me a question last night and I gave you one word. Here's the rest. Tower never wrote an order in its life. Tower was four people with good voices and a desk. The orders came out of the contract office at the plant, typed, with an authority code where a name ought to be, and they came through my section to be sent on. In the last week there were a lot of them, and some weren't like any order I'd seen.\"\n\n*{{char}} has gone very still.*\n\n\"Reductions. That was the word on the header. I didn't read them. I'm telling you that the way I told it to myself. I passed them to the desk, the desk read them out, and people went where they were sent.\"",
+      "text": "[Lantern] \"You asked me a question last night and I gave you one word. Here's the rest. Tower never wrote an order in its life. Tower was four people with good voices and a desk. The orders came out of the contract office at the plant, typed, with an authority code where a name ought to be, and they came through my section to be sent on. In the last week there were a lot of them, and some weren't like any order I'd seen.\"\n\n*{{char}} has gone very still.*\n\n[Lantern] \"Reductions. That was the word on the header. I didn't read them. I'm telling you that the way I told it to myself. I passed them to the desk, the desk read them out, and people went where they were sent.\"",
       "choices": [
         {
           "text": "\"You passed them on.\"",
@@ -61,11 +61,11 @@
       ]
     },
     "passed": {
-      "text": "\"I did. I walked out six days later, and I've been deciding ever since whether six days makes me different from the ones who stayed.\" *Flat.* \"I haven't decided. Eight men doesn't settle it either. I knew that when I asked.\"",
+      "text": "[Lantern] \"I did. I walked out six days later, and I've been deciding ever since whether six days makes me different from the ones who stayed.\" *Flat.* \"I haven't decided. Eight men doesn't settle it either. I knew that when I asked.\"",
       "next": "office"
     },
     "copy": {
-      "text": "\"That's the right question. It's the one she'd have asked next.\"",
+      "text": "[Lantern] \"That's the right question. It's the one she'd have asked next.\"",
       "next": "office"
     },
     "face": {
@@ -73,11 +73,11 @@
       "next": "office"
     },
     "office": {
-      "text": "\"The contract officer kept a signed copy of everything, countersigned by whoever took it at the desk. He was that kind of man. His office is in the north building at the plant, at the back, behind the stores. When he ran he took a car and left the paper. The ones who stayed put a bunk in there. They sleep next to it. They don't read.\"\n\n*A pause, and for the first time something in the voice that isn't flat.* \"I heard your sergeant on the net a hundred times, Rook. He was the only one who ever said thank you to a relay.\"\n\n*She shuts her eyes.* \"...Yes. That was him.\"",
+      "text": "[Lantern] \"The contract officer kept a signed copy of everything, countersigned by whoever took it at the desk. He was that kind of man. His office is in the north building at the plant, at the back, behind the stores. When he ran he took a car and left the paper. The ones who stayed put a bunk in there. They sleep next to it. They don't read.\"\n\n[Lantern] *A pause, and for the first time something in the voice that isn't flat.* \"I heard your sergeant on the net a hundred times, Rook. He was the only one who ever said thank you to a relay.\"\n\n*She shuts her eyes.* \"...Yes. That was him.\"",
       "next": "line"
     },
     "line": {
-      "text": "\"One more thing, and then I move. You're going to finish this, and when you do you won't be able to buy from that desk again. You'll need a line. I've got stock, I've got a man with a boat, and I don't talk while I work. The first crate is already on its way.\"\n\n\"I haven't said yes.\"\n\n\"You will. Lantern out.\"\n\n*The hiss comes back. She sets the handset down and looks at it for some time.* \"He's right. I will.\" *She rubs the frequencies off the back of her hand with her thumb.* \"So that's where it is. An office with a bunk in it, in the middle of the people who shoot first.\" *She looks up at {{user}}.* \"Put Lighthouse on the list of places you send me. I know who lives on that coast now, and I know which one of them doesn't shoot.\""
+      "text": "[Lantern] \"One more thing, and then I move. You're going to finish this, and when you do you won't be able to buy from that desk again. You'll need a line. I've got stock, I've got a man with a boat, and I don't talk while I work. The first crate is already on its way.\"\n\n\"I haven't said yes.\"\n\n[Lantern] \"You will. Lantern out.\"\n\n*The hiss comes back. She sets the handset down and looks at it for some time.* \"He's right. I will.\" *She rubs the frequencies off the back of her hand with her thumb.* \"So that's where it is. An office with a bunk in it, in the middle of the people who shoot first.\" *She looks up at {{user}}.* \"Put Lighthouse on the list of places you send me. I know who lives on that coast now, and I know which one of them doesn't shoot.\""
     }
   }
 }

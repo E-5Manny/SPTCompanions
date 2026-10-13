@@ -7,7 +7,7 @@
   "start": "call",
   "nodes": {
     "call": {
-      "text": "*She has a handset radio propped against the flashlight, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n\"Rook. I had you down as dead again. That's twice this year.\"\n\n\"Paperwork error. I've got Strike and I've got batteries. What have you got?\"\n\n\"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where I always leave it. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
+      "text": "*She has a handset radio propped against the flashlight, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n[Tower] \"Rook. I had you down as dead again. That's twice this year.\"\n\n\"Paperwork error. I've got Strike and I've got batteries. What have you got?\"\n\n[Tower] \"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where I always leave it. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
       "choices": [
         {
           "text": "\"Who is he?\"",

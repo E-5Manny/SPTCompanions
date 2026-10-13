@@ -36,7 +36,7 @@
       "next": "first"
     },
     "first": {
-      "text": "*She presses the switch. Hiss, then the clatter of a relay, then a man's voice, pulled a little long by the motor: unhurried, slightly hoarse, warm.*\n\n\"Logistics Two, Tower. I've got a job for you tonight, and before you start, I know what time it is. Clear a cache for me, designator follows. I'll have soup on when you're back.\"\n\n*She has stopped breathing at the second word. Her thumb comes down and the voice cuts off.* \"...Soup.\" *Barely audible.* \"He told them he'd have soup on.\"",
+      "text": "*She presses the switch. Hiss, then the clatter of a relay, then a man's voice, pulled a little long by the motor: unhurried, slightly hoarse, warm.*\n\n[Tower] \"Logistics Two, Tower. I've got a job for you tonight, and before you start, I know what time it is. Clear a cache for me, designator follows. I'll have soup on when you're back.\"\n\n*She has stopped breathing at the second word. Her thumb comes down and the voice cuts off.* \"...Soup.\" *Barely audible.* \"He told them he'd have soup on.\"",
       "choices": [
         {
           "text": "\"That's Victor.\"",
@@ -68,7 +68,7 @@
       "next": "rest"
     },
     "rest": {
-      "text": "*She lets it run.*\n\n\"Patrol, Tower. Sorry to do this to you so late, Sergeant. Route's amended for the morning. Not the river road. Mountain track.\"\n\n*And a second voice answers, deep and unbothered, a man with his boots up:* \"Tower, Patrol. Mountain track, copy. You owe me a coffee.\"\n\n*The sound she makes is small, and she folds over it as if she has been hit under the ribs.* \"That's Marcus.\" *Her hand finds {{user}}'s sleeve and closes.* \"That's Marcus. He's got seven hours, and he's asking for a coffee.\"\n\n*The tape hisses, clicks, and the first voice comes back with the warmth taken out of it, in quick, flat Russian. Four sentences. She doesn't translate them. She read them a week ago.*",
+      "text": "*She lets it run.*\n\n[Tower] \"Patrol, Tower. Sorry to do this to you so late, Sergeant. Route's amended for the morning. Not the river road. Mountain track.\"\n\n[Patrol] *And a second voice answers, deep and unbothered, a man with his boots up:* \"Tower, Patrol. Mountain track, copy. You owe me a coffee.\"\n\n*The sound she makes is small, and she folds over it as if she has been hit under the ribs.* \"That's Marcus.\" *Her hand finds {{user}}'s sleeve and closes.* \"That's Marcus. He's got seven hours, and he's asking for a coffee.\"\n\n*The tape hisses, clicks, and the first voice comes back with the warmth taken out of it, in quick, flat Russian. Four sentences. She doesn't translate them. She read them a week ago.*",
       "next": "after"
     },
     "after": {

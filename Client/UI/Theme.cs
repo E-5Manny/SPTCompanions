@@ -48,6 +48,8 @@ public static class Theme
 
     public static readonly Color BubbleUser = Hex(0x262921);
     public static readonly Color BubbleCompanion = Hex(0x15181A);
+    public static readonly Color BubbleVoice = Hex(0x111712);
+    public static readonly Color BorderVoice = Hex(0x34422C);
     public static readonly Color InputBg = Hex(0x0A0B0B);
 
     public const float FontXS = 15f;

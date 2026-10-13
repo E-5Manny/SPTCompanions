@@ -46,6 +46,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "Server" / "Characters"
@@ -320,6 +321,7 @@ def check(character):
         if "stage" in effects and not 0 < effects["stage"] < len(card.get("stages", [])):
             problems.append(f"{label}: sets stage {effects['stage']}, which card.json doesn't have")
 
+        voices = set()
         reachable, todo = set(), [scene.get("start")]
         while todo:
             node_id = todo.pop()
@@ -340,12 +342,22 @@ def check(character):
                     problems.append(f"{label}: '{node_id}' points to a node '{target}' that doesn't exist")
             for choice in node.get("choices", []):
                 used_flags.update(choice.get("flags", []))
+                if re.search(r"\[\w", choice.get("text", "")):
+                    problems.append(f"{label}: a reply in '{node_id}' has a voice marker; only her lines can")
+            # "[Tower] ..." opens a paragraph someone else says; the chat gives it its own bubble
+            for paragraph in node.get("text", "").split("\n\n"):
+                marker = re.match(r"\[([^\]\n]+)\]", paragraph)
+                if marker:
+                    voices.add(marker.group(1).strip())
+                if re.search(r"\[\w", paragraph[marker.end() if marker else 0:]):
+                    problems.append(f"{label}: '{node_id}' has a voice marker that doesn't open a paragraph")
         for node_id in set(nodes) - reachable:
             problems.append(f"{label}: node '{node_id}' can never be reached")
         words = sum(len(n.get("text", "").split()) for n in nodes.values())
         notes.append(f"{label}: {len(nodes)} nodes, {words} words, trigger {trigger.get('on')}"
                      + (f", sets stage {effects['stage']}" if "stage" in effects else "")
-                     + (f", unlocks {', '.join(effects['unlocks'])}" if effects.get("unlocks") else ""))
+                     + (f", unlocks {', '.join(effects['unlocks'])}" if effects.get("unlocks") else "")
+                     + (f", voices {', '.join(sorted(voices))}" if voices else ""))
 
     for flag in sorted(used_flags - set(flag_notes)):
         problems.append(f"flag '{flag}' is set by a reply but has no sentence under flagNotes in card.json")

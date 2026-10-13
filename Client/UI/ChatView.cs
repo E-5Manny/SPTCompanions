@@ -266,20 +266,24 @@ public class ChatView
             _choicePanel.SetActive(false);
             foreach (var message in result.Messages)
             {
-                if (message.Role == Roles.Companion)
+                // Each voice in her line gets its own beat; only her own parts show her typing
+                foreach (var (voice, text) in Parts(message))
                 {
-                    SetTyping(true);
-                    await Task.Delay(TimeSpan.FromMilliseconds(Mathf.Clamp(400 + message.Text.Length * 3, 600, 1600)));
-                    if (token != _loadToken)
+                    if (message.Role == Roles.Companion)
                     {
-                        return;
+                        SetTyping(voice == null);
+                        await Task.Delay(TimeSpan.FromMilliseconds(Mathf.Clamp(400 + text.Length * 3, 600, 1600)));
+                        if (token != _loadToken)
+                        {
+                            return;
+                        }
+
+                        SetTyping(false);
                     }
 
-                    SetTyping(false);
+                    _rows.Add((message, BuildBubbleRow(message, text, voice)));
+                    ScrollToBottom(force: true);
                 }
-
-                AddRow(message);
-                ScrollToBottom(force: true);
             }
 
             SetBusy(false);
@@ -364,7 +368,7 @@ public class ChatView
     {
         foreach (var (message, row) in _rows)
         {
-            if (message.Role == Roles.Companion && row != null)
+            if (message.Role == Roles.Companion && row != null && row.name != "Voice")
             {
                 row.GetComponentInChildren<PortraitView>(true)?.Set(texture, _companion?.Name);
             }
@@ -608,8 +612,21 @@ public class ChatView
 
     private GameObject AddRow(ChatMessage message, bool pending = false)
     {
-        var row = message.Role == Roles.Event ? BuildEventRow(message) : BuildBubbleRow(message);
-        _rows.Add((message, row));
+        GameObject row = null;
+        if (message.Role == Roles.Event)
+        {
+            row = BuildEventRow(message);
+            _rows.Add((message, row));
+        }
+        else
+        {
+            foreach (var (voice, text) in Parts(message))
+            {
+                row = BuildBubbleRow(message, text, voice);
+                _rows.Add((message, row));
+            }
+        }
+
         if (pending)
         {
             SetPending(row, true);
@@ -634,10 +651,11 @@ public class ChatView
         return row.gameObject;
     }
 
-    private GameObject BuildBubbleRow(ChatMessage message)
+    /// <param name="voice">Someone other than her talking in a scene (a voice on the radio), or null.</param>
+    private GameObject BuildBubbleRow(ChatMessage message, string text, string voice)
     {
         var mine = message.Role == Roles.User;
-        var row = UIKit.Node(mine ? "Mine" : "Theirs", _content);
+        var row = UIKit.Node(mine ? "Mine" : voice != null ? "Voice" : "Theirs", _content);
         UIKit.HStack(row, 12, null, controlWidth: true, controlHeight: true, expandWidth: false, expandHeight: false,
             align: mine ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
 
@@ -645,20 +663,21 @@ public class ChatView
         {
             var avatar = PortraitView.Create(row, "Avatar", 18);
             UIKit.Layout(avatar, 48, 48, 48, 48, 0, 0);
-            avatar.Set(_screen.CurrentPortrait, _companion?.Name);
+            avatar.Set(voice != null ? null : _screen.CurrentPortrait, voice ?? _companion?.Name);
         }
 
-        var bubble = UIKit.Box(row, "Bubble", mine ? Theme.BubbleUser : Theme.BubbleCompanion);
-        UIKit.Border(bubble, mine ? Theme.AccentDim : Theme.Border);
+        var bubble = UIKit.Box(row, "Bubble", mine ? Theme.BubbleUser : voice != null ? Theme.BubbleVoice : Theme.BubbleCompanion);
+        UIKit.Border(bubble, mine ? Theme.AccentDim : voice != null ? Theme.BorderVoice : Theme.Border);
         UIKit.VStack(bubble, 6, UIKit.Pad(18, 18, 12, 14));
 
-        var speaker = mine ? (_screen.PlayerName ?? "You") : (_companion?.Name ?? "Companion");
+        var speaker = mine ? (_screen.PlayerName ?? "You") : (voice ?? _companion?.Name ?? "Companion");
+        var channel = voice != null ? $"<color=#{Theme.ToHex(Theme.TextFaint)}>RADIO</color>   " : "";
         var header = UIKit.Text(bubble.transform,
-            $"{Escape(speaker).ToUpperInvariant()}   <color=#{Theme.ToHex(Theme.TextFaint)}>{FormatTime(message.CreatedAt)}</color>",
-            Theme.FontXS, mine ? Theme.TextDim : Theme.Accent, wrap: false);
+            $"{Escape(speaker).ToUpperInvariant()}   {channel}<color=#{Theme.ToHex(Theme.TextFaint)}>{FormatTime(message.CreatedAt)}</color>",
+            Theme.FontXS, mine ? Theme.TextDim : voice != null ? Theme.Good : Theme.Accent, wrap: false);
         header.characterSpacing = 3f;
 
-        var body = UIKit.Text(bubble.transform, Format(message.Text), Theme.FontS + 1, Theme.Text);
+        var body = UIKit.Text(bubble.transform, Format(text), Theme.FontS + 1, Theme.Text);
         body.lineSpacing = 6f;
 
         // Size the bubble to its text, up to a readable maximum width
@@ -781,6 +800,41 @@ public class ChatView
     }
 
     // ---------- text formatting ----------
+
+    private static readonly Regex VoiceRegex = new Regex(@"^\[([^\]\n]+)\][ \t]*", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Splits a scripted line into who says what: a paragraph opening with "[Tower]" is that voice,
+    /// any other paragraph is hers (voice null). Free chat is never split, so the model can't put
+    /// words in someone else's mouth.
+    /// </summary>
+    private static List<(string Voice, string Text)> Parts(ChatMessage message)
+    {
+        var parts = new List<(string Voice, string Text)>();
+        if (message.Role != Roles.Companion || !message.Scripted)
+        {
+            parts.Add((null, message.Text));
+            return parts;
+        }
+
+        foreach (var paragraph in message.Text.Split(new[] { "\n\n" }, StringSplitOptions.None))
+        {
+            var match = VoiceRegex.Match(paragraph);
+            var voice = match.Success ? match.Groups[1].Value.Trim() : null;
+            var text = paragraph.Substring(match.Length);
+            var last = parts.Count - 1;
+            if (last >= 0 && parts[last].Voice == voice)
+            {
+                parts[last] = (voice, parts[last].Text + "\n\n" + text);
+            }
+            else
+            {
+                parts.Add((voice, text));
+            }
+        }
+
+        return parts;
+    }
 
     private static readonly Regex BoldRegex = new Regex(@"\*\*([^*\n]+?)\*\*", RegexOptions.Compiled);
     private static readonly Regex ActionRegex = new Regex(@"\*([^*\n]+?)\*", RegexOptions.Compiled);
