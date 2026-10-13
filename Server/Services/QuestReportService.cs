@@ -2,8 +2,10 @@ using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Services.Locales;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
@@ -23,7 +25,8 @@ public class QuestReportService(
     SceneService scenes,
     ProfileHelper profileHelper,
     TemplateTable templateTable,
-    LocaleService localeService)
+    LocaleService localeService,
+    MailSendService mail)
 {
     /// <summary>Quest id -> status for every quest the profile has touched. Empty when there is no character yet.</summary>
     public IReadOnlyDictionary<string, QuestStatusEnum> Snapshot(string sessionId)
@@ -44,6 +47,112 @@ public class QuestReportService(
             return new Dictionary<string, QuestStatusEnum>();
         }
     }
+
+    /// <summary>
+    /// The story characters' quests the player can't take yet (level too low, or an earlier quest
+    /// still open). The character must not talk about these: they are later parts of the story.
+    /// </summary>
+    public IReadOnlySet<string> NotYetOffered(string sessionId)
+    {
+        var locked = new HashSet<string>();
+        try
+        {
+            var pmc = profileHelper.GetPmcProfile(sessionId);
+            var level = pmc?.Info?.Level ?? 1;
+            var states = Snapshot(sessionId);
+            foreach (var job in characters.All.SelectMany(c => c.Jobs))
+            {
+                // Once the profile has the quest as started or beyond, it was offered
+                if (states.TryGetValue(job.QuestId, out var status) && status is not (QuestStatusEnum.Locked or QuestStatusEnum.AvailableAfter))
+                {
+                    continue;
+                }
+
+                if (!templateTable.Quests.TryGetValue(job.QuestId, out var quest))
+                {
+                    continue;
+                }
+
+                foreach (var condition in quest.Conditions?.AvailableForStart ?? [])
+                {
+                    var open = condition.ConditionType switch
+                    {
+                        "Level" => level >= (condition.Value ?? 0),
+                        "Quest" => Targets(condition).All(target =>
+                            states.TryGetValue(target, out var required) && (condition.Status ?? []).Contains(required)),
+                        _ => true,
+                    };
+                    if (!open)
+                    {
+                        locked.Add(job.QuestId);
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not work out which tasks are open: {ex.Message}");
+        }
+
+        return locked;
+    }
+
+    private static IEnumerable<string> Targets(QuestCondition condition) =>
+        condition.Target == null ? []
+        : condition.Target.IsList ? condition.Target.List ?? []
+        : condition.Target.Item is { } single ? [single] : [];
+
+    /// <summary>
+    /// Called when a raid has been worked through, and when the game starts. Some things a quest can't
+    /// be finished without (the card's "lent" list: a pack to leave somewhere, a key to a door). While
+    /// such a quest is running and the objective the thing is for is still open, one the player no
+    /// longer has is sent again by messenger with her line for it. Never throws.
+    /// </summary>
+    public void ReplaceLostItems(MongoId sessionId)
+    {
+        try
+        {
+            var profile = profileHelper.GetFullProfile(sessionId);
+            var pmc = profile?.CharacterData?.PmcData;
+            if (pmc?.Quests == null || pmc.Inventory?.Items == null)
+            {
+                return;
+            }
+
+            foreach (var card in characters.All.Where(c => !string.IsNullOrWhiteSpace(c.TraderId) && c.Lent.Count > 0))
+            {
+                // Still waiting in the messenger counts as having it
+                var unclaimed = profile!.DialogueRecords != null && profile.DialogueRecords.TryGetValue(card.TraderId!, out var dialogue)
+                    ? (dialogue.Messages ?? []).Where(m => m.RewardCollected != true).SelectMany(m => m.Items?.Data ?? []).Select(i => i.Template.ToString()).ToHashSet()
+                    : [];
+
+                foreach (var lent in card.Lent)
+                {
+                    var state = pmc.Quests.FirstOrDefault(q => q.QId.ToString() == lent.Quest);
+                    if (state?.Status is not (QuestStatusEnum.Started or QuestStatusEnum.AvailableForFinish)
+                        || (state.CompletedConditions ?? []).Contains(lent.Until)
+                        || string.IsNullOrWhiteSpace(lent.Line)
+                        || unclaimed.Contains(lent.Item)
+                        || pmc.Inventory.Items.Any(i => i.Template.ToString() == lent.Item))
+                    {
+                        continue;
+                    }
+
+                    mail.SendDirectNpcMessageToPlayer(sessionId, card.TraderId!, MessageType.MessageWithItems, lent.Line,
+                        [new Item { Id = new MongoId(), Template = lent.Item }], ReplacementKeptSeconds, null, null);
+                    unclaimed.Add(lent.Item);
+                    logger.Info($"[Companions] {card.Name} sent item {lent.Item} again for a quest that needs it.");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not check for lost quest items: {ex.Message}");
+        }
+    }
+
+    private const long ReplacementKeptSeconds = 14 * 24 * 3600;
 
     /// <summary>Called from the quest patch. Never throws: a failure here must not break turning in a quest.</summary>
     public void RecordCompletion(MongoId sessionId, MongoId questId)

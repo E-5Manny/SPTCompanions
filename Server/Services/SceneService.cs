@@ -1,4 +1,6 @@
 using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Enums.Hideout;
 using SPTCompanions.Server.Models;
 
 namespace SPTCompanions.Server.Services;
@@ -44,7 +46,12 @@ public class SceneService(CharacterCatalog characters)
     /// Starts the next scene that is due, if none is running, by posting the character's opening
     /// lines. Returns true when it did.
     /// </summary>
-    public bool Begin(CompanionStore.ProfileScope scope, Companion companion, ChatLog chat, PlayerContext player)
+    public bool Begin(
+        CompanionStore.ProfileScope scope,
+        Companion companion,
+        ChatLog chat,
+        PlayerContext player,
+        IReadOnlyDictionary<string, QuestStatusEnum> quests)
     {
         var card = characters.Get(companion.BuiltIn);
         if (card == null || card.Scenes.Count == 0)
@@ -58,12 +65,7 @@ public class SceneService(CharacterCatalog characters)
             return false;
         }
 
-        progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
-        var scene = progress.Queued.Count > 0
-            ? card.Scenes[progress.Queued[0]]
-            : chat.Messages.All(m => m.Role == ChatRoles.Event)
-                ? card.Scenes.Values.FirstOrDefault(s => s.Trigger.On == SceneTriggers.FirstMeeting && !progress.Done.Contains(s.Id))
-                : null;
+        var scene = Due(scope, card, progress, chat, quests);
         if (scene == null)
         {
             return false;
@@ -74,6 +76,46 @@ public class SceneService(CharacterCatalog characters)
         scope.MarkDataDirty();
         scope.MarkChatDirty(companion.Id);
         return true;
+    }
+
+    /// <summary>
+    /// The scene the character has for the player right now: one waiting on a reply, or one that would
+    /// start if the chat were opened. Null when there is none. Starts nothing.
+    /// </summary>
+    public string? Waiting(
+        CompanionStore.ProfileScope scope,
+        Companion companion,
+        ChatLog chat,
+        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    {
+        if (Current(scope, companion) is { } open)
+        {
+            return open.SceneId;
+        }
+
+        var card = characters.Get(companion.BuiltIn);
+        return card == null || card.Scenes.Count == 0 ? null : Due(scope, card, Progress(scope, card), chat, quests)?.Id;
+    }
+
+    /// <summary>The scene that starts the next time the chat is opened, or null.</summary>
+    private static StoryScene? Due(
+        CompanionStore.ProfileScope scope,
+        CharacterCard card,
+        StoryProgress progress,
+        ChatLog chat,
+        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    {
+        // A scene that was added after its quest had already been turned in is still owed
+        Queue(scope, card, s => s.Trigger.On == SceneTriggers.QuestCompleted
+                                && s.Trigger.Quest != null
+                                && quests.GetValueOrDefault(s.Trigger.Quest) == QuestStatusEnum.Success);
+
+        progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
+        return progress.Queued.Count > 0
+            ? card.Scenes[progress.Queued[0]]
+            : chat.Messages.All(m => m.Role == ChatRoles.Event)
+                ? card.Scenes.Values.FirstOrDefault(s => s.Trigger.On == SceneTriggers.FirstMeeting && !progress.Done.Contains(s.Id))
+                : null;
     }
 
     /// <summary>Applies the reply the player picked and returns the new messages (theirs, then the character's).</summary>
@@ -116,14 +158,33 @@ public class SceneService(CharacterCatalog characters)
     {
         foreach (var card in characters.All)
         {
-            foreach (var scene in card.Scenes.Values.Where(s => s.Trigger.On == SceneTriggers.QuestCompleted && s.Trigger.Quest == questId))
+            Queue(scope, card, s => s.Trigger.On == SceneTriggers.QuestCompleted && s.Trigger.Quest == questId);
+        }
+    }
+
+    /// <summary>
+    /// A hideout area reached a new level: line up the scene about that level. A scene describes what
+    /// the area looks like at its own level, so one for a level that was skipped or is already past is never played.
+    /// </summary>
+    public void QueueForHideout(CompanionStore.ProfileScope scope, HideoutAreas area, int level)
+    {
+        foreach (var card in characters.All)
+        {
+            Queue(scope, card, s => s.Trigger.On == SceneTriggers.HideoutArea
+                                    && string.Equals(s.Trigger.Area, area.ToString(), StringComparison.OrdinalIgnoreCase)
+                                    && level == (s.Trigger.Level ?? 1));
+        }
+    }
+
+    private static void Queue(CompanionStore.ProfileScope scope, CharacterCard card, Func<StoryScene, bool> due)
+    {
+        foreach (var scene in card.Scenes.Values.Where(due))
+        {
+            var progress = Progress(scope, card);
+            if (!progress.Done.Contains(scene.Id) && !progress.Queued.Contains(scene.Id) && progress.ActiveScene != scene.Id)
             {
-                var progress = Progress(scope, card);
-                if (!progress.Done.Contains(scene.Id) && !progress.Queued.Contains(scene.Id) && progress.ActiveScene != scene.Id)
-                {
-                    progress.Queued.Add(scene.Id);
-                    scope.MarkDataDirty();
-                }
+                progress.Queued.Add(scene.Id);
+                scope.MarkDataDirty();
             }
         }
     }
@@ -145,6 +206,15 @@ public class SceneService(CharacterCatalog characters)
         progress.ActiveScene = null;
         progress.ActiveNode = null;
         scope.MarkDataDirty();
+    }
+
+    /// <summary>True once the story has opened up the thing called <paramref name="name"/> for this character.</summary>
+    public bool IsUnlocked(CompanionStore.ProfileScope scope, Companion companion, string name)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        return card != null
+               && scope.Data.Story.TryGetValue(card.Id, out var progress)
+               && progress.Unlocks.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>What the model should know about the replies the player picked so far.</summary>
@@ -193,6 +263,16 @@ public class SceneService(CharacterCatalog characters)
         if (!progress.Done.Contains(scene.Id))
         {
             progress.Done.Add(scene.Id);
+        }
+
+        if (scene.Effects.Stage is { } stage && stage > companion.StoryStage)
+        {
+            companion.StoryStage = stage;
+        }
+
+        foreach (var unlock in scene.Effects.Unlocks.Where(u => !progress.Unlocks.Contains(u)))
+        {
+            progress.Unlocks.Add(unlock);
         }
     }
 

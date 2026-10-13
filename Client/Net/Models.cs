@@ -75,6 +75,14 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("activeCompanionId")] public string ActiveCompanionId;
     }
 
+    /// <summary>Whether a story character has a scripted scene for the player.</summary>
+    public class AttentionResponse : ApiResult
+    {
+        // Null when nobody is waiting
+        [JsonProperty("from")] public CompanionSummary From;
+        [JsonProperty("sceneId")] public string SceneId;
+    }
+
     public class CompanionResponse : ApiResult
     {
         [JsonProperty("companion")] public Companion Companion;
@@ -139,6 +147,174 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("state")] public string State;
         [JsonProperty("userMessage")] public ChatMessage UserMessage;
         [JsonProperty("reply")] public ChatMessage Reply;
+    }
+
+    /// <summary>One part of what her kit is worth, out of the points that part can give.</summary>
+    public class KitPart
+    {
+        [JsonProperty("label")] public string Label;
+        [JsonProperty("points")] public float Points;
+        [JsonProperty("max")] public float Max;
+        [JsonProperty("note")] public string Note;
+    }
+
+    /// <summary>Something she can be asked to look for.</summary>
+    public class RunType
+    {
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("blurb")] public string Blurb;
+    }
+
+    /// <summary>Her chances for one kind of run at one place, with the kit she has now, in percent.</summary>
+    public class RunChance
+    {
+        [JsonProperty("type")] public string Type;
+        [JsonProperty("haulChance")] public int HaulChance;
+        [JsonProperty("hurtChance")] public int HurtChance;
+    }
+
+    /// <summary>An item that is, or could be put, on her wish list.</summary>
+    public class RunWish
+    {
+        [JsonProperty("tpl")] public string Tpl;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("price")] public long Price;
+    }
+
+    /// <summary>The chance of one wanted item on a haul at one place, in percent.</summary>
+    public class RunWishChance
+    {
+        [JsonProperty("tpl")] public string Tpl;
+        [JsonProperty("chance")] public int Chance;
+    }
+
+    public class RunItemSearchResponse : ApiResult
+    {
+        [JsonProperty("items")] public List<RunWish> Items = new List<RunWish>();
+    }
+
+    /// <summary>A key that opens something at a place, and whether she has it.</summary>
+    public class RunKey
+    {
+        [JsonProperty("tpl")] public string Tpl;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("carried")] public bool Carried;
+
+        // Uses left on the one she carries; -1 for a key that never wears out
+        [JsonProperty("usesLeft")] public int UsesLeft;
+
+        // Another key she must also carry for this one to be any use, while she doesn't; null otherwise
+        [JsonProperty("needs")] public string Needs;
+    }
+
+    /// <summary>Somewhere she can be sent, or can't yet, or won't.</summary>
+    public class RunPlace
+    {
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("blurb")] public string Blurb;
+        [JsonProperty("open")] public bool Open;
+        [JsonProperty("runsToOpen")] public int RunsToOpen;
+
+        // Her answer when she will never go there; null for anywhere she does go
+        [JsonProperty("refuses")] public string Refuses;
+
+        // How dangerous and how rich it is next to the other places, 0 to 100
+        [JsonProperty("risk")] public int Risk;
+        [JsonProperty("loot")] public int Loot;
+        [JsonProperty("chances")] public List<RunChance> Chances = new List<RunChance>();
+        [JsonProperty("keys")] public List<RunKey> Keys = new List<RunKey>();
+        [JsonProperty("wishes")] public List<RunWishChance> Wishes = new List<RunWishChance>();
+    }
+
+    public class RunInjury
+    {
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("raidsLeft")] public int RaidsLeft;
+        [JsonProperty("hideoutBonus")] public int HideoutBonus;
+        [JsonProperty("canTreat")] public bool CanTreat;
+    }
+
+    public static class RunOutcomes
+    {
+        public const string Haul = "haul";
+        public const string Empty = "empty";
+        public const string Hurt = "hurt";
+    }
+
+    /// <summary>One line of a run report: an item, how many, and a word on what happened to it.</summary>
+    public class RunItem
+    {
+        [JsonProperty("tpl")] public string Tpl;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("count")] public int Count = 1;
+        [JsonProperty("note")] public string Note;
+    }
+
+    /// <summary>How one run went.</summary>
+    public class RunReport
+    {
+        [JsonProperty("type")] public string Type;
+        [JsonProperty("place")] public string Place;
+        [JsonProperty("outcome")] public string Outcome;
+        [JsonProperty("injury")] public string Injury;
+        [JsonProperty("at")] public long At;
+        [JsonProperty("line")] public string Line;
+        [JsonProperty("found")] public List<RunItem> Found = new List<RunItem>();
+        [JsonProperty("value")] public long Value;
+        [JsonProperty("used")] public List<RunItem> Used = new List<RunItem>();
+        [JsonProperty("worn")] public List<RunItem> Worn = new List<RunItem>();
+        [JsonProperty("lost")] public List<RunItem> Lost = new List<RunItem>();
+    }
+
+    public static class RunStatuses
+    {
+        public const string Ready = "ready";
+        public const string Asked = "asked";
+        public const string Benched = "benched";
+    }
+
+    public class RunsStateResponse : ApiResult
+    {
+        // False for a character without runs: the page is hidden
+        [JsonProperty("available")] public bool Available;
+        [JsonProperty("unlocked")] public bool Unlocked;
+
+        // Where her kit is in the save, as a hideout area number
+        [JsonProperty("kitArea")] public int KitArea;
+        [JsonProperty("kitReady")] public bool KitReady;
+
+        // What the kit is worth, 0 to 100
+        [JsonProperty("score")] public int Score;
+        [JsonProperty("parts")] public List<KitPart> Parts = new List<KitPart>();
+
+        // Room for loot in cells, and the dearest single item she would bring back, in roubles
+        [JsonProperty("freeCells")] public int FreeCells;
+        [JsonProperty("topPrice")] public long TopPrice;
+
+        [JsonProperty("types")] public List<RunType> Types = new List<RunType>();
+        [JsonProperty("places")] public List<RunPlace> Places = new List<RunPlace>();
+
+        // Runs she has come home from, which is what opens places
+        [JsonProperty("runsDone")] public int RunsDone;
+
+        // Her wish list, and how many things it can hold
+        [JsonProperty("wanted")] public List<RunWish> Wanted = new List<RunWish>();
+        [JsonProperty("wishMax")] public int WishMax;
+        [JsonProperty("status")] public string Status;
+
+        // The run she has been asked for and where, while Status is "asked"
+        [JsonProperty("pending")] public string Pending;
+        [JsonProperty("pendingPlace")] public string PendingPlace;
+
+        // Her line when she won't go as things stand; null when she will
+        [JsonProperty("blocker")] public string Blocker;
+
+        // Her answer to what was just done on the page
+        [JsonProperty("said")] public string Said;
+        [JsonProperty("injury")] public RunInjury Injury;
+        [JsonProperty("last")] public RunReport Last;
     }
 
     public class ChatHistoryResponse : ApiResult

@@ -77,6 +77,29 @@ public record CompanionConfig
     [JsonPropertyName("reactToEvents")]
     public bool ReactToEvents { get; set; } = true;
 
+    /// <summary>
+    /// Loot runs: the story character keeps a kit of her own in your save and goes out with it once her
+    /// story allows. Turn off to hide the page; her kit container is then removed from the save at the
+    /// next game start, as long as it is empty.
+    /// </summary>
+    [JsonPropertyName("enableLootRuns")]
+    public bool EnableLootRuns { get; set; } = true;
+
+    /// <summary>Open the Loot Runs page before the story has unlocked it (for testing).</summary>
+    [JsonPropertyName("debugUnlockRuns")]
+    public bool DebugUnlockRuns { get; set; } = false;
+
+    /// <summary>Let her go to every place at once, however few runs she has come home from (for testing).</summary>
+    [JsonPropertyName("debugOpenPlaces")]
+    public bool DebugOpenPlaces { get; set; } = false;
+
+    /// <summary>
+    /// Force how every loot run ends: "haul", "empty" or "hurt" (for testing). Empty means the dice
+    /// decide. A forced haul also finds everything on the wish list that fits in her bag.
+    /// </summary>
+    [JsonPropertyName("debugRunOutcome")]
+    public string DebugRunOutcome { get; set; } = "";
+
     [JsonPropertyName("maxPortraitKilobytes")]
     public int MaxPortraitKilobytes { get; set; } = 4096;
 

@@ -20,7 +20,8 @@ if [[ ! -f "$GAME_PATH/EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll" ]]; th
 fi
 
 echo "==> Building server mod"
-dotnet build "$ROOT/Server/SPTCompanions.Server.csproj" -c Release -p:SptServerFolder="$SERVER_FOLDER"
+# SptPath is where the server project finds WTT-ServerCommonLib, which it is compiled against
+dotnet build "$ROOT/Server/SPTCompanions.Server.csproj" -c Release -p:SptPath="$GAME_PATH" -p:SptServerFolder="$SERVER_FOLDER"
 
 echo "==> Building client plugin"
 dotnet build "$ROOT/Client/SPTCompanions.Client.csproj" -c Release -p:EFTPath="$GAME_PATH"
@@ -32,6 +33,8 @@ CLIENT_OUT="$STAGE/BepInEx/plugins/$MOD_FOLDER"
 mkdir -p "$SERVER_OUT" "$CLIENT_OUT/Portraits"
 
 cp "$ROOT/Server/bin/Release/$MOD_FOLDER/SPTCompanions.Server.dll" "$SERVER_OUT/"
+# Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
+cp -r "$ROOT/Server/db" "$SERVER_OUT/"
 cp "$ROOT/Client/bin/Release/SPTCompanions.Client.dll" "$CLIENT_OUT/"
 cp "$ROOT/Client/Portraits/README.txt" "$CLIENT_OUT/Portraits/"
 

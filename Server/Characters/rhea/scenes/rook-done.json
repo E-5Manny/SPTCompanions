@@ -1,0 +1,80 @@
+{
+  "id": "rook-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "e28b3e8660561c6889d75698"
+  },
+  "effects": {
+    "stage": 4
+  },
+  "start": "coffee",
+  "nodes": {
+    "coffee": {
+      "text": "*There are two cups waiting, and steam coming off both of them. The photograph is out, propped against the flashlight. There is nothing else laid out at all: no dressings, no pistol, no book.* \"All three.\" *It isn't a question.* \"Together, and covered, and with their names on.\" *She breathes in, and it goes all the way down.* \"That's a grave. It took a year, it's made of cardboard, and it's in a hole full of somebody else's scribbling. But it's a grave. Nobody in this city gets better.\"\n\n*She picks up her cup and drinks, and it is hot, and she goes on drinking it.* \"Okie made the coffee. I've told you that. I haven't finished a hot cup since the morning he made the last one. I kept letting them go cold. I think I was waiting for him to come and tell me it was ready.\" *She finishes it, and sets the empty cup down with great care.* \"It was ready.\"",
+      "choices": [
+        {
+          "text": "\"How does it feel?\"",
+          "next": "feel"
+        },
+        {
+          "text": "\"Marcus said the rook finishes the game.\"",
+          "next": "finishes",
+          "flags": [
+            "remembered_the_rook"
+          ]
+        },
+        {
+          "text": "*Drink the coffee with her.*",
+          "next": "drink"
+        }
+      ]
+    },
+    "feel": {
+      "text": "\"Lighter. And I don't trust it yet.\" *The ghost of the old dryness.* \"I keep checking my vest for the weight. It isn't there, and it takes me a second to remember that I'm the one who put it down.\"",
+      "next": "shelf"
+    },
+    "finishes": {
+      "text": "*That gets a real smile, small and crooked, the first {{user}} has seen that reaches her eyes.* \"He did. Sits in the corner doing nothing until the end of the game, and then finishes it. I thought he was telling me to be patient.\" *She shakes her head.* \"He was telling me I'd still be here at the end.\"",
+      "next": "shelf"
+    },
+    "drink": {
+      "text": "*She watches {{user}} drink, the way she used to watch them eat in the first week, to be sure they did.* \"Good. You've earned a hot one more than I have.\"",
+      "next": "shelf"
+    },
+    "shelf": {
+      "text": "*She picks up the photograph, looks at the four of them, and for once does not put it back in the lining of her vest. She stands it on the shelf with the medical stock, where it can be seen.*\n\n\"The kit I left with your things. The old one. I've carried it since the day I deployed and I've never opened it for anybody.\" *She doesn't quite look at {{user}}.* \"It's lucky. You're the one who still goes out, so it goes with you. That isn't a present. It's an allocation of resources.\"\n\n*She looks around the room as if she has only just arrived in it.* \"I've been living in your bunker like a casualty waiting for transport. One bag. Boots by the door. I told you I'd stay until I could walk. I've been able to walk for a long time.\"",
+      "choices": [
+        {
+          "text": "\"So stay because you want to.\"",
+          "next": "stay",
+          "flags": [
+            "asked_her_to_stay"
+          ]
+        },
+        {
+          "text": "\"Where would you go?\"",
+          "next": "go"
+        },
+        {
+          "text": "*Wait for her to finish the thought.*",
+          "next": "finish"
+        }
+      ]
+    },
+    "stay": {
+      "text": "\"That's what I was getting to. You never let me get to things.\" *But her hand has found {{user}}'s, and closed.* \"Yes. Because I want to.\"",
+      "next": "seattle"
+    },
+    "go": {
+      "text": "\"Nowhere. That's what I've just found out.\" *She says it as if it surprises her.* \"I had a list of reasons I couldn't leave. I've crossed off every one of them, and I'm still standing here.\"",
+      "next": "seattle"
+    },
+    "finish": {
+      "text": "*It takes her a while. {{user}} lets it.* \"I'm not waiting for transport any more. That's all. I wanted to say it out loud, in front of you, so I couldn't take it back.\"",
+      "next": "seattle"
+    },
+    "seattle": {
+      "text": "*She sits down beside {{user}}, close, shoulder to shoulder, the way she has sat through every hard thing this room has heard.* \"Dmitri wanted to see Seattle. He had a postcard of it. He thought it was the furthest place there was.\" *She is quiet for a moment.* \"When this city opens, and one day it will, I think somebody ought to go and look at it for him.\" *A sideways look, dry, and under the dryness something that is not dry at all.* \"I'm not going on my own. I've done enough things on my own.\"\n\n*She leans her head against {{user}}'s shoulder and leaves it there, and for the first time since {{user}} has known her, she isn't listening for the door.*"
+    }
+  }
+}

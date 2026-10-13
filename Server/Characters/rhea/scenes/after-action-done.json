@@ -1,0 +1,85 @@
+{
+  "id": "after-action-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "649a070fcd8f99c9e04f8155"
+  },
+  "effects": {
+    "unlocks": [
+      "runs-reserve"
+    ]
+  },
+  "start": "pages",
+  "nodes": {
+    "pages": {
+      "text": "*The pages are laid out in order: grey log sheets, the columns ruled by hand, the entries in cramped Cyrillic. She reads Russian the way she reads a chart, fast, without moving her lips. She has been at it since {{user}} put them down, and she hasn't touched her coffee.*\n\n\"They logged us as USEC DISPATCH NET. Every transmission. Time, callsigns, one line of summary.\" *Her finger goes to an entry.* \"Wednesday. Twenty-two forty. 'Tower to Logistics Two. Clear cache, designator follows, tonight. Redistribute.'\" *The finger moves down one line.* \"Twenty-three oh five. 'Tower to patrol. Route amended. Mountain track.'\" *She breathes.* \"Same operator. Same shift. Twenty-five minutes apart.\"",
+      "choices": [
+        {
+          "text": "\"That's the order.\"",
+          "next": "order"
+        },
+        {
+          "text": "\"It could still be a coincidence.\"",
+          "next": "coincidence"
+        },
+        {
+          "text": "*Stand behind her and read where she points.*",
+          "next": "stand"
+        }
+      ]
+    },
+    "order": {
+      "text": "\"That's both orders. Take the supplies off the route. Then put my squad on it.\"",
+      "next": "sold"
+    },
+    "coincidence": {
+      "text": "\"It could.\" *She says it without heat.* \"I'd like it to be. Hold that thought for one more line.\"",
+      "next": "sold"
+    },
+    "stand": {
+      "text": "*She leans back a fraction, until her shoulder is against {{user}}.* \"Stay there. There's more, and I want somebody at my back for it.\"",
+      "next": "sold"
+    },
+    "sold": {
+      "text": "*Her finger goes to the next entry, and rests there a long time before she reads it.* \"Twenty-three thirty. Different frequency. Not one of ours. Civilian band, in Russian. And the conscript has written in the margin: 'Same transmitter as USEC DISPATCH.'\"\n\n*Her voice has gone very low and very exact.* \"'Four. Mountain track. Thursday, zero six hundred to zero seven hundred. Medical resupply removed.'\"\n\n*She takes her hand off the page.* \"That isn't an order. That's a delivery note. Somebody at that desk told somebody else where we'd be, how many of us, when, and that we'd have nothing to patch ourselves up with.\"\n\n*She stands, walks to the door, and walks back.* \"They weren't ambushed. They were sold. All three of them, off a desk, by a calm voice.\"",
+      "choices": [
+        {
+          "text": "\"Victor sat at that desk.\"",
+          "next": "victor",
+          "flags": [
+            "named_victor"
+          ]
+        },
+        {
+          "text": "\"Whoever it was is going to answer for it.\"",
+          "next": "answer",
+          "flags": [
+            "promised_answer"
+          ]
+        },
+        {
+          "text": "\"Put the pages down. Come here.\"",
+          "next": "here",
+          "flags": [
+            "held_her_after_logs"
+          ]
+        }
+      ]
+    },
+    "victor": {
+      "text": "*She goes cold. It is the first time {{user}} has had that pointed at them.* \"So did three others. Don't.\" *A breath, and it goes out of her.* \"...He's kept me alive for a year. If it's him, I've been paying the man who killed them in cigarettes.\" *Flat:* \"I'm not thinking that until I have to.\"",
+      "next": "air"
+    },
+    "answer": {
+      "text": "\"Yes.\" *Nothing dry in it.* \"I've never wanted anything from this city except to be left alone in it. I want this.\"",
+      "next": "air"
+    },
+    "here": {
+      "text": "*For a second it looks as if she'll refuse. Then she comes, and stands with her forehead against {{user}}'s collarbone and her fists closed in their jacket, and shakes, once, the whole length of her.* \"...Thirty seconds. Then I'm useful again.\"",
+      "next": "air"
+    },
+    "air": {
+      "text": "*She squares the pages and puts them inside Marcus's book.* \"Four operators on that desk. I know one of them, and I never knew the rota.\" *Her hand goes to the radio handset, rests on it, and comes away.* \"Not on the air. Not a word of this on the air, not to anybody, not to Victor. Whoever sent that may still be listening to the net, and right now the one advantage I have is that they think I'm a medic who ran out of bandages.\"\n\n*She looks at {{user}}.* \"There are other weeks in that bunker, and other nets. I'm going to want them. Put Reserve on the list of places you send me. I know what I'm looking at down there now.\"\n\n*And then, quieter:* \"There's a page in Marcus's book I haven't shown you. The third one. I think I have to. Give me a day.\""
+    }
+  }
+}

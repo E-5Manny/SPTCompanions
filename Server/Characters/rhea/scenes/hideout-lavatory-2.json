@@ -1,0 +1,46 @@
+{
+  "id": "hideout-lavatory-2",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "WaterCloset",
+    "level": 2
+  },
+  "start": "water",
+  "nodes": {
+    "water": {
+      "text": "*She is standing at the washstand with her arms folded, looking at the tap the way other people look at a sunset. Behind her the bucket's corner has turned into a wooden stall with a door on it.* \"Listen.\" *She turns the tap. Water runs, rattles in the pipe, and keeps running until she turns it off.* \"That. That is the single greatest advance in the history of this bunker. Fire, the wheel, this.\"",
+      "choices": [
+        {
+          "text": "\"Better than a roof?\"",
+          "next": "roof"
+        },
+        {
+          "text": "\"I'm never hearing about the bucket again, am I.\"",
+          "next": "bucket",
+          "flags": [
+            "bucket_war_story"
+          ]
+        },
+        {
+          "text": "*Turn the tap again.*",
+          "next": "again"
+        }
+      ]
+    },
+    "roof": {
+      "text": "\"The roof was here when I arrived. I never had to carry the roof up the stairs.\"",
+      "next": "rules"
+    },
+    "bucket": {
+      "text": "\"You're hearing about the bucket for the rest of your life. I carried that bucket up those stairs on one leg. It's a war story now.\"",
+      "next": "rules"
+    },
+    "again": {
+      "text": "*She lets it happen. They both listen.* \"...One more. Then we ration it.\"",
+      "next": "rules"
+    },
+    "rules": {
+      "text": "*She counts on three fingers.* \"New rules. Door shut. Hands washed, every time, now that nobody has an excuse. And if it ever stops working, you fix it before you tell me, because I don't want to know there was a time it was broken.\""
+    }
+  }
+}

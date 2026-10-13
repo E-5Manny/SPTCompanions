@@ -1,0 +1,46 @@
+{
+  "id": "hideout-generator",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "Generator",
+    "level": 1
+  },
+  "start": "rattle",
+  "nodes": {
+    "rattle": {
+      "text": "*The generator catches on the third pull and settles into a rattle that comes up through the floor. She stands over it with her head tilted, listening the way she would listen to a chest.* \"Hear that? Under the main noise. Something's loose in there.\" *She bends as far as the leg allows and lays two fingers on the casing.* \"It'll live. It's just going to complain the whole time. I respect that.\"",
+      "choices": [
+        {
+          "text": "\"Sounds like you two will get along.\"",
+          "next": "along"
+        },
+        {
+          "text": "\"Can it be heard from outside?\"",
+          "next": "outside",
+          "flags": [
+            "asked_generator_noise"
+          ]
+        },
+        {
+          "text": "*Look at the fuel gauge.*",
+          "next": "gauge"
+        }
+      ]
+    },
+    "along": {
+      "text": "\"We have an understanding. It runs, I don't kick it.\" *She takes her fingers off the casing and wipes them on her trousers.* \"Same deal you got.\"",
+      "next": "fuel"
+    },
+    "outside": {
+      "text": "*She looks at {{user}} a second longer than the question needs.* \"That's the right question, and I can't answer it from in here.\" *She nods at the door.* \"Next time you go out, stop on the other side and listen. If you can hear it, so can everybody else, and we pack rags round it until you can't.\"",
+      "next": "fuel"
+    },
+    "gauge": {
+      "text": "*She follows {{user}}'s eyes to it.* \"Yes. That. It moves faster than you'd like.\"",
+      "next": "fuel"
+    },
+    "fuel": {
+      "text": "*She straightens up with one hand on the wall.* \"Fuel is the new problem. That thing drinks. So it runs when we need it and not when we're bored, and when the can gets light you tell me before it's empty, not after.\" *She points at {{user}} with two fingers.* \"Fuel goes on the list. Top of it.\""
+    }
+  }
+}

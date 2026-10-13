@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using SPT.Common.Http;
@@ -23,6 +24,8 @@ public class ApiException : Exception
 public static class CompanionApi
 {
     public static Task<BootstrapResponse> Bootstrap() => Post<BootstrapResponse>("/companions/bootstrap", new { });
+
+    public static Task<AttentionResponse> Attention() => Post<AttentionResponse>("/companions/attention", new { });
 
     public static Task<CompanionResponse> Get(string companionId) =>
         Post<CompanionResponse>("/companions/get", new { companionId });
@@ -60,6 +63,24 @@ public static class CompanionApi
 
     public static Task<ApiResult> ResetChat(string companionId, bool clearMemory) =>
         Post<ApiResult>("/companions/chat/reset", new { companionId, clearMemory });
+
+    public static Task<RunsStateResponse> RunsState(string companionId) =>
+        Post<RunsStateResponse>("/companions/runs/state", new { companionId });
+
+    public static Task<RunsStateResponse> RunsStart(string companionId, string type, string place) =>
+        Post<RunsStateResponse>("/companions/runs/start", new { companionId, type, place });
+
+    public static Task<RunsStateResponse> RunsCancel(string companionId) =>
+        Post<RunsStateResponse>("/companions/runs/cancel", new { companionId });
+
+    public static Task<RunsStateResponse> RunsTreat(string companionId) =>
+        Post<RunsStateResponse>("/companions/runs/treat", new { companionId });
+
+    public static Task<RunsStateResponse> RunsWish(string companionId, List<string> items) =>
+        Post<RunsStateResponse>("/companions/runs/wish", new { companionId, items });
+
+    public static Task<RunItemSearchResponse> RunsItems(string companionId, string query) =>
+        Post<RunItemSearchResponse>("/companions/runs/items", new { companionId, query });
 
     public static string NewClientId() => Guid.NewGuid().ToString("N");
 

@@ -11,7 +11,11 @@ namespace SPTCompanions.Server.Services;
 public record PlayerContext(string Name, string Side, int Level);
 
 /// <summary>Facts about the player's game the companion should know: the hideout as built, and quest progress.</summary>
-public record WorldState(IReadOnlyList<HideoutAreaState> Hideout, IReadOnlyDictionary<string, QuestStatusEnum> Quests);
+public record WorldState(
+    IReadOnlyList<HideoutAreaState> Hideout,
+    IReadOnlyDictionary<string, QuestStatusEnum> Quests,
+    IReadOnlySet<string> LockedQuests,
+    string Runs = "");
 
 /// <summary>
 /// Turns a companion's character card + memory + raid debriefs + chat history into the message list
@@ -188,7 +192,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             }
         }
 
-        var jobs = DescribeJobs(card, world.Quests);
+        var jobs = DescribeJobs(card, world.Quests, world.LockedQuests);
         if (jobs.Length > 0)
         {
             sb.AppendLine();
@@ -201,7 +205,15 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         {
             sb.AppendLine();
             sb.AppendLine("## The hideout right now (this is where the two of you are talking)");
+            sb.AppendLine("Each area is exactly as its line says at its current level, and no better equipped. Never give an area furniture, tools or comforts its line doesn't mention.");
             sb.AppendLine(hideoutSection);
+        }
+
+        if (!string.IsNullOrWhiteSpace(world.Runs))
+        {
+            sb.AppendLine();
+            sb.AppendLine("## {{char}}'s own runs (these are facts; notes starting \"Loot run\" are about them, not about {{user}}'s raids)");
+            sb.AppendLine(world.Runs);
         }
 
         if (!string.IsNullOrWhiteSpace(c.Memory))
@@ -234,9 +246,10 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
 
     /// <summary>
     /// The character's own quests and where the player stands on each, so chat never contradicts the
-    /// quest log. The quests themselves are run by the game; this only describes them.
+    /// quest log. The quests themselves are run by the game; this only describes them. Quests the
+    /// player can't take yet are left out: they belong to parts of the story that haven't happened.
     /// </summary>
-    public static string DescribeJobs(CharacterCard? card, IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    public static string DescribeJobs(CharacterCard? card, IReadOnlyDictionary<string, QuestStatusEnum> quests, IReadOnlySet<string> locked)
     {
         if (card == null || card.Jobs.Count == 0)
         {
@@ -244,7 +257,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         }
 
         var sb = new StringBuilder();
-        foreach (var job in card.Jobs)
+        foreach (var job in card.Jobs.Where(j => !locked.Contains(j.QuestId)))
         {
             var known = quests.TryGetValue(job.QuestId, out var status);
             var (state, text) = !known || status is QuestStatusEnum.Locked or QuestStatusEnum.AvailableForStart or QuestStatusEnum.AvailableAfter
@@ -288,9 +301,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                 }
 
                 var level = areas.FirstOrDefault(a => a.Type == type)?.Level ?? 0;
-                if (level > 0 && !string.IsNullOrWhiteSpace(text.Built))
+                if (level > 0 && text.At(level) is { Length: > 0 } built)
                 {
-                    sb.AppendLine($"- {HideoutReportService.AreaName(type)} (level {level}): {text.Built.Trim()}");
+                    sb.AppendLine($"- {HideoutReportService.AreaName(type)} (level {level}): {built}");
                     described.Add(type);
                 }
                 else if (level == 0 && !string.IsNullOrWhiteSpace(text.Missing))

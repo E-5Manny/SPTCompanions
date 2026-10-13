@@ -1,0 +1,109 @@
+{
+  "id": "chain-of-command-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "48cf35e83537836b17dbdb38"
+  },
+  "start": "sheet",
+  "nodes": {
+    "sheet": {
+      "text": "*One typed sheet, soft at the folds, a boot print across one corner. She has it flat under both hands and she has not started reading. Marcus's book is open beside it at the Wednesday, and the cassette sits on top of the book.* \"Contract office letterhead. Addressed to Dispatch, duty operator. Where the name should be there's a code. K-eleven.\" *Her mouth thins.* \"Nobody. It was signed by nobody.\"\n\n*She reads it the way she reads a chart.* \"'Subject: reduction of liability, resort security detachment. One. Detachment of four to be routed by the mountain track, Thursday, zero six hundred to zero seven hundred. Two. Forward medical cache on that route to be cleared beforehand by Logistics Two, and redistributed. Three. Receiving party to be advised on the civilian band. Text attached.'\" *She stops.* \"Text attached. He didn't even write the Russian. He read it off a card.\"",
+      "choices": [
+        {
+          "text": "\"Why them?\"",
+          "next": "why"
+        },
+        {
+          "text": "\"Keep reading.\"",
+          "next": "keep"
+        },
+        {
+          "text": "*Hold the corner of the page down for her.*",
+          "next": "hold"
+        }
+      ]
+    },
+    "why": {
+      "text": "\"It says. They wrote it down, because that kind of person always does.\"",
+      "next": "grounds"
+    },
+    "keep": {
+      "text": "\"I'm going to. All of it, out loud. Somebody should have to hear it.\"",
+      "next": "grounds"
+    },
+    "hold": {
+      "text": "*Her hand has started to shake. She lets {{user}} take the corner, and puts the freed hand flat on her own knee until it stops.*",
+      "next": "grounds"
+    },
+    "grounds": {
+      "text": "\"'Grounds. Detachment has two years' direct knowledge of consignments handled through the resort. Detachment leader is known to retain unofficial duplicate records. The contract cannot be closed while they can be asked.'\" *She touches Marcus's book with one finger.* \"They killed him for keeping copies. And the copies are how I found them.\"\n\n\"'Four. Logistics Two to be released after task.'\" *Flat.* \"Released. That's the car by the gate. They did the job, and then they were the next line.\"\n\n*Her finger goes down the page and stops.* \"'Named.' Woods, M. Okafor, T. Orlov, D., local hire.\" *A breath.* \"Mercer, R.\"",
+      "choices": [
+        {
+          "text": "\"You were on the list.\"",
+          "next": "list",
+          "flags": [
+            "said_she_was_on_list"
+          ]
+        },
+        {
+          "text": "\"They put Dmitri down as a hire.\"",
+          "next": "hire"
+        },
+        {
+          "text": "*Say nothing. Stay close.*",
+          "next": "close"
+        }
+      ]
+    },
+    "list": {
+      "text": "\"I was the fourth line. I've read casualty lists with my friends on them. I've never read one with me on it.\" *She almost laughs, and it doesn't come out as one.* \"It's a strange thing, to find out you were budgeted for.\"",
+      "next": "confirmed"
+    },
+    "hire": {
+      "text": "\"Local hire. He saluted Marcus every morning for two years, and they put him down as an expense.\" *Very quietly.* \"He'd have been pleased to be on a list at all. That's the worst of it.\"",
+      "next": "confirmed"
+    },
+    "close": {
+      "text": "*She leans until her shoulder finds {{user}}'s, and reads the four names again without a sound.*",
+      "next": "confirmed"
+    },
+    "confirmed": {
+      "text": "*At the bottom of the sheet the typing stops and the handwriting begins: two lines, in the same blue pen.* \"'Received and read. V.' Twenty-two fifteen, Wednesday.\" *Her voice has gone exact.* \"And under it. Thursday, ten hundred. 'Confirmed complete. Four.'\"\n\n*She sits back.* \"Four. He confirmed four. At ten hundred on Thursday I was on my feet, running the wrong way through the trees. He couldn't have known I was dead. He wrote it anyway.\" *It arrives slowly, and she lets it.* \"'I had you down as dead again.' He wasn't joking. He was telling me. I've been dead on that company's books for a year because he put me there. That's why nobody ever came to finish it.\"",
+      "choices": [
+        {
+          "text": "\"He saved your life.\"",
+          "next": "saved",
+          "flags": [
+            "said_victor_saved_her"
+          ]
+        },
+        {
+          "text": "\"He could have warned them.\"",
+          "next": "warned",
+          "flags": [
+            "said_victor_could_have_warned"
+          ]
+        },
+        {
+          "text": "\"What does it change?\"",
+          "next": "change"
+        }
+      ]
+    },
+    "saved": {
+      "text": "\"After. He saved it after.\" *She shakes her head.* \"You don't get to push three people under and then be thanked for pulling the fourth out by the hair.\"",
+      "next": "voice"
+    },
+    "warned": {
+      "text": "\"Six words. 'Marcus, don't take the mountain track.' He had a handset, a warm voice and seven hours.\" *Her hand closes on the edge of the page.* \"He read the card instead. And then he made soup.\"",
+      "next": "voice"
+    },
+    "change": {
+      "text": "\"It changes what he is. It doesn't change what he did.\" *A knuckle pops.* \"I thought I'd find a monster or a mistake. I found a man who did as he was told and then couldn't live with all of it. Only with most of it.\"",
+      "next": "voice"
+    },
+    "voice": {
+      "text": "*She folds the sheet along its old folds and puts it inside Marcus's book, with the Wednesday.* \"He was told to. That's the why. Somebody with a code for a name wrote it, and that somebody ran, and I'll never find them. I've decided tonight that I'm not going to spend my life looking.\" *She says it like a diagnosis she has been putting off.* \"But the voice was his. So now I'll talk to him.\"\n\n\"Not on this.\" *She tips her head at the handset.* \"This reaches him. I want it to reach everybody still listening on that coast: every operator who ever read a page out and told themselves it was only reading. Hale says there's a way to be heard that far. I'll ask you for it when I've slept.\"\n\n*Her hand comes up to the side of {{user}}'s neck, and stays.* \"Sit with me a while first. I don't want to be the only one in the room who's read it.\""
+    }
+  }
+}

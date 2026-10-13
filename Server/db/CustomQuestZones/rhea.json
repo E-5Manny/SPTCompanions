@@ -1,0 +1,74 @@
+[
+  {
+    "ZoneId": "rhea_tarp",
+    "ZoneName": "rhea_tarp",
+    "ZoneLocation": "Woods",
+    "ZoneType": "placeitem",
+    "FlareType": "",
+    "Position": { "X": "-276.2294", "Y": "7.524397", "Z": "-415.6304", "W": "0" },
+    "Rotation": { "X": "0", "Y": "0", "Z": "0", "W": "1" },
+    "Scale": { "X": "1.25", "Y": "2", "Z": "2.5", "W": "0" },
+    "GroupPosition": null,
+    "Salvage": null
+  },
+  {
+    "ZoneId": "rhea_post",
+    "ZoneName": "rhea_post",
+    "ZoneLocation": "Shoreline",
+    "ZoneType": "visit",
+    "FlareType": "",
+    "Position": { "X": "-173.4399", "Y": "-0.7954039", "Z": "-85.32674", "W": "0" },
+    "Rotation": { "X": "0", "Y": "0", "Z": "0", "W": "1" },
+    "Scale": { "X": "1.25", "Y": "2", "Z": "1.25", "W": "0" },
+    "GroupPosition": null,
+    "Salvage": null
+  },
+  {
+    "ZoneId": "rhea_logs",
+    "ZoneName": "rhea_logs",
+    "ZoneLocation": "RezervBase",
+    "ZoneType": "visit",
+    "FlareType": "",
+    "Position": { "X": "-106.4240", "Y": "-13.35", "Z": "20.1618", "W": "0" },
+    "Rotation": { "X": "0", "Y": "0.126199", "Z": "0", "W": "0.992005" },
+    "Scale": { "X": "7.5", "Y": "2", "Z": "3", "W": "0" },
+    "GroupPosition": null,
+    "Salvage": null
+  },
+  {
+    "ZoneId": "rhea_drop",
+    "ZoneName": "rhea_drop",
+    "ZoneLocation": "Lighthouse",
+    "ZoneType": "placeitem",
+    "FlareType": "",
+    "Position": { "X": "-123.4", "Y": "36.88878", "Z": "93.2", "W": "0" },
+    "Rotation": { "X": "0", "Y": "0", "Z": "0", "W": "1" },
+    "Scale": { "X": "1.8", "Y": "1.6", "Z": "2", "W": "0" },
+    "GroupPosition": null,
+    "Salvage": null
+  },
+  {
+    "ZoneId": "rhea_order",
+    "ZoneName": "rhea_order",
+    "ZoneLocation": "Lighthouse",
+    "ZoneType": "visit",
+    "FlareType": "",
+    "Position": { "X": "-118.8", "Y": "9.2", "Z": "-731.8", "W": "0" },
+    "Rotation": { "X": "0", "Y": "0", "Z": "0", "W": "1" },
+    "Scale": { "X": "2.6", "Y": "2", "Z": "3", "W": "0" },
+    "GroupPosition": null,
+    "Salvage": null
+  },
+  {
+    "ZoneId": "rhea_relay",
+    "ZoneName": "rhea_relay",
+    "ZoneLocation": "Lighthouse",
+    "ZoneType": "placeitem",
+    "FlareType": "",
+    "Position": { "X": "-111.5968", "Y": "40.7", "Z": "83.76747", "W": "0" },
+    "Rotation": { "X": "0", "Y": "0", "Z": "0", "W": "1" },
+    "Scale": { "X": "2", "Y": "2.2", "Z": "2", "W": "0" },
+    "GroupPosition": null,
+    "Salvage": null
+  }
+]

@@ -1,0 +1,43 @@
+{
+  "id": "hideout-heating",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "Heating",
+    "level": 1
+  },
+  "start": "barrel",
+  "nodes": {
+    "barrel": {
+      "text": "*A steel barrel with holes punched round the base, and firewood burning in it. She is on her feet beside it and she is not warming her hands: she is watching the smoke, following it up to the ceiling to see where it goes.* \"It's heat. I'll take it.\" *She looks at {{user}}.* \"It's also a barrel of carbon monoxide in a concrete box, so here's how it works. It doesn't burn while we're both asleep. Ever. And if you get a headache, or you feel sick, or you just feel stupid, you tell me. You don't sleep it off.\"",
+      "choices": [
+        {
+          "text": "\"How would I know?\"",
+          "next": "know"
+        },
+        {
+          "text": "\"I feel stupid most of the time.\"",
+          "next": "stupid"
+        },
+        {
+          "text": "*Hold your hands out to the fire.*",
+          "next": "hands"
+        }
+      ]
+    },
+    "know": {
+      "text": "\"Headache first. Then dizzy, then tired, then you stop caring, and that's the one that kills you.\" *She says it like a dosage.* \"So you tell me at headache.\"",
+      "next": "wood"
+    },
+    "stupid": {
+      "text": "*The corner of her mouth moves.* \"Then I need a baseline. Stupider than usual. Report that.\"",
+      "next": "wood"
+    },
+    "hands": {
+      "text": "*She lets a few seconds go by before she does the same, palms down, then turns them over.* \"...Fine. It's good. I never said it wasn't good.\"",
+      "next": "wood"
+    },
+    "wood": {
+      "text": "*She feeds a split plank into the barrel and steps back from the sparks.* \"It eats whatever burns. So whatever burns, you bring back. Pallets, chair legs, books if they're bad ones.\" *She points two fingers at the barrel, then at {{user}}.* \"Somebody awake whenever it's lit. Standing order.\""
+    }
+  }
+}

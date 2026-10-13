@@ -1,0 +1,116 @@
+{
+  "id": "cause-of-death-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "129de6717835a19669a3c072"
+  },
+  "start": "keyed",
+  "nodes": {
+    "keyed": {
+      "text": "*The handset stands between them, and beside it Marcus's book, shut, with the order and the cassette inside. She has her cap on, which she never does indoors. She holds up one finger: wait. Then she keys it, and half a second later her own voice comes back out of the set from very far away. The relay, throwing it across the coast.* \"Tower, Rook.\"\n\n*There isn't even a pause.* \"Rook! You're loud tonight. What have you done, climbed a mast?\" *The warm voice, with the smile in it.* \"I've got your Friday box made up. I found you some of the good dressings.\"\n\n*She looks at {{user}} once, and keys it.* \"I'm going to read you something, Tower. Stop me if I get any of it wrong. Contract office to Dispatch, duty operator. Authority K-eleven. Subject: reduction of liability, resort security detachment.\"\n\n*Nothing comes back. The set hisses. It goes on hissing for a long time.*",
+      "choices": [
+        {
+          "text": "*Put a hand on her shoulder.*",
+          "next": "hand",
+          "flags": [
+            "held_her_shoulder_on_the_net"
+          ]
+        },
+        {
+          "text": "\"He's still there. Keep going.\"",
+          "next": "going"
+        },
+        {
+          "text": "*Don't move. Don't make a sound.*",
+          "next": "still"
+        }
+      ]
+    },
+    "hand": {
+      "text": "*She doesn't look round. She puts her free hand over it, and keeps it there.*",
+      "next": "told"
+    },
+    "going": {
+      "text": "\"I know he is. I can hear him breathing. He always breathed on the key.\"",
+      "next": "told"
+    },
+    "still": {
+      "text": "*She notices, and something in her shoulders comes down a centimetre.*",
+      "next": "told"
+    },
+    "told": {
+      "text": "*When the voice comes back there is no smile in it. It sounds like a much older man.* \"...Where did you get that.\"\n\n\"Off a chair in an office, where it's been lying for a year. 'Received and read. V.' 'Confirmed complete. Four.' That's your hand.\"\n\n\"It is.\" *A breath, on the key.* \"Rook. I was told to. I want you to know that before anything else. It came down typed, with a code on it, and a card to read from. I knew what happened to people on that desk who didn't read what they were given. So I read it. That's all Tower ever did.\"\n\n*Her face doesn't change.* \"And then?\"\n\n\"And then I wrote four in the box where it asked for a number. And on the Friday a medic who was supposed to be dead called me up asking for bandages.\" *The voice cracks, and steadies.* \"I never corrected it. Not once in a year. I've kept you fed and I've kept you off every list there is. That has to count for something.\"",
+      "choices": [
+        {
+          "text": "\"It doesn't.\"",
+          "next": "no",
+          "flags": [
+            "told_victor_it_does_not_count"
+          ]
+        },
+        {
+          "text": "\"Make him say their names.\"",
+          "next": "ask",
+          "flags": [
+            "asked_for_the_names"
+          ]
+        },
+        {
+          "text": "*Leave it to her.*",
+          "next": "hers"
+        }
+      ]
+    },
+    "no": {
+      "text": "*She keys it so that he hears.* \"You heard my landlord. It counts for what it is. A year of boxes. It doesn't go on the same page as the other thing.\"",
+      "next": "names"
+    },
+    "ask": {
+      "text": "\"I'm going to.\" *Her thumb is already on the key.*",
+      "next": "names"
+    },
+    "hers": {
+      "text": "*She gives {{user}} the smallest nod. Thank you for that.*",
+      "next": "names"
+    },
+    "names": {
+      "text": "\"Tower. You logged them. You wrote a number where their names should have been. Say them. On the air, where everybody who was listening that night can hear you.\"\n\n\"Rook, don't make me...\"\n\n\"Say them.\"\n\n*The hiss. Then, slowly, as if each one has to be lifted:* \"...Woods. Marcus Woods. Sergeant.\" *A long breath.* \"Okafor. Tobias. He used to give me the weather.\" *The voice is going.* \"Orlov. Dmitri. He was a boy, Rook. I didn't know they'd put a boy on it until I was reading it out, and by then I was reading it out.\"\n\n*She has closed her eyes. She opens them.* \"And the fourth.\"\n\n\"...Mercer.\"\n\n\"Mercer's dead. You wrote it yourself. You've spent a year talking to nobody.\" *Her voice does not shake at all.* \"Tower, Rook. Out.\"",
+      "next": "dial"
+    },
+    "dial": {
+      "text": "*She turns the dial. Not off: away, three clicks, to a frequency with nothing on it. Faintly, bleeding through from where she has left him, the warm voice says her callsign. Twice. Then a third time. She listens to it the way she would listen to a chest, and then she turns the volume down until it isn't there.*\n\n\"He'll keep calling. He's a talker. Friday will come and he'll make up the box and leave it where he always leaves it, and nobody will come for it. Hale's man brings his on a Tuesday.\" *She takes her cap off and turns it over in her hands.* \"I'm not going to shoot him and I'm not going to forgive him. I'm going to not answer. For a man like that, it's the only thing I've got that he'll feel.\"",
+      "choices": [
+        {
+          "text": "\"Is it enough?\"",
+          "next": "enough"
+        },
+        {
+          "text": "\"It's done.\"",
+          "next": "done"
+        },
+        {
+          "text": "*Take the handset out of her hands and set it down.*",
+          "next": "takeset",
+          "flags": [
+            "took_the_handset"
+          ]
+        }
+      ]
+    },
+    "enough": {
+      "text": "\"No.\" *Without heat.* \"Nothing's enough. Three people are in a bunker under a mountain. But it's what there is, and it's finished, and until tonight I didn't know finished was a thing I could have.\"",
+      "next": "write"
+    },
+    "done": {
+      "text": "\"It's done.\" *She says it over to herself, testing the weight.* \"A year I've waited to find out what that would feel like. It feels like putting a pack down.\"",
+      "next": "write"
+    },
+    "takeset": {
+      "text": "*She lets it go. Her fingers stay curled for a moment around the shape of it, and then open.* \"...Thank you. I'd have sat here holding that until morning.\"",
+      "next": "write"
+    },
+    "write": {
+      "text": "*She reaches into her vest, on the left, and takes out the blank pack of Strike. The cellophane is as soft as cloth. She sets it down, squares it, and takes the cap off the marker.*\n\n\"I said I'd find out who sat at the desk, and then I'd write his name. In that order.\" *The tip of the marker stops a finger's width above the cardboard, the way it did before. This time it comes down.*\n\n*She writes slowly, in small square capitals, the same hand as the other two. Five letters. ORLOV.*\n\n*She looks at it for a long time.* \"I told him I was coming back.\" *Very low.* \"I can't. I've known that for a year, and I couldn't write it, because writing it was saying so.\" *She caps the marker.* \"So I'm saying so. I'm not coming back, Dmitri. I'm sending the only person I'd trust to go in my place.\"\n\n*She slides the pack across to {{user}}, and keeps two fingers on it a moment longer.* \"Not tonight. When you're ready. Lay him down with the others.\""
+    }
+  }
+}

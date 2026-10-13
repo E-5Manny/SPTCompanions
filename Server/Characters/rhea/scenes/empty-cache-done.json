@@ -1,0 +1,80 @@
+{
+  "id": "empty-cache-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "2d9ba6637f4364003c661bec"
+  },
+  "start": "numbers",
+  "nodes": {
+    "numbers": {
+      "text": "*Marcus's book is open at the Tuesday page, held flat with her pistol. She has copied the numbers {{user}} brought back down the inside of her own forearm in pen, next to the rook, and she is going down the two columns with a finger on each.* \"Four four seven one. Four four seven one.\" *Her fingers move down together.* \"Chest seals, same. Fluids, same.\" *She reaches the bottom and sits back.* \"Nine lines. Nine matches. That's our cache. Signed for, on a USEC logistics crew's job sheet.\"",
+      "choices": [
+        {
+          "text": "\"So it wasn't looters.\"",
+          "next": "looters"
+        },
+        {
+          "text": "\"Who sends a crew to empty a cache?\"",
+          "next": "who",
+          "flags": [
+            "asked_who_sends_truck"
+          ]
+        },
+        {
+          "text": "*Wait while she takes it in.*",
+          "next": "wait"
+        }
+      ]
+    },
+    "looters": {
+      "text": "\"No. Looters don't have a car and a job sheet. That cache was collected. By our own people, in daylight, on a manifest.\"",
+      "next": "run_out"
+    },
+    "who": {
+      "text": "\"Dispatch. Only dispatch.\" *Flat.* \"A cache is a line on dispatch's board. Nobody else even knows where they are. You raise Tower, Tower gives Logistics a designator, and Logistics goes and does what it's told.\"",
+      "next": "run_out"
+    },
+    "wait": {
+      "text": "*It takes a while. She caps the pen, uncaps it, caps it.* \"Collected. Not looted. Somebody tasked a crew and a vehicle to go and take the supplies out from in front of my squad. On purpose. Before.\"",
+      "next": "run_out"
+    },
+    "run_out": {
+      "text": "*She looks at her forearm, at the ink.* \"And then that crew ended up dead beside their car, and somebody put a match to the car. On the same piece of map, in the same week.\" *A knuckle pops.* \"For a year I've been telling myself I ran out. That I didn't carry enough, didn't ration right, picked wrong.\" *Very level:* \"I didn't run out. I was run out.\"",
+      "choices": [
+        {
+          "text": "\"You've been blaming the wrong person.\"",
+          "next": "wrong",
+          "flags": [
+            "said_wrong_person"
+          ]
+        },
+        {
+          "text": "\"What do you want to do?\"",
+          "next": "do"
+        },
+        {
+          "text": "\"Are you all right?\"",
+          "next": "allright",
+          "flags": [
+            "asked_if_all_right"
+          ]
+        }
+      ]
+    },
+    "wrong": {
+      "text": "*She doesn't answer for a while.* \"Maybe. Don't take it off me all at once. I've had it a long time, and I don't know what's under it.\"",
+      "next": "ears"
+    },
+    "do": {
+      "text": "\"Find the order. An order is a transmission, and a transmission is a thing that happened. It doesn't care who's sorry.\"",
+      "next": "ears"
+    },
+    "allright": {
+      "text": "*The old look, the one that used to close the subject.* \"You know I hate that question.\" *Then, because it is {{user}} asking:* \"No. Ask me again when I know who.\"",
+      "next": "ears"
+    },
+    "ears": {
+      "text": "*She closes the book.* \"USEC's own logs say that cache was stocked. They'll say it forever. Somebody made sure of that. But we weren't the only ones on that net.\" *She almost smiles, with no warmth in it at all.* \"The Russians at Reserve had ears on every frequency we used. We knew. Okie used to sign off with a weather report for them. If there's a true record of that Wednesday anywhere, it's in the signals logs in their command bunker.\"\n\n*She scrubs at the ink on her arm with her thumb. It smears, and stays.* \"That's a bad place. I'll ask you when you're ready for it, and not before. Sleep first.\""
+    }
+  }
+}

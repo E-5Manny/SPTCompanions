@@ -7,8 +7,8 @@ ONLY use a throwaway test profile with a created character: this completes hideo
 through the game's real route (/client/game/profile/items/moving), without paying for them.
 
 Checks that the shipped character exists and can't be dismissed, that finishing an upgrade posts a
-note in her chat, and, when the server has AI configured, that she comments on it by herself the
-next time her chat is opened.
+note in her chat, that she comments on it by herself the next time her chat is opened (when the
+server has AI configured), and that an area she has a scripted scene for starts that scene instead.
 """
 import argparse
 import json
@@ -18,7 +18,7 @@ import time
 import urllib.request
 import zlib
 
-GENERATOR, MEDSTATION = 4, 7
+WATER_COLLECTOR, GENERATOR, MEDSTATION, HEATING = 6, 4, 7, 5
 
 args = None
 failures = 0
@@ -108,17 +108,15 @@ def main():
         wait_for(cid, first["pendingClientMessageId"])  # an older note she is still answering
     before = history(cid)["messages"]
 
-    done = complete_upgrade(GENERATOR)
+    done = complete_upgrade(WATER_COLLECTOR)
     check("upgrade accepted by the server", done.get("err") == 0, f"err={done.get('err')} {done.get('errmsg') or ''}")
-    done = complete_upgrade(MEDSTATION)
-    check("second upgrade accepted", done.get("err") == 0, f"err={done.get('err')} {done.get('errmsg') or ''}")
     time.sleep(0.5)
 
     log = history(cid)
-    new = log["messages"][len(before):]
-    notes = [m["text"] for m in new if m["role"] == "event"]
+    notes = [m["text"] for m in log["messages"][len(before):] if m["role"] == "event"]
     print(f"  notes: {notes}")
-    check("one note per upgrade", len(notes) == 2 and "Generator" in notes[0] and "Medstation" in notes[1], str(notes))
+    check("a note for the upgrade", len(notes) == 1 and "Water collector" in notes[0], str(notes))
+    check("an area without a scene starts none", log.get("scene") is None)
 
     print("\n== she brings it up herself")
     if not ai:
@@ -131,9 +129,52 @@ def main():
             check("reply arrived", job.get("state") == "done" and bool((job.get("reply") or {}).get("text")), json.dumps(job)[:300])
             print(f"  reply: {((job.get('reply') or {}).get('text') or '')[:300]!r}")
             after = history(cid)
-            check("reply follows the notes", after["messages"][-1]["role"] == "companion")
+            check("reply follows the note", after["messages"][-1]["role"] == "companion")
             check("opening the chat again doesn't repeat it", not after.get("pendingClientMessageId")
                   and len(history(cid)["messages"]) == len(after["messages"]))
+
+    print("\n== areas she has a scene for")
+    before = history(cid)["messages"]
+    for area in (GENERATOR, MEDSTATION):
+        done = complete_upgrade(area)
+        check("upgrade accepted by the server", done.get("err") == 0, f"err={done.get('err')} {done.get('errmsg') or ''}")
+        time.sleep(0.5)
+    for expected in ("hideout-generator", "hideout-medstation"):
+        waiting = post("/companions/attention")
+        check(f"she asks for the player with '{expected}'", (waiting.get("from") or {}).get("id") == cid and waiting.get("sceneId") == expected,
+              json.dumps(waiting)[:160])
+        log = history(cid)
+        scene = log.get("scene") or {}
+        check(f"opening the chat starts '{expected}'", scene.get("sceneId") == expected and log["messages"][-1].get("scripted") is True,
+              json.dumps(scene)[:120])
+        check("no AI reply is started over a scene", not log.get("pendingClientMessageId"))
+        finish_scene(cid, log)
+    log = history(cid)
+    notes = [m["text"] for m in log["messages"][len(before):] if m["role"] == "event"]
+    check("both notes were posted too", len(notes) == 2 and "Generator" in notes[0] and "Medstation" in notes[1], str(notes))
+    check("both scenes are over", log.get("scene") is None)
+    check("and she no longer asks for the player", post("/companions/attention").get("from") is None)
+    complete_upgrade(GENERATOR)
+    time.sleep(0.5)
+    check("a later level without a scene of its own starts none", history(cid).get("scene") is None)
+
+    print("\n== a scene belongs to one level")
+    complete_upgrade(MEDSTATION)
+    time.sleep(0.5)
+    log = history(cid)
+    check("level 2 starts the scene written for level 2", (log.get("scene") or {}).get("sceneId") == "hideout-medstation-2",
+          json.dumps(log.get("scene"))[:120])
+    finish_scene(cid, log)
+    complete_upgrade(HEATING)
+    complete_upgrade(HEATING)
+    time.sleep(0.5)
+    log = history(cid)
+    check("two levels at once: both scenes wait, in order", (log.get("scene") or {}).get("sceneId") == "hideout-heating",
+          json.dumps(log.get("scene"))[:120])
+    finish_scene(cid, log)
+    log = history(cid)
+    check("then the second", (log.get("scene") or {}).get("sceneId") == "hideout-heating-2", json.dumps(log.get("scene"))[:120])
+    finish_scene(cid, log)
 
     print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
     return 1 if failures else 0

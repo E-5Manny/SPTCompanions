@@ -1,0 +1,77 @@
+{
+  "id": "clean-hands-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "ce9d224a27376469e88cf496"
+  },
+  "start": "cot",
+  "nodes": {
+    "cot": {
+      "text": "*She isn't at the crate. She is on the cot with her back against the wall, cap off, hair stuck to her forehead, the leg propped on a rolled jacket. The dressing has been cut away already. The wound is hot and swollen along one edge, and she is looking at it the way she'd look at somebody else's.* \"Before you ask. It's the exit side. It closed over something it shouldn't have.\" *Her voice is steady and a little slow.* \"It needs flushing out, and I can't get the angle. So you're my hands. Saline in the syringe. Don't let the tip touch anything.\"",
+      "choices": [
+        {
+          "text": "\"Tell me what to do.\"",
+          "next": "steady",
+          "flags": [
+            "steady_hands"
+          ]
+        },
+        {
+          "text": "\"You should have said something sooner.\"",
+          "next": "sooner",
+          "flags": [
+            "called_her_out"
+          ]
+        },
+        {
+          "text": "\"I've never done this.\"",
+          "next": "never"
+        }
+      ]
+    },
+    "steady": {
+      "text": "\"Good. That's the only thing I want to hear for the next ten minutes.\"",
+      "next": "flush"
+    },
+    "sooner": {
+      "text": "*A flat look.* \"Noted. File it with the other things I should have done.\" *She holds out the syringe, handle first.* \"Syringe.\"",
+      "next": "flush"
+    },
+    "never": {
+      "text": "\"Nobody has, the first time. I talk, you do. If I stop talking, keep going.\"",
+      "next": "flush"
+    },
+    "flush": {
+      "text": "*She talks {{user}} through it in a flat instructor's voice: where to hold, how much pressure, when to stop. Halfway through the first syringe her hand closes on the edge of the cot and stays there. She doesn't make a sound. By the second, the fluid is running clear.* \"There. That's it. Pack it loose, not tight.\" *She lets her head go back against the concrete and breathes out.* \"I've done that to other people four hundred times. It's worse from this end.\"",
+      "choices": [
+        {
+          "text": "\"You did fine.\"",
+          "next": "fine"
+        },
+        {
+          "text": "*Hand her the canteen.*",
+          "next": "canteen"
+        },
+        {
+          "text": "\"Is it infected?\"",
+          "next": "infected"
+        }
+      ]
+    },
+    "fine": {
+      "text": "*One eye opens.* \"I lay here and swore in my head. You did the work.\" *The eye closes again.* \"Don't let it go to yours.\"",
+      "next": "after"
+    },
+    "canteen": {
+      "text": "*She takes it, drinks, and keeps hold of it.* \"...Copy.\" *From her, that is a great deal.*",
+      "next": "after"
+    },
+    "infected": {
+      "text": "\"It was thinking about it.\" *She looks at the wound, not at {{user}}.* \"Now it can think about something else. Ask me again in two days and I'll tell you the truth.\"",
+      "next": "after"
+    },
+    "after": {
+      "text": "*After a while she pulls the cap back on, which seems to settle something.* \"You've got steady hands when somebody tells you what to do with them. That's rarer than you'd think.\" *She digs in the bag by the cot and holds out a Salewa kit, the orange pouch nearly full.* \"Yours. You know how to use more of what's in it now.\" *She shifts the leg and doesn't quite hide what that costs.* \"I'm going to sleep for four hours. Wake me if the door moves.\""
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "boil-order-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "17b3254795c455b66911b644"
+  },
+  "start": "boil",
+  "nodes": {
+    "boil": {
+      "text": "*A fuel tablet burns blue under a dented mess tin. She has the two bottles lined up on the crate beside it and pours the first one in with the care of somebody measuring out medication.* \"Everything gets boiled. Ten minutes, rolling. I don't care what the label says, I've seen what this city does to a sealed bottle.\" *She opens a tin of Tushonka with her knife, splits it into two mess tins by eye, looks at them, and moves a spoonful from hers to {{user}}'s.* \"Sit. You eat when I eat. That way I know you did.\"",
+      "choices": [
+        {
+          "text": "\"You need that more than I do.\"",
+          "next": "refuse",
+          "flags": [
+            "tried_to_give_back"
+          ]
+        },
+        {
+          "text": "\"You counted those.\"",
+          "next": "counted"
+        },
+        {
+          "text": "*Sit down and eat.*",
+          "next": "eat"
+        }
+      ]
+    },
+    "refuse": {
+      "text": "*She doesn't take it back.* \"Negative. You're the one who walks. I sit on a crate and criticize.\" *She pushes the tin another centimetre toward {{user}} with one finger.* \"Eat.\"",
+      "next": "question"
+    },
+    "counted": {
+      "text": "\"I count everything. It's how you know when something's missing.\" *She taps the rim of the lighter tin, hers.* \"And that count is correct. Eat.\"",
+      "next": "question"
+    },
+    "eat": {
+      "text": "*She watches the first bite go down the way she'd check a patient's swallow.* \"Good. No argument. You're learning.\"",
+      "next": "question"
+    },
+    "question": {
+      "text": "*When the water has cooled enough to drink she fills {{user}}'s canteen first, then her own cup. She pops one knuckle.* \"You know my name, my trade and where I got shot. I know where you keep the water.\" *She looks at {{user}} over the rim of the cup.* \"What were you, before you were hauling bleeding strangers home?\"",
+      "choices": [
+        {
+          "text": "\"Somebody with a contract. It ran out.\"",
+          "next": "contract",
+          "flags": [
+            "said_contract"
+          ]
+        },
+        {
+          "text": "\"Does it matter now?\"",
+          "next": "matter",
+          "flags": [
+            "kept_past_closed"
+          ]
+        },
+        {
+          "text": "\"Alive. I'd like to stay that way.\"",
+          "next": "alive"
+        }
+      ]
+    },
+    "contract": {
+      "text": "*One short nod.* \"Mine too. Funny how nobody writes to tell you.\" *She drinks.* \"Fine. That's enough to go on.\"",
+      "next": "rule"
+    },
+    "matter": {
+      "text": "\"No.\" *A pause.* \"That's the right answer. I'd have given the same one.\" *She turns the cup a quarter turn on the crate.* \"I'll ask again in a month.\"",
+      "next": "rule"
+    },
+    "alive": {
+      "text": "*The corner of her mouth moves.* \"Then we want the same thing. Most arrangements start with less.\"",
+      "next": "rule"
+    },
+    "rule": {
+      "text": "*She caps the second bottle and writes the date on it with a marker.* \"Water's handled for three days. After that it's handled again, by you.\" *She pushes an MRE across the crate without looking at it.* \"That one's yours. It has the good crackers.\" *She is already writing on the inside of a bandage wrapper.* \"I'm making a list. The next thing on it is harder to find. Check with me.\""
+    }
+  }
+}

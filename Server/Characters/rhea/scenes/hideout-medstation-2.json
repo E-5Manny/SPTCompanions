@@ -1,0 +1,46 @@
+{
+  "id": "hideout-medstation-2",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "MedStation",
+    "level": 2
+  },
+  "start": "table",
+  "nodes": {
+    "table": {
+      "text": "*The boxes are off the floor. There is a table now, wiped down until it squeaks, with the medicine laid out on it in an order only she understands: dressings by size, tourniquets in a row, the battered IFAK alone at the far corner where nothing touches it. A chair. A drip stand, which she has already moved twice.* \"Don't put anything down on that table. Not a mag, not a glove, not your elbow. That's a clean surface. It's the only one for a kilometre.\" *She squares a stack of bandages with the side of her hand.*",
+      "choices": [
+        {
+          "text": "\"It looks like a real clinic.\"",
+          "next": "clinic"
+        },
+        {
+          "text": "\"Why does the old IFAK get a corner to itself?\"",
+          "next": "ifak",
+          "flags": [
+            "asked_about_ifak"
+          ]
+        },
+        {
+          "text": "\"What do you need to fill it?\"",
+          "next": "fill"
+        }
+      ]
+    },
+    "clinic": {
+      "text": "\"It looks like a table and a chair.\" *She moves the drip stand a hand's width to the left.* \"It works like a clinic, because of who's standing at it.\" *She isn't smiling. It is a near thing.*",
+      "next": "first"
+    },
+    "ifak": {
+      "text": "*Her hands stop.* \"Because it's mine, and it's lucky, and nobody touches it.\" *She goes back to the bandages.* \"That's the entire policy.\"",
+      "next": "first"
+    },
+    "fill": {
+      "text": "\"Everything. I'll write it down. You'll complain.\" *She looks along the table like someone measuring a room for furniture.* \"Then you'll go and get it.\"",
+      "next": "first"
+    },
+    "first": {
+      "text": "*She pats the back of the chair twice, the way someone else would pat a horse.* \"Sit. You're the first patient, I want to know what it's like to work standing up.\" *She is already pulling on gloves.* \"Sleeve up. I never liked how that one healed.\""
+    }
+  }
+}

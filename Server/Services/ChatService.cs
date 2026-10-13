@@ -23,6 +23,7 @@ public partial class ChatService(
     HideoutReportService hideout,
     QuestReportService quests,
     SceneService scenes,
+    RunService runs,
     ProfileHelper profileHelper)
 {
     private const int MaxMessageChars = 4000;
@@ -72,14 +73,15 @@ public partial class ChatService(
     public async Task<ChatHistoryResponse> GetHistoryAsync(string sessionId, string companionId, int limit)
     {
         var player = GetPlayer(sessionId);
+        var questStates = quests.Snapshot(sessionId);
         Job? reaction = null;
         var response = await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
             var chat = scope.Chat(companionId);
 
-            // A scripted scene that is due goes first: the first meeting, or one a quest lined up
-            var sceneStarted = scenes.Begin(scope, companion, chat, player);
+            // A scripted scene that is due goes first: the first meeting, or one a quest or the hideout lined up
+            var sceneStarted = scenes.Begin(scope, companion, chat, player, questStates);
 
             // Otherwise, character-card style: a conversation opens with the greeting. Notes may
             // already be there (a raid before the first visit), so the greeting goes in front of them.
@@ -330,13 +332,14 @@ public partial class ChatService(
         try
         {
             var player = GetPlayer(job.SessionId);
-            var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId));
+            var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId), quests.NotYetOffered(job.SessionId));
             List<LlmMessage>? messages = null;
             Companion? snapshot = null;
             await store.WithProfileAsync(job.SessionId, scope =>
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
+                world = world with { Runs = runs.Describe(scope, job.SessionId, companion) };
                 messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scenes.FlagNotes(scope, companion),
                     scope.Chat(job.CompanionId).Messages);
             });

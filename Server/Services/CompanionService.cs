@@ -13,7 +13,9 @@ public class CompanionService(
     TraderAvatarService avatars,
     CompanionConfig config,
     LlmClient llm,
-    ChatService chat)
+    ChatService chat,
+    SceneService scenes,
+    QuestReportService quests)
 {
     private const int MaxCompanions = 12;
     private const int MaxTraits = 8;
@@ -52,6 +54,30 @@ public class CompanionService(
                 Companions = data.Companions.Select(Summarize).ToList(),
                 ActiveCompanionId = data.ActiveCompanionId,
             };
+        });
+    }
+
+    /// <summary>
+    /// Who has a scripted scene for the player, so the client can say so outside the Companions screen.
+    /// Only looks: the scene itself starts when the chat is opened.
+    /// </summary>
+    public async Task<AttentionResponse> AttentionAsync(string sessionId)
+    {
+        var questStates = quests.Snapshot(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            characters.EnsureSeeded(scope);
+            foreach (var companion in scope.Data.Companions.Where(c => c.BuiltIn != null))
+            {
+                if (scenes.Waiting(scope, companion, scope.Chat(companion.Id), questStates) is { } scene)
+                {
+                    // On a new save this can be asked before the screen was ever opened
+                    avatars.GiveDefaultPortrait(scope, companion);
+                    return new AttentionResponse { From = Summarize(companion), SceneId = scene };
+                }
+            }
+
+            return new AttentionResponse();
         });
     }
 

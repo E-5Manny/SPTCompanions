@@ -1,0 +1,45 @@
+{
+  "id": "rally-point-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "929de6f5e7be6b8e9474bd2d"
+  },
+  "start": "drawing",
+  "nodes": {
+    "drawing": {
+      "text": "*She has a pencil and the back of a ration box, and she has drawn the camp from memory before {{user}} has sat down: tents in a row, a square for the generator, a line for the comms mast. She turns it round on the crate.* \"That's how it was laid out. You've just walked through it, so look at this and tell me I've got it right.\" *She watches {{user}} look, and after a moment she adds, more quietly than the rest:* \"The medical tent's the second one in, on the left. There was meant to be a red box under the cot.\"",
+      "choices": [
+        {
+          "text": "\"You've been there.\"",
+          "next": "been",
+          "flags": [
+            "noticed_she_knew_camp"
+          ]
+        },
+        {
+          "text": "\"Whose camp was it?\"",
+          "next": "whose"
+        },
+        {
+          "text": "*Study the drawing and say nothing.*",
+          "next": "study"
+        }
+      ]
+    },
+    "been": {
+      "text": "\"No.\" *She takes the pencil back.* \"I was supposed to be. I had the layout before it was built. There's a difference, and I've had a long time to measure it.\"",
+      "next": "fold"
+    },
+    "whose": {
+      "text": "\"Ours. Everybody's. It was where you went when the contract ended and somebody was meant to come and get you.\" *Flat.* \"Nobody came and got anybody. But the tents went up.\"",
+      "next": "fold"
+    },
+    "study": {
+      "text": "*She lets the silence run. Then she taps the square that is the generator.* \"It was the rally point. If things went wrong, that's where you walked to.\" *She leaves her finger there.* \"Things went wrong.\"",
+      "next": "fold"
+    },
+    "fold": {
+      "text": "*She folds the ration box along the line of the tents, once, twice, and puts it inside her vest instead of throwing it away.* \"That's enough. You'd have led with it if anyone was home. So it's there, it's empty, and it's exactly as far away as it always was.\" *She gets up to pour coffee, and the leg takes it without a hitch.* \"Pay's on the crate. And {{user}}: you walked into a USEC camp on my say-so and didn't ask what for. I'm going to owe you an explanation. I know I am. Not today.\""
+    }
+  }
+}

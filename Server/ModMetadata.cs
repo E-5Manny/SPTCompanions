@@ -17,7 +17,14 @@ public record ModMetadata : IModMetadata
     public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.6");
 
     public List<string>? Incompatibilities { get; init; }
-    public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
+
+    // WTT-ServerCommonLib puts her quest zones and quest items into the maps (see Server/db).
+    // Players also need WTT-ClientCommonLib, which is what makes a zone exist in a raid.
+    public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; } = new()
+    {
+        ["com.wtt.commonlib"] = new SemanticVersioning.Range("^3.0.6"),
+    };
+
     public string? Url { get; init; }
     public string License { get; init; } = "MIT";
     public bool HasPrepatcher { get; init; } = false;

@@ -1,0 +1,83 @@
+{
+  "id": "weight-bearing-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "52f0bdd6323f861fb7e6e155"
+  },
+  "effects": {
+    "stage": 1
+  },
+  "start": "brace",
+  "nodes": {
+    "brace": {
+      "text": "*The splint is already bent to shape and strapped down the outside of her thigh, over the cargo pants, with two lengths of bandage. The crate she has been using as a crutch is on the far side of the room, where she has apparently thrown it.* \"Stand there. By the door. Don't come closer, and don't put your hands out like I'm somebody's grandmother.\" *She gets up off the cot in one movement, stops, and stands. Both feet. Her jaw is tight.* \"Right. Count for me. I want to know how long it takes.\"",
+      "choices": [
+        {
+          "text": "\"One.\"",
+          "next": "count"
+        },
+        {
+          "text": "\"Take your time.\"",
+          "next": "time"
+        },
+        {
+          "text": "*Stand by the door and say nothing.*",
+          "next": "silent"
+        }
+      ]
+    },
+    "count": {
+      "text": "\"Slower. I'm injured, not late.\"",
+      "next": "walk"
+    },
+    "time": {
+      "text": "\"I've taken all the time it's getting.\"",
+      "next": "walk"
+    },
+    "silent": {
+      "text": "*She glances over, checks that the hands are staying down, and nods once.* \"Good. Stay like that.\"",
+      "next": "walk"
+    },
+    "walk": {
+      "text": "*She walks. Seven steps to the steel door, slow, the limp heavy but the leg holding. She lays her palm flat on the door for a second, then pulls, then pushes, out of habit, and it groans open a hand's width onto the dark of the stairwell. She looks at that for a moment. Then she shuts it, turns, walks back, and sits down on the edge of the cot harder than she meant to.* \"Eleven seconds each way.\" *She is breathing as if she ran it.* \"Last time I tried that, I finished it on the floor.\"\n\n*She is quiet for a while. She takes a pack of cigarettes out of her vest pocket, turns it over in her fingers without opening it, and puts it back.* \"You should know something, since you keep coming back through that door.\" *She looks at the door, not at {{user}}.* \"I had a squad. USEC. They're dead. All of them, the same day, and I walked away.\" *Flat, like reading off a chart.* \"That's what there is. Now you know who's on the other side of it.\"",
+      "choices": [
+        {
+          "text": "\"I'm sorry.\"",
+          "next": "sorry",
+          "flags": [
+            "said_sorry_for_squad"
+          ]
+        },
+        {
+          "text": "\"How?\"",
+          "next": "how",
+          "flags": [
+            "asked_how_squad_died"
+          ]
+        },
+        {
+          "text": "\"You walked away. That's not nothing.\"",
+          "next": "walked",
+          "flags": [
+            "said_survival_counts"
+          ]
+        }
+      ]
+    },
+    "sorry": {
+      "text": "*Her jaw sets.* \"Don't. Sorry is for people who could have done something about it.\" *A breath. Quieter:* \"...I heard it, though.\"",
+      "next": "end"
+    },
+    "how": {
+      "text": "\"No.\" *Immediate, and not unkind.* \"That's a different day, and I don't know when it is. You get the what. Not the how.\"",
+      "next": "end"
+    },
+    "walked": {
+      "text": "*She looks at {{user}} for a long moment, the way she'd check a pupil for a response.* \"That's the part I haven't decided about.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She gets up again. Slower this time, but without the wall.* \"So. I can stand, I can walk to the door, and you know the thing I don't tell people. Good day's work.\" *She digs in the medical bag and sets two tourniquets and a small red tin on the cot.* \"CATs. And the balm is for your hands, they're a mess.\" *She nods at the door, and for once there is something under the dryness.* \"In a week or two I'm going to want to see what's on the other side of that. Until then it's still you. Don't die out there, {{user}}. I've only just started not minding the company.\""
+    }
+  }
+}

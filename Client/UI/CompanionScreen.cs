@@ -13,7 +13,7 @@ namespace SPTCompanions.Client.UI;
 
 /// <summary>
 /// The Companions screen: roster on the left, the selected companion's dossier in the middle,
-/// and TALK / PROFILE tabs on the right. Built once, then shown and hidden.
+/// and TALK / PROFILE / LOOT RUNS tabs on the right. Built once, then shown and hidden.
 /// </summary>
 public class CompanionScreen : MonoBehaviour
 {
@@ -21,6 +21,7 @@ public class CompanionScreen : MonoBehaviour
     {
         Talk,
         Profile,
+        Runs,
     }
 
     private class RosterItem
@@ -52,6 +53,8 @@ public class CompanionScreen : MonoBehaviour
 
     private static float _lastOpenTime = -10f;
     private static int _closedFrame = -10;
+    private static string _openTo;
+    private static bool _openToRuns;
 
     private GameObject _canvasRoot;
     private TextMeshProUGUI _statusText;
@@ -73,12 +76,15 @@ public class CompanionScreen : MonoBehaviour
     private GameObject _mainEmpty;
     private Button _talkTab;
     private Button _profileTab;
+    private Button _runsTab;
     private Image _talkUnderline;
     private Image _profileUnderline;
+    private Image _runsUnderline;
     private Tab _tab = Tab.Talk;
 
     private ChatView _chat;
     private ProfileView _profile;
+    private RunsView _runs;
     private PortraitPicker _picker;
     private Toast _toast;
 
@@ -121,6 +127,22 @@ public class CompanionScreen : MonoBehaviour
         }
     }
 
+    /// <summary>Opens the screen on one companion's conversation, whoever was selected last time.</summary>
+    public static void OpenTo(string companionId)
+    {
+        _openTo = companionId;
+        Open();
+        _openTo = null;
+    }
+
+    /// <summary>Opens the screen on one companion's Loot Runs page.</summary>
+    public static void OpenToRuns(string companionId)
+    {
+        _openToRuns = true;
+        OpenTo(companionId);
+        _openToRuns = false;
+    }
+
     public static void Close(bool force = false)
     {
         if (Instance != null)
@@ -134,7 +156,12 @@ public class CompanionScreen : MonoBehaviour
     private void Show()
     {
         _canvasRoot.SetActive(true);
-        Refresh(_selectedId);
+        if (_openTo != null)
+        {
+            _tab = _openToRuns ? Tab.Runs : Tab.Talk;
+        }
+
+        Refresh(_openTo ?? _selectedId);
     }
 
     private void RequestClose(bool force)
@@ -254,6 +281,7 @@ public class CompanionScreen : MonoBehaviour
             RenderDossier();
             _profile.Load(Current);
             _chat.Load(Current);
+            _runs.Load(Current);
             SetTab(_tab);
             LoadPortrait(Current);
         }
@@ -585,10 +613,13 @@ public class CompanionScreen : MonoBehaviour
         _tab = tab;
         _chat.Root.SetActive(tab == Tab.Talk);
         _profile.Root.SetActive(tab == Tab.Profile);
+        _runs.Root.SetActive(tab == Tab.Runs);
         _talkUnderline.enabled = tab == Tab.Talk;
         _profileUnderline.enabled = tab == Tab.Profile;
+        _runsUnderline.enabled = tab == Tab.Runs;
         _talkTab.GetComponentInChildren<TextMeshProUGUI>().color = tab == Tab.Talk ? Theme.AccentBright : Theme.TextDim;
         _profileTab.GetComponentInChildren<TextMeshProUGUI>().color = tab == Tab.Profile ? Theme.AccentBright : Theme.TextDim;
+        _runsTab.GetComponentInChildren<TextMeshProUGUI>().color = tab == Tab.Runs ? Theme.AccentBright : Theme.TextDim;
 
         if (!IsOpen)
         {
@@ -602,6 +633,16 @@ public class CompanionScreen : MonoBehaviour
         else if (Current != null && Current.Name == "New Recruit")
         {
             _profile.FocusName();
+        }
+    }
+
+    /// <summary>The Loot Runs tab is only there for a character who has runs.</summary>
+    public void ShowRunsTab(bool available)
+    {
+        _runsTab.gameObject.SetActive(available);
+        if (!available && _tab == Tab.Runs)
+        {
+            SetTab(Tab.Talk);
         }
     }
 
@@ -763,6 +804,8 @@ public class CompanionScreen : MonoBehaviour
         UIKit.Layout(tabs, minHeight: 60, preferredHeight: 60);
         (_talkTab, _talkUnderline) = TabButton(tabs, "Talk", () => SetTab(Tab.Talk));
         (_profileTab, _profileUnderline) = TabButton(tabs, "Profile", () => SetTab(Tab.Profile));
+        (_runsTab, _runsUnderline) = TabButton(tabs, "Loot Runs", () => SetTab(Tab.Runs));
+        _runsTab.gameObject.SetActive(false);
         UIKit.Rule(main);
 
         var pages = UIKit.Node("Pages", main);
@@ -771,6 +814,8 @@ public class CompanionScreen : MonoBehaviour
         _chat.Build(pages);
         _profile = new ProfileView(this);
         _profile.Build(pages);
+        _runs = new RunsView(this);
+        _runs.Build(pages);
 
         // Empty state
         var empty = UIKit.Stretch(UIKit.Node("Empty", column));

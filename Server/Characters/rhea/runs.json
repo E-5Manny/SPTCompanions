@@ -1,0 +1,259 @@
+{
+  "types": [
+    {
+      "id": "medical",
+      "name": "Medical",
+      "blurb": "Meds, dressings, anything a clinic left behind. Her own ground.",
+      "danger": 0.2,
+      "budget": 45000,
+      "itemTypes": ["5448f39d4bdc2d0a728b4568", "5448f3ac4bdc2dce718b4569", "5448f3a14bdc2d27728b4569", "5448f3a64bdc2d60728b456a", "57864c8c245977548867e7f1"],
+      "ask": "Copy. I know where the pharmacies were, and which ones people gave up on too early. I go when you go.",
+      "containers": ["5909d24f86f77466f56e6855", "5909d4c186f7746ad34e805a", "5d6fe50986f77449d97f7463"]
+    },
+    {
+      "id": "food",
+      "name": "Food and water",
+      "blurb": "Kitchens, vending rooms, the backs of shops.",
+      "danger": 0.25,
+      "budget": 35000,
+      "itemTypes": ["5448e8d04bdc2ddf718b4569", "5448e8d64bdc2dce718b4568"],
+      "ask": "Food and water. Fine. Kitchens, vending rooms, the backs of shops. I leave when you do.",
+      "containers": ["5d6fd13186f77424ad2a8c69", "578f87a3245977356274f2cb", "578f87ad245977356274f2cc", "5909e4b686f7747f5b744fa4"]
+    },
+    {
+      "id": "hardware",
+      "name": "Hardware and barter",
+      "blurb": "Tools, parts, electronics. Heavy, and everybody wants them.",
+      "danger": 0.35,
+      "budget": 60000,
+      "itemTypes": ["57864ee62459775490116fc1", "57864ada245977548638de91", "57864bb7245977548b3b66c2", "57864e4c24597754843f8723", "57864c322459775490116fbf", "57864a66245977548f04a81f"],
+      "ask": "Tools and parts. Heavy, loud to carry, and everybody wants them. I'll take it slow. Out when you're out.",
+      "containers": ["5909d50c86f774659e6aaebe", "5d6fd45b86f774317075ed43", "59139c2186f77411564f8e42", "578f87b7245977356274f2cd", "578f87ad245977356274f2cc", "578f87a3245977356274f2cb"]
+    },
+    {
+      "id": "weapons",
+      "name": "Weapons and ammo",
+      "blurb": "Guns, magazines, optics, ammunition. Found where the shooting was.",
+      "danger": 0.5,
+      "budget": 80000,
+      "itemTypes": ["5485a8684bdc2da71d8b4567", "543be5cb4bdc2deb348b4568", "5448bc234bdc2d3c308b4569", "5448fe124bdc2da5018b4567", "543be6564bdc2df4348b4568", "5422acb9af1c889c16000029"],
+      "ask": "You want me to go where the shooting was. Copy. That's where the kit is, and the people looking for it. I go when you go.",
+      "containers": ["5909d89086f77472591234a0", "5909d76c86f77471e53d2adf", "5909d7cf86f77470ee57d75a", "5909d5ef86f77467974efbd8", "5909d36d86f774660f0bb900", "5909d45286f77465a8136dc6", "5909e4b686f7747f5b744fa4"]
+    }
+  ],
+  "places": [
+    {
+      "id": "neighbourhood",
+      "name": "The neighbourhood",
+      "blurb": "The blocks around the bunker, between Ground Zero and the Streets. Shops, flats, offices. Not many guns.",
+      "maps": ["sandbox", "tarkovstreets"],
+      "opensAfter": 0,
+      "danger": 0.8,
+      "value": 1.0,
+      "focus": { "weapons": 0.35 }
+    },
+    {
+      "id": "groundzero",
+      "name": "Ground Zero",
+      "blurb": "The business district. Offices, a clinic, and people who got there first.",
+      "maps": ["sandbox"],
+      "opensAfter": 3,
+      "danger": 1.0,
+      "value": 1.2,
+      "go": "Ground Zero. I know the way to the TerraGroup lot and I'm not going near it. Everything else there is fair game."
+    },
+    {
+      "id": "streets",
+      "name": "Streets of Tarkov",
+      "blurb": "The city proper. More doors than anyone can count, and somebody behind half of them.",
+      "maps": ["tarkovstreets"],
+      "opensAfter": 6,
+      "danger": 1.3,
+      "value": 1.6,
+      "go": "The Streets. More doors than I can count and somebody behind half of them. Copy. I stay off the main roads."
+    },
+    {
+      "id": "customs",
+      "name": "Customs",
+      "blurb": "Warehouses, the dorms, a lot of open ground.",
+      "maps": ["bigmap"],
+      "opensAfter": 10,
+      "danger": 1.2,
+      "value": 1.4,
+      "go": "Customs. A long walk, open ground, and dorms full of people with the same idea. I'll work round the edges."
+    },
+    {
+      "id": "shoreline",
+      "name": "Shoreline",
+      "blurb": "The coast and the health resort above it. She lived in that building for two years.",
+      "maps": ["shoreline"],
+      "opensAfter": 12,
+      "needs": "runs-shoreline",
+      "danger": 1.3,
+      "value": 1.6,
+      "go": "Shoreline. I lived in that resort for two years. I know every door in it and which ones stick. Copy."
+    },
+    {
+      "id": "interchange",
+      "name": "Interchange",
+      "blurb": "The mall. Three floors of what other people left behind.",
+      "maps": ["interchange"],
+      "opensAfter": 14,
+      "danger": 1.3,
+      "value": 1.6,
+      "go": "The mall. Dark, loud underfoot, three floors of somebody else's shopping. Fine. I go in the back way."
+    },
+    {
+      "id": "reserve",
+      "name": "Reserve",
+      "blurb": "The old military base. Rich, deep, and still garrisoned by people who never left.",
+      "maps": ["rezervbase"],
+      "opensAfter": 16,
+      "needs": "runs-reserve",
+      "danger": 1.6,
+      "value": 1.8,
+      "go": "Reserve. Somebody else's army base with somebody else's army still in it. I go in low, I know what I'm looking for, and I don't stay."
+    },
+    {
+      "id": "factory",
+      "name": "Factory",
+      "blurb": "Small, close, and never empty.",
+      "maps": ["factory4_day"],
+      "opensAfter": 18,
+      "danger": 1.6,
+      "value": 1.2,
+      "go": "Factory. That's a box full of people shooting at each other. You're sure. Copy. In and out."
+    },
+    {
+      "id": "lighthouse",
+      "name": "Lighthouse",
+      "blurb": "The coast road, the chalets and the water treatment plant. The richest ground there is, held by people who used to wear her patch.",
+      "maps": ["lighthouse"],
+      "opensAfter": 20,
+      "needs": "runs-lighthouse",
+      "danger": 1.7,
+      "value": 1.9,
+      "go": "Lighthouse. The chalets and the shore, not the plant. I know who's at the plant, and they'd know my patch. Copy. I keep to the high ground."
+    },
+    { "id": "woods", "name": "Woods", "blurb": "", "refuses": "No. Not Woods. Pick somewhere else." }
+  ],
+  "kit": {
+    "gunValue": 12,
+    "gunValueFull": 250000,
+    "rounds": 6,
+    "roundsFull": 150,
+    "penetration": 8,
+    "penetrationFull": 45,
+    "sidearm": 4,
+    "sidearmValueFull": 60000,
+    "bodyArmor": 16,
+    "helmet": 10,
+    "headset": 2,
+    "healing": 9,
+    "healingHp": 400,
+    "treatment": 2,
+    "treatmentMax": 3,
+    "painkiller": 1.5,
+    "stim": 0.75,
+    "stimMax": 2,
+    "food": 4,
+    "drink": 4,
+    "grenade": 2,
+    "grenadeMax": 2,
+    "carry": 12,
+    "carryFull": 35
+  },
+  "odds": {
+    "kitShare": 0.8,
+    "perLoyalty": 0.05,
+    "perStage": 0.05,
+    "emptyBase": 0.05,
+    "emptyBare": 0.35,
+    "haulBare": 0.5,
+    "haulFull": 1.5,
+    "haulPerLoyalty": 0.15,
+    "haulSpread": 0.25,
+    "maxItemPrice": [15000, 30000, 60000, 120000],
+    "priceBare": 0.5,
+    "priceFull": 2.0
+  },
+  "wear": {
+    "intensity": { "haul": 1.0, "empty": 0.6, "hurt": 1.8 },
+    "armor": [0.02, 0.08],
+    "armorHurt": [0.15, 0.35],
+    "weapon": [0.5, 2.0],
+    "rounds": [10, 40],
+    "healing": [0, 80],
+    "healingHurt": [150, 300],
+    "treatmentHurt": [1, 3],
+    "eat": 0.7,
+    "drink": 0.8,
+    "grenade": { "haul": 0.15, "empty": 0.25, "hurt": 0.7 }
+  },
+  "loss": {
+    "empty": { "loose": 0.1 },
+    "hurt": { "loose": 0.4, "key": 0.15, "Backpack": 0.2, "Eyewear": 0.1, "SecondPrimaryWeapon": 0.1, "Earpiece": 0.08, "Headwear": 0.08, "Holster": 0.05 }
+  },
+  "recovery": {
+    "injuries": [
+      { "id": "light", "name": "Lightly hurt", "weight": 5, "points": 100 },
+      { "id": "serious", "name": "Wounded", "weight": 3, "points": 200 },
+      { "id": "bad", "name": "Badly wounded", "weight": 1, "points": 300 }
+    ],
+    "perRaid": 50,
+    "perMedstationLevel": 0.15,
+    "perRestSpaceLevel": 0.1,
+    "treatPerHp": 0.25,
+    "treatShare": 0.5
+  },
+  "keys": [
+    { "tpl": "5780cf7f2459777de4559322", "name": "Dorm room 314 marked key", "place": "customs", "pool": "marked", "budget": 250000 },
+    { "tpl": "5da743f586f7744014504f72", "name": "USEC stash key", "place": "customs", "pool": "gunsGear", "budget": 80000 },
+    { "tpl": "5ad5d7d286f77450166e0a89", "name": "Kiba Arms outer door key", "place": "interchange", "pool": "guns", "budget": 90000 },
+    { "tpl": "5addaffe86f77470b455f900", "name": "Kiba Arms inner grate door key", "place": "interchange", "pool": "guns", "budget": 110000, "needs": "5ad5d7d286f77450166e0a89" },
+    { "tpl": "5e42c71586f7747f245e1343", "name": "ULTRA medical storage key", "place": "interchange", "pool": "medsRare", "budget": 120000 },
+    { "tpl": "5ad5db3786f7743568421cce", "name": "EMERCOM medical unit key", "place": "interchange", "pool": "medsRare", "budget": 70000 },
+    { "tpl": "5ad5d64486f774079b080af8", "name": "NecrusPharm pharmacy key", "place": "interchange", "pool": "meds", "budget": 60000 },
+    { "tpl": "5ad5cfbd86f7742c825d6104", "name": "OLI logistics department office key", "place": "interchange", "pool": "electronics", "budget": 70000 },
+    { "tpl": "664d3dd590294949fe2d81b7", "name": "Grumpy's hideout key", "place": "interchange", "pool": "highGear", "budget": 250000 },
+    { "tpl": "64ccc25f95763a1ae376e447", "name": "Mysterious room marked key", "place": "streets", "pool": "marked", "budget": 300000 },
+    { "tpl": "63a3a93f8a56922e82001f5d", "name": "Abandoned factory marked key", "place": "streets", "pool": "marked", "budget": 250000 },
+    { "tpl": "63a39fc0af870e651d58e6ae", "name": "Chekannaya 15 apartment key", "place": "streets", "pool": "valuables", "budget": 200000 },
+    { "tpl": "63a397d3af870e651d58e65b", "name": "Car dealership closed section key", "place": "streets", "pool": "valuables", "budget": 250000 },
+    { "tpl": "63a399193901f439517cafb6", "name": "Car dealership director's office room key", "place": "streets", "pool": "valuables", "budget": 80000 },
+    { "tpl": "63a39c7964283b5e9c56b280", "name": "Concordia security room key", "place": "streets", "pool": "gunsGear", "budget": 80000 },
+    { "tpl": "64ccc24de61ea448b507d34d", "name": "TerraGroup security armory key", "place": "streets", "pool": "guns", "budget": 90000 },
+    { "tpl": "5a13eebd86f7746fd639aa93", "name": "Health Resort west wing room 218 key", "place": "shoreline", "pool": "terragroup", "budget": 120000 },
+    { "tpl": "66acd6702b17692df20144c0", "name": "TerraGroup storage room keycard", "place": "factory", "pool": "terragroup", "budget": 200000 }
+  ],
+  "keyPools": {
+    "marked": { "itemTypes": ["5422acb9af1c889c16000029", "57864a3d24597754843f8721", "5c164d2286f774194c5e69fa", "5448ecbe4bdc2d60728b4568", "5795f317245977243854e041"], "minPrice": 15000, "maxPrice": 2000000, "rarity": 0.7 },
+    "guns": { "itemTypes": ["5422acb9af1c889c16000029", "5448fe124bdc2da5018b4567", "5448bc234bdc2d3c308b4569", "543be5cb4bdc2deb348b4568"], "minPrice": 5000, "maxPrice": 250000, "rarity": 0.5 },
+    "gunsGear": { "itemTypes": ["5422acb9af1c889c16000029", "543be5cb4bdc2deb348b4568", "5448e54d4bdc2dcc718b4568", "5448e5284bdc2dcb718b4567", "5a341c4086f77401f2541505", "543be6564bdc2df4348b4568"], "minPrice": 5000, "maxPrice": 200000, "rarity": 0.5 },
+    "highGear": { "itemTypes": ["5422acb9af1c889c16000029", "5448e54d4bdc2dcc718b4568", "5448e5284bdc2dcb718b4567", "5a341c4086f77401f2541505", "644120aa86ffbe10ee032b6f", "5448fe124bdc2da5018b4567"], "minPrice": 30000, "maxPrice": 600000, "rarity": 0.4 },
+    "meds": { "itemTypes": ["5448f39d4bdc2d0a728b4568", "5448f3ac4bdc2dce718b4569", "5448f3a14bdc2d27728b4569", "5448f3a64bdc2d60728b456a", "57864c8c245977548867e7f1"], "minPrice": 3000, "maxPrice": 120000, "rarity": 0.6 },
+    "medsRare": { "itemTypes": ["5448f39d4bdc2d0a728b4568", "5448f3ac4bdc2dce718b4569", "5448f3a14bdc2d27728b4569", "5448f3a64bdc2d60728b456a", "57864c8c245977548867e7f1"], "minPrice": 8000, "maxPrice": 1200000, "rarity": 0.6 },
+    "electronics": { "itemTypes": ["57864a66245977548f04a81f", "5448ecbe4bdc2d60728b4568"], "minPrice": 5000, "maxPrice": 400000, "rarity": 0.6 },
+    "valuables": { "itemTypes": ["57864a3d24597754843f8721", "5448ecbe4bdc2d60728b4568", "57864a66245977548f04a81f"], "minPrice": 10000, "maxPrice": 600000, "rarity": 0.6 },
+    "terragroup": { "itemTypes": ["5c164d2286f774194c5e69fa", "5448ecbe4bdc2d60728b4568", "57864a66245977548f04a81f", "5448f3a64bdc2d60728b456a", "57864a3d24597754843f8721"], "minPrice": 15000, "maxPrice": 2000000, "rarity": 0.7 }
+  },
+  "keyDanger": 1.25,
+  "wish": { "max": 3, "budget": 60000, "chance": 0.5, "power": 2, "least": 0.01, "elsewhere": 0.25 },
+  "lines": {
+    "haul": ["Back. In and out, nobody saw me. It's all there. Count it if you like, I already did.", "Good run. Quiet. Found a place nobody had been through properly. Your share is all of it.", "I know I'm late. I was being careful, which is slower. It's all there. Don't thank me.", "Went fine. Had to wait out two Scavs arguing over a shopping cart. I brought back what was worth carrying."],
+    "empty": ["Nothing. Somebody got there first and they were thorough. I walked a long way to look at empty shelves.", "Negative. Too many people on the street, so I sat in a stairwell for an hour and came home. I'm not getting shot for a maybe.", "Dry run. The place was stripped down to the wiring. The kit's a little lighter and I'm in one piece. That's the whole report."],
+    "hurt": {
+      "light": ["Before you look: it's a graze, and I've already cleaned it. I dropped what I was carrying to get out, so there's nothing to show for it. Give me a day or two.", "I went over a wall badly, like a recruit. Came back with nothing but the limp. Not one word about the leg."],
+      "serious": ["I got caught in the open. One through the arm, in and out. I packed it myself on the way back. Nothing came home with me. I'm benched and I know it, so you don't have to say it.", "Fragments in the side. Not deep. I've pulled what I could reach. I lost the bag getting clear. I'm sitting the next few out."],
+      "bad": ["Don't start. It's worse than it looks and I've seen worse. I'm going to need both your hands and some time. I brought nothing back. I'm out for a while.", "I walked home, so it's survivable. That's the only good news. My hands aren't steady, so you're doing the stitching and I'm talking you through it. Then I'm benched."]
+    },
+    "noWeapon": "Negative. I'm not walking out of here without something that shoots. Sort my kit first.",
+    "noMedical": "Negative. A medic who goes out with nothing to stop a bleed is a tourist. Put something medical in my kit.",
+    "benched": "I'm benched. I don't like it either. Ask me again when it's healed.",
+    "notYet": "Not that far. Not yet. A few more runs close to home first.",
+    "treated": "Fine. Hand it over. I'll do it myself, you'd waste half of it.",
+    "nothingToTreat": "There's no med kit in my gear to do it with.",
+    "treatedEnough": "That's all the kit can do. The rest is time.",
+    "healed": "I'm fit. Checked it myself, twice. Send me out."
+  }
+}

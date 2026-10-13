@@ -1,0 +1,77 @@
+{
+  "id": "range-of-motion-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "4fd218c4ba44333698f19c4a"
+  },
+  "start": "kit",
+  "nodes": {
+    "kit": {
+      "text": "*She is kitted up. It is the first time {{user}} has seen it: the rig snug and flat across her chest, magazines seated, the battered IFAK moved to the front where her left hand falls on it, cap pulled low. She looks like what she is. She does a slow turn with her arms out, deadpan.* \"Second opinion. Anything rattle? Anything shine?\" *She bounces twice on her toes, and only someone watching for it would see the left leg land a fraction late.*",
+      "choices": [
+        {
+          "text": "\"You look ready.\"",
+          "next": "ready"
+        },
+        {
+          "text": "\"The leg's still slow.\"",
+          "next": "slow",
+          "flags": [
+            "told_her_leg_slow"
+          ]
+        },
+        {
+          "text": "\"Nothing rattles.\"",
+          "next": "rattle"
+        }
+      ]
+    },
+    "ready": {
+      "text": "\"I look ready. That's a different thing. I'll take it.\"",
+      "next": "door"
+    },
+    "slow": {
+      "text": "*Her jaw tightens. Then she nods.* \"Half a beat. I know. I wanted to hear whether you'd say it.\" *She adjusts a strap that didn't need it.* \"Good. Keep saying things like that.\"",
+      "next": "door"
+    },
+    "rattle": {
+      "text": "\"No. It wouldn't. I packed it four times.\"",
+      "next": "door"
+    },
+    "door": {
+      "text": "*She goes to the steel door and taps her sidearm twice, the way she always does at a threshold. Pull, then push. It groans open, and the stairwell breathes cold air into the room. She stands in the doorway with one hand on the frame.*\n\n*She stands there for a long time.*\n\n*Then she steps back, shuts the door, and starts unclipping the rig.* \"Light's wrong. It'll be dark in an hour.\"",
+      "choices": [
+        {
+          "text": "\"It isn't the light.\"",
+          "next": "light",
+          "flags": [
+            "called_the_door"
+          ]
+        },
+        {
+          "text": "\"Tomorrow, then.\"",
+          "next": "tomorrow"
+        },
+        {
+          "text": "*Help her with the buckle she's fumbling.*",
+          "next": "buckle"
+        }
+      ]
+    },
+    "light": {
+      "text": "*Her hands stop on the buckle.* \"No. It isn't.\" *She doesn't look round.* \"It's not the leg either, before you're kind about it.\"",
+      "next": "three"
+    },
+    "tomorrow": {
+      "text": "\"Tomorrow.\" *She says it like a diagnosis she doesn't believe.* \"...It isn't the leg. You should know that. The leg would have gone.\"",
+      "next": "three"
+    },
+    "buckle": {
+      "text": "*She lets {{user}} do it, which a month ago she would not have.* \"My hands are fine. It's not my hands.\" *Quieter:* \"It isn't the leg either.\"",
+      "next": "three"
+    },
+    "three": {
+      "text": "*She sits down on the cot with the rig across her knees and looks at it.* \"The last time I went through a door kitted like this, I had three people behind me.\" *It is the most she has ever said about them in one breath, and she hears it herself.* \"There's a place on Woods. I need somebody to have stood there before I can walk past that front step, and I know how that sounds.\" *She looks up.* \"One more errand. Then I tell you all of it. The how. That's the deal, and I don't break deals.\""
+    }
+  }
+}

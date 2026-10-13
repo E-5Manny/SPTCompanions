@@ -1,0 +1,302 @@
+# Rhea: story bible
+
+The plan for her whole storyline. **Spoilers for everything.** This file is not shipped: it lives
+outside `Server/Characters/` on purpose, because everything in that folder is embedded in the DLL.
+
+What is already in the game is listed in `CLAUDE.md` under "Rhea: the story so far" and must not
+be contradicted. What is here and not yet built can still change; anything marked *proposed* has
+not been agreed.
+
+## Shape
+
+About 20 main quests, five per relationship stage, from level 1 to 40. The first three stages are
+about her squad and her grief. The last one shows the ambush was not an accident.
+
+| Act | Stage while playing | Levels | Maps | The scene that ends it |
+|---|---|---|---|---|
+| I, Rescued | 0 `rescued` | 1-8 | any, Ground Zero, Customs | She walks again and says the squad is dead. Sets stage 1 |
+| II, Partners | 1 `partners` | 10-18 | Customs, Woods, Interchange | The ambush, the photo, the cigarette packs. Sets stage 2 |
+| III, Trust | 2 `trust` | 20-28 | Woods, Shoreline, Reserve | Dmitri. Sets stage 3 |
+| IV, Anchor | 3 `anchor` | 30-40 | Reserve, Lighthouse | The truth. She writes Dmitri's name |
+
+Why these levels: her own loyalty levels need player level 10, 20 and 30 (`trader/base.json`), and
+stock traders reach loyalty 2 at 13-20, 3 at 22-32 and 4 at 33-42. The flea market opens at 15.
+Each act starts where the player is getting a new tier of everything else.
+
+## Decided (2026-10-07)
+
+Agreed with the user. Acts I and II are written to it; the rest is to be written towards it.
+
+- **The squad was four people: Rhea and three others.** Sergeant Marcus Woods, the team leader,
+  who gave her the callsign; Tobias "Okie" Okafor, who made the coffee; and Dmitri, the private.
+  The three she pulled to cover were all of them. Two cigarette packs carry names (WOODS,
+  OKAFOR); the third is blank, because she has never been able to write Dmitri's.
+- **They died on Woods.** Ordered to the temporary USEC camp there when the contracts collapsed,
+  they were hit on the track under the mountain, a kilometre short of it. She dragged them into
+  the mouth of the bunker under the mountain and left them there, alive, on Marcus's order.
+- **The dispatcher is Victor, callsign Tower.** He ran routes, pickups and resupply for the USEC
+  teams. Warm, talkative, haggles, likes the player. She pays him in Strike cigarettes.
+- **The truth**: the squad's route was sold and their resupply cache was emptied beforehand, by
+  Victor. See Act IV. Planted so far: the cache was "stocked, checked, signed for" in dispatch's
+  log and empty when she reached it; she puts that down to looters.
+- **She stays in the bunker until the end of Act II.** The leg needs that long. The scene that
+  ends Act II records the unlock `runs` in the save, and from then on she goes out on runs of her
+  own, off screen. She is never an in-raid character, and she does not go back to Woods.
+- **The hideout is in the city, in the blocks between Ground Zero and the Streets of Tarkov**
+  (2026-10-10; before that the card said "on the outskirts").
+- **Her range grows** (2026-10-10). Her first runs are in that neighbourhood. As she comes home from
+  more of them she goes further: Ground Zero, the Streets, Customs, Interchange, Factory. Asked to go
+  to Woods she refuses and closes the subject. Shoreline, Reserve and Lighthouse are closed to her
+  until the acts that are about them open them: Shoreline and Reserve in Act III (built),
+  Lighthouse in Act IV. The feature is described under "Loot runs" in
+  `CLAUDE.md`; its rules and her lines are in `Server/Characters/rhea/runs.json`.
+
+## How it is paced
+
+- Every main quest needs a player level and the main quest before it. Both are ordinary start
+  conditions, the same as stock quests. `python3 tools/story.py chain` prints the result.
+- Side quests need a level and only the first quest, so they never block the story.
+- A stage changes when the last scene of an act has been played to its end (`effects.stage` in
+  the scene file), not when the quest is handed in. The player always sees the scene before any
+  free chat at the new stage.
+- The AI is told only about quests that are open to the player. It learns what happened in a
+  scene from the quest's `done` text and from flags, so write `done` as the summary of the scene.
+
+## Rules for writing it
+
+- A reveal belongs to the scene that ends its act. Earlier scenes can point at it (a pause, a
+  subject closed) but never say it.
+- Hideout scenes and side-quest scenes can play at any stage. Write them about the place or the
+  thing, in her constant voice, with nothing that depends on how close the two of them are.
+- A scene may not state what the player's hideout looks like beyond the area it is about, and it
+  describes that area at one level, as the game shows it (`python3 tools/story.py hideout`).
+- The player decides nothing factual in a reply. Replies are attitudes; she supplies the facts.
+- Places in quests must be zones that already exist in the maps (list at the end).
+
+## Act I, Rescued (built)
+
+She met the player in a Scav ambush and is living in their hideout with a bullet hole in her
+thigh. She is benched and hates it, and hates owing them more. The jobs are about making the place
+hold and about her leg, and each one makes her accept a little more help than she wants to. The
+first two ask for things a new character already has in their stash.
+
+| # | Lvl | Quest | What the player does | Scene |
+|---|---|---|---|---|
+| 1 | 1 | Field Dressing | Hand over 2 aseptic bandages, 1 Analgin (from the starting stash) | She redresses the leg; lets slip "half my old squad" |
+| 2 | 2 | Boil Order | Hand over 2 water, 2 large Tushonka (from the starting stash) | First shared meal. She moves food to their side and asks what they were before |
+| 3 | 2 | Clean Hands | Find in raid: 1 saline, 2 syringes | The wound has closed badly. She talks them through flushing it: the first time she is the patient |
+| 4 | 6 | Dead Weight | Ground Zero: the dead USEC team at the TerraGroup parking lot | She did not send them for kit. She heard that team die on the radio. "Same patch, different team" |
+| 5 | 8 | Weight Bearing | Customs: the paramedic's car; hand over an aluminium splint | She walks to the door and back. "I had a squad. They're dead. I walked away." **Stage 1** |
+
+Side quests: **For the Inventory** (lvl 3, 3 Analgin found in raid; unlocks ibuprofen in her stock;
+no scene) and **Cold Coffee** (lvl 5, a can of Majaica; short scene).
+
+Hideout scenes follow the hideout, not the acts: see "Hideout scenes" below.
+
+Set up for later: her contacts (the ibuprofen, the IFAK she pays with in Dead Weight), a USEC team
+she heard die on the net, the unopened cigarette pack in her vest, wanting to see the other side of
+the door.
+
+## Act II, Partners (built)
+
+The leg is good enough to stand on, not to run on. She is inside for the whole act: she rebuilds
+her trade line through Victor, and sends the player to places that matter to her without saying
+why. The act ends with her fit to go out, and with the reason she has been putting it off.
+
+| # | Lvl | Quest | What the player does | Scene |
+|---|---|---|---|---|
+| 6 | 10 | Old Numbers | Hand over 2 Strike, 2 AA batteries | She raises Victor on the radio. She keeps one pack of Strike, unopened. Unlocks Salewa |
+| 7 | 12 | Rally Point | Woods: the temporary USEC camp | She has drawn the camp from memory and has never been there. It was the rally point |
+| 8 | 14 | Chain of Custody | Find in raid: 2 piles of meds, 1 medical tools | Coffee and the tambourines story. Why a medic. Unlocks CMS |
+| 9 | 16 | Range of Motion | Hand over a Bank Robber rig, 2 STANAG magazines | She kits up, opens the door, cannot go. "I had three people behind me" |
+| 10 | 18 | Roll Call | Woods: the bunker under the mountain | The photograph, the names, the ambush, the empty cache, the packs, the blank one. **Stage 2**, unlocks `runs` and Golden Star |
+
+Side quest: **Dead Air** (lvl 13, after Old Numbers; 2 rechargeable batteries found in raid; Victor
+talks to the player directly; unlocks aluminium splints).
+
+Offers a quest unlocks are at loyalty level 1 on purpose: the quest is the gate, so what she
+promises in a scene is always on the shelf afterwards.
+
+Set up for later: Victor is likeable and the player may have been friendly with him
+(`friendly_with_victor`); "paperwork is never wrong, it's describing a different world"; the cache
+dispatch had logged as stocked; she never saw who fired; the three were alive when she left.
+
+## Hideout scenes (built)
+
+One short scene for a level of an area, played when the area reaches that level, at any stage.
+Level 1 of most areas is improvised and the real thing arrives at level 2, so the first scene is
+about making do and the second about what changed.
+
+| Area | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| Medstation | Boxes on pallets, labelled. She works on the floor | A table, a chair, a drip stand. The only clean surface | no scene |
+| Heating | A barrel of firewood. Carbon monoxide rules | The potbelly stove. "Medical reasons" | no scene |
+| Generator | It rattles; she listens to it like a chest. Fuel | no scene | no scene |
+| Illumination | no scene (candles) | The bulbs come on. "It's worse than I thought" | no scene |
+| Lavatory | A bucket and a litter box, run like a hospital | Running water, the greatest advance. The bucket is a war story | no scene |
+| Rest space | One mattress on pallets, shared in shifts | A real bed, a bedside table, a dead television | no scene |
+
+Every area in her card has a line for each of its three levels, so the AI describes the right
+thing even where there is no scene. Not written: level 3 scenes, and any scene for the water
+collector, nutrition unit, vents, security or workbench.
+
+## Act III, Trust (built)
+
+Laying them to rest, and finding out it was done to them. She goes out now, further each time,
+but not to Woods: the leg would hold and she will not. Each quest sends the player somewhere she
+cannot make herself go, and each one comes back with a document that she reads.
+
+| # | Lvl | Quest | What the player does | Scene |
+|---|---|---|---|---|
+| 11 | 20 | Last Rites | Woods: leave the WOODS pack, the OKAFOR pack and a length of fleece with the squad inside the bunker under the mountain (our own zone `rhea_tarp`) | The packs are down and the three of them are covered. The cache was not just empty, it was clean |
+| 12 | 22 | Carbon Copy | Shoreline, the resort: find the billet (room 220, east wing), pick up Marcus's duplicate book there and hand it over, open her aid post (room 218, west wing; our own zone `rhea_post`) with the key she sends | Marcus's duplicate book. Cache full on Tuesday; route changed Wednesday night "per Tower". Opens Shoreline for her runs. Unlocks AFAK |
+| 13 | 24 | Empty Cache | Woods: the dead courier crew by their burnt-out car (`Lost_caravan`); the lot numbers come from their job sheet | The lot numbers match. The cache was collected by USEC logistics. "I was run out" |
+| 14 | 26 | After Action | Reserve: find the signals office in the underground command bunker (our own zone `rhea_logs`), pick up the signals log from a desk there and hand it over | The Russian signals logs. Three transmissions from the dispatch desk in fifty minutes; the third sold them. Opens Reserve for her runs. Unlocks Surv12 |
+| 15 | 28 | The Name She Doesn't Write | Shoreline: the fisherman's house in the abandoned village in the swamp, a log cabin with its roof fallen in (`huntsman_024_2`) | Dmitri Orlov. The triage she did not do. "I said yes." She says his name and does not write it. **Stage 3** |
+
+Side quest: **Next of Kin** (lvl 23, after Carbon Copy; 2 printer paper; she writes to Okie's
+mother and Marcus's wife and gives the letters to Victor; unlocks morphine).
+
+The two packs are real items of hers (`trader/items.json`). They arrive by messenger when Last
+Rites is accepted, and if a raid ends without one she sends it again: "I've got the pen and I've
+got the names." Her key to room 218 arrives the same way with Carbon Copy and is replaced the same
+way (the `lent` list in `card.json`). Marcus's book is a quest item of hers, lying on the crate by
+the window in room 220.
+
+What those two places really are, from the user playing them on 2026-10-11:
+- **The bunker under the mountain is the marked cultist bunker.** Cultist writing and graffiti on
+  the walls, a cultist circle, and two bodies: one under a tarp, one dead BEAR PMC. Her text says
+  so before the player goes: it was bare concrete when she left, the cultists took those hills
+  afterwards, and anybody else lying in there came later.
+- **All three of the squad are under the tarp** (decided by the user). After a year nobody counts
+  what is left. She never covered them, because they were still breathing when she left; the
+  player brings the fleece and does it, so her scene can open on "you covered them".
+- **The billet is room 220**, second floor, east wing: portable generators, jerry cans, a fuel
+  drum, a TerraGroup crate by the window, a balcony shared with room 219. **Her aid post is room
+  218**, west wing, a locked room. From the user's screenshots (2026-10-12) it has no generator:
+  a table and chair by the window with a laptop on it, two white steel cabinets, TerraGroup crates
+  and boxes, a table with two camp stoves, water-cooler bottles, a tiled bathroom stacked with
+  boxed survey meters, and a balcony shared with the room next door (TerraGroup crates, a long
+  weapon case, a television). In the game 218 is a strong loot room (rare spawns, keycards,
+  weapons, food) and the room next door spawns meds. Her text: she picked 218 for the cabinets and
+  the lock, next door took the overflow, and TerraGroup stacked its crates in with her stock.
+  Nothing was in a basement; the
+  first version of the text said so and was wrong.
+
+How the facts reach her without the player supplying any: each objective says what the player did
+("note the lot numbers", "find the signals logs"), and the scene opens with her already reading
+what they brought. The replies stay attitudes.
+
+Set up for Act IV:
+- Three transmissions from one transmitter on the Wednesday night. One operator of four. She has
+  not let herself conclude it was Victor; the player may have said so (`named_victor`).
+- She has told nobody on the radio. Victor does not know she knows anything.
+- Victor volunteered where the dressings came from, and is carrying her letters to the families
+  (if the side quest was done). Whether he sent them is open.
+- The logistics crew that emptied the cache died the same week, beside their car, and the car was
+  burned. In the game the place is a burnt-out SUV by a gate, bodies on the ground and under
+  tarps, no load. Who killed them and who burned the car is open. So is Victor's account of the
+  dressings: he says a Scav stripped them from that wreck, which is hard to square with a car
+  that burned. She has not remarked on it.
+- Who fired on the squad is unknown: someone who was told in Russian on a civilian band.
+- "There are other weeks in that bunker, and other nets": she goes to Reserve on her own runs now.
+- Dmitri's pack goes where the other two went: with the squad, at `rhea_tarp`.
+- She has said the order of things: find who sat at the desk, then write his name.
+
+## Act IV, Anchor (being built)
+
+Decided by the user on 2026-10-12:
+- **Victor was told to.** The order came from above him and he was the calm voice that passed it
+  on. The company that gave it is gone. He is guilty of obeying and of a year of silence.
+- **She cuts him off.** She makes him say the names on the open net and never answers him again.
+  Her stock then comes from a new source found during the act, an ex-USEC at Lighthouse.
+- **Places and items, plus some kill objectives.**
+- **A fifth stage for after the ending**, "at rest".
+
+Claude's choices, shown to the user in the plan and not objected to: the new contact is Hale,
+callsign "Lantern", an ex-USEC signals sergeant who left the Rogues; the order comes from "the
+contract office" with an authority code and no person's name; her squad was listed because of
+what they saw at the resort and because Marcus kept carbons; **Victor reported her dead and kept
+her off the books** (his first line to her was "I had you down as dead again"); the last pack
+says ORLOV; whether he really sent her letters is left unsaid.
+
+| # | Lvl | Quest | What the player does | Scene | State |
+|---|---|---|---|---|---|
+| 16 | 30 | Differential | Hand over an Electric motor, 2 Capacitors, a Bundle of wires | The tape. It was Victor | built |
+| 17 | 32 | Deserters | Lighthouse: leave a pack of Strike at Hale's dead drop (`rhea_drop`); eliminate 8 Rogues | Hale on the radio: Tower read orders, the contract office at the water treatment plant wrote them. He becomes her supplier. Opens Lighthouse for her runs | built |
+| 18 | 35 | Chain of Command | Lighthouse: find the contract office (`rhea_order`), take the order, hand it over | The order: her squad, the reason, Logistics Two "released after task", authority K-11 and no name; her own name on it; Victor obeyed, then hid her | built |
+| 19 | 38 | Cause of Death | Leave her relay on the upstairs balcony of the same chalet (`rhea_relay`, the stone post of the railing, looking over the peninsula) | The confrontation on the open net. She cuts him off. She writes ORLOV on the blank pack at the end of this scene | built |
+| 20 | 40 | Rook | Woods: leave the ORLOV pack at `rhea_tarp` | The grave, the hot coffee, the photograph on the shelf, her IFAK, staying, Seattle. **Stage 4** | built |
+
+Side quest: **Standing Watch** (lvl 33, after Differential; eliminate 6 Raiders on Reserve), built.
+
+The outline this replaced:
+
+Agreed: the squad's route was sold, and the resupply cache was emptied beforehand, by the
+dispatcher she has been trading through since Act I. She believes the three of them died because
+she ran out of supplies. They died because the supplies were taken. It answers her guilt directly
+and it is about the same thing her quests have been about from the first one.
+
+| # | Lvl | Working title | Idea |
+|---|---|---|---|
+| 16 | 30 | Differential | Which of the four operators was on the desk that Wednesday: the rota. She lays the evidence side by side |
+| 17 | 32 | Deserters | Lighthouse: the Rogues are ex-USEC and some of them knew |
+| 18 | 35 | Chain of Command | It comes out that it was Victor |
+| 19 | 38 | Cause of Death | She confronts him by radio. The replies choose her tone, not the outcome |
+| 20 | 40 | Rook | She writes Dmitri's name on the blank pack. The player leaves it with the other two, at `rhea_tarp`. The ending |
+
+## Open questions
+
+- Her runs as a feature were designed on 2026-10-10 and are being built: see "Loot runs" in
+  `CLAUDE.md`. For the writing it means she comes back from a run with a haul, with nothing, or
+  hurt and benched for a while, and never from Woods.
+- Whether a fifth stage is needed for after the ending, or stage 3 plus the `done` texts is enough.
+- The AI is given every finished quest's `done` text. After Act III that is about 1,700 words out
+  of a 4,000-word prompt (it was 950 of 2,700 after Act II). Before Act IV adds more, consider
+  giving older acts a one-line `done` each, since the stage text already carries what matters.
+- Dmitri's surname (Orlov), Seattle and Tacoma were Claude's choices in Act III, as were the days
+  and times of the three transmissions. They are shipped now; say so if any should change.
+- Victor's price is Strike, and the blank pack she carries is the Strike she kept in Old Numbers.
+  Whether that should mean anything in Act IV.
+
+## Zones that exist and are worth using
+
+Place objectives are checked by the game client against zones in the map. The table below is
+zones the game already has (full list: every `VisitPlace`, `LeaveItemAtLocation` and `PlaceBeacon`
+condition in the game's `templates/quests.json`).
+
+A place the game has no zone for can be added as one of our own, through WTT-CommonLib (how is in
+`CLAUDE.md`, "Places and things in the maps"). Ours so far:
+
+| Map | Zone id | What it is |
+|---|---|---|
+| Woods | `rhea_tarp` | The tarp-covered body inside the bunker under the mountain: leave an item (used: Last Rites; Rook will use it) |
+| Shoreline | `rhea_post` | Just inside the door of room 218, west wing of the resort: visit (used: Carbon Copy) |
+| Lighthouse | `rhea_drop` | The white cabinet by the stairs in the old ops room of the Grand Chalet: leave an item (used: Deserters) |
+| Lighthouse | `rhea_relay` | The stone post of the balcony railing, upstairs at the Grand Chalet, looking over the peninsula, the sea, the bridge and the city: leave an item (used: Cause of Death) |
+| Lighthouse | `rhea_order` | The contract office in the north building of the water treatment plant: visit (used: Chain of Command). The order, a quest item, lies on the chair by the desk |
+| Reserve | `rhea_logs` | An office in the underground bunker (the one D-2 belongs to), picked by the user: tiled floor, dark wood panelling, desks with monitors and phones, a wall map, a civil defence poster, a notice board, a filing cabinet, a printer. The zone is a strip 7.5 m long from where the user marked it to the desk with the log (used: After Action) |
+
+Things placed in a map: Marcus's duplicate book, on the TerraGroup crate by the window of room 220
+in the Shoreline resort (Carbon Copy); the signals intercept log (the game's "Military documents
+#1" model), on a desk beside a printer in that Reserve office (After Action).
+
+| Map | Zone id | What it is |
+|---|---|---|
+| Ground Zero | `Sandbox_5_DeadGroup_exploration` | Dead USEC group, TerraGroup parking lot (used: Dead Weight) |
+| Ground Zero | `Sandbox_1_MedicalArea_exploration` | Emercom station |
+| Customs | `vaz_feld` | Paramedic's car (used: Weight Bearing) |
+| Customs | `dead_posylni` | A messenger's body |
+| Woods | `pr_scout_base` | Temporary USEC camp (used: Rally Point) |
+| Woods | `pr_scout_col` | A missing convoy |
+| Woods | `Lost_caravan` | Missing courier crew: a burnt-out SUV by a gate, bodies, no cargo (used: Empty Cache) |
+| Woods | `huntsman_005_1`, `huntsman_005_2` | Bunkers ZB-016 and ZB-014 (leave an item) |
+| Woods | `Bunker_enter` | Bunker under the mountain (used: Roll Call) |
+| Woods | `Pack_of_cartridges_1`, `_2`, `_3` | Three spots inside that bunker (leave an item). Not used any more: Last Rites first used 1 and 2, then moved to `rhea_tarp` |
+| Shoreline | `ter_023_area_1_1`, `_2_1`, `_3_1` | Groups sent to the health resort, the cottages, the pier |
+| Shoreline | `place_peacemaker_008_4_N1`, `_N2` | Generators in the resort. `_N1` is east wing room 220 (used: Carbon Copy). `_N2` is somewhere in the west wing but **not** in room 218: the user walked all over 218 and it never ticked, so it is not used |
+| Shoreline | `huntsman_024_1`, `_2`, `_3` | Chairman's, fisherman's and priest's houses in the abandoned village in the swamp (`_2` used: The Name She Doesn't Write; it works, and is a collapsed log cabin) |
+| Reserve | `tar_event_1_1_exp1`, `exp3`, `exp4` | From an old event quest: command bunker offices, medical building commander's office, school offices. **`exp1` is unusable**: the user's map showed its marker outside the map area and they could not find it. Treat the other two as suspect |
+| Lighthouse | `meh_42_radio_area_mark_2` | Abandoned USEC cottage (place a marker) |
+| Lighthouse | `qlight_extension_prapor1_exploration1`-`3` | Roofs of the water treatment plant |
+| Lighthouse | `qlight_find_crushed_heli` | Crashed helicopter |

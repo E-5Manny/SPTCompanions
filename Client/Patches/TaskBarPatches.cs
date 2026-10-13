@@ -46,6 +46,14 @@ public static class TaskBarHooks
 
         var template = hideoutToggle.transform.parent;
 
+        // Kept even when our own tab is turned off: HIDEOUT also tells where the menus can be used
+        _hideoutTab = template.gameObject;
+        _hideoutGroup = template.GetComponent<CanvasGroup>();
+        if (!CompanionsPlugin.ShowTaskBarButton.Value)
+        {
+            return;
+        }
+
         // Copy it into an inactive holder first, so nothing in the copy wakes up while it still is a
         // hideout tab (a live toggle would join the taskbar's toggle group and could switch screens).
         var holder = new GameObject("CompanionsTabHolder");
@@ -136,8 +144,6 @@ public static class TaskBarHooks
 
         _tab = tab;
         _tabGroup = tab.GetComponent<CanvasGroup>();
-        _hideoutTab = template.gameObject;
-        _hideoutGroup = template.GetComponent<CanvasGroup>();
         CompanionsPlugin.Log.LogInfo($"Taskbar tab added after '{template.name}' in '{template.parent.name}'.");
     }
 
@@ -165,6 +171,23 @@ public static class TaskBarHooks
             _tabGroup.blocksRaycasts = _hideoutGroup.blocksRaycasts;
         }
     }
+
+    /// <summary>False when the taskbar was never found, so nothing below can be answered from it.</summary>
+    internal static bool Found => _hideoutTab != null;
+
+    /// <summary>
+    /// True while the out-of-raid menus can be used: the taskbar is on screen and HIDEOUT isn't
+    /// disabled. The same rule that decides whether our tab can be clicked.
+    /// </summary>
+    internal static bool MenusAvailable =>
+        _hideoutTab != null && _hideoutTab.activeInHierarchy && (_hideoutGroup == null || _hideoutGroup.interactable);
+
+    /// <summary>Our tab while it is on screen, for things that point at it.</summary>
+    internal static RectTransform VisibleTab => _tab != null && _tab.activeInHierarchy ? _tab.transform as RectTransform : null;
+
+    /// <summary>The HIDEOUT tab while it is on screen: where the taskbar is, when our own tab is turned off.</summary>
+    internal static RectTransform VisibleHideoutTab =>
+        _hideoutTab != null && _hideoutTab.activeInHierarchy ? _hideoutTab.transform as RectTransform : null;
 
     /// <summary>A small white "person" glyph (head and shoulders), tinted by the tab like the other icons.</summary>
     private static Sprite BuildIcon()
@@ -213,10 +236,7 @@ public class MenuTaskBarAwakePatch : ModulePatch
     {
         try
         {
-            if (CompanionsPlugin.ShowTaskBarButton.Value)
-            {
-                TaskBarHooks.InjectTab(__instance);
-            }
+            TaskBarHooks.InjectTab(__instance);
         }
         catch (Exception ex)
         {

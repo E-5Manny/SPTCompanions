@@ -20,6 +20,7 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyboardShortcut> OpenShortcut;
     internal static ConfigEntry<bool> ShowMenuButton;
     internal static ConfigEntry<bool> ShowTaskBarButton;
+    internal static ConfigEntry<bool> ShowChatBubble;
 
     /// <summary>Folder players drop their own portrait images into.</summary>
     internal static string PortraitFolder { get; private set; }
@@ -34,6 +35,9 @@ public class CompanionsPlugin : BaseUnityPlugin
             "Adds a COMPANIONS button next to the other main menu buttons.");
         ShowTaskBarButton = Config.Bind("General", "Show taskbar button", true,
             "Adds a COMPANIONS tab to the bottom taskbar, next to HIDEOUT.");
+
+        ShowChatBubble = Config.Bind("General", "Show chat bubble", true,
+            "Shows a chat bubble over the menus when a story character is waiting to talk to you. Click it to open the conversation.");
 
         var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
         PortraitFolder = Path.Combine(pluginFolder, "Portraits");
@@ -50,6 +54,8 @@ public class CompanionsPlugin : BaseUnityPlugin
     {
         MenuHooks.SyncWithMenu();
         TaskBarHooks.Sync();
+        AttentionBubble.Tick();
+        KitScreen.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)
         {

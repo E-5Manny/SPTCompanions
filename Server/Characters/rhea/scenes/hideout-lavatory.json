@@ -1,0 +1,43 @@
+{
+  "id": "hideout-lavatory",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "WaterCloset",
+    "level": 1
+  },
+  "start": "bucket",
+  "nodes": {
+    "bucket": {
+      "text": "*In the corner furthest from everything: a bucket with a lid, and a litter box. She is looking at them with her arms folded, the way she looks at a wound that is clean but not pretty.* \"I've had worse. I've had a trench and a schedule.\" *She nudges the litter box square with her boot.* \"This is sanitation. People forget that's what kills you in a place like this. Not the bullets. The bucket nobody emptied.\"",
+      "choices": [
+        {
+          "text": "\"Who empties it?\"",
+          "next": "who"
+        },
+        {
+          "text": "\"A litter box?\"",
+          "next": "litter"
+        },
+        {
+          "text": "*Say nothing. Nod.*",
+          "next": "nod"
+        }
+      ]
+    },
+    "who": {
+      "text": "\"There's a rota. I'm on it too, before you say anything.\" *A beat.* \"Stairs, one good leg, a full bucket. I want that remembered.\"",
+      "next": "rules"
+    },
+    "litter": {
+      "text": "\"Absorbs. Covers. Cats worked it out before we did.\" *She shrugs with one shoulder.* \"I'm not asking where you got it.\"",
+      "next": "rules"
+    },
+    "nod": {
+      "text": "*She nods back, once. An agreement between professionals.* \"Good. We never discuss it again.\"",
+      "next": "rules"
+    },
+    "rules": {
+      "text": "*She counts on three fingers.* \"Rules. Lid on. Emptied every day, outside, well away from the door. Hands washed after, with soap, and I will check.\" *She drops the hand.* \"It's a bucket. We're going to run it like a hospital.\""
+    }
+  }
+}

@@ -20,6 +20,7 @@ public class HideoutReportService(
     CompanionStore store,
     CompanionConfig config,
     CharacterCatalog characters,
+    SceneService scenes,
     ProfileHelper profileHelper)
 {
     private static readonly Dictionary<HideoutAreas, string> AreaNames = new()
@@ -80,24 +81,22 @@ public class HideoutReportService(
             var name = AreaName(area);
             var note = level <= 1 ? $"Hideout: {name} built." : $"Hideout: {name} upgraded to level {level}.";
 
-            if (config.PostHideoutChatNote)
+            _ = store.WithProfileAsync(sessionId.ToString(), scope =>
             {
-                _ = store.WithProfileAsync(sessionId.ToString(), scope =>
+                characters.EnsureSeeded(scope);
+                scenes.QueueForHideout(scope, area, level);
+                if (config.PostHideoutChatNote && scope.Find(scope.Data.ActiveCompanionId) is { } active)
                 {
-                    characters.EnsureSeeded(scope);
-                    if (scope.Find(scope.Data.ActiveCompanionId) is { } active)
+                    scope.Chat(active.Id).Messages.Add(new ChatMessage
                     {
-                        scope.Chat(active.Id).Messages.Add(new ChatMessage
-                        {
-                            Id = Guid.NewGuid().ToString("N"),
-                            Role = ChatRoles.Event,
-                            Text = note,
-                            CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                        });
-                        scope.MarkChatDirty(active.Id);
-                    }
-                });
-            }
+                        Id = Guid.NewGuid().ToString("N"),
+                        Role = ChatRoles.Event,
+                        Text = note,
+                        CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    });
+                    scope.MarkChatDirty(active.Id);
+                }
+            });
 
             logger.Info($"[Companions] {note}");
         }

@@ -1,0 +1,45 @@
+{
+  "id": "next-of-kin-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "e3563c18b312c38a88a838b1"
+  },
+  "start": "write",
+  "nodes": {
+    "write": {
+      "text": "*She has a board across her knees and a pen she has tested on her thumbnail. The first sheet says only \"Dear Mrs. Okafor,\" and has said it for some time.* \"I've written casualty reports. Time, mechanism, treatment given, outcome. I can do those in my sleep.\" *She looks at the sheet.* \"You can't send that to somebody's mother. What do you tell her?\"",
+      "choices": [
+        {
+          "text": "\"Tell her what he was like.\"",
+          "next": "like",
+          "flags": [
+            "letter_what_he_was_like"
+          ]
+        },
+        {
+          "text": "\"Tell her he wasn't alone.\"",
+          "next": "alone"
+        },
+        {
+          "text": "\"Tell her the truth. All of it.\"",
+          "next": "truth"
+        }
+      ]
+    },
+    "like": {
+      "text": "*She thinks. The pen moves.* \"He made the coffee. Every morning, anywhere, on anything that would burn.\" *She writes it down exactly like that.* \"...Yes. That's the letter. The rest is just the date.\"",
+      "next": "sealed"
+    },
+    "alone": {
+      "text": "*Her jaw works.* \"He wasn't. Not until the end, and then not for long.\" *She writes for a while.* \"That's true enough to send.\"",
+      "next": "sealed"
+    },
+    "truth": {
+      "text": "\"No.\" *Gentle, and final.* \"She gets the truth that's hers. He was good at his job, people loved him, and it was quick. Two of those are facts.\" *She starts writing.* \"The rest is mine to carry. That's what the rest is for.\"",
+      "next": "sealed"
+    },
+    "sealed": {
+      "text": "*She writes both letters without stopping again, folds them in three, and puts the one for Tacoma on top.* \"Victor's man flies on the first clear night. He's never lost a parcel of mine.\" *She squares the two letters with the side of her hand, the way she squares bandages.* \"A year late. But they'll know somebody was there.\""
+    }
+  }
+}

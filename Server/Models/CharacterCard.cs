@@ -45,6 +45,21 @@ public record CharacterCard
     /// </summary>
     [JsonPropertyName("flagNotes")] public Dictionary<string, string> FlagNotes { get; set; } = [];
 
+    /// <summary>
+    /// The things a scene can open up (see SceneEffects.Unlocks), each with a line saying what it is.
+    /// A register for whoever writes the story; the features themselves live in code.
+    /// </summary>
+    [JsonPropertyName("unlocks")] public Dictionary<string, string> Unlocks { get; set; } = [];
+
+    /// <summary>
+    /// Things a quest can't be finished without, which the character therefore makes sure the player
+    /// has while that quest is running: sent again by messenger when they are gone.
+    /// </summary>
+    [JsonPropertyName("lent")] public List<LentItem> Lent { get; set; } = [];
+
+    /// <summary>The rules of the character's loot runs, from runs.json next to the card. Null when they have none.</summary>
+    [JsonIgnore] public RunRules? Runs { get; set; }
+
     /// <summary>Scripted scenes from the scenes/ folder next to the card, keyed by scene id.</summary>
     [JsonIgnore] public Dictionary<string, StoryScene> Scenes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -53,6 +68,20 @@ public record CharacterCard
     /// the player's own addition and stays on their machine.
     /// </summary>
     [JsonIgnore] public string LocalNotes { get; set; } = "";
+}
+
+public record LentItem
+{
+    [JsonPropertyName("quest")] public string Quest { get; set; } = "";
+
+    /// <summary>Item id: one of the character's own items or any game item, such as a key.</summary>
+    [JsonPropertyName("item")] public string Item { get; set; } = "";
+
+    /// <summary>The quest objective the item is for. Once that is met the item is no longer replaced.</summary>
+    [JsonPropertyName("until")] public string Until { get; set; } = "";
+
+    /// <summary>What the character says in the messenger when she sends it. Plain speech.</summary>
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
 }
 
 public record StoryStage
@@ -89,6 +118,22 @@ public record AreaScene
     /// <summary>What it is like without this area. Leave empty to say nothing.</summary>
     [JsonPropertyName("missing")] public string Missing { get; set; } = "";
 
-    /// <summary>What it is like once the area exists.</summary>
+    /// <summary>What it is like once the area exists, when <see cref="Levels"/> has nothing for its level.</summary>
     [JsonPropertyName("built")] public string Built { get; set; } = "";
+
+    /// <summary>
+    /// What it is like at each level, keyed by level. An area between two entries uses the lower one,
+    /// so a level that looks the same as the one before needs no text of its own.
+    /// </summary>
+    [JsonPropertyName("levels")] public Dictionary<int, string> Levels { get; set; } = [];
+
+    /// <summary>The text for an area that stands at <paramref name="level"/>. Empty when there is none.</summary>
+    public string At(int level)
+    {
+        var text = Levels.Where(l => l.Key <= level && !string.IsNullOrWhiteSpace(l.Value))
+            .OrderByDescending(l => l.Key)
+            .Select(l => l.Value)
+            .FirstOrDefault();
+        return (text ?? Built).Trim();
+    }
 }

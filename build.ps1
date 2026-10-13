@@ -22,7 +22,8 @@ if (-not (Test-Path (Join-Path $GamePath "EscapeFromTarkov_Data\Managed\Assembly
 }
 
 Write-Host "Building server mod..." -ForegroundColor Cyan
-dotnet build "$root\Server\SPTCompanions.Server.csproj" -c Release -p:SptServerFolder=$ServerFolder
+# SptPath is where the server project finds WTT-ServerCommonLib, which it is compiled against
+dotnet build "$root\Server\SPTCompanions.Server.csproj" -c Release -p:SptPath="$GamePath" -p:SptServerFolder=$ServerFolder
 if ($LASTEXITCODE -ne 0) { throw "Server build failed" }
 
 Write-Host "Building client plugin..." -ForegroundColor Cyan
@@ -37,6 +38,8 @@ $clientOut = Join-Path $stage "BepInEx\plugins\$modFolder"
 New-Item -ItemType Directory -Force -Path $serverOut, (Join-Path $clientOut "Portraits") | Out-Null
 
 Copy-Item "$root\Server\bin\Release\$modFolder\SPTCompanions.Server.dll" $serverOut
+# Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
+Copy-Item "$root\Server\db" $serverOut -Recurse
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
 Copy-Item "$root\Client\Portraits\README.txt" (Join-Path $clientOut "Portraits")
 

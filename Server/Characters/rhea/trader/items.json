@@ -1,0 +1,61 @@
+[
+  {
+    "id": "53152e07f862c740450a4c6c",
+    "copyOf": "5734770f24597738025ee254",
+    "name": "Strike Cigarettes (WOODS)",
+    "shortName": "WOODS",
+    "description": "An unopened pack of Strike cigarettes. WOODS is written across the front in black marker, in small square capitals. It isn't for smoking."
+  },
+  {
+    "id": "b69eb685e57c03cb822861b3",
+    "copyOf": "5734770f24597738025ee254",
+    "name": "Strike Cigarettes (OKAFOR)",
+    "shortName": "OKAFOR",
+    "description": "An unopened pack of Strike cigarettes. OKAFOR is written across the front in black marker, in small square capitals. It isn't for smoking."
+  },
+  {
+    "id": "25f84f3b601d24df8e173ba9",
+    "copyOf": "5c12613b86f7743bbe2c3f76",
+    "name": "Marcus's duplicate book",
+    "shortName": "Carbons",
+    "description": "A duplicate pad the size of a paperback, in grey card covers, held shut with a rubber band gone brittle. Carbon copies of everything Sergeant M. Woods ever signed. He pressed hard enough to read it three sheets down.",
+    "questItem": true
+  },
+  {
+    "id": "b2c84ac7190e5ed51cd4704c",
+    "copyOf": "60915994c49cf53e4772cc38",
+    "name": "Signals intercept log",
+    "shortName": "SigLog",
+    "description": "Grey log sheets from the Russian signals post under the Reserve base. The columns are ruled by hand and the entries are in cramped Cyrillic: a time, two callsigns, one line each. Tuesday to Thursday of a single week.",
+    "questItem": true
+  },
+  {
+    "id": "51af798b36bf9ecefb940f1a",
+    "copyOf": "60a3b6359c427533db36cf84",
+    "name": "Reduction order",
+    "shortName": "Order",
+    "description": "One typed sheet on contract office letterhead, addressed to Dispatch, duty operator. An authority code stands where a name should be. Two lines of handwriting at the bottom, in blue pen. There is a boot print across one corner.",
+    "questItem": true
+  },
+  {
+    "id": "37d4a19787f91db52fea3d58",
+    "copyOf": "63a0b2eabea67a6d93009e52",
+    "name": "Field relay (ROOK)",
+    "shortName": "Relay",
+    "description": "A radio repeater in a scuffed case, built by somebody with very neat hands. ROOK is written on a strip of tape across the lid. Set on high ground and left running, it carries a handset's voice across the whole coast."
+  },
+  {
+    "id": "21df9d218122f7448c7819b8",
+    "copyOf": "5734770f24597738025ee254",
+    "name": "Strike Cigarettes (ORLOV)",
+    "shortName": "ORLOV",
+    "description": "A pack of Strike cigarettes, the cellophane gone as soft as cloth from a year inside a vest. For most of that year there was nothing written on it. ORLOV is written across the front in black marker, in small square capitals, and the ink is new. It isn't for smoking."
+  },
+  {
+    "id": "6aeb8c492e9f2b2f3938bd7e",
+    "copyOf": "590c678286f77426c9660122",
+    "name": "Battered USEC IFAK",
+    "shortName": "Rook",
+    "description": "A USEC-issue individual first aid kit, the pouch worn white at the corners. It was Rhea's from the day she deployed, and she never let anybody else touch it. She says it's lucky."
+  }
+]

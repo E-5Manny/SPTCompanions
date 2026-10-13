@@ -51,6 +51,31 @@ public record SceneChooseRequest : IRequestData
     [JsonPropertyName("choiceId")] public string? ChoiceId { get; set; }
 }
 
+public record RunStartRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>What she is asked to look for: a run type id.</summary>
+    [JsonPropertyName("type")] public string? Type { get; set; }
+
+    /// <summary>Where: a place id. Left out means the nearest place.</summary>
+    [JsonPropertyName("place")] public string? Place { get; set; }
+}
+
+public record RunWishRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>The whole wish list as it should be now: item templates.</summary>
+    [JsonPropertyName("items")] public List<string>? Items { get; set; }
+}
+
+public record RunItemSearchRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+    [JsonPropertyName("query")] public string? Query { get; set; }
+}
+
 public record ChatResetRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -92,6 +117,18 @@ public record BootstrapResponse
     [JsonPropertyName("traits")] public List<TraitDefinition> Traits { get; init; } = [];
     [JsonPropertyName("companions")] public List<CompanionSummary> Companions { get; init; } = [];
     [JsonPropertyName("activeCompanionId")] public string? ActiveCompanionId { get; init; }
+}
+
+/// <summary>Whether a story character has a scripted scene for the player. Asked from outside the Companions screen.</summary>
+public record AttentionResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>The character who is waiting. Null when nobody is.</summary>
+    [JsonPropertyName("from")] public CompanionSummary? From { get; init; }
+
+    /// <summary>The scene they are waiting with, so the client can tell a new one from one it already announced.</summary>
+    [JsonPropertyName("sceneId")] public string? SceneId { get; init; }
 }
 
 public record CompanionResponse
@@ -169,6 +206,175 @@ public record ChatHistoryResponse
 
     /// <summary>Set while a scripted scene is waiting for the player to pick a reply. Free chat is closed until then.</summary>
     [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
+}
+
+/// <summary>One part of what her kit is worth (weapon, armour, medical...), out of the points that part can give.</summary>
+public record KitPartView
+{
+    [JsonPropertyName("label")] public string Label { get; init; } = "";
+    [JsonPropertyName("points")] public double Points { get; init; }
+    [JsonPropertyName("max")] public double Max { get; init; }
+
+    /// <summary>What it found there ("class 4, 96%").</summary>
+    [JsonPropertyName("note")] public string Note { get; init; } = "";
+}
+
+/// <summary>Something she can be asked to look for.</summary>
+public record RunTypeView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
+}
+
+/// <summary>Her chances for one kind of run at one place, with the kit she has now, in percent.</summary>
+public record RunChanceView
+{
+    [JsonPropertyName("type")] public string Type { get; init; } = "";
+    [JsonPropertyName("haulChance")] public int HaulChance { get; init; }
+    [JsonPropertyName("hurtChance")] public int HurtChance { get; init; }
+}
+
+/// <summary>An item that is, or could be put, on her wish list.</summary>
+public record RunWishView
+{
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>Handbook price in roubles: what makes it easy or hard to find.</summary>
+    [JsonPropertyName("price")] public long Price { get; init; }
+}
+
+/// <summary>The chance of one wanted item on a haul at one place, in percent.</summary>
+public record RunWishChanceView
+{
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("chance")] public int Chance { get; init; }
+}
+
+public record RunItemSearchResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("items")] public List<RunWishView> Items { get; init; } = [];
+}
+
+/// <summary>A key that opens something at a place, and whether she has it.</summary>
+public record RunKeyView
+{
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>True when it is in her kit.</summary>
+    [JsonPropertyName("carried")] public bool Carried { get; init; }
+
+    /// <summary>Uses left on the one she carries. -1 for a key that never wears out.</summary>
+    [JsonPropertyName("usesLeft")] public int UsesLeft { get; init; }
+
+    /// <summary>The name of another key she must also carry for this one to be any use, while she doesn't. Null otherwise.</summary>
+    [JsonPropertyName("needs")] public string? Needs { get; init; }
+}
+
+/// <summary>Somewhere she can be sent, or can't yet, or won't.</summary>
+public record RunPlaceView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
+
+    /// <summary>True when she will go there now.</summary>
+    [JsonPropertyName("open")] public bool Open { get; init; }
+
+    /// <summary>Runs she still has to come home from before it opens. 0 when open, or when she never will.</summary>
+    [JsonPropertyName("runsToOpen")] public int RunsToOpen { get; init; }
+
+    /// <summary>Her answer when she will never go there. Null for anywhere she does go.</summary>
+    [JsonPropertyName("refuses")] public string? Refuses { get; init; }
+
+    /// <summary>How dangerous and how rich the place is next to the others, 0 to 100, for a bar each.</summary>
+    [JsonPropertyName("risk")] public int Risk { get; init; }
+    [JsonPropertyName("loot")] public int Loot { get; init; }
+
+    [JsonPropertyName("chances")] public List<RunChanceView> Chances { get; init; } = [];
+
+    /// <summary>The keys that open something here, the ones she carries first.</summary>
+    [JsonPropertyName("keys")] public List<RunKeyView> Keys { get; init; } = [];
+
+    /// <summary>For each item on her wish list, the chance she finds it on a haul here.</summary>
+    [JsonPropertyName("wishes")] public List<RunWishChanceView> Wishes { get; init; } = [];
+}
+
+public record RunInjuryView
+{
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>About how many of the player's raids until she is fit.</summary>
+    [JsonPropertyName("raidsLeft")] public int RaidsLeft { get; init; }
+
+    /// <summary>How much faster she heals thanks to the hideout, in percent.</summary>
+    [JsonPropertyName("hideoutBonus")] public int HideoutBonus { get; init; }
+
+    /// <summary>False once meds have done all they can for this injury.</summary>
+    [JsonPropertyName("canTreat")] public bool CanTreat { get; init; }
+}
+
+public static class RunStatuses
+{
+    public const string Ready = "ready";
+
+    /// <summary>She has been asked and leaves with the player's next raid.</summary>
+    public const string Asked = "asked";
+    public const string Benched = "benched";
+}
+
+public record RunsStateResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>False for a character without runs, or when loot runs are switched off. The page is hidden then.</summary>
+    [JsonPropertyName("available")] public bool Available { get; init; }
+
+    /// <summary>True once her story has reached the point where she goes out.</summary>
+    [JsonPropertyName("unlocked")] public bool Unlocked { get; init; }
+
+    /// <summary>Where her kit is in the save: the key under hideoutAreaStashes, which the client reads as an area number.</summary>
+    [JsonPropertyName("kitArea")] public int KitArea { get; init; }
+
+    /// <summary>False until the save has her kit container (it is added at game start).</summary>
+    [JsonPropertyName("kitReady")] public bool KitReady { get; init; }
+
+    /// <summary>What the kit is worth, 0 to 100, and part by part.</summary>
+    [JsonPropertyName("score")] public int Score { get; init; }
+    [JsonPropertyName("parts")] public List<KitPartView> Parts { get; init; } = [];
+
+    /// <summary>Room for loot: free cells in her backpack and pockets.</summary>
+    [JsonPropertyName("freeCells")] public int FreeCells { get; init; }
+
+    /// <summary>The dearest single item she would bring back as things stand, in roubles.</summary>
+    [JsonPropertyName("topPrice")] public long TopPrice { get; init; }
+
+    [JsonPropertyName("types")] public List<RunTypeView> Types { get; init; } = [];
+    [JsonPropertyName("places")] public List<RunPlaceView> Places { get; init; } = [];
+
+    /// <summary>Runs she has come home from, which is what opens places.</summary>
+    [JsonPropertyName("runsDone")] public int RunsDone { get; init; }
+
+    /// <summary>Her wish list, and how many things it can hold.</summary>
+    [JsonPropertyName("wanted")] public List<RunWishView> Wanted { get; init; } = [];
+    [JsonPropertyName("wishMax")] public int WishMax { get; init; }
+    [JsonPropertyName("status")] public string Status { get; init; } = RunStatuses.Ready;
+
+    /// <summary>The run type she has been asked for and where, while Status is "asked".</summary>
+    [JsonPropertyName("pending")] public string? Pending { get; init; }
+    [JsonPropertyName("pendingPlace")] public string? PendingPlace { get; init; }
+
+    /// <summary>Her line when she won't go as things stand (no weapon, nothing medical, hurt). Null when she will.</summary>
+    [JsonPropertyName("blocker")] public string? Blocker { get; init; }
+
+    /// <summary>Her answer to what the player just did on the page.</summary>
+    [JsonPropertyName("said")] public string? Said { get; init; }
+
+    [JsonPropertyName("injury")] public RunInjuryView? Injury { get; init; }
+    [JsonPropertyName("last")] public RunReport? Last { get; init; }
 }
 
 public record OkResponse

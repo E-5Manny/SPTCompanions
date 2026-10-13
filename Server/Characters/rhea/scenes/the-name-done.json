@@ -1,0 +1,124 @@
+{
+  "id": "the-name-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "b6f4e2a6c5bc6150690601d3"
+  },
+  "effects": {
+    "stage": 3
+  },
+  "start": "page",
+  "nodes": {
+    "page": {
+      "text": "*Marcus's book is open at the back, at the third page of addresses. Beside it are the photograph, the blank pack of Strike, and a black marker with the cap still on. She has laid them out the way she lays out instruments.*\n\n\"Nobody's there.\" *She says it for {{user}}, so they don't have to.* \"And the roof's come in. A log house in a swamp doesn't stand long with nobody keeping it. You'd have come through the door differently if there had been anybody under it. I knew. I needed it known by somebody who'd been.\"\n\n*She touches the page.* \"Next of kin: father. The fisherman's house, the village in the swamp. That's where he was from. He wasn't USEC, not really. He was a local kid who carried bags at the resort and had better English than half our officers. When the contracts came, Marcus signed him on as an interpreter, because he was sick of pointing at things.\"\n\n*Her finger moves to the photograph, to the kid in the helmet that's too big for him, and this time it lands.* \"Marcus called him Private, because he was the only one of us who'd never been in anybody's army. He took it as a rank. He used to salute.\"",
+      "choices": [
+        {
+          "text": "\"What was his name?\"",
+          "next": "ask_name"
+        },
+        {
+          "text": "*Wait. Don't make her say it before she's ready.*",
+          "next": "wait_name",
+          "flags": [
+            "waited_for_the_name"
+          ]
+        },
+        {
+          "text": "\"He was the third one in the bunker.\"",
+          "next": "third"
+        }
+      ]
+    },
+    "ask_name": {
+      "text": "\"I'm getting to it. I've been getting to it for a year.\"",
+      "next": "triage"
+    },
+    "wait_name": {
+      "text": "*She notices. Of course she notices.* \"Thank you.\" *She doesn't flinch at the word.*",
+      "next": "triage"
+    },
+    "third": {
+      "text": "\"He was the third one in the bunker.\"",
+      "next": "triage"
+    },
+    "triage": {
+      "text": "*She takes her hands off the book and holds them in her lap.* \"I told you all three went down in the first minute. That's true. I didn't tell you how. Marcus took two in the chest. Okie took one through the pelvis. And the kid...\" *She puts two fingers on her own left thigh, on the scar {{user}} once flushed out with saline.* \"Here. Through and through. Missed the bone.\"\n\n*She lets that sit.*\n\n\"I've had that wound. You've seen exactly what it does. You walk on it in three weeks, if somebody's there. I knew what I was looking at in that bunker. I knew in the first ten seconds, because knowing is my whole job. Two men who were going to die whatever I did, and one who'd live if I got him on my shoulder and left.\"\n\n*Her voice doesn't break. It goes flat, which is worse.* \"That's triage. It's the first thing they teach you and it's the only thing that matters. You spend what you have on the one you can save.\"\n\n\"I didn't. I put a tourniquet on him, told him to keep pressure on it, and turned my back. And I spent everything else I had, every dressing, every minute, on two men I already knew were dead. Because they were my friends, and I couldn't look at them and do the arithmetic. By the time I'd finished being loyal, the kid couldn't lift his head.\"",
+      "choices": [
+        {
+          "text": "\"You were trying to save all of them.\"",
+          "next": "all",
+          "flags": [
+            "said_tried_to_save_all"
+          ]
+        },
+        {
+          "text": "\"And the cache was empty because somebody emptied it.\"",
+          "next": "cache",
+          "flags": [
+            "reminded_her_of_cache"
+          ]
+        },
+        {
+          "text": "*Take her hands.*",
+          "next": "take_hands",
+          "flags": [
+            "took_her_hands"
+          ]
+        }
+      ]
+    },
+    "all": {
+      "text": "\"I was trying not to choose. It isn't the same thing.\" *She shakes her head.* \"Not choosing is a choice. It's just one you get to feel better about for about an hour.\"",
+      "next": "promise"
+    },
+    "cache": {
+      "text": "*She nods, slowly.* \"Yes. If it had been full I'd have had enough for all three, and we wouldn't be sitting here. Somebody took that from me, and I'm going to find them.\" *She looks at her hands.* \"But the cache doesn't change the ten seconds. I still knew, and I still didn't. That part was mine before, and it's mine now.\"",
+      "next": "promise"
+    },
+    "take_hands": {
+      "text": "*They're cold. She lets them be taken, and after a moment she holds on.* \"I've never said that out loud. I've never even said it at myself.\"",
+      "next": "promise"
+    },
+    "promise": {
+      "text": "\"When Marcus ordered me out, the kid was awake. He couldn't get up. He'd worked out why I wasn't taking him. He wasn't stupid. He asked me one thing.\" *For the first time her voice isn't steady.* \"He asked if I was coming back. And I said yes.\"\n\n*A long silence.*\n\n\"That's why I can't write it. The other two I wrote the day I got clear, because they were dead when I left, whatever their eyes were doing. But I told him I was coming back. If I write his name on a pack, then I'm not.\"\n\n*She picks up the marker. Takes the cap off. Holds the tip over the blank cardboard for a long moment.*\n\n*She puts the cap back on.*\n\n\"I can't. Not yet. But I can do this.\" *She looks at {{user}}, and says it clearly, like signing for something.* \"Dmitri. Dmitri Orlov. He was twenty years old, and he wanted to see Seattle.\"",
+      "choices": [
+        {
+          "text": "\"Dmitri Orlov.\" *Say it back to her.*",
+          "next": "say_back",
+          "flags": [
+            "said_his_name"
+          ]
+        },
+        {
+          "text": "\"You'll write it when you're ready. I'll be here.\"",
+          "next": "ready",
+          "flags": [
+            "promised_to_be_there"
+          ]
+        },
+        {
+          "text": "*Put an arm around her.*",
+          "next": "arm",
+          "flags": [
+            "held_her_for_dmitri"
+          ]
+        }
+      ]
+    },
+    "say_back": {
+      "text": "*Her eyes close.* \"...Yes. That's two people who know it. That's twice as many as yesterday.\"",
+      "next": "anchor"
+    },
+    "ready": {
+      "text": "\"I know you will. That's the thing I can't get used to.\" *She puts the blank pack back in her vest, on the left this time, over her heart.*",
+      "next": "anchor"
+    },
+    "arm": {
+      "text": "*She comes in under it without any of the old hesitation, puts her head against {{user}}'s shoulder, and stays there. She doesn't cry. She breathes, slowly, like somebody who has put down something heavy and is waiting to find out whether her back remembers how to be straight.*",
+      "next": "anchor"
+    },
+    "anchor": {
+      "text": "*After a while she gathers up everything that is still laid out, puts it back inside her vest, and presses the seam flat.* \"I've told you the thing I did, now. Not the thing that was done to me. The one I did.\" *She looks at {{user}} for a long time. It is the look she used to check for bleeding with, and now she seems to be looking for something else.* \"And you're still sitting there.\"\n\n*She leans her shoulder into theirs, and leaves it there.* \"I'm going to find out who sat at that desk. And then I'm going to write his name. In that order.\" *Quietly:* \"Don't go anywhere. That one is an order.\""
+    }
+  }
+}

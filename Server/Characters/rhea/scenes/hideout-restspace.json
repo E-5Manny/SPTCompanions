@@ -1,0 +1,46 @@
+{
+  "id": "hideout-restspace",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "RestSpace",
+    "level": 1
+  },
+  "start": "mattress",
+  "nodes": {
+    "mattress": {
+      "text": "*A mattress laid over wooden pallets. She presses down on it with both palms, testing it like a casualty's abdomen, then sits on the edge with the bad leg out straight.* \"Off the concrete. That's most of what a bed is for. The floor takes the heat out of you all night and you wake up colder than you lay down.\" *She bounces once, experimentally.* \"It's a pallet with ambitions. I've slept on worse and paid for it.\"",
+      "choices": [
+        {
+          "text": "\"You take it.\"",
+          "next": "take",
+          "flags": [
+            "offered_her_mattress"
+          ]
+        },
+        {
+          "text": "\"One mattress, two people.\"",
+          "next": "one"
+        },
+        {
+          "text": "*Sit down on the other end.*",
+          "next": "sit"
+        }
+      ]
+    },
+    "take": {
+      "text": "\"Negative. We both take it. Not at the same time.\" *She says it flat, as logistics.* \"One sleeps, one's awake. That's why one is enough.\"",
+      "next": "watch"
+    },
+    "one": {
+      "text": "\"One mattress, two shifts. Somebody's always awake in here anyway.\" *She shrugs.* \"Hot-bunking. The upside is it's never cold when you get in.\"",
+      "next": "watch"
+    },
+    "sit": {
+      "text": "*The pallets creak and hold. She listens to them the way she listens to the door.* \"It takes two. Good. I wasn't sure about the slats.\"",
+      "next": "watch"
+    },
+    "watch": {
+      "text": "\"Sleep schedule. One of us is awake when the other's out, same as before. But the one who's out is on this, flat, under a blanket, like a person.\" *She lifts the leg up with both hands and lies back, boots on, the pistol on the mattress by her hand.* \"I'll take first sleep. Wake me in four hours. Not three and a half because you felt generous. Four.\""
+    }
+  }
+}
