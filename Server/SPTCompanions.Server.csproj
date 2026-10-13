@@ -25,6 +25,13 @@
     <SptPath Condition="'$(SptPath)' == ''"></SptPath>
     <!-- Single Player Tushonka installs keep the server in SPT_Runtime\ -->
     <SptServerFolder Condition="'$(SptServerFolder)' == ''">SPT_Runtime</SptServerFolder>
+
+    <!--
+      WTT-ServerCommonLib, which places her quest zones and quest items in the maps. It is another
+      mod, installed next to this one, so it is compiled against where it is installed and never
+      copied into our folder. Found under SptPath, or pass -p:WttServerLib=<path to the DLL>.
+    -->
+    <WttServerLib Condition="'$(WttServerLib)' == '' and '$(SptPath)' != ''">$(SptPath)/$(SptServerFolder)/user/mods/WTT-ServerCommonLib/WTT-ServerCommonLib.dll</WttServerLib>
   </PropertyGroup>
 
   <ItemGroup>
@@ -34,6 +41,28 @@
     <PackageReference Include="SPTushonka.Server.Core" Version="4.1.6" />
     <PackageReference Include="SPTushonka.Server.Web" Version="4.1.6" />
     <PackageReference Include="SPTushonka.Reflection" Version="4.1.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="WTT-ServerCommonLib">
+      <HintPath>$(WttServerLib)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CheckWttServerLib" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(WttServerLib)' == '' or !Exists('$(WttServerLib)')"
+           Text="WTT-ServerCommonLib.dll not found. Build with -p:SptPath=&lt;game folder&gt; (it is looked for in user/mods/WTT-ServerCommonLib of the server), or with -p:WttServerLib=&lt;path to the DLL&gt;." />
+  </Target>
+
+  <!--
+    Read from the mod's folder by WTT-ServerCommonLib, so these ship as files next to the DLL:
+    db/CustomQuestZones (places a quest can send the player to) and db/CustomLootspawns (quest items
+    lying in a map).
+  -->
+  <ItemGroup>
+    <Content Remove="db\**\*" />
+    <None Include="db\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Shipped character cards (Characters/<id>/...), read back by CharacterCatalog -->

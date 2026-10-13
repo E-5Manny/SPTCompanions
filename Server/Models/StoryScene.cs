@@ -16,6 +16,21 @@ public record StoryScene
     [JsonPropertyName("start")] public string Start { get; set; } = "";
 
     [JsonPropertyName("nodes")] public Dictionary<string, SceneNode> Nodes { get; set; } = [];
+
+    /// <summary>What changes once the scene has been played to its end.</summary>
+    [JsonPropertyName("effects")] public SceneEffects Effects { get; set; } = new();
+}
+
+public record SceneEffects
+{
+    /// <summary>Relationship stage the story has reached by the end of the scene. Only ever moves it forward.</summary>
+    [JsonPropertyName("stage")] public int? Stage { get; set; }
+
+    /// <summary>
+    /// Things the story opens up from here on, by name (declared under "unlocks" in card.json).
+    /// The scene only records them; the feature behind a name checks for it.
+    /// </summary>
+    [JsonPropertyName("unlocks")] public List<string> Unlocks { get; set; } = [];
 }
 
 public static class SceneTriggers
@@ -25,12 +40,21 @@ public static class SceneTriggers
 
     /// <summary>The player turned in the quest named by <see cref="SceneTrigger.Quest"/>.</summary>
     public const string QuestCompleted = "questCompleted";
+
+    /// <summary>The player built or upgraded the hideout area named by <see cref="SceneTrigger.Area"/>.</summary>
+    public const string HideoutArea = "hideoutArea";
 }
 
 public record SceneTrigger
 {
     [JsonPropertyName("on")] public string On { get; set; } = "";
     [JsonPropertyName("quest")] public string? Quest { get; set; }
+
+    /// <summary>For hideoutArea: the area's name in the HideoutAreas enum, e.g. "MedStation".</summary>
+    [JsonPropertyName("area")] public string? Area { get; set; }
+
+    /// <summary>For hideoutArea: the level the area has to reach. 1 (built) when left out.</summary>
+    [JsonPropertyName("level")] public int? Level { get; set; }
 }
 
 public record SceneNode
@@ -68,4 +92,7 @@ public record StoryProgress
 
     [JsonPropertyName("done")] public List<string> Done { get; set; } = [];
     [JsonPropertyName("flags")] public List<string> Flags { get; set; } = [];
+
+    /// <summary>What the story has opened up so far (see SceneEffects.Unlocks).</summary>
+    [JsonPropertyName("unlocks")] public List<string> Unlocks { get; set; } = [];
 }

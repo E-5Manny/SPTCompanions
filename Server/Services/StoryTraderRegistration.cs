@@ -1,14 +1,41 @@
+using System.Reflection;
+using System.Text.Json.Serialization;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Config;
+using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Services.Modding.Custom;
 using SPTarkov.Server.Core.Utils;
 using SPTCompanions.Server.Models;
 
 namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// An item of the character's own (trader/items.json): a copy of a game item under a new id and
+/// name, for things a quest hands out that have to be that one thing, like a cigarette pack with a
+/// name written on it.
+/// </summary>
+public record StoryItem
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+
+    /// <summary>The game item it looks and behaves like.</summary>
+    [JsonPropertyName("copyOf")] public string CopyOf { get; set; } = "";
+
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("shortName")] public string ShortName { get; set; } = "";
+    [JsonPropertyName("description")] public string Description { get; set; } = "";
+
+    /// <summary>
+    /// A quest item: it is picked up in a raid into the quest pouch, can't be dropped or sold, and is
+    /// only good for handing in. Where it lies is in db/CustomLootspawns.
+    /// </summary>
+    [JsonPropertyName("questItem")] public bool QuestItem { get; set; }
+}
 
 /// <summary>
 /// Adds story characters that are also traders to the game: the trader, what they sell, their quests
@@ -26,9 +53,11 @@ public class StoryTraderRegistration(
     RagfairConfig ragfairConfig,
     TradersTable tradersTable,
     TemplateTable templateTable,
-    LocaleTable localeTable) : IOnLoad
+    LocaleTable localeTable,
+    CustomItemService customItems,
+    WTTServerCommonLib.WTTServerCommonLib wtt) : IOnLoad
 {
-    public Task OnLoadAsync(CancellationToken cancellationToken)
+    public async Task OnLoadAsync(CancellationToken cancellationToken)
     {
         foreach (var card in characters.All.Where(c => !string.IsNullOrWhiteSpace(c.TraderId)))
         {
@@ -42,7 +71,26 @@ public class StoryTraderRegistration(
             }
         }
 
-        return Task.CompletedTask;
+        await AddPlaces();
+    }
+
+    /// <summary>
+    /// The places and things her quests need in the maps: zones to leave something at (db/CustomQuestZones)
+    /// and quest items lying where the story says they are (db/CustomLootspawns), both next to the DLL.
+    /// WTT-ServerCommonLib reads them, and its client half creates the zones in the raid.
+    /// </summary>
+    private async Task AddPlaces()
+    {
+        try
+        {
+            var mod = Assembly.GetExecutingAssembly();
+            await wtt.CustomQuestZoneService.CreateCustomQuestZones(mod);
+            await wtt.CustomLootspawnService.CreateCustomLootSpawns(mod);
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[Companions] Could not add the story's places to the maps: {ex}");
+        }
     }
 
     private void Register(CharacterCard card)
@@ -61,11 +109,14 @@ public class StoryTraderRegistration(
             return;
         }
 
+        // Her own items first: her stock and her quests refer to them
+        var itemTexts = AddItems(card);
+
         var trader = new Trader
         {
             Base = traderBase,
             Assort = assort,
-            QuestAssort = new() { { "Started", new() }, { "Success", new() }, { "Fail", new() } },
+            QuestAssort = ReadQuestAssort(card),
             Dialogue = [],
         };
         if (!tradersTable.TryAdd(traderBase.Id, trader))
@@ -96,7 +147,7 @@ public class StoryTraderRegistration(
             }
         }
 
-        AddLocale(card);
+        AddLocale(card, itemTexts);
         logger.Info($"[Companions] {card.Name} is trading: {assort.Items?.Count ?? 0} offers, {quests.Count} quest(s).");
     }
 
@@ -104,10 +155,15 @@ public class StoryTraderRegistration(
     /// Names and quest texts. Locales are loaded lazily, so they are added through a transformer that
     /// runs every time a language is read. Only English is written so far; it is used for every language.
     /// </summary>
-    private void AddLocale(CharacterCard card)
+    private void AddLocale(CharacterCard card, Dictionary<string, string> itemTexts)
     {
-        var texts = Read<Dictionary<string, string>>(card, "trader/locale.json");
-        if (texts == null || texts.Count == 0)
+        var texts = Read<Dictionary<string, string>>(card, "trader/locale.json") ?? [];
+        foreach (var (key, text) in itemTexts)
+        {
+            texts[key] = text;
+        }
+
+        if (texts.Count == 0)
         {
             return;
         }
@@ -127,6 +183,67 @@ public class StoryTraderRegistration(
                 return loaded;
             });
         }
+    }
+
+    /// <summary>
+    /// Offers that only appear once a quest is started or completed (trader/questassort.json, offer
+    /// id -> quest id, in the game's own format). The three tables always exist, as SPT expects.
+    /// </summary>
+    private Dictionary<string, Dictionary<MongoId, MongoId>> ReadQuestAssort(CharacterCard card)
+    {
+        var unlocks = Read<Dictionary<string, Dictionary<MongoId, MongoId>>>(card, "trader/questassort.json") ?? [];
+        foreach (var status in new[] { "started", "success", "fail" })
+        {
+            unlocks.TryAdd(status, []);
+        }
+
+        return unlocks;
+    }
+
+    /// <summary>
+    /// Makes the character's own items (trader/items.json). Each is a copy of a game item, so it needs
+    /// nothing on the client. They can't be sold on the flea market and have no handbook price, which
+    /// also keeps them off her loot runs' wish list. Returns their names, for every language.
+    /// </summary>
+    private Dictionary<string, string> AddItems(CharacterCard card)
+    {
+        var texts = new Dictionary<string, string>();
+        foreach (var item in Read<List<StoryItem>>(card, "trader/items.json") ?? [])
+        {
+            if (!templateTable.Items.TryGetValue(item.CopyOf, out var original))
+            {
+                logger.Warning($"[Companions] {card.Name}'s item '{item.Name}' copies an item that doesn't exist; not added.");
+                continue;
+            }
+
+            var handbook = templateTable.Handbook.Items.FirstOrDefault(entry => entry.Id == original.Id);
+            var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
+            {
+                ItemTplToClone = original.Id,
+                NewId = item.Id,
+                NewItemName = $"companions_{card.Id}_{item.Id}",
+                ParentId = original.Parent,
+                OverrideProperties = item.QuestItem
+                    ? new TemplateItemProperties { CanSellOnRagfair = false, QuestItem = true, DiscardLimit = -1, BackgroundColor = "yellow" }
+                    : new TemplateItemProperties { CanSellOnRagfair = false },
+                AddToHandbook = handbook != null,
+                HandbookParentId = handbook?.ParentId.ToString() ?? "",
+                HandbookPriceRoubles = 0,
+                AddToFleaPriceDb = false,
+                Locales = new() { ["en"] = new LocaleDetails { Name = item.Name, ShortName = item.ShortName, Description = item.Description } },
+            }, Assembly.GetExecutingAssembly());
+            if (result.Success != true)
+            {
+                logger.Warning($"[Companions] Could not add {card.Name}'s item '{item.Name}': {string.Join("; ", result.Errors ?? [])}");
+                continue;
+            }
+
+            texts[$"{item.Id} Name"] = item.Name;
+            texts[$"{item.Id} ShortName"] = item.ShortName;
+            texts[$"{item.Id} Description"] = item.Description;
+        }
+
+        return texts;
     }
 
     private T? Read<T>(CharacterCard card, string path) where T : class

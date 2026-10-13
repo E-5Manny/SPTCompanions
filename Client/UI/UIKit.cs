@@ -405,26 +405,9 @@ public static class UIKit
 
     public static void OnHover(GameObject go, Action enter, Action exit)
     {
-        var trigger = go.GetComponent<EventTrigger>() ?? go.AddComponent<EventTrigger>();
-        Add(trigger, EventTriggerType.PointerEnter, enter);
-        Add(trigger, EventTriggerType.PointerExit, exit);
-    }
-
-    private static void Add(EventTrigger trigger, EventTriggerType type, Action action)
-    {
-        if (action == null)
-        {
-            return;
-        }
-
-        var entry = trigger.triggers.FirstOrDefault(e => e.eventID == type);
-        if (entry == null)
-        {
-            entry = new EventTrigger.Entry { eventID = type };
-            trigger.triggers.Add(entry);
-        }
-
-        entry.callback.AddListener(new UnityAction<BaseEventData>(_ => action()));
+        var hover = go.GetComponent<Hover>() ?? go.AddComponent<Hover>();
+        hover.Entered += enter;
+        hover.Left += exit;
     }
 
     public static void DestroyChildren(Transform t)
@@ -434,4 +417,18 @@ public static class UIKit
             UnityEngine.Object.Destroy(t.GetChild(i).gameObject);
         }
     }
+}
+
+/// <summary>
+/// Tells when the pointer is over something. An EventTrigger would do it too, but it also swallows
+/// the mouse wheel, so a scroll view stops scrolling wherever one sits.
+/// </summary>
+public class Hover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+{
+    public event Action Entered;
+    public event Action Left;
+
+    public void OnPointerEnter(PointerEventData eventData) => Entered?.Invoke();
+
+    public void OnPointerExit(PointerEventData eventData) => Left?.Invoke();
 }

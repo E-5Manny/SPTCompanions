@@ -1,0 +1,46 @@
+{
+  "id": "hideout-restspace-2",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "RestSpace",
+    "level": 2
+  },
+  "start": "bed",
+  "nodes": {
+    "bed": {
+      "text": "*She is sitting on the edge of the bed, pressing down on the mattress with both palms. Then she lies back, boots still on, and stares at the ceiling.* \"A frame. Springs. It doesn't shift when you breathe. I'd forgotten that was an option.\" *A long exhale. She turns her head and looks at the bedside table, and past it at the old television, with open suspicion.* \"And that. Who's that for?\"",
+      "choices": [
+        {
+          "text": "\"Sleep with your head at this end. You can see the door.\"",
+          "next": "door",
+          "flags": [
+            "gave_her_door_bed"
+          ]
+        },
+        {
+          "text": "\"Boots off, Rook.\"",
+          "next": "boots"
+        },
+        {
+          "text": "\"The TV's for you.\"",
+          "next": "tv"
+        }
+      ]
+    },
+    "door": {
+      "text": "*She lifts her head and looks at {{user}}, then down the length of the bed at the door.* \"...You noticed that.\" *She gets up, moves the pillow to the other end without further comment, and lies back down.* \"Fine. You get the draught.\"",
+      "next": "table"
+    },
+    "boots": {
+      "text": "\"Negative.\" *A beat.* \"...One boot.\" *She toes off the right and leaves the left, on the bad leg, laced.* \"Compromise. It's how treaties get made.\"",
+      "next": "table"
+    },
+    "tv": {
+      "text": "\"It won't get a signal. There's nobody left to send one.\" *She looks at the dead grey screen a moment longer.* \"...It can stay. Rooms used to have one. I remember that much.\"",
+      "next": "table"
+    },
+    "table": {
+      "text": "*She reaches over and sets her pistol on the bedside table, squares it, and after a second takes it back and lays it on the mattress by her hand.* \"Not yet. Give me a week with the table.\" *She closes her eyes.* \"Same watches. Whoever's off gets the bed. Wake me in four hours.\" *One eye opens.* \"You know the rest.\""
+    }
+  }
+}

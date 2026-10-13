@@ -1,0 +1,46 @@
+{
+  "id": "hideout-medstation",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "MedStation",
+    "level": 1
+  },
+  "start": "boxes",
+  "nodes": {
+    "boxes": {
+      "text": "*Two wooden pallets on the concrete, and on them a stack of medical storage boxes. She is sitting on the floor beside them with the bad leg out straight, a marker in her teeth, going through the top box item by item. Every lid already has a strip of tape on it, lettered in block capitals.* \"Before you say anything: I know what it looks like. It looks like somebody dropped a delivery.\" *She takes the marker out of her mouth.* \"It's off the floor, it's dry, and I know what's in every box without opening it. That's a medstation. The rest is furniture.\"",
+      "choices": [
+        {
+          "text": "\"It's not much.\"",
+          "next": "notmuch"
+        },
+        {
+          "text": "\"What goes in which box?\"",
+          "next": "system"
+        },
+        {
+          "text": "\"What would make it a real one?\"",
+          "next": "real",
+          "flags": [
+            "asked_what_clinic_needs"
+          ]
+        }
+      ]
+    },
+    "notmuch": {
+      "text": "\"It's more than I had yesterday. Yesterday it was a pack and a bad feeling.\" *She caps the marker.* \"I've worked out of less. A poncho on wet ground, once. Nobody died of the poncho.\"",
+      "next": "rule"
+    },
+    "system": {
+      "text": "*She taps each lid in turn with the marker.* \"Bleeding. Breaks. Pills. Things I don't have yet.\" *The fourth box is the biggest.* \"Learn the first one. If I'm ever the one on the floor, that's the one you open.\"",
+      "next": "rule"
+    },
+    "real": {
+      "text": "\"A table I can scrub. A chair, so the patient isn't down here on the floor with me. Something to hang a bag of fluid from.\" *It comes out fast, the way a list does when it has been ready for a while.* \"I'm not asking. I'm answering.\"",
+      "next": "rule"
+    },
+    "rule": {
+      "text": "*She pushes the lid down on the top box until it clicks, and lays one hand flat on it.* \"Rule. Nothing comes out of these unless I hand it to you or you're bleeding. You take something, you tell me, I write it down.\" *She uncaps the marker again.* \"And don't stack anything on them. They're not a shelf.\""
+    }
+  }
+}

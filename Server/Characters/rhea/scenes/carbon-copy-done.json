@@ -1,0 +1,83 @@
+{
+  "id": "carbon-copy-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "63452de6303405ef43f6f063"
+  },
+  "effects": {
+    "unlocks": [
+      "runs-shoreline"
+    ]
+  },
+  "start": "cover",
+  "nodes": {
+    "cover": {
+      "text": "*The book is on her knees: a duplicate pad the size of a paperback, grey card covers, held shut with a rubber band gone brittle. She hasn't opened it. She has been holding it for some time.* \"He pressed so hard the carbons came through three sheets. You could read his orders off the table underneath.\" *She pulls at the band, and it snaps.* \"Right. Tuesday.\"\n\n*She finds the page fast. She knows the format.* \"Cache inventory. Nine lines. Tourniquets, gauze, chest seals, fluids, morphine. Counted and countersigned. M. Woods. T. Okafor.\" *Her finger stops under the second signature.* \"Okie counted it himself. Tuesday. Full.\"",
+      "choices": [
+        {
+          "text": "\"Two days before.\"",
+          "next": "two"
+        },
+        {
+          "text": "\"So it was never a paperwork mistake.\"",
+          "next": "mistake"
+        },
+        {
+          "text": "*Read the page over her shoulder.*",
+          "next": "read"
+        }
+      ]
+    },
+    "two": {
+      "text": "\"Two days. Full on the Tuesday. Clean on the Thursday.\"",
+      "next": "route"
+    },
+    "mistake": {
+      "text": "\"No.\" *She shakes her head.* \"I wanted it to be tambourines. It isn't. This time the world on the paper was the real one.\"",
+      "next": "route"
+    },
+    "read": {
+      "text": "*She tilts the book so {{user}} can see, without being asked.* \"His sevens. He crossed them, like a European. Okie said it was an affectation.\"",
+      "next": "route"
+    },
+    "route": {
+      "text": "*She turns two pages on.* \"Wednesday. Twenty-three oh five.\" *She reads it flat.* \"Route amended. Not the river road. The mountain track. Per Tower.\"\n\n*She is quiet.* \"Routes got amended all the time. That's what dispatch is for. A road floods, somebody sees a checkpoint. It doesn't mean anything.\" *She says it the way she'd press on a bruise, to see if it's still there.*",
+      "choices": [
+        {
+          "text": "\"Who was Tower that night?\"",
+          "next": "who",
+          "flags": [
+            "asked_who_was_tower"
+          ]
+        },
+        {
+          "text": "\"It means something, or you wouldn't have read it out.\"",
+          "next": "means"
+        },
+        {
+          "text": "*Say nothing. Let her get there.*",
+          "next": "silent"
+        }
+      ]
+    },
+    "who": {
+      "text": "\"Tower's a desk, not a man. Four of them worked it, in shifts. Victor was one.\" *It comes out even.* \"I never knew the rota. Nobody on our end did. You called, somebody answered, and the voice was always calm.\"",
+      "next": "kin"
+    },
+    "means": {
+      "text": "*A long look.* \"...You've got better at me. I don't know that I like it.\" *She looks back at the page.* \"It means the cache was full, and then it wasn't, and the same night we were sent past it by another road. That's two things. Two things is still a coincidence. I'm told.\"",
+      "next": "kin"
+    },
+    "silent": {
+      "text": "*She gets there on her own, and doesn't like it.* \"Full on Tuesday. Clean on Thursday. Route changed on the Wednesday night.\" *She shuts her eyes for a second.* \"I'm not saying it. Not yet.\"",
+      "next": "kin"
+    },
+    "kin": {
+      "text": "*She turns to the back of the book. The last pages are different: addresses, in the same heavy hand. She reads the first, and her face does something complicated.* \"Next of kin. Of course he did. Marcus: a wife, in Tacoma. Okie: his mother.\" *She turns one more page, sees the top line of it, and closes the book on her thumb.* \"...And that's enough of that.\"",
+      "next": "resort"
+    },
+    "resort": {
+      "text": "*She puts the book inside her vest, with the photograph.* \"I haven't been near that resort since the day we drove out of it. I couldn't have got through the front doors without my hands shaking. And you just walked in and out of it for me.\"\n\n*She stands. Her hand goes to the back of {{user}}'s neck for a moment, warm and deliberate, and then lets go.* \"I think I could go now. I know every door in that building, and which ones stick. Put Shoreline on the list of places you send me.\" *Dry, but not all the way down.* \"And keep the key. I had three cut. Or hand it back to me when you send me out there. I know which of those crates are worth opening.\""
+    }
+  }
+}

@@ -110,6 +110,8 @@ def main():
     print(f"  player={boot.get('playerName')!r} ai={ai} provider={status.get('provider')!r} "
           f"model={status.get('model')!r} problem={status.get('problem')!r}")
     check("no apiKey field in bootstrap", '"apiKey"' not in json.dumps(boot))
+    waiting = post("/companions/attention")
+    check("attention ok (what the chat bubble asks)", waiting.get("ok") is True and ("from" in waiting) == ("sceneId" in waiting), json.dumps(waiting)[:200])
     before = {c["id"] for c in boot.get("companions", [])}
     had_active = boot.get("activeCompanionId")
 

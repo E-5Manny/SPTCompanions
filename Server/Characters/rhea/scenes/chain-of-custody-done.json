@@ -1,0 +1,77 @@
+{
+  "id": "chain-of-custody-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "19b7111719b3a87d55c9bb8f"
+  },
+  "start": "sort",
+  "nodes": {
+    "sort": {
+      "text": "*She has the loose meds spread across a clean rag and is sorting them by hand, fast: blister packs by type, loose tablets by colour and then by the stamp on them, anything she can't identify into a tin with a skull drawn on the lid. There are two cups of coffee on the crate. One is in front of {{user}}'s usual seat.* \"Chain of custody. It means every hand a thing has passed through gets written down, so that when somebody dies you know whose fault it was.\" *She holds a tablet up to the light and bins it.* \"We had a supply officer who believed in it like a religion. Signed for four hundred tourniquets, in triplicate. Opened the crate in front of the whole company. Four hundred tambourines.\"",
+      "choices": [
+        {
+          "text": "\"Tambourines.\"",
+          "next": "tambourines"
+        },
+        {
+          "text": "\"What did he do?\"",
+          "next": "did"
+        },
+        {
+          "text": "\"Is that why you want everything found, not bought?\"",
+          "next": "found",
+          "flags": [
+            "understood_found_not_bought"
+          ]
+        }
+      ]
+    },
+    "tambourines": {
+      "text": "\"Tambourines. Somebody in a warehouse in another country had a very bad day, or a very good one.\" *She is close to smiling.* \"We kept six. You'd be surprised what morale will accept.\"",
+      "next": "why"
+    },
+    "did": {
+      "text": "\"Signed for them. In triplicate. What else could he do, the form said four hundred.\" *She drinks.* \"That's the thing about paperwork. It's never wrong. It's just describing a different world.\"",
+      "next": "why"
+    },
+    "found": {
+      "text": "*She stops sorting.* \"...Yes. Actually.\" *She looks at {{user}} as though they have moved up a column on some list.* \"If I pulled it out of the cabinet myself, or you did, I know its whole life. Anything else is somebody's word.\"",
+      "next": "why"
+    },
+    "why": {
+      "text": "*She sweeps the sorted piles into their tins, and for a minute there is only the sound of that, and the two of them drinking coffee. Hers is going cold. She doesn't notice.* \"You've never asked why a medic. Everybody asks eventually.\"",
+      "choices": [
+        {
+          "text": "\"Why a medic?\"",
+          "next": "medic",
+          "flags": [
+            "asked_why_medic"
+          ]
+        },
+        {
+          "text": "\"I figured you'd tell me when you wanted to.\"",
+          "next": "patient"
+        },
+        {
+          "text": "\"It suits you. You like being the one who knows what to do.\"",
+          "next": "suits"
+        }
+      ]
+    },
+    "medic": {
+      "text": "\"Because I was good at it. And it's the one job in an outfit like that where nobody asks you to explain yourself. You fix people. That's the whole conversation.\" *She turns the cup a quarter turn.* \"And because the first time I stopped somebody dying, it was the only thing I'd ever done that I was sure about.\"",
+      "next": "stock"
+    },
+    "patient": {
+      "text": "*A long look.* \"That. That's why you're still here, you know.\" *She drinks, makes a face at how cold it is, and drinks again anyway.* \"I was good at it. That's the short version. You'll get the long one.\"",
+      "next": "stock"
+    },
+    "suits": {
+      "text": "\"I like it when somebody knows what to do. It's usually quicker if it's me.\" *Dry.* \"You're not wrong. Don't get comfortable being right.\"",
+      "next": "stock"
+    },
+    "stock": {
+      "text": "*She stacks the tins on the shelf, labels out, and squares them.* \"Victor's sending surgical kits on the strength of this. Real ones, sealed. They'll be on the shelf, and if you're ever carrying one I want you to know what's in it before you need to.\" *She points at the seat.* \"Stay there. Ten minutes. I'm going to open a CMS and you're going to pay attention.\""
+    }
+  }
+}

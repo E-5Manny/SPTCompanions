@@ -1,0 +1,42 @@
+{
+  "id": "standing-watch-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "a49fe453804899e946201c38"
+  },
+  "start": "roll",
+  "nodes": {
+    "roll": {
+      "text": "*A page torn from a ledger is pinned flat under her mug: the tunnels under Reserve, drawn from memory, with a route marked in pencil and times written along it. She is rubbing six of the times out with her thumb.* \"Top of the hour they call the roll down there. I've listened to it enough to know the voices. Tonight it ran six short.\" *She blows the rubbings off the page.* \"I don't like having asked. I've spent my whole working life keeping people's blood on the inside.\"",
+      "choices": [
+        {
+          "text": "\"They'd have killed you on those stairs one day.\"",
+          "next": "stairs"
+        },
+        {
+          "text": "\"You asked. I went. That's the arrangement.\"",
+          "next": "arrangement"
+        },
+        {
+          "text": "*Look at the route she has drawn.*",
+          "next": "route"
+        }
+      ]
+    },
+    "stairs": {
+      "text": "\"One day. Yes.\" *A knuckle pops.* \"That's the arithmetic, and I did it before I asked. Doing it doesn't mean I have to like the answer.\"",
+      "next": "kit"
+    },
+    "arrangement": {
+      "text": "\"It is.\" *She almost smiles.* \"You say that as if it were a good thing. I keep waiting for you to notice what it costs.\"",
+      "next": "kit"
+    },
+    "route": {
+      "text": "*She turns the page so {{user}} can read it. The route goes in by one stairwell, stops at one room, and comes straight back out.* \"In, the office, out. I don't shop. Twelve minutes if nobody's home, and now, mostly, nobody is.\"",
+      "next": "kit"
+    },
+    "kit": {
+      "text": "*She folds the page into her vest and pushes a surgical kit across with one finger.* \"That's yours. If I've sent you somewhere to bleed for me, the least I can do is see you get sewn up properly.\" *She picks up the mug, finds it cold, and drinks it anyway.* \"Don't make a habit of it. The fighting, I mean. Keep the coming back.\""
+    }
+  }
+}

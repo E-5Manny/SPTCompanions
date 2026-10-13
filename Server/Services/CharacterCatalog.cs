@@ -152,6 +152,11 @@ public class CharacterCatalog
                 card.ExampleDialogue = Text(card.ExampleDialogue, folder + "examples.md");
                 card.LocalNotes = ReadLocalNotes(card.Id);
                 LoadScenes(card, assembly, resources, folder + "scenes/");
+                if (resources.TryGetValue(folder + "runs.json", out var runs))
+                {
+                    card.Runs = JsonSerializer.Deserialize<RunRules>(Read(assembly, runs), CompanionConfigRegistration.FileJson);
+                }
+
                 _cards[card.Id] = card;
             }
             catch (Exception ex)

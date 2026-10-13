@@ -115,6 +115,9 @@ public record CompanionProfileData
 
     /// <summary>Story progress per shipped character, keyed by card id.</summary>
     [JsonPropertyName("story")] public Dictionary<string, StoryProgress> Story { get; set; } = [];
+
+    /// <summary>Loot runs per shipped character, keyed by card id.</summary>
+    [JsonPropertyName("runs")] public Dictionary<string, RunProgress> Runs { get; set; } = [];
 }
 
 public record TraitDefinition

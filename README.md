@@ -24,11 +24,13 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 |---|---|
 | **COMPANIONS** button in the main menu and a tab in the bottom taskbar (both cloned from the game's own HIDEOUT ones), plus an F7 hotkey | client |
 | **Rhea**, a built-in story character: her card ships inside the mod and is added to every profile | server |
-| **Scripted scenes** with reply choices at story moments: waking up in the bunker, and handing in her first quest. Your choices are remembered and colour how she talks to you later | client + server |
+| **Scripted scenes** with reply choices at story moments: getting back to your hideout after the firefight where you met, handing in her quests, and building the hideout areas she cares about. Your choices are remembered and colour how she talks to you later | client + server |
+| A **chat bubble** over the menus when she has a scene waiting for you: it points at the COMPANIONS tab, and clicking it opens her conversation | client + server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, wearing the portrait you gave her | server |
-| Her first **quest**, "Field Dressing", with written text and real rewards. No AI key needed | server |
+| Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
 | Task awareness: a chat note when you complete a task for any trader, and her own jobs listed in her context | server |
+| **Loot runs**, once her story has her on her feet (the end of the second act): you kit her out with real gear in the game's own equipment screen, say where to go and what to look for, and she goes out while you raid. She starts with the blocks around the hideout and goes further as she comes home from more runs. She comes back with a haul in your messenger, with nothing, or hurt and benched for a few raids. Her kit gets used, worn and sometimes lost. No AI key needed | client + server |
 | She speaks first: open her chat after a raid, hideout upgrade or completed task and she comments without being asked | server |
 | Roster with multiple companions, one marked *active* (you can still create your own) | client + server |
 | Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
@@ -38,8 +40,8 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | Raid debriefs: map, outcome, kills, killer, found-in-raid loot, fed to the AI and posted in chat | server |
 | Your API key stays on the server and is never sent to the game client | server |
 
-Not built yet: the rest of her questline, and the story stages that open her up over time. See the
-roadmap at the end.
+Not built yet: the last act of her questline (levels 30 to 40). See the roadmap at the
+end.
 
 ---
 
@@ -67,6 +69,11 @@ roadmap at the end.
 ## Requirements
 
 - Single Player Tushonka **4.1.x** (tested target: 4.1.6)
+- **WTT-CommonLib 3.0.6 or newer**, both halves: `WTT-ServerCommonLib` in the server's `user/mods` and
+  `WTT-ClientCommonLib` in `BepInEx/plugins`. Two of Rhea's quests send you to places and things
+  this mod adds to the maps (a spot in a bunker on Woods, a book in the Shoreline resort), and that
+  library is what puts them there. Without the server half this mod doesn't load; without the
+  client half the spot on Woods doesn't exist in the raid and "Last Rites" can't be finished.
 - **.NET 10 SDK** to build (`dotnet --version` should print 10.x)
 - An API key for an OpenAI-compatible provider. [OpenRouter](https://openrouter.ai) is the default.
 
@@ -84,7 +91,8 @@ From this folder, in PowerShell (Windows) or a terminal (Linux):
 ./build.sh "$HOME/Games/SPT"
 ```
 
-The path is your SPT game folder (the one containing `EscapeFromTarkov.exe`). The script builds
+The path is your SPT game folder (the one containing `EscapeFromTarkov.exe`), with WTT-ServerCommonLib
+already installed in it: the server mod is compiled against that DLL. The script builds
 both projects and writes `Release/daddyfrostt-Companions-0.1.0.zip`. Add `-Install` (`--install` on
 Linux) to also copy the files into your game folder.
 
@@ -94,14 +102,15 @@ If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
 **Building the parts separately**
 
 ```powershell
-# Server mod (pulls SPTushonka.* packages from NuGet)
-dotnet build Server\SPTCompanions.Server.csproj -c Release
+# Server mod (pulls SPTushonka.* packages from NuGet; SptPath is where it finds WTT-ServerCommonLib,
+# or pass -p:WttServerLib="<path>\WTT-ServerCommonLib.dll")
+dotnet build Server\SPTCompanions.Server.csproj -c Release -p:SptPath="C:\Games\SPT"
 
 # Client plugin (references DLLs from your game install)
 dotnet build Client\SPTCompanions.Client.csproj -c Release -p:EFTPath="C:\Games\SPT"
 ```
 
-Debug builds copy themselves into the game for quick iteration:
+Debug builds copy themselves into the game for quick iteration (the server one includes its `db` folder):
 
 ```powershell
 dotnet build Server\SPTCompanions.Server.csproj -p:SptPath="C:\Games\SPT"
@@ -112,10 +121,12 @@ dotnet build Client\SPTCompanions.Client.csproj -p:EFTPath="C:\Games\SPT"
 
 ## Install
 
-Close the server, then extract the zip into your game folder. You should end up with:
+Install WTT-CommonLib first (see Requirements). Then close the server and extract the zip into your
+game folder. You should end up with:
 
 ```
 <game>\SPT_Runtime\user\mods\daddyfrostt-Companions\SPTCompanions.Server.dll
+<game>\SPT_Runtime\user\mods\daddyfrostt-Companions\db\
 <game>\BepInEx\plugins\daddyfrostt-Companions\SPTCompanions.Client.dll
 <game>\BepInEx\plugins\daddyfrostt-Companions\Portraits\
 ```
@@ -134,6 +145,11 @@ save has been loaded with this mod, removing the mod means that save won't start
 `removeInvalidTradersFromProfile` to `true`, and start the server once. That removes her from the
 save (her stock, standing and quest progress are lost; your other progress is kept). Back up
 `SPT_Runtime\user\profiles` before trying the mod on a save you care about.
+
+Rhea's loot run kit is real gear kept in your save. Before removing the mod, take everything back
+from her on the **Loot Runs** tab, set `enableLootRuns` to `false` in the config and start the game
+once: that removes her empty kit from the save. Gear left on her when the mod is removed is no longer
+reachable.
 
 ---
 
@@ -172,6 +188,10 @@ launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.j
 | `postHideoutChatNote` | true | Post a note in the active companion's chat when a hideout upgrade completes |
 | `postQuestChatNote` | true | Post a note in the active companion's chat when you complete a trader's task |
 | `reactToEvents` | true | Let the companion comment on new raid, hideout and task notes when you open their chat. Costs one AI reply each time there are new notes |
+| `enableLootRuns` | true | Rhea's loot runs and the kit she keeps in your save. Off hides the page and removes her kit from the save at the next game start, if it is empty |
+| `debugUnlockRuns` | false | Open the Loot Runs page before her story does (for testing) |
+| `debugOpenPlaces` | false | Let her go to every place at once, however few runs she has come home from (for testing) |
+| `debugRunOutcome` | empty | Force every loot run to end as `haul`, `empty` or `hurt` (for testing). A forced haul also finds everything on the wish list |
 | `maxPortraitKilobytes` | 4096 | Upload size limit |
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
@@ -184,9 +204,11 @@ raid debriefs are sent to the AI provider you configure.
 
 1. Main menu → **COMPANIONS**, the **COMPANIONS** tab in the bottom taskbar, or **F7** in the main menu.
 2. **Rhea** is already there. **Change portrait** → pick an image or **Browse files…**.
-3. **Talk** tab: the first time, you wake up in the bunker and answer her by picking replies. A scene
-   like this also starts when you hand in one of her quests. While one is running, the text box is
-   replaced by the reply buttons.
+3. **Talk** tab: the first time, the two of you have just made it back to your hideout after a firefight, and you answer her by picking replies. A scene
+   like this also starts when you hand in one of her quests or build certain hideout areas. While one is running, the text box is
+   replaced by the reply buttons. When a scene is waiting, a chat bubble with her portrait appears over the
+   menus, above the COMPANIONS tab: click it to open her chat, or press its **X** to hide it until she has
+   something new.
 4. Between scenes, with AI configured: Enter sends, Shift+Enter adds a new line, **Regenerate** rerolls
    her last free reply (written story lines can't be rerolled). Without AI, her story still plays;
    the Talk tab just has nothing between scenes.
@@ -194,7 +216,12 @@ raid debriefs are sent to the AI provider you configure.
    brings it up herself the next time you open it.
 6. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her picture there is the portrait
    you chose for her (the game caches trader pictures, so a changed portrait can take a restart to show).
-7. **Recruit** still lets you write a companion of your own on the **Profile** tab.
+7. **Loot Runs** tab (opens at the end of her second act): **Change her kit** opens the game's equipment screen on her own loadout; drag gear
+   from your stash onto her. She needs at least a gun and something medical; a better kit means safer runs and better finds, and her free backpack space is what she can carry. Put up to three items on her **wish list** (search by name) and she keeps an eye out for them on every run; cheap things turn up often, rare ones rarely. Some keys open a door for her: put one in her kit, send her to its place, and she brings back what was behind it too, at the cost of one use of the key and a more dangerous run (the page shows which keys count where). Pick where she goes and what she should look for, and **Send her**: she leaves
+   when you start your next raid and is back when it ends. What she found arrives as a message from her in the messenger; the tab shows
+   what the run used up, wore down or lost from her kit. If she comes back hurt she sits out a few of your raids, fewer with a better
+   Medstation and Rest space, and **Treat her** spends med kits from her own gear to shorten it.
+8. **Recruit** still lets you write a companion of your own on the **Profile** tab.
 
 Rhea can't be dismissed. You can edit her text on the Profile tab, but an update of the mod that
 changes her card replaces your edits. For additions that should survive updates, put them in
@@ -202,7 +229,7 @@ changes her card replaces your edits. For additions that should survive updates,
 afterwards). That file is yours: it is added to her character text on your machine only and is never
 part of a release.
 
-The hotkey, the menu button and the taskbar tab can each be changed or turned off in the BepInEx config
+The hotkey, the menu button, the taskbar tab and the chat bubble can each be changed or turned off in the BepInEx config
 (`BepInEx\config\com.daddyfrostt.companions.cfg`) or with the F12 configuration manager if installed.
 
 ### Writing a good personality
@@ -245,6 +272,8 @@ profiles.
 |---|---|
 | No COMPANIONS button | Press F7 in the main menu. Check `BepInEx\LogOutput.log` for `Companions` errors |
 | Taskbar tabs overflow on a narrow (4:3) screen | Turn off "Show taskbar button" in the BepInEx config |
+| The chat bubble is in the way | Press its **X**, or turn off "Show chat bubble" in the BepInEx config |
+| `/companions/attention` lines in the server console | That is the chat bubble asking whether she is waiting: after a click in the menus and twice a minute otherwise. "Show chat bubble" off stops it |
 | "Can't reach the SPT server" | Is the server mod installed and loaded? Look for `[Companions]` in the server console |
 | "AI chat is off" banner | `apiKey` and `model` must both be set |
 | "API key was rejected" / "out of credits" | Check the key and your provider balance |
@@ -268,7 +297,7 @@ python3 tools/route_test.py --session <profileId> --memory-test 30
 # Three fake raids through the real raid routes, then check the debriefs and chat notes
 python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
-# The built-in character, hideout upgrade notes, and her unprompted reaction to them
+# The built-in character, hideout upgrade notes, her unprompted reaction, and her hideout scenes
 python3 tools/hideout_test.py --session <profileId>
 
 # Scripted scenes: the first meeting, the rules around it, and free chat opening afterwards
@@ -276,6 +305,10 @@ python3 tools/scene_test.py --session <profileId> --transcript
 
 # Rhea as a trader: stock, buying, and her first quest from accept to completion
 python3 tools/trader_test.py --session <profileId>
+
+# Her whole questline in story order: levels, hand-ins, every scene, the relationship stage,
+# what she sends by messenger and sends again when it is lost
+python3 tools/story_test.py --session <profileId>
 
 # A fake AI provider, for testing replies and error messages without a key or credits
 python3 tools/mock_llm.py
@@ -298,6 +331,8 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
   Characters/rhea/           the shipped character: card.json (stages, hideout scene, jobs) + long texts
   Characters/rhea/scenes/    scripted scenes: her lines, the replies you can pick, the flags they set
   Characters/rhea/trader/    her trader in the game's own formats: base, assort, quests, locale, avatar
+  db/                        her places and quest items in the maps, read by WTT-ServerCommonLib:
+                             CustomQuestZones (spots for a quest objective), CustomLootspawns (a quest item lying in a map)
   Config/                    config.json + SIC config editor registration
   Models/                    stored data and API contracts
   Routes/CompanionRouter.cs  /companions/* HTTP routes
@@ -321,6 +356,7 @@ Client/                      BepInEx plugin (netstandard2.1)
   Patches/TaskBarPatches.cs  COMPANIONS tab in the bottom taskbar
   Net/                       API client and models
   UI/                        screen, chat, profile, portraits, modal, theme
+  UI/AttentionBubble.cs      the chat bubble over the menus while a scene is waiting
 tools/                       server test scripts and a mock AI provider
 build.ps1 / build.sh         build both and package the release zip (Windows / Linux)
 ```
@@ -330,10 +366,7 @@ build.ps1 / build.sh         build both and package the release zip (Windows / L
 The plan changed from "create any companion, later bring them into raids" to one fleshed-out
 character with a story you play through outside raids.
 
-- More of her **questline**, each quest with its scripted scenes. The trader, her first quest and
-  the first two scenes exist; quests, rewards and scenes are authored and work without an AI key
-- Medical **services** and stock that grows with her loyalty levels
-- **Story stages**: the four relationship stages already written in her card (`Server/Characters/rhea/`)
-  unlock through quests. Everyone starts at the first, a few days after the rescue
+- Medical **services** and stock that grows with her loyalty levels. Ten offers are already
+  unlocked by quests
 - More things she notices: quests finished for other traders, level-ups, trader loyalty
-- An unread marker on the taskbar tab when a scene or a comment from her is waiting
+- The chat bubble also showing when an unprompted comment from her is waiting, not only a scene

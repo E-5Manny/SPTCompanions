@@ -21,6 +21,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<EmptyRequestData>("/companions/bootstrap",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Companions.BootstrapAsync(sessionId))),
 
+            new RouteAction<EmptyRequestData>("/companions/attention",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Companions.AttentionAsync(sessionId))),
+
             new RouteAction<CompanionIdRequest>("/companions/get",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                     new CompanionResponse { Companion = await cb.Companions.GetAsync(sessionId, info.CompanionId ?? "") })),
@@ -70,6 +73,24 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<SceneChooseRequest>("/companions/scene/choose",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.ChooseAsync(sessionId, info))),
 
+            new RouteAction<CompanionIdRequest>("/companions/runs/state",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.StateAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<RunStartRequest>("/companions/runs/start",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.StartAsync(sessionId, info.CompanionId ?? "", info.Type ?? "", info.Place))),
+
+            new RouteAction<CompanionIdRequest>("/companions/runs/cancel",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.CancelAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<CompanionIdRequest>("/companions/runs/treat",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.TreatAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<RunWishRequest>("/companions/runs/wish",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.WishAsync(sessionId, info.CompanionId ?? "", info.Items ?? []))),
+
+            new RouteAction<RunItemSearchRequest>("/companions/runs/items",
+                async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Runs.SearchItems(info.Query ?? "")))),
+
             new RouteAction<ChatResetRequest>("/companions/chat/reset",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                 {
@@ -80,10 +101,11 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat)
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs)
 {
     public CompanionService Companions => companions;
     public ChatService Chat => chat;
+    public RunService Runs => runs;
 
     /// <summary>Runs a handler and serializes its result, turning exceptions into a JSON error.</summary>
     public async ValueTask<string> Run<T>(Func<Task<T>> handler)

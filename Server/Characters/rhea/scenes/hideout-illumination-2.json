@@ -1,0 +1,46 @@
+{
+  "id": "hideout-illumination-2",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "Illumination",
+    "level": 2
+  },
+  "start": "light",
+  "nodes": {
+    "light": {
+      "text": "*The bulbs come on all at once, bare glass on a run of cable along the ceiling, and the candle on the crate is suddenly a small yellow thing in a bright room. She stands in the middle of the floor with her face turned up and her eyes narrowed, the flashlight still in her hand, forgotten.* \"Huh.\" *She looks around the bunker as if someone has swapped it for a different one: the corners, the ceiling, the state of the floor.* \"It's worse than I thought. I've been living in this.\"",
+      "choices": [
+        {
+          "text": "\"We can clean it.\"",
+          "next": "clean"
+        },
+        {
+          "text": "\"I liked it better in the dark.\"",
+          "next": "dark"
+        },
+        {
+          "text": "\"How long since you had real light?\"",
+          "next": "long",
+          "flags": [
+            "asked_about_light"
+          ]
+        }
+      ]
+    },
+    "clean": {
+      "text": "\"We. Listen to that.\" *She clicks the flashlight off and pockets it.* \"Yes. We can. You're doing the floor.\"",
+      "next": "switch"
+    },
+    "dark": {
+      "text": "\"You would. You haven't seen yourself in this light either.\" *She looks {{user}} over, clinically.* \"You need to eat more.\"",
+      "next": "switch"
+    },
+    "long": {
+      "text": "*She pops a knuckle.* \"Indoors? Since before.\" *She doesn't say before what.* \"A while. Don't make it a moment.\"",
+      "next": "switch"
+    },
+    "switch": {
+      "text": "*She walks the room once, slowly, looking at what the candles never showed her.* \"They only burn while the generator does. Tank runs dry and we're back to candles, so they go off when nobody's using them.\" *She pinches out the candle on the crate and keeps the stub.* \"Last one out of a room kills the light. That's a rule.\""
+    }
+  }
+}

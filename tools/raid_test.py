@@ -65,7 +65,8 @@ def stored_raids():
 def add_found_in_raid_loot(character):
     """Puts found-in-raid items into free pocket slots, the way the client reports carried loot."""
     items = character["Inventory"]["items"]
-    pockets = next(i for i in items if i.get("slotId") == "Pockets")
+    # The character's own pockets: the kit a story character keeps in the save has pockets too
+    pockets = next(i for i in items if i.get("slotId") == "Pockets" and i.get("parentId") == character["Inventory"]["equipment"])
     used = {i.get("slotId") for i in items if i.get("parentId") == pockets["_id"]}
     free = [slot for slot in ("pocket1", "pocket2", "pocket3", "pocket4") if slot not in used]
     loot = [(LEDX, 1), (BITCOIN, 1), (BITCOIN, 1), (ROUBLES, 15000)]

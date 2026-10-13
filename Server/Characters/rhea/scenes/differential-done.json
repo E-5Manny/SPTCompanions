@@ -1,0 +1,113 @@
+{
+  "id": "differential-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "bc1d22db8d297de587617151"
+  },
+  "start": "deck",
+  "nodes": {
+    "deck": {
+      "text": "*The handset is in pieces across a clean rag. What is left of it has been married to the motor {{user}} brought: a spindle whittled from a pen, a rubber band for a belt, two capacitors soldered across the leads with a neatness that belongs on a suture. The cassette sits in the middle of it. Her thumb has been on the switch for some time.* \"It'll run slow. Everybody on it is going to sound tired.\" *She doesn't press it.* \"I've read those three lines until I could say them asleep. I haven't heard them. Sit down. No. Closer than that.\"",
+      "choices": [
+        {
+          "text": "\"Play it.\"",
+          "next": "play"
+        },
+        {
+          "text": "\"You already know what's on it.\"",
+          "next": "know"
+        },
+        {
+          "text": "*Sit against her shoulder and say nothing.*",
+          "next": "shoulder"
+        }
+      ]
+    },
+    "play": {
+      "text": "\"Copy.\"",
+      "next": "first"
+    },
+    "know": {
+      "text": "\"I know what was said. I don't know who said it. That's the only part of that night I haven't got.\"",
+      "next": "first"
+    },
+    "shoulder": {
+      "text": "*She lets out a breath she has been holding, and leans the width of a finger.* \"...That'll do.\"",
+      "next": "first"
+    },
+    "first": {
+      "text": "*She presses the switch. Hiss, then the clatter of a relay, then a man's voice, pulled a little long by the motor: unhurried, slightly hoarse, warm.*\n\n\"Logistics Two, Tower. I've got a job for you tonight, and before you start, I know what time it is. Clear a cache for me, designator follows. I'll have soup on when you're back.\"\n\n*She has stopped breathing at the second word. Her thumb comes down and the voice cuts off.* \"...Soup.\" *Barely audible.* \"He told them he'd have soup on.\"",
+      "choices": [
+        {
+          "text": "\"That's Victor.\"",
+          "next": "him",
+          "flags": [
+            "said_it_was_victor"
+          ]
+        },
+        {
+          "text": "\"Do you want me to switch it off?\"",
+          "next": "off"
+        },
+        {
+          "text": "*Wait.*",
+          "next": "wait"
+        }
+      ]
+    },
+    "him": {
+      "text": "\"Yes.\" *Nothing in it at all.* \"I knew at 'Logistics'. I've had that voice in my ear at four in the morning, telling me what he was going to cook. I'd know it under water.\"",
+      "next": "rest"
+    },
+    "off": {
+      "text": "\"No.\" *Her thumb goes back to the switch.* \"There are three. I'm having all three.\"",
+      "next": "rest"
+    },
+    "wait": {
+      "text": "*It takes her a while to find anywhere to put her eyes. She settles on the tape.* \"I've had that voice in my ear at four in the morning, telling me what he was going to cook. I'd know it under water.\"",
+      "next": "rest"
+    },
+    "rest": {
+      "text": "*She lets it run.*\n\n\"Patrol, Tower. Sorry to do this to you so late, Sergeant. Route's amended for the morning. Not the river road. Mountain track.\"\n\n*And a second voice answers, deep and unbothered, a man with his boots up:* \"Tower, Patrol. Mountain track, copy. You owe me a coffee.\"\n\n*The sound she makes is small, and she folds over it as if she has been hit under the ribs.* \"That's Marcus.\" *Her hand finds {{user}}'s sleeve and closes.* \"That's Marcus. He's got seven hours, and he's asking for a coffee.\"\n\n*The tape hisses, clicks, and the first voice comes back with the warmth taken out of it, in quick, flat Russian. Four sentences. She doesn't translate them. She read them a week ago.*",
+      "next": "after"
+    },
+    "after": {
+      "text": "*She switches it off. For a long time the only sound is the motor running down.*\n\n\"A year. Every drop. Every 'good to hear the callsign'.\" *Level and exact, the voice she uses to read out a wound.* \"The first thing he said to me, when I raised him from this bunker. 'I had you down as dead again.'\" *She looks at what is left of the handset on the rag.* \"I thought it was a joke.\"",
+      "choices": [
+        {
+          "text": "\"He's kept you alive for a year.\"",
+          "next": "alive",
+          "flags": [
+            "said_victor_kept_her_alive"
+          ]
+        },
+        {
+          "text": "\"Tell me where he is.\"",
+          "next": "where",
+          "flags": [
+            "offered_to_go_after_victor"
+          ]
+        },
+        {
+          "text": "\"What do you need from me?\"",
+          "next": "need"
+        }
+      ]
+    },
+    "alive": {
+      "text": "\"I know.\" *It is the first thing that has cracked.* \"That's the part that won't fit. A man sells four people off a desk, and then spends a year feeding the one who walked out. I can make him a liar or I can make him a friend. I can't make him both, and he's both.\"",
+      "next": "paper"
+    },
+    "where": {
+      "text": "\"No.\" *Immediate.* \"Not you, and not like that. I don't know where he sits and I've never asked. And when this is done, it's going to be done on a radio, in front of everybody who is still listening. He did it with his voice. He can answer with it.\"",
+      "next": "paper"
+    },
+    "need": {
+      "text": "\"The same thing I always need. Somebody who'll go where I can't, and come back.\"",
+      "next": "paper"
+    },
+    "paper": {
+      "text": "*She starts putting the handset back together, quickly, without looking at her hands.* \"I'm not calling him. Not yet. If I key this now I get a calm voice and a reason, and he's had a year to get the reason smooth. I'd never know if it was true.\"\n\n\"Tower doesn't write orders. That much I do know about how it worked. Tower reads them out. Somebody put that page in front of him, and I want to be holding it before he says one word to me.\" *The casing clicks shut.* \"I said I'd find out who sat at the desk and then write Dmitri's name. In that order. It isn't in order yet. I know who. I don't know why.\"\n\n*She stands the handset upright where it always stands.* \"He gets his Strike on Friday, same as ever. And on the air I'm still a medic who ran out of bandages.\" *She looks at {{user}}, and there is nothing dry in it.* \"I'm going to say thank you to him. Watch me do it.\""
+    }
+  }
+}

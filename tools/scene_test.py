@@ -6,7 +6,8 @@
 Use a throwaway test profile with a fresh character whose chat with the story character is still
 empty (a new profile, or press "New conversation" before the first scene was finished).
 
-Checks that the first meeting opens as a scene with written replies, that free chat and regenerate
+Checks that she asks for the player while a scene is waiting (what the chat bubble shows), that the
+first meeting opens as a scene with written replies, that free chat and regenerate
 are closed while it runs, that a stale click is refused, and that picking replies walks the scene
 to its end and opens free chat. --choices picks which reply to take at each step (default: the
 first each time); --transcript prints the conversation.
@@ -62,7 +63,12 @@ def main():
         print("The story character is not in this profile.")
         return 1
 
-    print("== the first meeting is a scene")
+    print("== she lets the player know (what the chat bubble asks)")
+    waiting = post("/companions/attention")
+    check("she is waiting before her chat was ever opened", (waiting.get("from") or {}).get("id") == cid and bool(waiting.get("sceneId")),
+          json.dumps(waiting)[:200])
+
+    print("\n== the first meeting is a scene")
     log = history(cid)
     scene = log.get("scene")
     if not check("a scene is waiting with written replies", bool(scene) and len(scene.get("choices", [])) >= 2, json.dumps(scene)[:200]):
@@ -70,6 +76,8 @@ def main():
         return 1
     opening = [m for m in log["messages"] if m["role"] == "companion"]
     check("she opens it, and the line is marked as scripted", len(opening) == 1 and opening[0].get("scripted") is True)
+    check("it is the scene she was waiting with, and asking had not started it", waiting.get("sceneId") == scene["sceneId"])
+    check("she keeps waiting while a reply is owed", post("/companions/attention").get("sceneId") == scene["sceneId"])
     check("no AI reply was started for it", not log.get("pendingClientMessageId"))
     check("opening the chat again doesn't restart it", len(history(cid)["messages"]) == len(log["messages"]))
 
@@ -105,6 +113,8 @@ def main():
 
     final = history(cid)
     check("no scene is waiting any more", final.get("scene") is None)
+    after = post("/companions/attention")
+    check("and she no longer asks for the player", after.get("ok") is True and after.get("from") is None, json.dumps(after)[:200])
     check("placeholders were filled in", not any("{{" in m["text"] for m in final["messages"]))
 
     print("\n== free chat opens afterwards")

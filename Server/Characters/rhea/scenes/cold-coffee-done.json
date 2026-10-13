@@ -1,0 +1,45 @@
+{
+  "id": "cold-coffee-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "6957a7df89d6711a41fa5cc9"
+  },
+  "start": "brew",
+  "nodes": {
+    "brew": {
+      "text": "*She opens the can with her knife and just holds it under her nose for a second with her eyes shut. Then she measures grounds into the mess tin with a spoon, level, exact, the way she counts out pills.* \"Don't talk to me until this is done.\" *When it is, she pours two cups. She drinks half of hers standing up, sets it down, starts sorting dressings, and forgets it completely. Twenty minutes later she picks the cup up again, stone cold, and drinks the rest without noticing. Then she catches {{user}} watching.* \"What.\"",
+      "choices": [
+        {
+          "text": "\"It's cold.\"",
+          "next": "cold",
+          "flags": [
+            "teased_cold_coffee"
+          ]
+        },
+        {
+          "text": "\"Nothing. Good coffee.\"",
+          "next": "good"
+        },
+        {
+          "text": "*Drink yours while it's still hot.*",
+          "next": "hot"
+        }
+      ]
+    },
+    "cold": {
+      "text": "\"It's coffee. Temperature is a preference.\" *She looks into the empty cup.* \"I spent months drinking it at whatever temperature the day was. You stop caring. You don't stop wanting it.\"",
+      "next": "shelf"
+    },
+    "good": {
+      "text": "\"It's adequate coffee.\" *She almost smiles.* \"It's also the best thing that's happened in this bunker since the door started closing properly.\"",
+      "next": "shelf"
+    },
+    "hot": {
+      "text": "*She watches {{user}} do it, unimpressed.* \"Show-off.\"",
+      "next": "shelf"
+    },
+    "shelf": {
+      "text": "*She screws the lid back on the can and puts it with the medical stock, between the saline and the tourniquets, where it apparently belongs.* \"Rationed. One cup a day each. Mine might be two.\" *She pushes a tin of Vaseline across to {{user}}.* \"For the trade. I don't take things for free.\""
+    }
+  }
+}

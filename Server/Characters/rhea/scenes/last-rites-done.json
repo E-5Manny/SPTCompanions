@@ -1,0 +1,80 @@
+{
+  "id": "last-rites-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "7cdc7168bf4042b60a27547e"
+  },
+  "start": "back",
+  "nodes": {
+    "back": {
+      "text": "*She is sitting on the floor by the door with her back against the wall, which is where she waits now when {{user}} is out on a job of hers. The two old packs are in her hands, WOODS and OKAFOR, the cellophane gone as soft as cloth. She looks up, and reads the answer off {{user}} before anything is said.* \"They're down. And you covered them.\" *She breathes out, a long one.* \"You don't have to describe it. I know what's on those walls now, the net's been full of it for months. Circles and writing. That's somebody else's religion, and it came after. When I left that room it was concrete, and three people breathing.\"\n\n*She turns the packs over.* \"And I know what a year does. Whatever is under that fleece is all three of them, and nobody has to count. Two names on top, because two is what I could write.\" *A knuckle pops.* \"Tell me one thing. Was it right? Leaving them there.\"",
+      "choices": [
+        {
+          "text": "\"It was the right place.\"",
+          "next": "right"
+        },
+        {
+          "text": "\"They should have had more than cardboard.\"",
+          "next": "more",
+          "flags": [
+            "wanted_more_for_them"
+          ]
+        },
+        {
+          "text": "*Sit down on the floor next to her.*",
+          "next": "sit",
+          "flags": [
+            "sat_with_her"
+          ]
+        }
+      ]
+    },
+    "right": {
+      "text": "*She nods, slowly, several times.* \"Good. I needed that from somebody who'd stood in it.\"",
+      "next": "clean"
+    },
+    "more": {
+      "text": "\"They should have had a flight home and a flag, and an officer lying to somebody's mother.\" *She squares the two packs against each other.* \"They got cardboard, a length of fleece and you. I know which of those I'd take.\"",
+      "next": "clean"
+    },
+    "sit": {
+      "text": "*She shifts over a hand's width to make room, which from her is an invitation.* \"...Yeah. That'll do.\"",
+      "next": "clean"
+    },
+    "clean": {
+      "text": "*She is quiet for a while.* \"Since I told you, I've been able to think about that day as a day. With a morning, and an order things happened in, instead of one long noise. And there's a thing I keep catching on.\"\n\n\"The cache. I told you it was empty. It wasn't just empty. It was clean. No wrappers. No torn boxes. No crate liners.\" *She looks at {{user}}.* \"Looters leave a mess. They take the morphine and walk over the rest. Somebody packed that cache out properly, and carried the rubbish away with them.\"",
+      "choices": [
+        {
+          "text": "\"You think it was emptied on purpose.\"",
+          "next": "purpose",
+          "flags": [
+            "named_the_doubt"
+          ]
+        },
+        {
+          "text": "\"Would it change anything?\"",
+          "next": "change"
+        },
+        {
+          "text": "\"What would make you sure?\"",
+          "next": "sure"
+        }
+      ]
+    },
+    "purpose": {
+      "text": "\"I don't know what I think. I'm a medic, not an investigator.\" *Dry, but thin.* \"I notice when a wound doesn't match the story the patient's telling. That's all this is.\"",
+      "next": "book"
+    },
+    "change": {
+      "text": "\"It doesn't bring three people back.\" *A pause.* \"It might change who I've been angry at. For a year that's been me. I'd want to be very sure before I gave that up. I've got used to it.\"",
+      "next": "book"
+    },
+    "sure": {
+      "text": "\"Paper. There's always paper.\"",
+      "next": "book"
+    },
+    "book": {
+      "text": "\"Marcus kept a duplicate book. Carbon copies of everything he ever signed, because he trusted nobody's filing but his own. Cache inventories, route sheets, all of it. It never left the billet.\" *She gets up, and tucks the two old packs back into the lining of her vest, one on each side.* \"The billet was in the resort on Shoreline. That's the next thing I'm going to ask you for. Not today.\"\n\n*Her hand finds {{user}}'s shoulder on the way past, and stays a second longer than it needs to check anything.* \"Today you did the one thing I couldn't. Sit. I'm making you something to eat.\""
+    }
+  }
+}

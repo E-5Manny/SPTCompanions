@@ -1,0 +1,46 @@
+{
+  "id": "hideout-heating-2",
+  "trigger": {
+    "on": "hideoutArea",
+    "area": "Heating",
+    "level": 2
+  },
+  "start": "stove",
+  "nodes": {
+    "stove": {
+      "text": "*The barrel is gone. In its place a potbelly stove, black iron on short legs, ticks as the metal warms. She is standing with her back to it, arms crossed, about a metre closer than anyone needs to stand to a stove.* \"Don't say anything.\" *She shifts her weight off the bad leg.* \"Cold gets into a wound. This is a medical position. I'm standing here for medical reasons.\"",
+      "choices": [
+        {
+          "text": "\"Of course. Medical.\"",
+          "next": "medical"
+        },
+        {
+          "text": "\"You're allowed to like being warm.\"",
+          "next": "allowed",
+          "flags": [
+            "said_allowed_warm"
+          ]
+        },
+        {
+          "text": "*Go and stand next to her.*",
+          "next": "beside"
+        }
+      ]
+    },
+    "medical": {
+      "text": "\"Exactly.\" *Dry as dust.* \"I knew you'd follow the science.\"",
+      "next": "hands"
+    },
+    "allowed": {
+      "text": "*She thinks about arguing. It's visible.* \"...I'm allowed to like being warm.\" *She says it carefully, like testing a tooth.* \"Don't tell anyone.\"",
+      "next": "hands"
+    },
+    "beside": {
+      "text": "*She doesn't move away. She doesn't move over, either.* \"Half a metre. That's the perimeter.\"",
+      "next": "hands"
+    },
+    "hands": {
+      "text": "*After a while she holds her hands out to the heat, palms down, then turns them over.* \"First time my fingers have worked properly in weeks. The stitching will be neater. Yours, mostly.\" *She nods at the stovepipe.* \"And the smoke goes up that instead of into us. I checked the draw twice. This one can stay lit while we sleep.\""
+    }
+  }
+}

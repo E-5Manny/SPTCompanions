@@ -14,7 +14,8 @@ Switch behavior while it runs:
 
 Modes: ok (default), 401, 402, 404, 500, 429-once (one 429, then ok), empty, length, garbage,
 error200. Add "delay": <seconds> to make every reply slow. GET /last returns the last request body
-the mod sent, which is handy for reading the exact prompt.
+the mod sent, which is handy for reading the exact prompt. GET /last-chat returns the last one that
+was a chat reply (a memory update can follow a reply at once and would otherwise hide it).
 """
 import argparse
 import json
@@ -22,7 +23,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-state = {"mode": "ok", "delay": 0.0, "count": 0, "last": None}
+state = {"mode": "ok", "delay": 0.0, "count": 0, "last": None, "lastChat": None}
 lock = threading.Lock()
 
 
@@ -41,6 +42,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/last":
             self._send(200, state["last"] or {})
+        elif self.path == "/last-chat":
+            self._send(200, state["lastChat"] or {})
         else:
             self._send(200, {"mode": state["mode"], "delay": state["delay"], "count": state["count"]})
 
@@ -62,6 +65,9 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             state["count"] += 1
             state["last"] = body
+            system = next((m.get("content", "") for m in body.get("messages", []) if m.get("role") == "system"), "")
+            if not system.startswith("You maintain the long-term memory"):
+                state["lastChat"] = body
             count, mode, delay = state["count"], state["mode"], state["delay"]
             if mode == "429-once":
                 state["mode"] = "ok"

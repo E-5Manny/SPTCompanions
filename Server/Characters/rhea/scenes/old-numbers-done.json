@@ -1,0 +1,45 @@
+{
+  "id": "old-numbers-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "80bb416a880ba3677d4d4654"
+  },
+  "start": "call",
+  "nodes": {
+    "call": {
+      "text": "*She has a handset radio propped against the flashlight, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n\"Rook. I had you down as dead again. That's twice this year.\"\n\n\"Paperwork error. I've got Strike and I've got batteries. What have you got?\"\n\n\"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where I always leave it. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
+      "choices": [
+        {
+          "text": "\"Who is he?\"",
+          "next": "who"
+        },
+        {
+          "text": "\"Do you trust him?\"",
+          "next": "trust",
+          "flags": [
+            "asked_if_trusts_victor"
+          ]
+        },
+        {
+          "text": "\"He sounded glad to hear you.\"",
+          "next": "glad"
+        }
+      ]
+    },
+    "who": {
+      "text": "\"He ran the radio for the teams out here. Routes, pickups, resupply. You called Tower, Victor answered, and things turned up where he said they would.\" *She winds the antenna cable around her hand.* \"When it all came down, most voices went quiet. His didn't.\"",
+      "next": "line"
+    },
+    "trust": {
+      "text": "*She considers it properly, which is its own answer.* \"He's kept me supplied for months and never once asked where I sleep. Out here that's as close to trust as it gets.\" *A shrug.* \"I trust him to be Victor.\"",
+      "next": "line"
+    },
+    "glad": {
+      "text": "*She pops a knuckle.* \"He's glad to hear anyone. It's lonely on that end too.\" *Drier:* \"And I pay on time.\"",
+      "next": "line"
+    },
+    "line": {
+      "text": "*She squares the two packs of Strike together on the crate, looks at them, then slides one off the pile and puts it in her vest pocket.* \"Commission.\" *She doesn't explain it, and she doesn't open it.* \"Line's open. You'll see better kit on the shelf inside the week, and you're the one collecting it. Two streets. I'll draw you a map.\" *She taps the bad leg with two fingers.* \"I said a week or two for this. I lied to both of us. Soon.\""
+    }
+  }
+}

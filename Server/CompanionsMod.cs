@@ -16,7 +16,8 @@ public class CompanionsMod(
     CharacterCatalog characters,
     EndLocalRaidPatch endRaidPatch,
     HideoutUpgradePatch hideoutPatch,
-    QuestCompletePatch questPatch) : IOnLoad
+    QuestCompletePatch questPatch,
+    GameStartPatch gameStartPatch) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -47,6 +48,15 @@ public class CompanionsMod(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Task notes disabled, could not hook quest completion: {ex.Message}");
+        }
+
+        try
+        {
+            gameStartPatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Loot runs disabled, could not hook game start: {ex.Message}");
         }
 
         if (characters.All.Count == 0)

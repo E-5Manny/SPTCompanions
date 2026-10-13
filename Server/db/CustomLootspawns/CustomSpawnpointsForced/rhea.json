@@ -1,0 +1,107 @@
+{
+  "shoreline": [
+    {
+      "locationId": "(-337.666, 0.3, -74.363)",
+      "probability": 1,
+      "template": {
+        "Id": "rhea_marcus_book [c5ce3473-2d94-466e-a356-be97a0fd487f]",
+        "IsContainer": false,
+        "useGravity": true,
+        "randomRotation": false,
+        "Position": {
+          "x": -337.666,
+          "y": 0.3,
+          "z": -74.363
+        },
+        "Rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "IsGroupPosition": false,
+        "GroupPositions": [],
+        "IsAlwaysSpawn": false,
+        "Root": "26ff18139edea61efbfff47b",
+        "Items": [
+          {
+            "_id": "26ff18139edea61efbfff47b",
+            "_tpl": "25f84f3b601d24df8e173ba9",
+            "upd": {
+              "StackObjectsCount": 1
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "rezervbase": [
+    {
+      "locationId": "(-109.309, -13.43, 20.864)",
+      "probability": 1,
+      "template": {
+        "Id": "rhea_signals_log [b08ef8a8-b792-4ec5-9c4e-0fd9a7155117]",
+        "IsContainer": false,
+        "useGravity": true,
+        "randomRotation": false,
+        "Position": {
+          "x": -109.309,
+          "y": -13.43,
+          "z": 20.864
+        },
+        "Rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "IsGroupPosition": false,
+        "GroupPositions": [],
+        "IsAlwaysSpawn": false,
+        "Root": "733eb1eca1d0d2eba701cf8f",
+        "Items": [
+          {
+            "_id": "733eb1eca1d0d2eba701cf8f",
+            "_tpl": "b2c84ac7190e5ed51cd4704c",
+            "upd": {
+              "StackObjectsCount": 1
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "lighthouse": [
+    {
+      "locationId": "(-119.489, 8.8, -730.936)",
+      "probability": 1,
+      "template": {
+        "Id": "rhea_reduction_order [15acf557-91f8-452a-b203-afe4bfb97533]",
+        "IsContainer": false,
+        "useGravity": true,
+        "randomRotation": false,
+        "Position": {
+          "x": -119.489,
+          "y": 8.8,
+          "z": -730.936
+        },
+        "Rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "IsGroupPosition": false,
+        "GroupPositions": [],
+        "IsAlwaysSpawn": false,
+        "Root": "8405032562368bee3bf04eca",
+        "Items": [
+          {
+            "_id": "8405032562368bee3bf04eca",
+            "_tpl": "51af798b36bf9ecefb940f1a",
+            "upd": {
+              "StackObjectsCount": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

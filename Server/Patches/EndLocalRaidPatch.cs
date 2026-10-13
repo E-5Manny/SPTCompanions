@@ -9,17 +9,21 @@ using SPTCompanions.Server.Services;
 namespace SPTCompanions.Server.Patches;
 
 /// <summary>
-/// Reads the end-of-raid payload (map, outcome, kills, loot) before SPT processes it.
-/// Read-only: it never changes what the server does with the raid.
+/// Reads the end-of-raid payload (map, outcome, kills, loot) before SPT processes it, and lets a
+/// loot run she was sent on come home. It never changes what the server does with the raid.
 /// </summary>
 [Injectable]
 public class EndLocalRaidPatch : AbstractPatch
 {
     private static RaidReportService? _reports;
+    private static RunService? _runs;
+    private static QuestReportService? _quests;
 
-    public EndLocalRaidPatch(RaidReportService reports)
+    public EndLocalRaidPatch(RaidReportService reports, RunService runs, QuestReportService quests)
     {
         _reports = reports;
+        _runs = runs;
+        _quests = quests;
     }
 
     protected override MethodBase? GetTargetMethod() =>
@@ -29,5 +33,19 @@ public class EndLocalRaidPatch : AbstractPatch
     public static void Prefix(MongoId sessionId, EndLocalRaidRequestData request)
     {
         _reports?.Record(sessionId, request);
+        _runs?.RaidEnded(sessionId);
+    }
+
+    /// <summary>Once the server has worked through the raid, and the player's losses are known.</summary>
+    [PatchPostfix]
+    public static void Postfix(MongoId sessionId, ref Task __result)
+    {
+        __result = After(__result, sessionId);
+    }
+
+    private static async Task After(Task raid, MongoId sessionId)
+    {
+        await raid;
+        _quests?.ReplaceLostItems(sessionId);
     }
 }
