@@ -203,7 +203,11 @@
     "perRaid": 50,
     "perMedstationLevel": 0.15,
     "perRestSpaceLevel": 0.1,
-    "treatPerHp": 0.25,
+    "treat": [
+      {"item": "5448f39d4bdc2d0a728b4568", "per": 0.25},
+      {"item": "5d02778e86f774203e7dedbe", "per": 12},
+      {"item": "5d02797c86f774203f38e30a", "per": 12}
+    ],
     "treatShare": 0.5
   },
   "keys": [
@@ -252,8 +256,8 @@
     "benched": "I'm benched. I don't like it either. Ask me again when it's healed.",
     "notYet": "Not that far. Not yet. A few more runs close to home first.",
     "treated": "Fine. Hand it over. I'll do it myself, you'd waste half of it.",
-    "nothingToTreat": "There's no med kit in my gear to do it with.",
-    "treatedEnough": "That's all the kit can do. The rest is time.",
+    "nothingToTreat": "Nothing in your stash or my kit I'd put on this. Bring a med kit back and we'll talk.",
+    "treatedEnough": "That's all meds can do for it. The rest is time.",
     "healed": "I'm fit. Checked it myself, twice. Send me out."
   }
 }

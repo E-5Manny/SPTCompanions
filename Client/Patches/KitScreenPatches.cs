@@ -28,3 +28,25 @@ public class KitScreenClosePatch : ModulePatch
         }
     }
 }
+
+/// <summary>
+/// Lets <see cref="KitScreen"/> put a name on the equipment screen's tab once the game has labelled
+/// it "MANNEQUIN 1". Enabled the first time the kit screen is opened.
+/// </summary>
+public class KitScreenTabsPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(KitScreen.ScreenType, "UpdateTabGroup", new[] { typeof(int) });
+
+    [PatchPostfix]
+    public static void Postfix(object __instance)
+    {
+        try
+        {
+            KitScreen.OnTabs(__instance);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Kit screen tabs: {ex}");
+        }
+    }
+}

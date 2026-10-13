@@ -9,9 +9,10 @@ using UnityEngine.UI;
 namespace SPTCompanions.Client.UI;
 
 /// <summary>
-/// A chat bubble over the game's menus while a story character has a scripted scene for the player.
-/// Clicking it opens their conversation. It points at the COMPANIONS taskbar tab, or sits in the
-/// bottom right corner when that tab is turned off.
+/// A chat bubble over the game's menus while a story character has something for the player: a
+/// scripted scene, or the report of a loot run. Clicking it opens their conversation, or their Loot
+/// Runs page. It points at the COMPANIONS taskbar tab, or sits in the bottom right corner when that
+/// tab is turned off.
 ///
 /// The server is only asked when something may have changed: on coming back to the menus, on closing
 /// the Companions screen, a moment after a click (handing in a task is one), and otherwise twice a
@@ -30,8 +31,9 @@ public static class AttentionBubble
     private static readonly Vector3[] Corners = new Vector3[4];
 
     private static CompanionSummary _from;
-    private static string _sceneId;
-    private static string _dismissedScene;
+    private static string _kind;
+    private static string _key;
+    private static string _dismissedKey;
 
     private static bool _wasUsable;
     private static bool _stale = true;
@@ -52,6 +54,7 @@ public static class AttentionBubble
     private static Outline _outline;
     private static PortraitView _portrait;
     private static TextMeshProUGUI _name;
+    private static TextMeshProUGUI _what;
 
     private static bool InMenus => TaskBarHooks.Found ? TaskBarHooks.MenusAvailable : MenuHooks.IsMainMenuVisible;
 
@@ -118,7 +121,7 @@ public static class AttentionBubble
             Check();
         }
 
-        if (_from == null || _sceneId == _dismissedScene)
+        if (_from == null || _key == _dismissedKey)
         {
             SetVisible(false);
             return;
@@ -143,7 +146,10 @@ public static class AttentionBubble
             if (epoch == _epoch)
             {
                 _from = response.From;
-                _sceneId = response.SceneId;
+                _kind = response.Kind;
+
+                // A server mod from before the bubble knew about runs only names the scene
+                _key = response.Key ?? response.SceneId;
                 if (_from != null && _root != null)
                 {
                     Fill(_from);
@@ -201,6 +207,7 @@ public static class AttentionBubble
     private static async void Fill(CompanionSummary from)
     {
         _name.text = (from.Name ?? "").ToUpperInvariant();
+        _what.text = _kind == AttentionKinds.Run ? "is back from a run" : "wants to talk to you";
         _portrait.Set(PortraitCache.Peek(from.Id, from.PortraitVersion), from.Name);
         var texture = await PortraitCache.Get(from.Id, from.PortraitVersion);
         if (texture != null && _from != null && _from.Id == from.Id && _from.PortraitVersion == from.PortraitVersion)
@@ -254,7 +261,16 @@ public static class AttentionBubble
     {
         // Don't leave the bubble selected for the keyboard after the screen closes
         EventSystem.current?.SetSelectedGameObject(null);
-        if (_from != null)
+        if (_from == null)
+        {
+            return;
+        }
+
+        if (_kind == AttentionKinds.Run)
+        {
+            CompanionScreen.OpenToRuns(_from.Id);
+        }
+        else
         {
             CompanionScreen.OpenTo(_from.Id);
         }
@@ -314,10 +330,10 @@ public static class AttentionBubble
         UIKit.VStack(text, 2, null, align: TextAnchor.MiddleLeft);
         _name = UIKit.Text(text, "", Theme.FontS, Theme.AccentBright, style: FontStyles.Bold, wrap: false);
         _name.characterSpacing = 4f;
-        UIKit.Text(text, "wants to talk to you", Theme.FontXS, Theme.Text, wrap: false);
+        _what = UIKit.Text(text, "", Theme.FontXS, Theme.Text, wrap: false);
 
         // Not now: hidden until she has something else
-        var dismiss = UIKit.Button(_body, "X", () => _dismissedScene = _sceneId, ButtonStyle.Ghost, height: 28, width: 28);
+        var dismiss = UIKit.Button(_body, "X", () => _dismissedKey = _key, ButtonStyle.Ghost, height: 28, width: 28);
         dismiss.navigation = new Navigation { mode = Navigation.Mode.None };
         UIKit.Stretch((RectTransform)dismiss.transform.Find("Label"));
 

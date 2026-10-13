@@ -417,6 +417,7 @@ public partial class ChatService(
         {
             var player = GetPlayer(sessionId);
             List<ChatMessage>? excerpt = null;
+            List<RaidReport> raids = [];
             Companion? snapshot = null;
             var foldUntil = 0;
             await store.WithProfileAsync(sessionId, scope =>
@@ -452,6 +453,7 @@ public partial class ChatService(
 
                 excerpt = log.Skip(start).Take(cut - start).ToList();
                 snapshot = companion with { };
+                raids = scope.Data.Raids.ToList();
                 foldUntil = cut;
             });
 
@@ -461,7 +463,7 @@ public partial class ChatService(
             }
 
             var memory = await llm.CompleteAsync(
-                prompts.BuildMemoryUpdate(snapshot, player, excerpt),
+                prompts.BuildMemoryUpdate(snapshot, player, raids, excerpt),
                 maxTokens: Math.Max(300, config.MemoryMaxChars / 3),
                 temperature: 0.3);
 

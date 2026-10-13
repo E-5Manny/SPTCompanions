@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays a story character's trader and first quest through the game's real routes.
 
-    python3 tools/trader_test.py --session <profileId> [--base https://127.0.0.1:6969]
+    python3 tools/trader_test.py --session <profileId> [--base https://127.0.0.1:6969] [--mock http://127.0.0.1:8089]
 
 ONLY use a throwaway test profile with a fresh character: this buys from the trader, hands over
 items and completes her quest on it, the same as playing would.
@@ -9,6 +9,10 @@ items and completes her quest on it, the same as playing would.
 Checks that the trader is offered to the profile with a picture and stock, that buying works, and
 that her quest can be accepted, handed in and completed, with the standing reward and the note in
 the story character's chat.
+
+With --mock (tools/mock_llm.py, and the server configured to use it) it also finishes a task for
+another trader and reads the prompt her comment was made from: she is told that a job was settled
+and that the player was paid, not for which trader and not which task.
 """
 import argparse
 import json
@@ -77,6 +81,7 @@ def main():
     parser.add_argument("--session", required=True, help="profile id of a TEST profile")
     parser.add_argument("--base", default="https://127.0.0.1:6969")
     parser.add_argument("--trader", default="Rhea", help="the trader's nickname")
+    parser.add_argument("--mock", help="address of tools/mock_llm.py, to check what the AI is told about a task for another trader")
     args = parser.parse_args()
 
     call("/client/game/start")
@@ -184,6 +189,29 @@ def main():
                 break
             time.sleep(0.5)
         check("she comments on it by herself", job.get("state") == "done", json.dumps(job)[:200])
+
+    if args.mock and active:
+        print("\n== a task for another trader, as the AI is told about it")
+        other, other_trader, other_name = "657315df034d76585f032e01", "Prapor", "Shooting Cans"
+        failed, detail = errors(move({"Action": "QuestAccept", "qid": other, "type": "CONDITION"}))
+        check(f"accepted '{other_name}' from {other_trader}", not failed, detail)
+        failed, detail = errors(move({"Action": "QuestComplete", "qid": other, "removeExcessItems": True}))
+        check("and completed it", not failed, detail)
+        time.sleep(0.5)
+        log = call("/companions/chat/history", {"companionId": active, "limit": 500})
+        check("the note in her chat is the player's own, with the trader and the task", any(m["role"] == "event" and other_trader in m["text"] and other_name in m["text"] for m in log["messages"]))
+        pending = log.get("pendingClientMessageId")
+        check("she starts a comment of her own", bool(pending))
+        deadline = time.time() + 60
+        while pending and call("/companions/chat/poll", {"companionId": active, "clientMessageId": pending}).get("state") == "pending" and time.time() < deadline:
+            time.sleep(0.3)
+        with urllib.request.urlopen(args.mock + "/last-chat", timeout=10) as response:
+            sent = json.load(response)["messages"]
+        last, everything = sent[-1]["content"], "\n".join(m["content"] for m in sent[1:])
+        print(f"  the note she answers: {last[-330:]}")
+        check("she is told a job was settled with one of the traders, and how little it rates", "settled a job with one of the traders" in last and "passing line" in last)
+        check("not which trader, and not which task", other_name not in everything and f"for {other_trader}" not in everything and "Task completed" not in everything)
+        check("her own job is hers to know about", f'delivered on the job {boot["companions"][0]["name"]} gave them' in everything)
 
     print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
     return 1 if failures else 0

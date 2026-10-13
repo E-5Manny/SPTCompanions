@@ -11,7 +11,8 @@ using SPTCompanions.Server.Models;
 namespace SPTCompanions.Server.Services;
 
 /// <summary>
-/// Builds a readable debrief when a raid ends, so companions can talk about what happened.
+/// Records each raid when it ends: a note for the player in the active companion's chat, and the
+/// facts a companion is later told the visible part of (they were not there).
 /// Fed by <see cref="Patches.EndLocalRaidPatch"/>.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
@@ -152,6 +153,16 @@ public class RaidReportService(
             EndedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             Map = map,
             AsScav = asScav,
+            Ending = results.Result switch
+            {
+                ExitStatus.SURVIVED => RaidEndings.Survived,
+                ExitStatus.RUNNER => RaidEndings.RunThrough,
+                ExitStatus.TRANSIT => RaidEndings.Transit,
+                ExitStatus.KILLED => RaidEndings.Killed,
+                ExitStatus.MISSINGINACTION => RaidEndings.Missing,
+                ExitStatus.LEFT => RaidEndings.Left,
+                _ => "",
+            },
             Outcome = outcome,
             ExitName = exit,
             Minutes = (int)Math.Round((results.PlayTime ?? 0) / 60.0),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Plays three fake raids through the server's real raid routes and checks the Companions debriefs.
+"""Plays three fake raids through the server's real raid routes and checks what Companions keeps of them.
 
-    python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+    python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime [--mock http://127.0.0.1:8089]
 
 ONLY use a throwaway test profile: ending a raid rewrites that profile's inventory and stats, the
 same as a real raid would. The profile needs a created character, and the server must have saved it
@@ -10,6 +10,11 @@ to user/profiles/<profileId>.json (it does on shutdown and after each raid).
 Raids: a survived PMC raid on Customs with kills and found-in-raid loot, a PMC death on Factory, and
 a Scav run on Woods. Each goes through /client/match/local/start and /end, so the mod's hook on
 LocationLifecycleService.EndLocalRaidAsync is what records the debrief.
+
+With --mock (tools/mock_llm.py, and the server configured to use it) it also reads the prompt the
+companion's comment on the raids was made from: she is told what she could see when the player came
+back (where, about how long, the state they were in, what stood out) and none of the player's own
+tally (kills, names, the extract, the minutes).
 """
 import argparse
 import json
@@ -125,6 +130,7 @@ def main():
     parser.add_argument("--session", required=True, help="profile id of a TEST profile")
     parser.add_argument("--server-dir", required=True, help="server folder (contains user/)")
     parser.add_argument("--base", default="https://127.0.0.1:6969")
+    parser.add_argument("--mock", help="address of tools/mock_llm.py, to check what the AI is told about the raids")
     args = parser.parse_args()
 
     boot = post("/companions/bootstrap")
@@ -132,6 +138,13 @@ def main():
     if not active:
         active = post("/companions/save", {"companion": {"name": "Raid Test Buddy"}})["companion"]["id"]
         print(f"Created companion {active} to receive the raid notes.")
+    # A scene that is owed (the first meeting, on a fresh save) is played out first: nobody comments on a raid during one
+    scene = post("/companions/chat/history", {"companionId": active, "limit": 5}).get("scene")
+    for _ in range(40):
+        if not scene:
+            break
+        scene = post("/companions/scene/choose", {"companionId": active, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
+                                                   "choiceId": scene["choices"][0]["id"]}).get("scene")
     notes_before = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"] if m["role"] == "event"]
 
     def survived(character, stats):
@@ -181,11 +194,36 @@ def main():
         check("counted as a Scav run", report["asScav"] is True and report["headline"].startswith("Scav run"), report["headline"])
 
     print("\n== chat notes")
-    notes = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"] if m["role"] == "event"]
+    opened = post("/companions/chat/history", {"companionId": active, "limit": 500})
+    notes = [m for m in opened["messages"] if m["role"] == "event"]
     new_notes = notes[len(notes_before):]
     headlines = [r["headline"] for r in stored_raids()[-len(new_notes):]] if new_notes else []
     check("active companion got one note per raid", len(new_notes) == 3 and [n["text"] for n in new_notes] == headlines,
           f"{len(new_notes)} new notes")
+
+    if args.mock:
+        print("\n== what the AI is told")
+        pending = opened.get("pendingClientMessageId")
+        check("she starts a comment of her own on the new notes", bool(pending))
+        deadline = time.time() + 60
+        while pending and post("/companions/chat/poll", {"companionId": active, "clientMessageId": pending}).get("state") == "pending" and time.time() < deadline:
+            time.sleep(0.3)
+        with urllib.request.urlopen(args.mock + "/last-chat", timeout=10) as response:
+            sent = json.load(response)["messages"]
+        system, last, everything = sent[0]["content"], sent[-1]["content"], "\n".join(m["content"] for m in sent)
+        seen = [line for line in system.splitlines() if "went out to" in line]
+        for line in seen:
+            print(f"  {line}")
+        print(f"  the note she answers: {last[-420:]}")
+        check("each raid is there as she saw it from the hideout", "saw them from the hideout" in system and len(seen) == 3)
+        check("survived: where, about how long, on their feet, a fight, and the one thing that stood out",
+              any(all(t in line for t in ("went out to Customs", "about half an hour", "on their own feet", "real fight", "What caught the eye as it was unpacked: ")) for line in seen))
+        check("killed: that it went badly, not who did it", any("went out to Factory and was back within minutes. It went badly" in line for line in seen))
+        check("a Scav run is one she could tell by the clothes", any("went out to Woods dressed as a Scav and was gone a short while" in line for line in seen))
+        leaked = [t for t in ("3 kills", "Kills (", "Chadwick", "Reshala", "Tagilla", "Crossroads", "Outskirts", "26 min", "(15 min)", "roubles total", "head shot", "killed by")
+                  if t.lower() in everything.lower()]
+        check("none of the player's own tally reaches her: kills, names, the extract, the minutes", not leaked, f"leaked: {leaked}")
+        check("the note she answers is what she saw, with one way of taking it", "went out to Woods" in last and "This time " in last and "Scav run on Woods" not in last)
 
     print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
     return 1 if failures else 0

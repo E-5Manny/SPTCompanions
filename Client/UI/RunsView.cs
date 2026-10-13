@@ -99,6 +99,10 @@ public class RunsView
             {
                 _state = state;
                 Render();
+                if (!string.IsNullOrEmpty(state.Notice))
+                {
+                    _screen.ShowToast(state.Notice);
+                }
             }
         }
         catch (ApiException ex)
@@ -158,8 +162,8 @@ public class RunsView
             Badge(strip, "Benched", Theme.Danger).SetAsFirstSibling();
             headline = $"{injury.Name}. Fit again in about {Raids(injury.RaidsLeft)} of yours"
                        + (injury.HideoutBonus > 0 ? $" (your hideout has her healing {injury.HideoutBonus}% faster)." : ".");
-            action = UIKit.Button(strip, "Treat her", () => Act(CompanionApi.RunsTreat), ButtonStyle.Secondary, height: 44, width: 170);
-            action.interactable = injury.CanTreat;
+            // Never greyed out: when meds can do no more, the dialog is where she says so
+            action = UIKit.Button(strip, "Treat her", OpenMeds, ButtonStyle.Secondary, height: 44, width: 170);
         }
         else if (_state.Status == RunStatuses.Asked)
         {
@@ -731,6 +735,126 @@ public class RunsView
 
     private static string Raids(int count) => count == 1 ? "1 raid" : $"{count} raids";
 
+    /// <summary>A dialog to pick what she is handed for her injury, out of the player's stash and her own kit.</summary>
+    private async void OpenMeds()
+    {
+        if (_busy || _loaded == null)
+        {
+            return;
+        }
+
+        var token = _loadToken;
+        RunMedsResponse meds;
+        _busy = true;
+        try
+        {
+            await KitScreen.SendPendingChanges();
+            meds = await CompanionApi.RunsMeds(_loaded.Id);
+        }
+        catch (ApiException ex)
+        {
+            _screen.ShowToast(ex.Message, error: true);
+            return;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (token != _loadToken || _loaded == null)
+        {
+            return;
+        }
+
+        var name = _loaded.Name.Split(' ')[0];
+        var about = $"Fit again in about {Raids(meds.RaidsLeft)} of yours. "
+                    + (meds.Meds.Count == 0 ? ""
+                        : meds.RaidsByMeds > 0 ? $"Meds can take about {Raids(meds.RaidsByMeds)} off that, the rest is time. "
+                        : "Meds can still take a little off that, the rest is time. ")
+                    + (meds.Meds.Count == 0 ? "" : "What you hand her is used up whole.");
+        var extra = _screen.Modal.Show($"Treat {name}", about.Trim(), 760, ("Close", ButtonStyle.Ghost, null));
+        if (!string.IsNullOrWhiteSpace(meds.Said))
+        {
+            UIKit.Text(extra, $"“{meds.Said}”", Theme.FontS, Theme.AccentBright).fontStyle = FontStyles.Italic;
+        }
+
+        if (meds.Meds.Count == 0)
+        {
+            return;
+        }
+
+        var scroll = UIKit.Scroll(extra, out var list);
+        var height = Mathf.Min(420, meds.Meds.Count * 64 + 4);
+        UIKit.Layout(scroll, minHeight: height, preferredHeight: height, flexibleWidth: 1);
+        UIKit.VStack(list, 4, UIKit.Pad(0, 14, 2, 2));
+        foreach (var med in meds.Meds)
+        {
+            MedRow(list, med);
+        }
+    }
+
+    private void MedRow(Transform parent, RunMed med)
+    {
+        var row = UIKit.Box(parent, "Med", Color.white, raycast: true);
+        var button = row.gameObject.AddComponent<Button>();
+        button.targetGraphic = row;
+        UIKit.ApplyStyle(button, ButtonStyle.Secondary);
+        UIKit.HStack(row, 12, UIKit.Pad(6, 12, 6, 6), expandHeight: false);
+
+        var tile = Tile(row.transform, new RunItem { Tpl = med.Tpl, Name = "" }, "", Theme.Border);
+        UIKit.Layout(tile.transform, 48, 48, 48, 48);
+
+        var text = UIKit.Node("Text", row.transform);
+        UIKit.VStack(text, 2);
+        UIKit.Layout(text, flexibleWidth: 1);
+        UIKit.Text(text, med.Name + (med.Count > 1 ? $"  x{med.Count}" : ""), Theme.FontS, Theme.Text, wrap: false).overflowMode = TextOverflowModes.Ellipsis;
+        UIKit.Text(text, $"{med.Note}, in {(med.InKit ? "her kit" : "your stash")}" + (med.Over ? ". More than she can use" : ""),
+            Theme.FontXS, Theme.TextDim, wrap: false);
+
+        var helps = med.Fit ? "fit at once" : med.Raids > 0 ? $"{Raids(med.Raids)} sooner" : "a little sooner";
+        UIKit.Text(row.transform, helps, Theme.FontXS, med.Fit || med.Raids > 0 ? Theme.Good : Theme.TextDim, TextAlignmentOptions.TopRight, wrap: false);
+
+        button.onClick.AddListener(() =>
+        {
+            _screen.Modal.Hide();
+            Give(med);
+        });
+    }
+
+    /// <summary>
+    /// Hands her one med: the game destroys the item as it does anything discarded, then the server,
+    /// which listed it, counts it towards her injury.
+    /// </summary>
+    private void Give(RunMed med)
+    {
+        if (_busy || _loaded == null)
+        {
+            return;
+        }
+
+        var problem = KitScreen.Discard(med.Id);
+        if (problem != null)
+        {
+            _screen.ShowToast(problem, error: true);
+            return;
+        }
+
+        Act(async companion =>
+        {
+            try
+            {
+                return await CompanionApi.RunsTreat(companion, med.Id);
+            }
+            catch (ApiException ex) when (ex.Code == "run_med_kept")
+            {
+                // The game was still telling the server the item is gone: once more, a moment later
+                await Task.Delay(1500);
+                await KitScreen.SendPendingChanges();
+                return await CompanionApi.RunsTreat(companion, med.Id);
+            }
+        });
+    }
+
     private void OpenKit()
     {
         if (_state == null || _loaded == null)
@@ -739,7 +863,7 @@ public class RunsView
         }
 
         var companionId = _loaded.Id;
-        var problem = KitScreen.Open(_state.KitArea, () => CompanionScreen.OpenToRuns(companionId));
+        var problem = KitScreen.Open(_state.KitArea, $"{_loaded.Name.Split(' ')[0]}'s kit", () => CompanionScreen.OpenToRuns(companionId));
         if (problem != null)
         {
             _screen.ShowToast(problem, error: true);

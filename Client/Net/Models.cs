@@ -75,11 +75,21 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("activeCompanionId")] public string ActiveCompanionId;
     }
 
-    /// <summary>Whether a story character has a scripted scene for the player.</summary>
+    public static class AttentionKinds
+    {
+        public const string Scene = "scene";
+        public const string Run = "run";
+    }
+
+    /// <summary>Whether a story character has something for the player: a scripted scene, or a loot run report.</summary>
     public class AttentionResponse : ApiResult
     {
         // Null when nobody is waiting
         [JsonProperty("from")] public CompanionSummary From;
+        [JsonProperty("kind")] public string Kind;
+
+        // Names this one thing, to tell a new one from one already shown
+        [JsonProperty("key")] public string Key;
         [JsonProperty("sceneId")] public string SceneId;
     }
 
@@ -275,6 +285,36 @@ namespace SPTCompanions.Client.Net
         public const string Benched = "benched";
     }
 
+    /// <summary>Something medical the player could hand her for her injury.</summary>
+    public class RunMed
+    {
+        // The item in the save; with several alike, one of them
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("tpl")] public string Tpl;
+        [JsonProperty("name")] public string Name;
+
+        // What is left in it: "220 HP", "5 uses"
+        [JsonProperty("note")] public string Note;
+        [JsonProperty("inKit")] public bool InKit;
+        [JsonProperty("count")] public int Count = 1;
+
+        // Raids she is fit sooner with it (0: less than a raid), whether it heals her outright,
+        // and whether there is more in it than meds can still do
+        [JsonProperty("raids")] public int Raids;
+        [JsonProperty("fit")] public bool Fit;
+        [JsonProperty("over")] public bool Over;
+    }
+
+    public class RunMedsResponse : ApiResult
+    {
+        [JsonProperty("meds")] public List<RunMed> Meds = new List<RunMed>();
+        [JsonProperty("raidsLeft")] public int RaidsLeft;
+        [JsonProperty("raidsByMeds")] public int RaidsByMeds;
+
+        // Her line when there is nothing to pick from, or nothing more meds can do
+        [JsonProperty("said")] public string Said;
+    }
+
     public class RunsStateResponse : ApiResult
     {
         // False for a character without runs: the page is hidden
@@ -310,6 +350,9 @@ namespace SPTCompanions.Client.Net
 
         // Her line when she won't go as things stand; null when she will
         [JsonProperty("blocker")] public string Blocker;
+
+        // What the last action did, in the mod's voice, for a message on screen
+        [JsonProperty("notice")] public string Notice;
 
         // Her answer to what was just done on the page
         [JsonProperty("said")] public string Said;

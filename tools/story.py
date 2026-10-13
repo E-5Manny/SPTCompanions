@@ -449,6 +449,14 @@ def check_runs(runs, card, problems, notes):
         for slot in set(chances) - slots:
             problems.append(f"runs.json loss.{outcome}: unknown slot '{slot}'")
 
+    recovery = runs.get("recovery", {})
+    if not recovery.get("treat"):
+        problems.append("runs.json recovery: no 'treat' list, so nothing the player hands her treats an injury")
+    for rate in recovery.get("treat", []):
+        if len(str(rate.get("item", ""))) != 24 or rate.get("per", 0) <= 0:
+            problems.append(f"runs.json recovery.treat: each entry needs an item id (an item or a parent) and a 'per' above 0: {rate}")
+    if not 0 < recovery.get("treatShare", 0) <= 1:
+        problems.append("runs.json recovery: treatShare must be above 0 and at most 1")
     lines = runs.get("lines", {})
     spoken = [(f"type '{t.get('id')}' ask", t.get("ask", "")) for t in types]
     spoken += [(f"place '{pl.get('id')}' go", pl["go"]) for pl in places if pl.get("go")]

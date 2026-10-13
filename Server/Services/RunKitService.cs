@@ -447,6 +447,44 @@ public class RunKitService(
         return spent;
     }
 
+    /// <summary>Something medical that can be handed to her for an injury: where it is and what it would do.</summary>
+    public sealed record Med(Item Item, bool InKit, double Left, double Points);
+
+    /// <summary>
+    /// Everything in the player's stash and in her own kit that the rules say treats an injury, with
+    /// the healing each would give. What the player is wearing is left alone.
+    /// </summary>
+    public List<Med> Meds(string sessionId, Kit kit, RunRules rules)
+    {
+        var inventory = profileHelper.GetPmcProfile(sessionId)?.Inventory;
+        if (inventory?.Items is not { } items)
+        {
+            return [];
+        }
+
+        var hers = kit.All;
+        var stashed = inventory.Stash is { } stash ? Under(items, stash) : [];
+        return hers.Select(i => (Item: i, InKit: true)).Concat(stashed.Select(i => (Item: i, InKit: false)))
+            .Select(m => new Med(m.Item, m.InKit, Resource(m.Item), Resource(m.Item) * TreatRate(m.Item, rules)))
+            .Where(m => m.Points > 0)
+            .ToList();
+    }
+
+    /// <summary>True while the save still has this item anywhere.</summary>
+    public bool Has(string sessionId, string itemId) =>
+        profileHelper.GetPmcProfile(sessionId)?.Inventory?.Items?.Any(i => i.Id.ToString() == itemId) == true;
+
+    /// <summary>"220 HP" for a med kit, "5 uses" for anything counted in uses.</summary>
+    public string Left(Med med) => Is(med.Item, MedKit) ? $"{med.Left:0} HP" : med.Left == 1 ? "1 use" : $"{med.Left:0} uses";
+
+    private double TreatRate(Item item, RunRules rules)
+    {
+        var rates = rules.Recovery.Treat;
+        var rate = rates.FirstOrDefault(r => r.Item == item.Template.ToString())
+                   ?? rates.FirstOrDefault(r => MongoId.IsValidMongoId(r.Item) && Is(item, r.Item));
+        return rate?.Per ?? 0;
+    }
+
     /// <summary>One use of a dressing, a splint or a pack of pills: a use off its counter, or the item itself.</summary>
     private void UseOnce(Kit kit, Item item, List<RunItem> used)
     {

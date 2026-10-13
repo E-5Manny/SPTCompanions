@@ -18,8 +18,9 @@ public record WorldState(
     string Runs = "");
 
 /// <summary>
-/// Turns a companion's character card + memory + raid debriefs + chat history into the message list
-/// sent to the model. Follows character-card conventions ({{char}}/{{user}}, example dialogue, greeting).
+/// Turns a companion's character card + memory + what they saw of the player's raids + chat history
+/// into the message list sent to the model. Follows character-card conventions ({{char}}/{{user}},
+/// example dialogue, greeting).
 /// </summary>
 [Injectable(InjectionType.Singleton)]
 public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, CharacterCatalog characters)
@@ -33,6 +34,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         IReadOnlyList<ChatMessage> log)
     {
         var messages = new List<LlmMessage> { new("system", Fill(BuildSystemPrompt(companion, player, raids, world, storyNotes), companion, player)) };
+        var card = characters.Get(companion.BuiltIn);
 
         // History not yet folded into memory, newest last, trimmed to the budget.
         var start = Math.Clamp(companion.MemorizedMessageCount, 0, log.Count);
@@ -59,7 +61,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             var (role, content) = message.Role switch
             {
                 ChatRoles.Companion => ("assistant", message.Text),
-                ChatRoles.Event => ("user", $"[{message.Text}]"),
+
+                // The note she is about to answer also says how to take it; older ones are only what she saw
+                ChatRoles.Event => ("user", $"[{Note(message, raids, card, answering: ReferenceEquals(message, picked[^1]))}]"),
                 _ => ("user", message.Text),
             };
             AppendMerged(history, role, Fill(content, companion, player));
@@ -75,7 +79,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         return messages;
     }
 
-    public List<LlmMessage> BuildMemoryUpdate(Companion companion, PlayerContext player, IReadOnlyList<ChatMessage> excerpt)
+    public List<LlmMessage> BuildMemoryUpdate(Companion companion, PlayerContext player, IReadOnlyList<RaidReport> raids, IReadOnlyList<ChatMessage> excerpt)
     {
         var maxChars = Math.Max(500, config.MemoryMaxChars);
         var system = $"""
@@ -95,7 +99,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                 ChatRoles.Event => "Note",
                 _ => player.Name,
             };
-            transcript.Append(speaker).Append(": ").AppendLine(Fill(message.Text, companion, player));
+            // What goes into her memory of a raid is what she saw of it, not the player's own tally
+            var text = message.Role == ChatRoles.Event ? Note(message, raids, characters.Get(companion.BuiltIn), answering: false) : message.Text;
+            transcript.Append(speaker).Append(": ").AppendLine(Fill(text, companion, player));
         }
 
         var user = $"""
@@ -120,7 +126,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         sb.AppendLine("- Write only {{char}}'s side: dialogue, optionally with brief actions in *asterisks*. Never write {{user}}'s words, thoughts or actions.");
         sb.AppendLine("- Stay in character. Don't mention being an AI, a language model or a video game unless {{char}} would.");
         sb.AppendLine("- Keep it conversational: usually one to three short paragraphs. Match {{user}}'s energy; go longer only when asked or when telling a story.");
-        sb.AppendLine("- Use your character, memories and the raid debriefs naturally. Don't invent details of {{user}}'s raids beyond the debriefs; if asked about something you weren't told, react in character (ask, guess, or admit it).");
+        sb.AppendLine("- {{char}} stays at the hideout while {{user}} is out. About a raid {{char}} knows only what could be seen when {{user}} came back (the lines under \"{{user}}'s raids, as {{char}} saw them\") and whatever {{user}} has said about it since. Not how many were killed or who they were, not what happened out there, not the way out, not the minutes. Never state any of that unless {{user}} said it. A guess is spoken as a guess, and what {{char}} wants to know, {{char}} asks.");
+        sb.AppendLine("- The same goes for {{user}}'s dealings with the traders: {{char}} can tell that a job was settled, not for which trader or what it was, unless {{user}} says. Only the jobs {{char}} gave are {{char}}'s to know about.");
+        sb.AppendLine("- When {{user}} comes back, don't sum the raid up and don't list what was seen. Do what a person who had been waiting would do, in {{char}}'s own way: one thing noticed, one question, or something practical. A line or two is often enough, and not every return is an event.");
         sb.AppendLine("- Lines in [square brackets] are notes about things that just happened (a raid, work on the hideout), not something {{user}} said. If the conversation ends on such notes, open with {{char}}'s own reaction to them, the way someone who lives there would bring it up.");
         sb.AppendLine("- Tarkov is brutal: profanity, dark humor and talk of violence are fine when they fit the character.");
         if (!string.IsNullOrWhiteSpace(c.SpeechStyle))
@@ -227,10 +235,10 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         if (recentRaids.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("## Recent raids (debriefs of {{user}}'s raids, newest first; {{char}} was not in them)");
+            sb.AppendLine("## {{user}}'s raids, as {{char}} saw them from the hideout (newest first; this is all {{char}} knows of them unless {{user}} has told more)");
             foreach (var raid in recentRaids)
             {
-                sb.AppendLine($"- {RelativeTime(raid.EndedAt)}: {Describe(raid)}");
+                sb.AppendLine($"- {RelativeTime(raid.EndedAt)}: {Seen(raid)}");
             }
         }
 
@@ -331,39 +339,117 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         return sb.ToString().TrimEnd();
     }
 
-    public static string Describe(RaidReport raid)
+    /// <summary>
+    /// A raid as someone who stayed at the hideout saw it: where {{user}} said they were going, about
+    /// how long they were gone, the state they came back in, whether there had been shooting, and
+    /// what stood out as they unpacked. Kills, killers, the way out and the minutes are left out on
+    /// purpose: the companion wasn't there, and a model that is given them recites them.
+    /// </summary>
+    public static string Seen(RaidReport raid)
     {
+        var ending = Ending(raid);
         var sb = new StringBuilder();
-        sb.Append($"{raid.Map}{(raid.AsScav ? " (as a Scav)" : "")}: {raid.Outcome}");
-        if (raid.Minutes > 0)
+        sb.Append($"{{{{user}}}} went out to {raid.Map}{(raid.AsScav ? " dressed as a Scav" : "")}");
+        if (ending == RaidEndings.Transit)
         {
-            sb.Append($" after {raid.Minutes} min");
+            return sb.Append(" and has gone on from there to somewhere else without coming back first.").ToString();
         }
 
-        sb.Append('.');
-        if (!string.IsNullOrEmpty(raid.KilledBy))
+        sb.Append(raid.Minutes switch
         {
-            sb.Append($" Killed by {raid.KilledBy}.");
-        }
-
-        if (raid.Kills.Count > 0)
+            <= 0 => ".",
+            < 8 => " and was back within minutes.",
+            < 20 => " and was gone a short while.",
+            < 35 => " and was gone about half an hour.",
+            < 50 => " and was gone the better part of an hour.",
+            _ => " and was gone a long time.",
+        });
+        sb.Append(ending switch
         {
-            sb.Append($" Kills ({raid.Kills.Count}): {string.Join("; ", raid.Kills.Take(8))}{(raid.Kills.Count > 8 ? "; ..." : "")}.");
-        }
+            RaidEndings.Survived => " They walked back in on their own feet.",
+            RaidEndings.RunThrough => " They had turned around almost at once.",
+            RaidEndings.Killed => " It went badly: they came back hurt and without the gear they left with.",
+            RaidEndings.Missing => " They did not get out in time, and came back much later without the gear they left with.",
+            RaidEndings.Left => " They broke it off and came back early.",
+            _ => " They are back.",
+        });
 
-        if (raid.Loot.Count > 0)
+        var fought = raid.Kills.Count switch
         {
-            sb.Append($" Notable found-in-raid loot: {string.Join(", ", raid.Loot)}");
-            if (raid.LootValue > 0)
-            {
-                sb.Append($" (~{raid.LootValue:N0} roubles total)");
-            }
-
-            sb.Append('.');
+            0 => "",
+            < 3 => " They had used their weapon.",
+            < 6 => " They had been in a real fight, by the state of their magazines.",
+            _ => " They had been in a lot of shooting, by the state of their magazines.",
+        };
+        sb.Append(fought);
+        if (ending is RaidEndings.Survived or RaidEndings.RunThrough)
+        {
+            sb.Append(raid.Loot.Count == 0 ? " They brought nothing back worth unpacking."
+                : (raid.LootValue switch
+                {
+                    < 40_000 => " They brought a few things back.",
+                    < 200_000 => " They brought a decent haul back.",
+                    _ => " They brought a heavy haul back.",
+                }) + $" What caught the eye as it was unpacked: {StackCount().Replace(raid.Loot[0], "")}.");
         }
 
         return sb.ToString();
     }
+
+    /// <summary>
+    /// A chat note as the model is given it. The notes about a raid and about a finished task are
+    /// written for the player and carry what only the player knows (kills and minutes; which trader
+    /// and which task), so here they are swapped for what the companion could tell. The note being
+    /// answered also carries a way of taking it: for a raid a different one from raid to raid, so
+    /// that every return doesn't get the same greeting.
+    /// </summary>
+    public static string Note(ChatMessage message, IReadOnlyList<RaidReport> raids, CharacterCard? card, bool answering)
+    {
+        if (TaskNote().Match(message.Text) is { Success: true } task)
+        {
+            // A job of the character's own is theirs to know about, and the jobs list says how it went
+            var name = task.Groups[1].Value;
+            return card?.Jobs.Any(j => j.Name == name) == true
+                ? $"{{{{user}}}} has delivered on the job {{{{char}}}} gave them, \"{name}\"."
+                : "{{user}} has settled a job with one of the traders and come back paid. Which trader and what the job was, nobody has told {{char}}."
+                  + (answering ? " It is {{user}}'s own business: it rates a passing line at most, and {{char}} may as well talk about something else." : "");
+        }
+
+        var raid = raids.FirstOrDefault(r => r.Headline.Length > 0 && r.Headline == message.Text && r.EndedAt == message.CreatedAt)
+                   ?? raids.FirstOrDefault(r => r.Headline.Length > 0 && r.Headline == message.Text);
+        if (raid == null)
+        {
+            // A raid too old to still be on record: that it happened is all that is left of it
+            return RaidNote().IsMatch(message.Text) ? "{{user}} came back from a raid." : message.Text;
+        }
+
+        var seen = Seen(raid);
+        if (!answering || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
+        {
+            return seen;
+        }
+
+        var takes = new[]
+        {
+            "This time {{char}} looks {{user}} over before saying a word about it.",
+            "This time {{char}} says little about it and leaves it to {{user}} to tell it or not.",
+            "This time {{char}} asks about the one thing that stood out, and nothing else.",
+            "This time {{char}} makes one dry remark and goes back to what {{char}} was doing.",
+            "This time {{char}} is busy with something else, and the raid gets a line at most.",
+        };
+        return $"{seen} {takes[(int)((uint)raid.Id.Aggregate(17, (hash, c) => unchecked(hash * 31 + c)) % takes.Length)]}";
+    }
+
+    /// <summary>How a raid ended; reports saved before that was kept say it in words only.</summary>
+    private static string Ending(RaidReport raid) =>
+        raid.Ending.Length > 0 ? raid.Ending
+        : raid.Outcome.StartsWith("survived", StringComparison.Ordinal) ? RaidEndings.Survived
+        : raid.Outcome.StartsWith("extracted, but", StringComparison.Ordinal) ? RaidEndings.RunThrough
+        : raid.Outcome.StartsWith("transited", StringComparison.Ordinal) ? RaidEndings.Transit
+        : raid.Outcome.StartsWith("was killed", StringComparison.Ordinal) ? RaidEndings.Killed
+        : raid.Outcome.StartsWith("went missing", StringComparison.Ordinal) ? RaidEndings.Missing
+        : raid.Outcome.StartsWith("left", StringComparison.Ordinal) ? RaidEndings.Left
+        : "";
 
     private static string RelativeTime(long unixSeconds)
     {
@@ -408,4 +494,14 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
 
     [GeneratedRegex(@"\{\{user\}\}|<USER>", RegexOptions.IgnoreCase)]
     private static partial Regex UserToken();
+
+    [GeneratedRegex(@" x\d+$")]
+    private static partial Regex StackCount();
+
+    [GeneratedRegex(@"^(Raid|Scav run) on .+: ")]
+    private static partial Regex RaidNote();
+
+    // As QuestReportService writes it: "Task completed for <trader>: <task>."
+    [GeneratedRegex(@"^Task completed for .+?: (.+)\.$")]
+    private static partial Regex TaskNote();
 }

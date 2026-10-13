@@ -54,7 +54,7 @@ public record CompanionConfig
     [JsonPropertyName("memoryMaxChars")]
     public int MemoryMaxChars { get; set; } = 2500;
 
-    /// <summary>How many recent raid debriefs the companion knows about.</summary>
+    /// <summary>How many of the player's recent raids the companion is told about (what could be seen of them from the hideout).</summary>
     [JsonPropertyName("raidsInContext")]
     public int RaidsInContext { get; set; } = 3;
 

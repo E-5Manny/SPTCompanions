@@ -1,15 +1,17 @@
 # Rhea: story bible
 
-The plan for her whole storyline. **Spoilers for everything.** This file is not shipped: it lives
-outside `Server/Characters/` on purpose, because everything in that folder is embedded in the DLL.
+How her storyline was planned and what was decided along the way. **Spoilers for everything.**
+This file is not shipped: it lives outside `Server/Characters/` on purpose, because everything in
+that folder is embedded in the DLL.
 
-What is already in the game is listed in `CLAUDE.md` under "Rhea: the story so far" and must not
-be contradicted. What is here and not yet built can still change; anything marked *proposed* has
-not been agreed.
+**The story is finished and built (2026-10-12), and the user has played all of it.** What is in
+the game is listed in `CLAUDE.md` under "Rhea: the story so far" and must not be contradicted.
+This file is the why behind it: the decisions, who made them, what each place really looks like,
+and the zones. Anything new (side quests, hideout scenes, run lines) has to fit both.
 
 ## Shape
 
-About 20 main quests, five per relationship stage, from level 1 to 40. The first three stages are
+20 main quests, five per act, from level 1 to 40, and five side quests. The first three stages are
 about her squad and her grief. The last one shows the ambush was not an accident.
 
 | Act | Stage while playing | Levels | Maps | The scene that ends it |
@@ -17,7 +19,7 @@ about her squad and her grief. The last one shows the ambush was not an accident
 | I, Rescued | 0 `rescued` | 1-8 | any, Ground Zero, Customs | She walks again and says the squad is dead. Sets stage 1 |
 | II, Partners | 1 `partners` | 10-18 | Customs, Woods, Interchange | The ambush, the photo, the cigarette packs. Sets stage 2 |
 | III, Trust | 2 `trust` | 20-28 | Woods, Shoreline, Reserve | Dmitri. Sets stage 3 |
-| IV, Anchor | 3 `anchor` | 30-40 | Reserve, Lighthouse | The truth. She writes Dmitri's name |
+| IV, Anchor | 3 `anchor` | 30-40 | Reserve, Lighthouse, Woods | She writes Dmitri's name and the player lays it with the others. Sets stage 4, `rest` |
 
 Why these levels: her own loyalty levels need player level 10, 20 and 30 (`trader/base.json`), and
 stock traders reach loyalty 2 at 13-20, 3 at 22-32 and 4 at 33-42. The flea market opens at 15.
@@ -71,7 +73,10 @@ Agreed with the user. Acts I and II are written to it; the rest is to be written
 - A scene may not state what the player's hideout looks like beyond the area it is about, and it
   describes that area at one level, as the game shows it (`python3 tools/story.py hideout`).
 - The player decides nothing factual in a reply. Replies are attitudes; she supplies the facts.
-- Places in quests must be zones that already exist in the maps (list at the end).
+- A place in a quest is a spot the user has shown: they mark a zone with the WTT tool and send a
+  screenshot, and the text is written to fit what is there. Zones the game already has are listed
+  at the end, but two of the five used were not where their description said, and four of five
+  places looked nothing like the text first written for them.
 
 ## Act I, Rescued (built)
 
@@ -203,7 +208,7 @@ Set up for Act IV:
 - Dmitri's pack goes where the other two went: with the squad, at `rhea_tarp`.
 - She has said the order of things: find who sat at the desk, then write his name.
 
-## Act IV, Anchor (being built)
+## Act IV, Anchor (built)
 
 Decided by the user on 2026-10-12:
 - **Victor was told to.** The order came from above him and he was the calm voice that passed it
@@ -230,34 +235,27 @@ says ORLOV; whether he really sent her letters is left unsaid.
 
 Side quest: **Standing Watch** (lvl 33, after Differential; eliminate 6 Raiders on Reserve), built.
 
-The outline this replaced:
+How it differs from the first outline (2026-10-07), in case the old one is remembered: "it was
+Victor" moved from quest 18 to quest 16 (the tape), so the act could spend three quests on why;
+there is no rota (shipped text says nobody in the field ever knew it), his voice gives him away;
+and the Rogues do not "know", one man who left them does.
 
-Agreed: the squad's route was sold, and the resupply cache was emptied beforehand, by the
-dispatcher she has been trading through since Act I. She believes the three of them died because
-she ran out of supplies. They died because the supplies were taken. It answers her guilt directly
-and it is about the same thing her quests have been about from the first one.
+## Left open on purpose, and choices that were Claude's
 
-| # | Lvl | Working title | Idea |
-|---|---|---|---|
-| 16 | 30 | Differential | Which of the four operators was on the desk that Wednesday: the rota. She lays the evidence side by side |
-| 17 | 32 | Deserters | Lighthouse: the Rogues are ex-USEC and some of them knew |
-| 18 | 35 | Chain of Command | It comes out that it was Victor |
-| 19 | 38 | Cause of Death | She confronts him by radio. The replies choose her tone, not the outcome |
-| 20 | 40 | Rook | She writes Dmitri's name on the blank pack. The player leaves it with the other two, at `rhea_tarp`. The ending |
-
-## Open questions
-
-- Her runs as a feature were designed on 2026-10-10 and are being built: see "Loot runs" in
-  `CLAUDE.md`. For the writing it means she comes back from a run with a haul, with nothing, or
-  hurt and benched for a while, and never from Woods.
-- Whether a fifth stage is needed for after the ending, or stage 3 plus the `done` texts is enough.
-- The AI is given every finished quest's `done` text. After Act III that is about 1,700 words out
-  of a 4,000-word prompt (it was 950 of 2,700 after Act II). Before Act IV adds more, consider
-  giving older acts a one-line `done` each, since the stage text already carries what matters.
-- Dmitri's surname (Orlov), Seattle and Tacoma were Claude's choices in Act III, as were the days
-  and times of the three transmissions. They are shipped now; say so if any should change.
-- Victor's price is Strike, and the blank pack she carries is the Strike she kept in Old Numbers.
-  Whether that should mean anything in Act IV.
+None of these is a gap to fill without asking the user.
+- Never said in shipped text: who typed the order (an authority code, K-11, no name), who fired on
+  the squad (told in Russian on a civilian band), who killed the logistics crew and burned their
+  car, and whether Victor really sent her letters to the families.
+- Victor's account of the dressings (a Scav stripped them from the wreck) sits oddly with a car
+  that burned. She never remarks on it.
+- Claude's choices, shipped and not objected to: Dmitri's surname Orlov, Seattle, Tacoma, the times
+  of the three transmissions, Hale and his callsign Lantern, the authority code, the wording of the
+  order, Victor's "soup", Marcus's "You owe me a coffee", the IFAK as the last reward, and the
+  ending's last beat (she will go and see Seattle for Dmitri one day, and not alone).
+- The relationship is close and physical in small ways (a hand, a shoulder) and nothing in shipped
+  text says more than that. The user's own copy has a local addendum that is never shipped.
+- The AI is given every finished quest's `done` text: about 4,650 words of prompt at the end, after
+  the summaries of Acts I to III were shortened on 2026-10-12.
 
 ## Zones that exist and are worth using
 

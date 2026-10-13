@@ -85,13 +85,30 @@ public record ChatLog
     [JsonPropertyName("messages")] public List<ChatMessage> Messages { get; set; } = [];
 }
 
-/// <summary>A short, human-readable account of one raid, built when the raid ends.</summary>
+public static class RaidEndings
+{
+    public const string Survived = "survived";
+    public const string RunThrough = "runthrough";
+    public const string Transit = "transit";
+    public const string Killed = "killed";
+    public const string Missing = "missing";
+    public const string Left = "left";
+}
+
+/// <summary>
+/// One raid of the player's, built when the raid ends. All of it is for the player (the note in the
+/// chat, the page); a companion is only told the part they could have seen from the hideout, see
+/// <c>PromptBuilder.Seen</c>.
+/// </summary>
 public record RaidReport
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("endedAt")] public long EndedAt { get; set; }
     [JsonPropertyName("map")] public string Map { get; set; } = "";
     [JsonPropertyName("asScav")] public bool AsScav { get; set; }
+
+    /// <summary>How it ended, one of <see cref="RaidEndings"/>. Empty on reports saved before this was kept.</summary>
+    [JsonPropertyName("ending")] public string Ending { get; set; } = "";
     [JsonPropertyName("outcome")] public string Outcome { get; set; } = "";
     [JsonPropertyName("exitName")] public string? ExitName { get; set; }
     [JsonPropertyName("minutes")] public int Minutes { get; set; }

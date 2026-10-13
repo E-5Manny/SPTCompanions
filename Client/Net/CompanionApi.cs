@@ -73,8 +73,11 @@ public static class CompanionApi
     public static Task<RunsStateResponse> RunsCancel(string companionId) =>
         Post<RunsStateResponse>("/companions/runs/cancel", new { companionId });
 
-    public static Task<RunsStateResponse> RunsTreat(string companionId) =>
-        Post<RunsStateResponse>("/companions/runs/treat", new { companionId });
+    public static Task<RunMedsResponse> RunsMeds(string companionId) =>
+        Post<RunMedsResponse>("/companions/runs/meds", new { companionId });
+
+    public static Task<RunsStateResponse> RunsTreat(string companionId, string itemId) =>
+        Post<RunsStateResponse>("/companions/runs/treat", new { companionId, itemId });
 
     public static Task<RunsStateResponse> RunsWish(string companionId, List<string> items) =>
         Post<RunsStateResponse>("/companions/runs/wish", new { companionId, items });

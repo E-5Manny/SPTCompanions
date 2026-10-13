@@ -70,6 +70,14 @@ public record RunWishRequest : IRequestData
     [JsonPropertyName("items")] public List<string>? Items { get; set; }
 }
 
+public record RunTreatRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>The med item the player handed her, one of those <c>/companions/runs/meds</c> listed.</summary>
+    [JsonPropertyName("itemId")] public string? ItemId { get; set; }
+}
+
 public record RunItemSearchRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -119,7 +127,16 @@ public record BootstrapResponse
     [JsonPropertyName("activeCompanionId")] public string? ActiveCompanionId { get; init; }
 }
 
-/// <summary>Whether a story character has a scripted scene for the player. Asked from outside the Companions screen.</summary>
+public static class AttentionKinds
+{
+    public const string Scene = "scene";
+    public const string Run = "run";
+}
+
+/// <summary>
+/// Whether a story character has something for the player: a scripted scene, or the report of a
+/// loot run they haven't looked at. Asked from outside the Companions screen.
+/// </summary>
 public record AttentionResponse
 {
     [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
@@ -127,7 +144,13 @@ public record AttentionResponse
     /// <summary>The character who is waiting. Null when nobody is.</summary>
     [JsonPropertyName("from")] public CompanionSummary? From { get; init; }
 
-    /// <summary>The scene they are waiting with, so the client can tell a new one from one it already announced.</summary>
+    /// <summary>What they have, one of <see cref="AttentionKinds"/>.</summary>
+    [JsonPropertyName("kind")] public string? Kind { get; init; }
+
+    /// <summary>Names this one thing, so the client can tell a new one from one it already announced.</summary>
+    [JsonPropertyName("key")] public string? Key { get; init; }
+
+    /// <summary>The scene they are waiting with, when it is a scene.</summary>
     [JsonPropertyName("sceneId")] public string? SceneId { get; init; }
 }
 
@@ -373,8 +396,51 @@ public record RunsStateResponse
     /// <summary>Her answer to what the player just did on the page.</summary>
     [JsonPropertyName("said")] public string? Said { get; init; }
 
+    /// <summary>What the player's last action did, in the mod's voice, for a message on screen.</summary>
+    [JsonPropertyName("notice")] public string? Notice { get; init; }
+
     [JsonPropertyName("injury")] public RunInjuryView? Injury { get; init; }
     [JsonPropertyName("last")] public RunReport? Last { get; init; }
+}
+
+/// <summary>Something medical the player could hand her for her injury.</summary>
+public record RunMedView
+{
+    /// <summary>The item in the save. With several alike, one of them.</summary>
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>What is left in it: "220 HP", "5 uses".</summary>
+    [JsonPropertyName("note")] public string Note { get; init; } = "";
+
+    /// <summary>True when it is in her own kit, false when it is in the player's stash.</summary>
+    [JsonPropertyName("inKit")] public bool InKit { get; init; }
+
+    /// <summary>How many there are like it in that place.</summary>
+    [JsonPropertyName("count")] public int Count { get; init; } = 1;
+
+    /// <summary>Raids of the player's she is fit sooner with it. 0 when it helps by less than a raid.</summary>
+    [JsonPropertyName("raids")] public int Raids { get; init; }
+
+    /// <summary>True when it puts her back on her feet at once.</summary>
+    [JsonPropertyName("fit")] public bool Fit { get; init; }
+
+    /// <summary>True when there is more in it than meds can still do for this injury; the rest is wasted.</summary>
+    [JsonPropertyName("over")] public bool Over { get; init; }
+}
+
+public record RunMedsResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("meds")] public List<RunMedView> Meds { get; init; } = [];
+
+    /// <summary>Raids until she is fit as things stand, and how many of those meds could still take off.</summary>
+    [JsonPropertyName("raidsLeft")] public int RaidsLeft { get; init; }
+    [JsonPropertyName("raidsByMeds")] public int RaidsByMeds { get; init; }
+
+    /// <summary>Her line when there is nothing to pick from, or nothing more meds can do.</summary>
+    [JsonPropertyName("said")] public string? Said { get; init; }
 }
 
 public record OkResponse

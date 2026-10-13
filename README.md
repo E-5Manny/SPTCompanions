@@ -25,7 +25,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **COMPANIONS** button in the main menu and a tab in the bottom taskbar (both cloned from the game's own HIDEOUT ones), plus an F7 hotkey | client |
 | **Rhea**, a built-in story character: her card ships inside the mod and is added to every profile | server |
 | **Scripted scenes** with reply choices at story moments: getting back to your hideout after the firefight where you met, handing in her quests, and building the hideout areas she cares about. Your choices are remembered and colour how she talks to you later | client + server |
-| A **chat bubble** over the menus when she has a scene waiting for you: it points at the COMPANIONS tab, and clicking it opens her conversation | client + server |
+| A **chat bubble** over the menus when she has a scene waiting for you or is back from a loot run: it points at the COMPANIONS tab, and clicking it opens her conversation or her Loot Runs page | client + server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, wearing the portrait you gave her | server |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
@@ -37,7 +37,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | Profile editor: name, callsign, tagline, traits, personality, scenario, speech style, first message, example dialogue | client + server |
 | AI chat (any OpenAI-compatible API: OpenRouter, OpenAI, DeepSeek, Groq…) with regenerate and new conversation | server |
 | Long-term memory: old conversation gets summarized into memories the companion keeps (editable) | server |
-| Raid debriefs: map, outcome, kills, killer, found-in-raid loot, fed to the AI and posted in chat | server |
+| Raids: a note in her chat with your own tally (map, outcome, kills, killer). She wasn't there, so the AI is only told what she could see when you came back: where you went, about how long, the state you were in, and what stood out as you unpacked. The rest she has to ask you. A task finished for another trader is the same: she can tell a job was settled, not whose or which | server |
 | Your API key stays on the server and is never sent to the game client | server |
 
 Not built yet: the last act of her questline (levels 30 to 40). See the roadmap at the
@@ -183,7 +183,7 @@ launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.j
 | `historyCharBudget` | 16000 | Recent chat sent with each message (~4 chars per token) |
 | `enableLongTermMemory` | true | Summarize older chat into memory |
 | `memoryMaxChars` | 2500 | Target size of the memory summary |
-| `raidsInContext` | 3 | How many recent raid debriefs the companion knows |
+| `raidsInContext` | 3 | How many of your recent raids the companion is told about (what could be seen of them from the hideout) |
 | `postRaidChatNote` | true | Post a "back from raid" note in the active companion's chat |
 | `postHideoutChatNote` | true | Post a note in the active companion's chat when a hideout upgrade completes |
 | `postQuestChatNote` | true | Post a note in the active companion's chat when you complete a trader's task |
@@ -196,7 +196,7 @@ launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.j
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
 **Privacy note:** chat messages, your PMC nickname, level and faction, the companion's profile, and
-raid debriefs are sent to the AI provider you configure.
+what she saw of your raids (the map, roughly how long, how it ended, one item you brought back) are sent to the AI provider you configure.
 
 ---
 
@@ -208,7 +208,7 @@ raid debriefs are sent to the AI provider you configure.
    like this also starts when you hand in one of her quests or build certain hideout areas. While one is running, the text box is
    replaced by the reply buttons. When a scene is waiting, a chat bubble with her portrait appears over the
    menus, above the COMPANIONS tab: click it to open her chat, or press its **X** to hide it until she has
-   something new.
+   something new. The same bubble tells you when she is back from a loot run, and then opens her Loot Runs page.
 4. Between scenes, with AI configured: Enter sends, Shift+Enter adds a new line, **Regenerate** rerolls
    her last free reply (written story lines can't be rerolled). Without AI, her story still plays;
    the Talk tab just has nothing between scenes.
@@ -220,7 +220,9 @@ raid debriefs are sent to the AI provider you configure.
    from your stash onto her. She needs at least a gun and something medical; a better kit means safer runs and better finds, and her free backpack space is what she can carry. Put up to three items on her **wish list** (search by name) and she keeps an eye out for them on every run; cheap things turn up often, rare ones rarely. Some keys open a door for her: put one in her kit, send her to its place, and she brings back what was behind it too, at the cost of one use of the key and a more dangerous run (the page shows which keys count where). Pick where she goes and what she should look for, and **Send her**: she leaves
    when you start your next raid and is back when it ends. What she found arrives as a message from her in the messenger; the tab shows
    what the run used up, wore down or lost from her kit. If she comes back hurt she sits out a few of your raids, fewer with a better
-   Medstation and Rest space, and **Treat her** spends med kits from her own gear to shorten it.
+   Medstation and Rest space. **Treat her** lets you hand her a med kit or a surgical kit from your stash or her own kit to
+   shorten it: the list shows how many raids each one takes off, the item is used up whole, and meds can do about half the
+   healing at most.
 8. **Recruit** still lets you write a companion of your own on the **Profile** tab.
 
 Rhea can't be dismissed. You can edit her text on the Profile tab, but an update of the mod that
@@ -356,7 +358,7 @@ Client/                      BepInEx plugin (netstandard2.1)
   Patches/TaskBarPatches.cs  COMPANIONS tab in the bottom taskbar
   Net/                       API client and models
   UI/                        screen, chat, profile, portraits, modal, theme
-  UI/AttentionBubble.cs      the chat bubble over the menus while a scene is waiting
+  UI/AttentionBubble.cs      the chat bubble over the menus while a scene or a loot run report is waiting
 tools/                       server test scripts and a mock AI provider
 build.ps1 / build.sh         build both and package the release zip (Windows / Linux)
 ```
@@ -369,4 +371,4 @@ character with a story you play through outside raids.
 - Medical **services** and stock that grows with her loyalty levels. Ten offers are already
   unlocked by quests
 - More things she notices: quests finished for other traders, level-ups, trader loyalty
-- The chat bubble also showing when an unprompted comment from her is waiting, not only a scene
+- The chat bubble also showing when an unprompted comment from her is waiting, not only a scene or a loot run report

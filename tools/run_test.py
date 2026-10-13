@@ -12,7 +12,8 @@ What it does: starts a game session (which adds her kit to the save), checks she
 no kit, moves a gun, a rig, a backpack and medical, food and grenade items from the stash into her
 kit the way the game client moves them, asks her to go, runs a fake raid, and then checks what the
 forced outcome should have done: the report, the wear on the kit, the message in the messenger with
-its items, the note in her chat, and for "hurt" the benching, treating her and healing over raids.
+its items, the note in her chat, what the chat bubble is told, and for "hurt" the benching, treating
+her and healing over raids.
 """
 import argparse
 import json
@@ -225,9 +226,22 @@ def main():
     call("/companions/runs/start", {"companionId": companion, "type": "medical"})
     mails_before = sum(len(d.get("messages", [])) for d in call("/client/mail/dialog/list").get("data") or [])
 
+    # A fresh save owes the first meeting, and a scene comes before anything else she has for the player
+    scene = call("/companions/chat/history", {"companionId": companion, "limit": 5}).get("scene")
+    for _ in range(40):
+        if not scene:
+            break
+        scene = call("/companions/scene/choose", {"companionId": companion, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
+                                                   "choiceId": scene["choices"][0]["id"]}).get("scene")
+    check("with the first meeting played, she has nothing for the player while a run is only asked for", call("/companions/attention").get("from") is None)
+
     print(f"== the run comes home (forced: {outcome})")
     check("a raid is played", raid())
+    waiting = call("/companions/attention")
+    check("the chat bubble is told she is back from a run", waiting.get("kind") == "run" and (waiting.get("from") or {}).get("id") == companion
+          and (waiting.get("key") or "").startswith("run-") and not waiting.get("sceneId"), json.dumps(waiting)[:200])
     after_state = state()
+    check("and no longer once her page has been opened", call("/companions/attention").get("from") is None)
     report = after_state.get("last") or {}
     check("the report says how it went", report.get("outcome") == outcome and report.get("type") == "medical" and report.get("place") == near["id"] and len(report.get("line", "")) > 20,
           f"{report.get('outcome')}: {report.get('line')}")
@@ -330,21 +344,36 @@ def main():
         check("she is benched with an injury", after_state.get("status") == "benched" and injury.get("raidsLeft", 0) >= 1, f"{injury.get('name')}, about {injury.get('raidsLeft')} raid(s)")
         again = call("/companions/runs/start", {"companionId": companion, "type": "food"})
         check("she won't go while hurt", again.get("status") == "benched" and "benched" in (again.get("said") or "").lower(), again.get("said") or "")
-        # A fresh med kit from the stash into her pockets, then she is treated with it
-        spare = pick(MEDKIT, {i["_id"] for i in small})
-        pockets = next(i["_id"] for i in after.values() if i.get("slotId") == "Pockets")
-        moved = call("/client/game/profile/items/moving", {"data": [{"Action": "Move", "item": spare["_id"], "to": {
-            "id": pockets, "container": "pocket1", "location": {"x": 0, "y": 0, "r": "Horizontal", "isSearched": True}}}], "tm": 2, "reload": 0})
-        check("a spare med kit goes into her pockets", moved.get("err") == 0 and not moved["data"].get("warnings"), templates[spare["_tpl"]]["_name"])
-        treated = call("/companions/runs/treat", {"companionId": companion})
-        spare_now = next((i for i in kit_items() if i["_id"] == spare["_id"]), None)
-        full = templates[spare["_tpl"]]["_props"]["MaxHpResource"]
-        left_in_it = full if spare_now and "MedKit" not in spare_now.get("upd", {}) else (spare_now or {}).get("upd", {}).get("MedKit", {}).get("HpResource", 0)
-        check("treating her spends that med kit and she takes it grudgingly", left_in_it < full and "Hand it over" in (treated.get("said") or ""),
-              f"{full} HP to {left_in_it}: {treated.get('said')}")
-        again = call("/companions/runs/treat", {"companionId": companion})
-        check("a second go needs another med kit, or meds have done what they can",
-              any(t in (again.get("said") or "") for t in ("rest is time", "no med kit")) or again.get("injury") is None, again.get("said") or "healed")
+        # What she can be handed: med kits in the player's stash and in her own kit, each with what it would do
+        offered = call("/companions/runs/meds", {"companionId": companion})
+        meds = offered.get("meds", [])
+        in_stash = [m for m in meds if not m["inKit"]]
+        check("the meds in the stash are offered, with what is left in each and what it would do",
+              len(in_stash) > 0 and all(kind(m["tpl"], MEDKIT) and m["note"].endswith(" HP") and (m["raids"] > 0 or m["fit"] or m["raids"] == 0) for m in in_stash)
+              and offered.get("raidsLeft") == injury.get("raidsLeft"),
+              ", ".join(f"{m['name']} ({m['note']}, {'her kit' if m['inKit'] else 'stash'}): " + ("fit at once" if m["fit"] else f"{m['raids']} raid(s) sooner") + (", more than she can use" if m["over"] else "") for m in meds))
+        check("nothing the player is wearing is offered", all(m["id"] not in {i["_id"] for i in pmc()["Inventory"]["items"] if i.get("slotId") == "SecuredContainer"} for m in meds))
+        nothing = call("/companions/runs/treat", {"companionId": companion})
+        check("treating her with nothing picked is refused", nothing.get("ok") is False and nothing.get("code") == "run_no_med", json.dumps(nothing)[:120])
+        spare = max(in_stash, key=lambda m: m["raids"])
+        kept = call("/companions/runs/treat", {"companionId": companion, "itemId": spare["id"]})
+        check("an item that is still in the stash was not handed over", kept.get("ok") is False and kept.get("code") == "run_med_kept", json.dumps(kept)[:160])
+        # The game client destroys the item (its own "discard"), then tells us which one it was
+        removed = call("/client/game/profile/items/moving", {"data": [{"Action": "Remove", "item": spare["id"]}], "tm": 2, "reload": 0})
+        check("the game destroys the med kit", removed.get("err") == 0 and all(i["_id"] != spare["id"] for i in pmc()["Inventory"]["items"]))
+        treated = call("/companions/runs/treat", {"companionId": companion, "itemId": spare["id"]})
+        now = (treated.get("injury") or {}).get("raidsLeft", 0)
+        check("she uses it, takes it grudgingly, and the player is told what it did",
+              ("Hand it over" in (treated.get("said") or "") or treated.get("injury") is None) and spare["name"] in (treated.get("notice") or "")
+              and now == injury["raidsLeft"] - spare["raids"],
+              f"{injury['raidsLeft']} raid(s) to {now}: {treated.get('notice')} | {treated.get('said')}")
+        twice = call("/companions/runs/treat", {"companionId": companion, "itemId": spare["id"]})
+        check("the same item can't be counted twice", twice.get("ok") is False or twice.get("injury") is None or "rest is time" in (twice.get("said") or ""), json.dumps(twice)[:120])
+        again = call("/companions/runs/meds", {"companionId": companion}) if treated.get("injury") else {}
+        if treated.get("injury") and not treated["injury"]["canTreat"]:
+            check("meds have done what they can, and she says so", not again.get("meds") and "rest is time" in (again.get("said") or ""), again.get("said") or "")
+        elif treated.get("injury"):
+            check("meds can still do more for this one", len(again.get("meds", [])) > 0, f"{len(again.get('meds', []))} offered")
         raids = 0
         while state().get("status") == "benched" and raids < 12:
             raid()

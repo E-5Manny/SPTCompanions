@@ -82,8 +82,11 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<CompanionIdRequest>("/companions/runs/cancel",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.CancelAsync(sessionId, info.CompanionId ?? ""))),
 
-            new RouteAction<CompanionIdRequest>("/companions/runs/treat",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.TreatAsync(sessionId, info.CompanionId ?? ""))),
+            new RouteAction<CompanionIdRequest>("/companions/runs/meds",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.MedsAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<RunTreatRequest>("/companions/runs/treat",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.TreatAsync(sessionId, info.CompanionId ?? "", info.ItemId ?? ""))),
 
             new RouteAction<RunWishRequest>("/companions/runs/wish",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.WishAsync(sessionId, info.CompanionId ?? "", info.Items ?? []))),

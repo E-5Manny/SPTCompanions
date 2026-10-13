@@ -67,11 +67,28 @@ public class RunService(
     private const int SearchResults = 24;
 
     /// <summary>One character's runs in one save, for the length of a request.</summary>
+    /// <summary>A med listed for the player to hand over: what it is worth to her injury, and its name.</summary>
+    private sealed record Offer(double Points, string Name);
+
+    /// <summary>What <see cref="MedsAsync"/> last listed, by session and item id.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Offer> _offered = new();
+
     private sealed record Run(CompanionStore.ProfileScope Scope, string SessionId, Companion Companion, CharacterCard Card, RunRules Rules, RunProgress Progress);
 
     // ---------- the page ----------
 
-    public Task<RunsStateResponse> StateAsync(string sessionId, string companionId) => With(sessionId, companionId, null);
+    /// <summary>The page as it is opened. Whatever she last came back with counts as looked at from here on.</summary>
+    public Task<RunsStateResponse> StateAsync(string sessionId, string companionId) =>
+        With(sessionId, companionId, run =>
+        {
+            if (run.Progress.Unseen)
+            {
+                run.Progress.Unseen = false;
+                run.Scope.MarkDataDirty();
+            }
+
+            return null;
+        });
 
     /// <summary>
     /// Asks her to go to <paramref name="placeId"/> for <paramref name="typeId"/>. She answers either
@@ -144,30 +161,125 @@ public class RunService(
 
     private static RunWishView View(WishItem item) => new() { Tpl = item.Tpl.ToString(), Name = item.Name, Price = (long)Math.Round(item.Price) };
 
-    /// <summary>Spends med kits from her own gear on her injury. Meds cover only a share of it; the rest is time.</summary>
-    public Task<RunsStateResponse> TreatAsync(string sessionId, string companionId) =>
-        With(sessionId, companionId, run =>
+    /// <summary>
+    /// What the player could hand her for her injury, from their stash and from her own kit, and what
+    /// each would do. Meds cover only a share of an injury; the rest is time. What is listed here is
+    /// what <see cref="TreatAsync"/> will take.
+    /// </summary>
+    public Task<RunMedsResponse> MedsAsync(string sessionId, string companionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            var card = characters.Get(companion.BuiltIn);
+            if (!config.EnableLootRuns || card?.Runs == null || card.Id != kits.Owner?.Id)
+            {
+                return new RunMedsResponse();
+            }
+
+            var run = new Run(scope, sessionId, companion, card, card.Runs, Progress(scope, card));
+            var injury = run.Progress.Injury ?? throw new ChatException("She isn't hurt.", "run_not_hurt");
+            var left = RaidsLeft(run, injury);
+            var room = TreatRoom(run, injury);
+            foreach (var key in _offered.Keys.Where(k => k.StartsWith(sessionId + "|", StringComparison.Ordinal)).ToList())
+            {
+                _offered.TryRemove(key, out _);
+            }
+
+            if (room <= 0)
+            {
+                return new RunMedsResponse { RaidsLeft = left, Said = run.Rules.Lines.TreatedEnough };
+            }
+
+            var kit = kits.Open(sessionId, card);
+            var meds = kit == null ? [] : kits.Meds(sessionId, kit, run.Rules);
+            foreach (var med in meds)
+            {
+                _offered[$"{sessionId}|{med.Item.Id}"] = new Offer(med.Points, kits.Entry(med.Item).Name);
+            }
+
+            return new RunMedsResponse
+            {
+                RaidsLeft = left,
+                RaidsByMeds = left - RaidsAfter(run, injury, room),
+                Said = meds.Count == 0 ? run.Rules.Lines.NothingToTreat : null,
+                Meds = meds
+                    .GroupBy(m => (m.Item.Template, m.Left, m.InKit))
+                    .OrderByDescending(g => g.First().Points).ThenBy(g => g.Key.InKit)
+                    .Select(g =>
+                    {
+                        var med = g.First();
+                        var after = RaidsAfter(run, injury, Math.Min(med.Points, room));
+                        return new RunMedView
+                        {
+                            Id = med.Item.Id.ToString(),
+                            Tpl = med.Item.Template.ToString(),
+                            Name = kits.Entry(med.Item).Name,
+                            Note = kits.Left(med),
+                            InKit = med.InKit,
+                            Count = g.Count(),
+                            Raids = left - after,
+                            Fit = after == 0,
+                            Over = med.Points > room + 0.5,
+                        };
+                    })
+                    .ToList(),
+            };
+        });
+
+    /// <summary>
+    /// She uses the med the player handed her. The game client has destroyed the item by then, the way
+    /// it destroys anything the player discards, so the game's copy of the inventory and the save
+    /// never disagree; here it only has to be one that was offered, and gone.
+    /// </summary>
+    public async Task<RunsStateResponse> TreatAsync(string sessionId, string companionId, string itemId)
+    {
+        string? notice = null;
+        var state = await With(sessionId, companionId, run =>
         {
             var injury = run.Progress.Injury ?? throw new ChatException("She isn't hurt.", "run_not_hurt");
-            var recovery = run.Rules.Recovery;
-            var room = Math.Min(injury.Points * recovery.TreatShare - injury.Treated, injury.Points - injury.Healed);
-            if (room <= 0 || recovery.TreatPerHp <= 0)
+            var room = TreatRoom(run, injury);
+            if (room <= 0)
             {
                 return run.Rules.Lines.TreatedEnough;
             }
 
-            var kit = kits.Open(run.SessionId, run.Card);
-            var spent = kit == null ? 0 : kits.SpendHealing(kit, room / recovery.TreatPerHp, []);
-            if (spent <= 0)
+            if (!_offered.TryGetValue($"{sessionId}|{itemId}", out var offer))
             {
-                return run.Rules.Lines.NothingToTreat;
+                throw new ChatException("Pick something to give her first.", "run_no_med");
             }
 
-            injury.Treated += spent * recovery.TreatPerHp;
-            injury.Healed += spent * recovery.TreatPerHp;
+            if (kits.Has(sessionId, itemId))
+            {
+                throw new ChatException($"The {offer.Name} is still where it was, so she never got it.", "run_med_kept");
+            }
+
+            _offered.TryRemove($"{sessionId}|{itemId}", out _);
+            var given = Math.Min(offer.Points, room);
+            injury.Treated += given;
+            injury.Healed += given;
             run.Scope.MarkDataDirty();
-            return Recovered(run) ? run.Rules.Lines.Healed : run.Rules.Lines.Treated;
+            var name = FirstName(run);
+            if (Recovered(run))
+            {
+                notice = $"{name} used the {offer.Name}. She is fit to go out again.";
+                return run.Rules.Lines.Healed;
+            }
+
+            var left = RaidsLeft(run, injury);
+            notice = $"{name} used the {offer.Name}. Fit again in about {left} {(left == 1 ? "raid" : "raids")} of yours."
+                     + (TreatRoom(run, injury) <= 0 ? " Meds can do no more for this one." : "");
+            return run.Rules.Lines.Treated;
         });
+        return state with { Notice = notice };
+    }
+
+    /// <summary>The healing meds can still give this injury: they cover a share of it at most.</summary>
+    private static double TreatRoom(Run run, RunInjury injury) =>
+        Math.Min(injury.Points * run.Rules.Recovery.TreatShare - injury.Treated, injury.Points - injury.Healed);
+
+    /// <summary>Raids until she is fit once <paramref name="points"/> more have healed: 0 when that heals her.</summary>
+    private int RaidsAfter(Run run, RunInjury injury, double points) =>
+        injury.Healed + points >= injury.Points ? 0 : RaidsLeft(run, injury with { Healed = injury.Healed + points });
 
     private Task<RunsStateResponse> With(string sessionId, string companionId, Func<Run, string?>? act) =>
         store.WithProfileAsync(sessionId, scope =>
@@ -258,7 +370,7 @@ public class RunService(
                     Name = run.Rules.Recovery.Injuries.FirstOrDefault(k => k.Id == injury.Kind)?.Name ?? "Hurt",
                     RaidsLeft = RaidsLeft(run, injury),
                     HideoutBonus = (int)Math.Round((HideoutFactor(run) - 1) * 100),
-                    CanTreat = injury.Treated < injury.Points * run.Rules.Recovery.TreatShare,
+                    CanTreat = TreatRoom(run, injury) > 0,
                 }
                 : null,
             Last = progress.Last,
@@ -495,6 +607,7 @@ public class RunService(
 
         kits.Wear(kit, rules, place.Id, outcome, rng, report);
         progress.Last = report;
+        progress.Unseen = true;
         progress.Count++;
 
         Send(run, report.Line, haul.SelectMany(i => i).ToList());

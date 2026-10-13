@@ -58,7 +58,8 @@ public class CompanionService(
     }
 
     /// <summary>
-    /// Who has a scripted scene for the player, so the client can say so outside the Companions screen.
+    /// Who has something for the player, so the client can say so outside the Companions screen: a
+    /// scripted scene first, otherwise a loot run they haven't seen the report of.
     /// Only looks: the scene itself starts when the chat is opened.
     /// </summary>
     public async Task<AttentionResponse> AttentionAsync(string sessionId)
@@ -73,7 +74,19 @@ public class CompanionService(
                 {
                     // On a new save this can be asked before the screen was ever opened
                     avatars.GiveDefaultPortrait(scope, companion);
-                    return new AttentionResponse { From = Summarize(companion), SceneId = scene };
+                    return new AttentionResponse { From = Summarize(companion), Kind = AttentionKinds.Scene, Key = scene, SceneId = scene };
+                }
+            }
+
+            if (config.EnableLootRuns)
+            {
+                foreach (var companion in scope.Data.Companions.Where(c => c.BuiltIn != null))
+                {
+                    if (scope.Data.Runs.GetValueOrDefault(companion.BuiltIn!) is { Unseen: true, Last: { } report })
+                    {
+                        avatars.GiveDefaultPortrait(scope, companion);
+                        return new AttentionResponse { From = Summarize(companion), Kind = AttentionKinds.Run, Key = $"run-{report.At}" };
+                    }
                 }
             }
 

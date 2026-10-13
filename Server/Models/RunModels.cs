@@ -257,9 +257,19 @@ public record RunRecovery
     [JsonPropertyName("perMedstationLevel")] public double PerMedstationLevel { get; set; }
     [JsonPropertyName("perRestSpaceLevel")] public double PerRestSpaceLevel { get; set; }
 
-    /// <summary>Healing per hit point of med kit spent on her, and the share of an injury meds can cover at most.</summary>
-    [JsonPropertyName("treatPerHp")] public double TreatPerHp { get; set; }
+    /// <summary>What the player can hand her for an injury, and the share of an injury meds can cover at most.</summary>
+    [JsonPropertyName("treat")] public List<RunTreatRate> Treat { get; set; } = [];
     [JsonPropertyName("treatShare")] public double TreatShare { get; set; }
+}
+
+/// <summary>
+/// What one kind of med does for an injury: healing per unit of what is left in it (hit points in a
+/// med kit, uses in a surgical kit). An item is matched by its own template first, then by a parent.
+/// </summary>
+public record RunTreatRate
+{
+    [JsonPropertyName("item")] public string Item { get; set; } = "";
+    [JsonPropertyName("per")] public double Per { get; set; }
 }
 
 public record RunInjuryKind
@@ -313,6 +323,9 @@ public record RunProgress
 
     [JsonPropertyName("injury")] public RunInjury? Injury { get; set; }
     [JsonPropertyName("last")] public RunReport? Last { get; set; }
+
+    /// <summary>The last report has come in and the player hasn't opened her page since: what the chat bubble announces.</summary>
+    [JsonPropertyName("unseen")] public bool Unseen { get; set; }
     [JsonPropertyName("count")] public int Count { get; set; }
 }
 

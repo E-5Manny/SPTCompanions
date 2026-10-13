@@ -26,8 +26,9 @@ public static class KitScreen
     private static int _area = -1;
     private static object _controller;
     private static Action _closed;
+    private static string _title;
     private static int _reopenFrame = -1;
-    private static bool _closePatched;
+    private static bool _patched;
 
     /// <summary>The screen's controller class: the one the game creates to show it.</summary>
     internal static Type ControllerType
@@ -39,12 +40,16 @@ public static class KitScreen
         }
     }
 
+    /// <summary>The game's screen class, whose tabs we relabel.</summary>
+    internal static Type ScreenType => AccessTools.TypeByName(ScreenTypeName);
+
     /// <summary>
-    /// Closes the Companions screen and shows the kit stored under <paramref name="area"/>.
+    /// Closes the Companions screen and shows the kit stored under <paramref name="area"/>, with
+    /// <paramref name="title"/> where the game would say "MANNEQUIN 1".
     /// <paramref name="closed"/> runs once the player backs out of it. Returns null when the screen
     /// opened, otherwise what to tell the player.
     /// </summary>
-    public static string Open(int area, Action closed)
+    public static string Open(int area, string title, Action closed)
     {
         try
         {
@@ -71,9 +76,10 @@ public static class KitScreen
                 .Select(p => new[] { areaData, session, inventory, health }.First(p.ParameterType.IsInstanceOfType))
                 .ToArray());
 
-            PatchClose();
+            Patch();
             _controller = controller;
             _closed = closed;
+            _title = title;
             _reopenFrame = -1;
 
             CompanionScreen.Close(force: true);
@@ -112,6 +118,62 @@ public static class KitScreen
         }
     }
 
+    /// <summary>
+    /// Destroys one of the player's items, in their stash or in her kit, the way the game's own
+    /// "Discard" does: the game takes it out of its copy of the inventory and tells the server, so
+    /// the two never disagree. Returns null when the item is gone, otherwise what to tell the player.
+    /// </summary>
+    public static string Discard(string itemId)
+    {
+        try
+        {
+            var controller = Property(Field(ClientAppUtils.GetMainApp(), "_menuOperation"), "InventoryController");
+            var item = Find(controller, itemId);
+            if (item == null)
+            {
+                return "The game doesn't have that item any more. Look again.";
+            }
+
+            // The game's own check first: its discard says nothing when it refuses
+            var discard = AccessTools.TypeByName("EFT.InventoryLogic.ItemManipulator")?.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                .FirstOrDefault(m => m.Name == "Discard" && m.GetParameters().Length == 3);
+            var allowed = discard?.Invoke(null, new[] { item, controller, true });
+            if (allowed != null && Property(allowed, "Succeeded") is false)
+            {
+                return "The game won't let that item go from where it is.";
+            }
+
+            var throwItem = AccessTools.Method(controller.GetType(), "ThrowItem") ?? throw new MissingMethodException("ThrowItem");
+            throwItem.Invoke(controller, new[] { item, false, null });
+            return Find(controller, itemId) == null ? null : "The game kept that item, so nothing was done with it.";
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Couldn't hand an item over: {ex}");
+            return "Couldn't hand that over. The reason is in BepInEx/LogOutput.log.";
+        }
+    }
+
+    /// <summary>An item in the player's stash or in a hideout area's stash (her kit is one), by its id.</summary>
+    private static object Find(object controller, string itemId)
+    {
+        var inventory = Property(controller, "Inventory");
+        var places = new[] { Field(inventory, "Stash") }
+            .Concat((Field(inventory, "HideoutAreaStashes") as IDictionary)?.Values.Cast<object>() ?? Enumerable.Empty<object>());
+        var itemType = AccessTools.TypeByName("EFT.InventoryLogic.Item");
+        foreach (var place in places.Where(p => p != null))
+        {
+            var find = AccessTools.Method(place.GetType(), "TryFindItem", new[] { typeof(string), itemType.MakeByRefType() });
+            var found = new object[] { itemId, null };
+            if (find?.Invoke(place, found) is true)
+            {
+                return found[1];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Called when the game closes that screen; <paramref name="movingOn"/> is true when it only made way for another one (presets).</summary>
     internal static void OnClosed(object controller, bool movingOn)
     {
@@ -121,6 +183,32 @@ public static class KitScreen
 
             // Not in this frame: the Escape that closed the game's screen would close ours as well
             _reopenFrame = Time.frameCount + 2;
+        }
+    }
+
+    /// <summary>
+    /// Called after the game has labelled the screen's tabs, one per mannequin of a Gear rack. On her
+    /// kit that label is put right; the real Gear rack uses the same screen and keeps its own.
+    /// </summary>
+    internal static void OnTabs(object screen)
+    {
+        if (_areaData == null || string.IsNullOrEmpty(_title) || !ReferenceEquals(Field(screen, "_mainAreaData"), _areaData))
+        {
+            return;
+        }
+
+        if (Field(screen, "_tabs") is not IEnumerable tabs)
+        {
+            return;
+        }
+
+        foreach (var tab in tabs)
+        {
+            var label = Field(tab, "LocalizedText");
+            if (tab is Component { gameObject: { activeSelf: true } } && label != null)
+            {
+                AccessTools.Method(label.GetType(), "SetLabelText", new[] { typeof(string) })?.Invoke(label, new object[] { _title });
+            }
         }
     }
 
@@ -157,14 +245,14 @@ public static class KitScreen
         return _areaData;
     }
 
-    private static void PatchClose()
+    private static void Patch()
     {
-        if (_closePatched)
+        if (_patched)
         {
             return;
         }
 
-        _closePatched = true;
+        _patched = true;
         try
         {
             new KitScreenClosePatch().Enable();
@@ -173,6 +261,16 @@ public static class KitScreen
         {
             // The kit screen still works; the player just has to reopen Companions by hand
             CompanionsPlugin.Log.LogWarning($"Couldn't hook the kit screen closing: {ex.Message}");
+        }
+
+        try
+        {
+            new KitScreenTabsPatch().Enable();
+        }
+        catch (Exception ex)
+        {
+            // The kit screen still works; its tab keeps the game's name for it
+            CompanionsPlugin.Log.LogWarning($"Couldn't hook the kit screen's tabs: {ex.Message}");
         }
     }
 
