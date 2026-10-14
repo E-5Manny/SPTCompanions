@@ -130,6 +130,12 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         sb.AppendLine("- The same goes for {{user}}'s dealings with the traders: {{char}} can tell that a job was settled, not for which trader or what it was, unless {{user}} says. Only the jobs {{char}} gave are {{char}}'s to know about.");
         sb.AppendLine("- When {{user}} comes back, don't sum the raid up and don't list what was seen. Do what a person who had been waiting would do, in {{char}}'s own way: one thing noticed, one question, or something practical. A line or two is often enough, and not every return is an event.");
         sb.AppendLine("- Lines in [square brackets] are notes about things that just happened (a raid, work on the hideout), not something {{user}} said. If the conversation ends on such notes, open with {{char}}'s own reaction to them, the way someone who lives there would bring it up.");
+        if (card is { Scenes.Count: > 0 })
+        {
+            // Scripted scenes mark another speaker's paragraphs; the chat draws those as that speaker's own bubble
+            sb.AppendLine("- In {{char}}'s earlier lines, a paragraph that opens with a name in square brackets, such as [Tower], was somebody else speaking (a voice on the radio), marked so it is clear who said it. Those words are not {{char}}'s. Never write such a paragraph: in the replies only {{char}} speaks.");
+        }
+
         sb.AppendLine("- Tarkov is brutal: profanity, dark humor and talk of violence are fine when they fit the character.");
         if (!string.IsNullOrWhiteSpace(c.SpeechStyle))
         {
