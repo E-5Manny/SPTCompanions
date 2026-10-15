@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Reflection;
 using BepInEx;
@@ -46,6 +47,15 @@ public class CompanionsPlugin : BaseUnityPlugin
         new MenuScreenAwakePatch().Enable();
         new MenuTaskBarAwakePatch().Enable();
         new InputBlockPatch().Enable();
+        try
+        {
+            new RaidStartedPatch().Enable();
+        }
+        catch (Exception ex)
+        {
+            // Only the story's touches to the maps are lost
+            Log.LogWarning($"Couldn't hook the start of a raid: {ex.Message}");
+        }
 
         Log.LogInfo($"Companions {Version} loaded");
     }

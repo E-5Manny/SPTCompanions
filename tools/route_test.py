@@ -98,6 +98,7 @@ def main():
     parser.add_argument("--expect-chat-failure", metavar="TEXT")
     parser.add_argument("--reply-timeout", type=int, default=120)
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--mock", help="address of tools/mock_llm.py, to check that the player's profile reaches the AI")
     args = parser.parse_args()
 
     section("bootstrap")
@@ -270,10 +271,35 @@ def main():
         stored = open(profile_path("companions.json"), encoding="utf-8").read()
         check("companions.json is valid JSON with our companion", cid in {c["id"] for c in json.loads(stored)["companions"]})
 
+    section("player profile")
+    nickname = post("/companions/bootstrap").get("nickname")
+    check("with no profile she knows the player by their PMC's name", boot.get("playerName") == nickname and bool(nickname), f"{boot.get('playerName')} / {nickname}")
+    profile = {"name": "Kat", "gender": "woman", "pronouns": "she/her", "age": "31",
+               "appearance": "Short, broad shoulders, a burn scar on the left hand.", "background": "Ex-firefighter from Norvinsk.\nCame back for her brother."}
+    saved = post("/companions/player/save", {"player": dict(profile, name="  Kat  ", age="31" * 20)})
+    check("the profile saves, trimmed and kept to its limits", saved.get("ok") is True and saved["player"]["name"] == "Kat" and len(saved["player"]["age"]) == 20
+          and saved["player"]["background"] == profile["background"] and saved.get("playerName") == "Kat", json.dumps(saved)[:200])
+    again = post("/companions/bootstrap")
+    check("bootstrap gives it back, with the name she now uses", again.get("playerName") == "Kat" and again.get("nickname") == nickname
+          and again.get("player", {}).get("pronouns") == "she/her", json.dumps(again.get("player"))[:160])
+    if args.mock:
+        client_id = new_id()
+        post("/companions/chat/send", {"companionId": cid, "clientMessageId": client_id, "text": "Do you remember my name?"})
+        wait_for(cid, client_id)
+        with urllib.request.urlopen(args.mock + "/last-chat", timeout=10) as response:
+            sent = json.load(response)["messages"]
+        system = sent[0]["content"]
+        check("the AI is told who the player is, under the name they gave", "## Kat, as Kat describes themselves" in system
+              and "- Looks: Short, broad shoulders" in system and "- Pronouns: she/her" in system)
+        check("and which pronouns to use", "Kat's pronouns are she/her" in system)
+        check("and calls them by that name, not the PMC's", "Kat is a " in system and f"{nickname} is a " not in system)
+    cleared = post("/companions/player/save", {"player": {}})
+    check("an empty profile goes back to the PMC's name", cleared.get("playerName") == nickname and post("/companions/bootstrap").get("playerName") == nickname)
+
     section("setActive / delete")
     other = post("/companions/save", {"companion": {"name": "Route Test Second"}})["companion"]["id"]
     check("setActive ok", post("/companions/setActive", {"companionId": other}).get("ok") is True)
-    check("active changed", post("/companions/bootstrap").get("activeCompanionId") == other)
+    check("but the story character stays the active one", post("/companions/bootstrap").get("activeCompanionId") == had_active and had_active is not None)
     check("setActive unknown id -> not_found", post("/companions/setActive", {"companionId": "nope"}).get("code") == "not_found")
     if args.keep:
         print("  (--keep: leaving the test companions in place)")

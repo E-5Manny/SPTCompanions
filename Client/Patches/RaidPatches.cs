@@ -1,0 +1,30 @@
+using System;
+using System.Reflection;
+using EFT;
+using HarmonyLib;
+using SPT.Reflection.Patching;
+using SPTCompanions.Client.World;
+
+namespace SPTCompanions.Client.Patches;
+
+/// <summary>Things of her story laid into a map once its raid has started (the map's scenes are loaded by then).</summary>
+public class RaidStartedPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(GameWorld), "OnGameStarted");
+
+    [PatchPostfix]
+    public static void Postfix(GameWorld __instance)
+    {
+        try
+        {
+            if (string.Equals(__instance.LocationId, "woods", StringComparison.OrdinalIgnoreCase))
+            {
+                BunkerTarp.Place();
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Raid start: {ex}");
+        }
+    }
+}

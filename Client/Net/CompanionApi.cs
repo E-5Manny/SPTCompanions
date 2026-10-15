@@ -27,15 +27,10 @@ public static class CompanionApi
 
     public static Task<AttentionResponse> Attention() => Post<AttentionResponse>("/companions/attention", new { });
 
+    public static Task<PlayerResponse> SavePlayer(PlayerProfile player) => Post<PlayerResponse>("/companions/player/save", new { player });
+
     public static Task<CompanionResponse> Get(string companionId) =>
         Post<CompanionResponse>("/companions/get", new { companionId });
-
-    public static Task<CompanionResponse> Save(Companion companion) =>
-        Post<CompanionResponse>("/companions/save", new { companion });
-
-    public static Task<ApiResult> Delete(string companionId) => Post<ApiResult>("/companions/delete", new { companionId });
-
-    public static Task<ApiResult> SetActive(string companionId) => Post<ApiResult>("/companions/setActive", new { companionId });
 
     public static Task<PortraitResponse> GetPortrait(string companionId) =>
         Post<PortraitResponse>("/companions/portrait/get", new { companionId });

@@ -122,6 +122,20 @@ public record RaidReport
     [JsonPropertyName("headline")] public string Headline { get; set; } = "";
 }
 
+/// <summary>
+/// The player as they describe themselves on the PROFILE tab, given to the AI so the character knows
+/// who they are talking to. Every field may be empty; an empty name means the PMC's nickname.
+/// </summary>
+public record PlayerProfile
+{
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("gender")] public string Gender { get; set; } = "";
+    [JsonPropertyName("pronouns")] public string Pronouns { get; set; } = "";
+    [JsonPropertyName("age")] public string Age { get; set; } = "";
+    [JsonPropertyName("appearance")] public string Appearance { get; set; } = "";
+    [JsonPropertyName("background")] public string Background { get; set; } = "";
+}
+
 /// <summary>Everything Companions stores for one SPT profile (except chat logs and portraits).</summary>
 public record CompanionProfileData
 {
@@ -129,6 +143,9 @@ public record CompanionProfileData
     [JsonPropertyName("activeCompanionId")] public string? ActiveCompanionId { get; set; }
     [JsonPropertyName("companions")] public List<Companion> Companions { get; set; } = [];
     [JsonPropertyName("raids")] public List<RaidReport> Raids { get; set; } = [];
+
+    /// <summary>The player as they describe themselves.</summary>
+    [JsonPropertyName("player")] public PlayerProfile Player { get; set; } = new();
 
     /// <summary>Story progress per shipped character, keyed by card id.</summary>
     [JsonPropertyName("story")] public Dictionary<string, StoryProgress> Story { get; set; } = [];

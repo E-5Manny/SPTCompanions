@@ -12,8 +12,8 @@ using UnityEngine.UI;
 namespace SPTCompanions.Client.UI;
 
 /// <summary>
-/// The Companions screen: roster on the left, the selected companion's dossier in the middle,
-/// and TALK / PROFILE / LOOT RUNS tabs on the right. Built once, then shown and hidden.
+/// The Companions screen: her portrait and dossier on the left, and TALK / PROFILE / LOOT RUNS on
+/// the right (PROFILE is the player's own). Built once, then shown and hidden.
 /// </summary>
 public class CompanionScreen : MonoBehaviour
 {
@@ -23,23 +23,6 @@ public class CompanionScreen : MonoBehaviour
         Profile,
         Runs,
     }
-
-    private class RosterItem
-    {
-        public Button Button;
-        public Image Marker;
-        public PortraitView Portrait;
-        public TextMeshProUGUI Name;
-        public TextMeshProUGUI Sub;
-    }
-
-    private const string NewRecruitPersonality =
-        "{{char}} is a ... (who are they? age, nationality, what they did before the Contract Wars)\n\n" +
-        "How they ended up in Tarkov, and why they stick with {{user}}:\n...\n\n" +
-        "Personality, habits and quirks:\n...\n\n" +
-        "Likes / dislikes / fears:\n...";
-
-    private const string NewRecruitGreeting = "*looks up from cleaning a rifle* Took you long enough. So, what's the plan?";
 
     public static CompanionScreen Instance { get; private set; }
 
@@ -59,8 +42,6 @@ public class CompanionScreen : MonoBehaviour
     private GameObject _canvasRoot;
     private TextMeshProUGUI _statusText;
     private Image _statusDot;
-    private RectTransform _rosterList;
-    private readonly Dictionary<string, RosterItem> _rosterItems = new Dictionary<string, RosterItem>();
 
     private GameObject _dossier;
     private GameObject _dossierEmpty;
@@ -69,8 +50,6 @@ public class CompanionScreen : MonoBehaviour
     private TextMeshProUGUI _dossierCallsign;
     private TextMeshProUGUI _dossierTagline;
     private TextMeshProUGUI _dossierTraits;
-    private Button _makeActiveButton;
-    private TextMeshProUGUI _activeBadge;
 
     private GameObject _main;
     private GameObject _mainEmpty;
@@ -168,11 +147,11 @@ public class CompanionScreen : MonoBehaviour
     {
         if (!force && _profile.IsDirty)
         {
-            Modal.Show("Unsaved changes", $"Discard your changes to {Current?.Name}?", 560,
+            Modal.Show("Unsaved changes", "Discard the changes to your profile?", 560,
                 ("Keep editing", ButtonStyle.Ghost, null),
                 ("Discard", ButtonStyle.Danger, () =>
                 {
-                    _profile.Load(Current);
+                    _profile.Discard();
                     RequestClose(true);
                 }));
             return;
@@ -225,9 +204,12 @@ public class CompanionScreen : MonoBehaviour
                 ? $"AI online  |  {_boot.Status.Model}  |  {_boot.Status.Provider}"
                 : _boot.Status?.Problem ?? "AI not configured");
         _chat.UpdateStatus(_boot.Status);
-        _profile.BuildTraits(_boot.Traits);
-        RenderRoster();
+        if (!_profile.IsDirty)
+        {
+            _profile.Load(_boot.Player, _boot.Nickname);
+        }
 
+        // She is the one companion; the server makes her the active one
         var target = _boot.Companions.Any(c => c.Id == preferId) ? preferId
             : _boot.Companions.Any(c => c.Id == _boot.ActiveCompanionId) ? _boot.ActiveCompanionId
             : _boot.Companions.FirstOrDefault()?.Id;
@@ -238,33 +220,14 @@ public class CompanionScreen : MonoBehaviour
         }
         else
         {
-            Select(target, force: true);
+            LoadCompanion(target);
         }
-    }
-
-    private void Select(string id, bool force = false)
-    {
-        if (!force && id == _selectedId)
-        {
-            return;
-        }
-
-        if (!force && _profile.IsDirty)
-        {
-            Modal.Show("Unsaved changes", $"Discard your changes to {Current?.Name}?", 560,
-                ("Keep editing", ButtonStyle.Ghost, null),
-                ("Discard", ButtonStyle.Danger, () => Select(id, force: true)));
-            return;
-        }
-
-        LoadCompanion(id);
     }
 
     private async void LoadCompanion(string id)
     {
         var token = ++_selectToken;
         _selectedId = id;
-        RenderRosterSelection();
         try
         {
             var response = await CompanionApi.Get(id);
@@ -279,7 +242,6 @@ public class CompanionScreen : MonoBehaviour
             _main.SetActive(true);
             _mainEmpty.SetActive(false);
             RenderDossier();
-            _profile.Load(Current);
             _chat.Load(Current);
             _runs.Load(Current);
             SetTab(_tab);
@@ -297,105 +259,6 @@ public class CompanionScreen : MonoBehaviour
         if (_selectedId != null)
         {
             LoadCompanion(_selectedId);
-        }
-    }
-
-    public async Task<Companion> SaveCompanion(Companion companion)
-    {
-        try
-        {
-            var response = await CompanionApi.Save(companion);
-            Current = response.Companion;
-            UpdateSummary(Current);
-            RenderDossier();
-            return Current;
-        }
-        catch (ApiException ex)
-        {
-            ShowToast(ex.Message, error: true);
-            return null;
-        }
-    }
-
-    private async void Recruit()
-    {
-        if (_profile.IsDirty)
-        {
-            Modal.Show("Unsaved changes", $"Discard your changes to {Current?.Name}?", 560,
-                ("Keep editing", ButtonStyle.Ghost, null),
-                ("Discard", ButtonStyle.Danger, () =>
-                {
-                    _profile.Load(Current);
-                    Recruit();
-                }));
-            return;
-        }
-
-        try
-        {
-            var response = await CompanionApi.Save(new Companion
-            {
-                Name = "New Recruit",
-                Personality = NewRecruitPersonality,
-                Greeting = NewRecruitGreeting,
-            });
-            _tab = Tab.Profile;
-            Refresh(response.Companion.Id);
-            ShowToast("New recruit added. Fill in their profile and save.");
-        }
-        catch (ApiException ex)
-        {
-            ShowToast(ex.Message, error: true);
-        }
-    }
-
-    public void ConfirmDeleteCurrent()
-    {
-        if (Current == null)
-        {
-            return;
-        }
-
-        var companion = Current;
-        Modal.Show($"Dismiss {companion.Name}?",
-            "This permanently deletes their profile, portrait, chat history and memories.", 600,
-            ("Cancel", ButtonStyle.Ghost, null),
-            ("Dismiss", ButtonStyle.Danger, async () =>
-            {
-                try
-                {
-                    await CompanionApi.Delete(companion.Id);
-                    _profile.Load(null);
-                    _selectedId = null;
-                    Current = null;
-                    ShowToast($"{companion.Name} has left.");
-                    Refresh(null);
-                }
-                catch (ApiException ex)
-                {
-                    ShowToast(ex.Message, error: true);
-                }
-            }));
-    }
-
-    private async void MakeActive()
-    {
-        if (Current == null)
-        {
-            return;
-        }
-
-        try
-        {
-            await CompanionApi.SetActive(Current.Id);
-            _boot.ActiveCompanionId = Current.Id;
-            RenderDossier();
-            RenderRosterSelection();
-            ShowToast($"{Current.Name} is now your active companion.");
-        }
-        catch (ApiException ex)
-        {
-            ShowToast(ex.Message, error: true);
         }
     }
 
@@ -421,12 +284,6 @@ public class CompanionScreen : MonoBehaviour
         {
             _dossierPortrait.Set(texture, Current.Name);
             _chat.RefreshAvatars(texture);
-        }
-
-        if (_rosterItems.TryGetValue(companionId, out var item))
-        {
-            var name = _boot?.Companions.FirstOrDefault(c => c.Id == companionId)?.Name;
-            item.Portrait.Set(texture, name);
         }
     }
 
@@ -491,118 +348,6 @@ public class CompanionScreen : MonoBehaviour
 
     // ---------- rendering ----------
 
-    private void RenderRoster()
-    {
-        UIKit.DestroyChildren(_rosterList);
-        _rosterItems.Clear();
-        foreach (var summary in _boot.Companions)
-        {
-            _rosterItems[summary.Id] = BuildRosterItem(summary);
-            LoadRosterPortrait(summary);
-        }
-
-        RenderRosterSelection();
-    }
-
-    private async void LoadRosterPortrait(CompanionSummary summary)
-    {
-        var texture = await PortraitCache.Get(summary.Id, summary.PortraitVersion);
-        if (_rosterItems.TryGetValue(summary.Id, out var item) && item.Portrait != null)
-        {
-            item.Portrait.Set(texture, summary.Name);
-        }
-    }
-
-    private RosterItem BuildRosterItem(CompanionSummary summary)
-    {
-        var id = summary.Id;
-        var button = UIKit.Button(_rosterList, "", () => Select(id), ButtonStyle.Ghost, height: 72);
-        UnityEngine.Object.DestroyImmediate(button.transform.Find("Label").gameObject); // custom content instead
-        UIKit.HStack(button, 12, UIKit.Pad(14, 10, 10, 10), controlHeight: true, expandHeight: false);
-        UIKit.Layout(button, minHeight: 72, preferredHeight: 72, flexibleWidth: 1);
-
-        var marker = UIKit.Box(button.transform, "Marker", Theme.Accent);
-        var markerLayout = marker.gameObject.AddComponent<LayoutElement>();
-        markerLayout.ignoreLayout = true;
-        marker.rectTransform.anchorMin = new Vector2(0, 0);
-        marker.rectTransform.anchorMax = new Vector2(0, 1);
-        marker.rectTransform.pivot = new Vector2(0, 0.5f);
-        marker.rectTransform.sizeDelta = new Vector2(3, 0);
-        marker.rectTransform.anchoredPosition = Vector2.zero;
-
-        var portrait = PortraitView.Create(button.transform, "Portrait", 18);
-        UIKit.Layout(portrait, 52, 52, 52, 52, 0, 0);
-        portrait.Set(PortraitCache.Peek(id, summary.PortraitVersion), summary.Name);
-
-        var text = UIKit.Node("Text", button.transform);
-        UIKit.VStack(text, 2, null, align: TextAnchor.MiddleLeft);
-        UIKit.Layout(text, flexibleWidth: 1);
-        var name = UIKit.Text(text, summary.Name, Theme.FontM, Theme.Text, wrap: false);
-        var sub = UIKit.Text(text, "", Theme.FontXS, Theme.TextDim, wrap: false);
-
-        var item = new RosterItem { Button = button, Marker = marker, Portrait = portrait, Name = name, Sub = sub };
-        SetSubLine(item, summary);
-        return item;
-    }
-
-    /// <summary>Second line of a roster entry: an ACTIVE tag, then the callsign (or tagline).</summary>
-    private void SetSubLine(RosterItem item, CompanionSummary s)
-    {
-        var detail = !string.IsNullOrWhiteSpace(s.Callsign) ? s.Callsign.ToUpperInvariant()
-            : !string.IsNullOrWhiteSpace(s.Tagline) ? s.Tagline
-            : "";
-        if (s.Id == _boot?.ActiveCompanionId)
-        {
-            var active = $"<color=#{Theme.ToHex(Theme.Good)}>ACTIVE</color>";
-            detail = detail.Length > 0 ? $"{active}   {detail}" : active;
-        }
-
-        item.Sub.text = detail;
-        item.Sub.gameObject.SetActive(detail.Length > 0); // an empty line would push the name off-center
-    }
-
-    private void RenderRosterSelection()
-    {
-        foreach (var pair in _rosterItems)
-        {
-            var selected = pair.Key == _selectedId;
-            pair.Value.Marker.enabled = selected;
-            UIKit.ApplyStyle(pair.Value.Button, ButtonStyle.Ghost);
-            if (selected)
-            {
-                var colors = pair.Value.Button.colors;
-                colors.normalColor = Theme.PanelRaised;
-                colors.selectedColor = Theme.PanelRaised;
-                pair.Value.Button.colors = colors;
-            }
-
-            pair.Value.Name.color = selected ? Theme.AccentBright : Theme.Text;
-            var summary = _boot?.Companions.FirstOrDefault(c => c.Id == pair.Key);
-            if (summary != null)
-            {
-                SetSubLine(pair.Value, summary);
-            }
-        }
-    }
-
-    private void UpdateSummary(Companion c)
-    {
-        var summary = _boot?.Companions.FirstOrDefault(s => s.Id == c.Id);
-        if (summary == null)
-        {
-            return;
-        }
-
-        summary.Name = c.Name;
-        summary.Callsign = c.Callsign;
-        summary.Tagline = c.Tagline;
-        if (_rosterItems.TryGetValue(c.Id, out var item))
-        {
-            item.Name.text = c.Name;
-            SetSubLine(item, summary);
-        }
-    }
-
     private void RenderDossier()
     {
         if (Current == null)
@@ -624,9 +369,6 @@ public class CompanionScreen : MonoBehaviour
             ? string.Join($"  <color=#{Theme.ToHex(Theme.AccentDim)}>/</color>  ", labels).ToUpperInvariant()
             : $"<color=#{Theme.ToHex(Theme.TextFaint)}>NO TRAITS YET</color>";
 
-        var isActive = _boot?.ActiveCompanionId == Current.Id;
-        _activeBadge.gameObject.SetActive(isActive);
-        _makeActiveButton.gameObject.SetActive(!isActive);
         _dossierPortrait.Set(CurrentPortrait, Current.Name);
     }
 
@@ -662,10 +404,6 @@ public class CompanionScreen : MonoBehaviour
         {
             _chat.FocusInput();
         }
-        else if (Current != null && Current.Name == "New Recruit")
-        {
-            _profile.FocusName();
-        }
     }
 
     /// <summary>The Loot Runs tab is only there for a character who has runs.</summary>
@@ -685,6 +423,21 @@ public class CompanionScreen : MonoBehaviour
     }
 
     public void ShowToast(string message, bool error = false) => _toast.Show(message, error);
+
+    /// <summary>The player saved their profile: the name she uses for them may have changed, so the chat is drawn again.</summary>
+    public void OnPlayerSaved(PlayerProfile player, string playerName)
+    {
+        if (_boot != null)
+        {
+            _boot.Player = player;
+            _boot.PlayerName = playerName;
+        }
+
+        if (Current != null)
+        {
+            _chat.Load(Current);
+        }
+    }
 
     // ---------- construction ----------
 
@@ -718,8 +471,6 @@ public class CompanionScreen : MonoBehaviour
         UIKit.HStack(body, 0, null, controlWidth: true, controlHeight: true, expandWidth: false, expandHeight: true);
         UIKit.Layout(body, flexibleHeight: 1, flexibleWidth: 1);
 
-        BuildRoster(body);
-        VerticalRule(body);
         BuildDossier(body);
         VerticalRule(body);
         BuildMain(body);
@@ -753,23 +504,6 @@ public class CompanionScreen : MonoBehaviour
 
         UIKit.Spacer(header);
         UIKit.Button(header, "Close", () => RequestClose(false), ButtonStyle.Ghost, height: 40);
-    }
-
-    private void BuildRoster(Transform parent)
-    {
-        var column = UIKit.Box(parent, "Roster", Theme.Hex(0x0B0D0D, 0.98f));
-        UIKit.Layout(column, minWidth: 320, preferredWidth: 320, flexibleHeight: 1);
-        UIKit.VStack(column, 10, UIKit.Pad(14, 14, 20, 18));
-
-        var caption = UIKit.Caption(column.transform, "Roster");
-        caption.margin = new Vector4(10, 0, 0, 4);
-
-        var scroll = UIKit.Scroll(column.transform, out var content);
-        UIKit.Layout(scroll, flexibleHeight: 1, flexibleWidth: 1);
-        UIKit.VStack(content, 4, null);
-        _rosterList = content;
-
-        UIKit.Button(column.transform, "Recruit", Recruit, ButtonStyle.Primary, height: 46);
     }
 
     private void BuildDossier(Transform parent)
@@ -810,14 +544,10 @@ public class CompanionScreen : MonoBehaviour
 
         UIKit.Spacer(dossier);
 
-        _activeBadge = UIKit.Text(dossier, "ACTIVE COMPANION  |  gets raid notes in chat", Theme.FontXS, Theme.Good, wrap: true);
-        _activeBadge.characterSpacing = 2f;
-        _makeActiveButton = UIKit.Button(dossier, "Make active companion", MakeActive, ButtonStyle.Secondary, height: 38);
-
-        // Empty state
+        // Empty state: she is seeded into every save, so this only shows when the server couldn't say so
         var empty = UIKit.Stretch(UIKit.Node("Empty", column));
         UIKit.VStack(empty, 12, UIKit.Pad(32), align: TextAnchor.MiddleCenter);
-        UIKit.Text(empty, "No companions yet.", Theme.FontM, Theme.TextDim, TextAlignmentOptions.Center);
+        UIKit.Text(empty, "Nobody here yet.", Theme.FontM, Theme.TextDim, TextAlignmentOptions.Center);
         _dossierEmpty = empty.gameObject;
         _dossierEmpty.SetActive(false);
     }
@@ -852,13 +582,11 @@ public class CompanionScreen : MonoBehaviour
         // Empty state
         var empty = UIKit.Stretch(UIKit.Node("Empty", column));
         UIKit.VStack(empty, 18, UIKit.Pad(60), controlWidth: true, expandWidth: false, align: TextAnchor.MiddleCenter);
-        var heading = UIKit.Text(empty, "Recruit your first companion", Theme.FontL, Theme.AccentBright, TextAlignmentOptions.Center);
+        var heading = UIKit.Text(empty, "Couldn't load this save's companion", Theme.FontL, Theme.AccentBright, TextAlignmentOptions.Center);
         UIKit.Layout(heading, preferredWidth: 700);
-        var blurb = UIKit.Text(empty,
-            "Give them a name, a face and a personality. They'll remember your conversations and hear about every raid you come back from.",
+        var blurb = UIKit.Text(empty, "Close this screen and open it again. If it stays empty, the reason is in the server log.",
             Theme.FontS, Theme.TextDim, TextAlignmentOptions.Center);
         UIKit.Layout(blurb, preferredWidth: 640);
-        UIKit.Button(empty, "Recruit", Recruit, ButtonStyle.Primary, height: 48, width: 220);
         _mainEmpty = empty.gameObject;
         _mainEmpty.SetActive(false);
     }

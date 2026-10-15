@@ -70,6 +70,18 @@ public record RunWishRequest : IRequestData
     [JsonPropertyName("items")] public List<string>? Items { get; set; }
 }
 
+public record SavePlayerRequest : IRequestData
+{
+    [JsonPropertyName("player")] public PlayerProfile? Player { get; set; }
+}
+
+public record PlayerResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("player")] public PlayerProfile Player { get; init; } = new();
+    [JsonPropertyName("playerName")] public string PlayerName { get; init; } = "";
+}
+
 public record RunTreatRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -121,7 +133,12 @@ public record BootstrapResponse
     [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
     [JsonPropertyName("modVersion")] public string ModVersion { get; init; } = "";
     [JsonPropertyName("status")] public ServiceStatus Status { get; init; } = new();
+    /// <summary>The name she knows the player by: the one on their profile, otherwise the PMC's nickname.</summary>
     [JsonPropertyName("playerName")] public string PlayerName { get; init; } = "";
+
+    /// <summary>The PMC's own nickname, which an empty profile name falls back to.</summary>
+    [JsonPropertyName("nickname")] public string Nickname { get; init; } = "";
+    [JsonPropertyName("player")] public PlayerProfile Player { get; init; } = new();
     [JsonPropertyName("traits")] public List<TraitDefinition> Traits { get; init; } = [];
     [JsonPropertyName("companions")] public List<CompanionSummary> Companions { get; init; } = [];
     [JsonPropertyName("activeCompanionId")] public string? ActiveCompanionId { get; init; }

@@ -52,6 +52,15 @@ public partial class ChatService(
     // event notes the companion has already been asked to react to (by message id)
     private readonly ConcurrentDictionary<string, byte> _reactedTo = new();
 
+    /// <summary>The player with their profile: the name on it, when they gave one, is the name the companion uses.</summary>
+    public async Task<PlayerContext> GetPlayerAsync(string sessionId)
+    {
+        var pmc = GetPlayer(sessionId);
+        var profile = await store.WithProfileAsync(sessionId, scope => scope.Data.Player with { });
+        return pmc with { Name = string.IsNullOrWhiteSpace(profile.Name) ? pmc.Name : profile.Name.Trim(), Profile = profile };
+    }
+
+    /// <summary>The PMC as the game has it: nickname, faction and level.</summary>
     public PlayerContext GetPlayer(string sessionId)
     {
         try
@@ -72,7 +81,7 @@ public partial class ChatService(
 
     public async Task<ChatHistoryResponse> GetHistoryAsync(string sessionId, string companionId, int limit)
     {
-        var player = GetPlayer(sessionId);
+        var player = await GetPlayerAsync(sessionId);
         var questStates = quests.Snapshot(sessionId);
         Job? reaction = null;
         var response = await store.WithProfileAsync(sessionId, scope =>
@@ -275,7 +284,7 @@ public partial class ChatService(
     /// <summary>The player picked one of the written replies in a scripted scene.</summary>
     public async Task<SceneChooseResponse> ChooseAsync(string sessionId, SceneChooseRequest request)
     {
-        var player = GetPlayer(sessionId);
+        var player = await GetPlayerAsync(sessionId);
         return await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(request.CompanionId) ?? throw new CompanionNotFoundException();
@@ -331,7 +340,7 @@ public partial class ChatService(
     {
         try
         {
-            var player = GetPlayer(job.SessionId);
+            var player = await GetPlayerAsync(job.SessionId);
             var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId), quests.NotYetOffered(job.SessionId));
             List<LlmMessage>? messages = null;
             Companion? snapshot = null;
@@ -415,7 +424,7 @@ public partial class ChatService(
 
         try
         {
-            var player = GetPlayer(sessionId);
+            var player = await GetPlayerAsync(sessionId);
             List<ChatMessage>? excerpt = null;
             List<RaidReport> raids = [];
             Companion? snapshot = null;

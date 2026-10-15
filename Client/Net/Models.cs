@@ -32,13 +32,6 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("builtIn")] public string BuiltIn;
         [JsonProperty("cardVersion")] public int CardVersion;
         [JsonProperty("storyStage")] public int StoryStage;
-
-        public Companion Clone()
-        {
-            var copy = (Companion)MemberwiseClone();
-            copy.Traits = new List<string>(Traits ?? new List<string>());
-            return copy;
-        }
     }
 
     public class CompanionSummary
@@ -65,11 +58,31 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("problem")] public string Problem;
     }
 
+    /// <summary>The player as they describe themselves on the PROFILE tab. An empty name means the PMC's nickname.</summary>
+    public class PlayerProfile
+    {
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("gender")] public string Gender = "";
+        [JsonProperty("pronouns")] public string Pronouns = "";
+        [JsonProperty("age")] public string Age = "";
+        [JsonProperty("appearance")] public string Appearance = "";
+        [JsonProperty("background")] public string Background = "";
+    }
+
+    public class PlayerResponse : ApiResult
+    {
+        [JsonProperty("player")] public PlayerProfile Player = new PlayerProfile();
+        [JsonProperty("playerName")] public string PlayerName;
+    }
+
     public class BootstrapResponse : ApiResult
     {
         [JsonProperty("modVersion")] public string ModVersion;
         [JsonProperty("status")] public ServiceStatus Status = new ServiceStatus();
+        // The name she knows the player by (the profile's, else the PMC's), the PMC's own, and the profile
         [JsonProperty("playerName")] public string PlayerName;
+        [JsonProperty("nickname")] public string Nickname;
+        [JsonProperty("player")] public PlayerProfile Player = new PlayerProfile();
         [JsonProperty("traits")] public List<TraitDefinition> Traits = new List<TraitDefinition>();
         [JsonProperty("companions")] public List<CompanionSummary> Companions = new List<CompanionSummary>();
         [JsonProperty("activeCompanionId")] public string ActiveCompanionId;

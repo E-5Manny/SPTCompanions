@@ -32,9 +32,8 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | Task awareness: a chat note when you complete a task for any trader, and her own jobs listed in her context | server |
 | **Loot runs**, once her story has her on her feet (the end of the second act): you kit her out with real gear in the game's own equipment screen, say where to go and what to look for, and she goes out while you raid. She starts with the blocks around the hideout and goes further as she comes home from more runs. She comes back with a haul in your messenger, with nothing, or hurt and benched for a few raids. Her kit gets used, worn and sometimes lost. No AI key needed | client + server |
 | She speaks first: open her chat after a raid, hideout upgrade or completed task and she comments without being asked | server |
-| Roster with multiple companions, one marked *active* (you can still create your own) | client + server |
 | Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
-| Profile editor: name, callsign, tagline, traits, personality, scenario, speech style, first message, example dialogue | client + server |
+| **Your profile** (the PROFILE tab): your name, gender, pronouns, age, looks and background, so she knows who she's talking to. The name replaces your PMC's nickname in her chat and scenes | client + server |
 | AI chat (any OpenAI-compatible API: OpenRouter, OpenAI, DeepSeek, Groq…) with regenerate and new conversation | server |
 | Long-term memory: old conversation gets summarized into memories the companion keeps (editable) | server |
 | Raids: a note in her chat with your own tally (map, outcome, kills, killer). She wasn't there, so the AI is only told what she could see when you came back: where you went, about how long, the state you were in, and what stood out as you unpacked. The rest she has to ask you. A task finished for another trader is the same: she can tell a job was settled, not whose or which | server |
@@ -51,8 +50,8 @@ end.
  Game client (BepInEx plugin)          SPT server (C# server mod)              AI provider
  ┌──────────────────────────┐   HTTP   ┌──────────────────────────────┐ HTTPS ┌────────────┐
  │ Companions screen        │ ───────► │ /companions/* routes         │ ────► │ OpenRouter │
- │  roster · dossier ·      │ ◄─────── │ companion data + portraits   │ ◄──── │ (or other) │
- │  TALK · PROFILE          │   poll   │ prompt builder + memory      │       └────────────┘
+ │  her dossier ·           │ ◄─────── │ companion data + portraits   │ ◄──── │ (or other) │
+ │  TALK · PROFILE · RUNS   │   poll   │ prompt builder + memory      │       └────────────┘
  └──────────────────────────┘          │ raid debrief hook            │
                                        └──────────────────────────────┘
 ```
@@ -195,7 +194,7 @@ launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.j
 | `maxPortraitKilobytes` | 4096 | Upload size limit |
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
-**Privacy note:** chat messages, your PMC nickname, level and faction, the companion's profile, and
+**Privacy note:** chat messages, your PMC nickname, level and faction, what you wrote on your profile, her character card, and
 what she saw of your raids (the map, roughly how long, how it ended, one item you brought back) are sent to the AI provider you configure.
 
 ---
@@ -226,10 +225,10 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
    Medstation and Rest space. **Treat her** lets you hand her a med kit or a surgical kit from your stash or her own kit to
    shorten it: the list shows how many raids each one takes off, the item is used up whole, and meds can do about half the
    healing at most.
-8. **Recruit** still lets you write a companion of your own on the **Profile** tab.
+8. **Profile** is about you: what you write there (all optional) is what she knows about you, and the
+   name you give replaces your PMC's nickname in her chat and her scenes. It is kept per save.
 
-Rhea can't be dismissed. You can edit her text on the Profile tab, but an update of the mod that
-changes her card replaces your edits. For additions that should survive updates, put them in
+Her own text ships with the mod and isn't edited in the game. For additions on your machine, put them in
 `SPT_Runtime\user\mods\daddyfrostt-Companions\characters\rhea.local.md` (restart the server
 afterwards). That file is yours: it is added to her character text on your machine only and is never
 part of a release.
@@ -260,7 +259,7 @@ Traits add short behavior notes on top. Edit or add traits in `traits.json` (res
 ## Where data lives
 
 ```
-SPT_Runtime\user\profiles\companions\<profileId>\companions.json   roster, profiles, memories, raid debriefs
+SPT_Runtime\user\profiles\companions\<profileId>\companions.json   her data and memory, your profile, raid debriefs
 SPT_Runtime\user\profiles\companions\<profileId>\chat\<id>.json     chat history per companion
 SPT_Runtime\user\profiles\companions\<profileId>\portraits\         uploaded portraits
 ```
@@ -343,7 +342,7 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
   Routes/CompanionRouter.cs  /companions/* HTTP routes
   Services/
     CompanionStore.cs        per-profile persistence (locked, atomic writes)
-    CompanionService.cs      roster, profiles, portraits
+    CompanionService.cs      her data, your profile, portraits
     ChatService.cs           background replies, polling, regenerate, memory updates
     PromptBuilder.cs         character card + memory + raids → messages
     LlmClient.cs             OpenAI-compatible client with friendly errors

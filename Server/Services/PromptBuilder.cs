@@ -8,7 +8,8 @@ using SPTCompanions.Server.Models;
 
 namespace SPTCompanions.Server.Services;
 
-public record PlayerContext(string Name, string Side, int Level);
+/// <summary>Who the companion is talking to: the name they go by (the profile's, or the PMC's), the PMC, and how they describe themselves.</summary>
+public record PlayerContext(string Name, string Side, int Level, PlayerProfile? Profile = null);
 
 /// <summary>Facts about the player's game the companion should know: the hideout as built, and quest progress.</summary>
 public record WorldState(
@@ -83,7 +84,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
     {
         var maxChars = Math.Max(500, config.MemoryMaxChars);
         var system = $"""
-            You maintain the long-term memory of {companion.Name}, a companion character in an ongoing Escape from Tarkov roleplay chat with {player.Name}.
+            You maintain the long-term memory of {companion.Name}, a companion character in an ongoing Escape from Tarkov roleplay chat with {player.Name}{(string.IsNullOrWhiteSpace(player.Profile?.Pronouns) ? "" : $" ({player.Profile!.Pronouns.Trim()})")}.
             Merge the important facts from the new conversation excerpt into the existing memory:
             things learned about {player.Name}, promises and plans, emotional moments, conflicts, running jokes, how their relationship is changing, and notable raids or items discussed.
             Write in third person as short bullet points ("- ..."). Keep important older facts, drop trivia, merge duplicates.
@@ -121,9 +122,19 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         var sb = new StringBuilder();
         sb.AppendLine("This is an ongoing, immersive roleplay chat set in the world of Escape from Tarkov: the Norvinsk region, sealed off after the TerraGroup scandal, where PMCs of USEC and BEAR, Scavs, Rogues, cultists and bosses fight over loot and survival.");
         sb.AppendLine($"You are {{{{char}}}}. {{{{user}}}} is a {player.Side} PMC (level {player.Level}) and {{{{char}}}}'s partner. The two of you talk between raids, back at the hideout.");
+        var about = DescribePlayer(player.Profile);
+        if (about.Length > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## {{user}}, as {{user}} describes themselves (take it as true)");
+            sb.AppendLine(about);
+        }
         sb.AppendLine();
         sb.AppendLine("## How to write");
         sb.AppendLine("- Write only {{char}}'s side: dialogue, optionally with brief actions in *asterisks*. Never write {{user}}'s words, thoughts or actions.");
+        sb.AppendLine(string.IsNullOrWhiteSpace(player.Profile?.Pronouns)
+            ? "- {{user}} hasn't said which pronouns to use: when {{char}} speaks of {{user}}, use their name or \"they\"."
+            : $"- {{{{user}}}}'s pronouns are {player.Profile!.Pronouns.Trim()}. Use them whenever {{{{char}}}} speaks of {{{{user}}}}.");
         sb.AppendLine("- Stay in character. Don't mention being an AI, a language model or a video game unless {{char}} would.");
         sb.AppendLine("- Keep it conversational: usually one to three short paragraphs. Match {{user}}'s energy; go longer only when asked or when telling a story.");
         sb.AppendLine("- {{char}} stays at the hideout while {{user}} is out. About a raid {{char}} knows only what could be seen when {{user}} came back (the lines under \"{{user}}'s raids, as {{char}} saw them\") and whatever {{user}} has said about it since. Not how many were killed or who they were, not what happened out there, not the way out, not the minutes. Never state any of that unless {{user}} said it. A guess is spoken as a guess, and what {{char}} wants to know, {{char}} asks.");
@@ -255,6 +266,31 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             sb.AppendLine(c.ExampleDialogue.Trim());
         }
 
+        return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>The player's profile as lines for the prompt; empty when they haven't filled it in.</summary>
+    public static string DescribePlayer(PlayerProfile? profile)
+    {
+        if (profile == null)
+        {
+            return "";
+        }
+
+        var sb = new StringBuilder();
+        void Line(string label, string value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                sb.AppendLine($"- {label}: {value.Trim()}");
+            }
+        }
+
+        Line("Gender", profile.Gender);
+        Line("Pronouns", profile.Pronouns);
+        Line("Age", profile.Age);
+        Line("Looks", profile.Appearance);
+        Line("Before Tarkov, and who they are", profile.Background);
         return sb.ToString().TrimEnd();
     }
 

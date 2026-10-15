@@ -22,7 +22,8 @@ public class CompanionService(
 
     public async Task<BootstrapResponse> BootstrapAsync(string sessionId)
     {
-        var player = chat.GetPlayer(sessionId);
+        var pmc = chat.GetPlayer(sessionId);
+        var player = await chat.GetPlayerAsync(sessionId);
         var problem = llm.GetConfigurationProblem();
         return await store.WithProfileAsync(sessionId, scope =>
         {
@@ -33,7 +34,14 @@ public class CompanionService(
                 avatars.GiveDefaultPortrait(scope, companion);
             }
 
-            if (data.ActiveCompanionId != null && scope.Find(data.ActiveCompanionId) == null)
+            // The story character is the companion: notes go to them, and the screen opens on them
+            var story = data.Companions.FirstOrDefault(c => c.BuiltIn != null);
+            if (story != null && data.ActiveCompanionId != story.Id)
+            {
+                data.ActiveCompanionId = story.Id;
+                scope.MarkDataDirty();
+            }
+            else if (data.ActiveCompanionId != null && scope.Find(data.ActiveCompanionId) == null)
             {
                 data.ActiveCompanionId = data.Companions.FirstOrDefault()?.Id;
                 scope.MarkDataDirty();
@@ -50,6 +58,8 @@ public class CompanionService(
                     Provider = llm.ProviderName,
                 },
                 PlayerName = player.Name,
+                Nickname = pmc.Name,
+                Player = data.Player,
                 Traits = traits.All.ToList(),
                 Companions = data.Companions.Select(Summarize).ToList(),
                 ActiveCompanionId = data.ActiveCompanionId,
@@ -291,6 +301,28 @@ public class CompanionService(
         }
 
         return null;
+    }
+
+    /// <summary>Saves how the player describes themselves. Returns it as kept, and the name the companion will use.</summary>
+    public async Task<PlayerResponse> SavePlayerAsync(string sessionId, PlayerProfile? incoming)
+    {
+        var pmc = chat.GetPlayer(sessionId);
+        var saved = await store.WithProfileAsync(sessionId, scope =>
+        {
+            scope.Data.Player = new PlayerProfile
+            {
+                Name = Clean(incoming?.Name, 40),
+                Gender = Clean(incoming?.Gender, 40),
+                Pronouns = Clean(incoming?.Pronouns, 30),
+                Age = Clean(incoming?.Age, 20),
+                Appearance = Clean(incoming?.Appearance, 1500, multiline: true),
+                Background = Clean(incoming?.Background, 3000, multiline: true),
+            };
+            scope.MarkDataDirty();
+            return scope.Data.Player with { };
+        });
+
+        return new PlayerResponse { Player = saved, PlayerName = saved.Name.Length > 0 ? saved.Name : pmc.Name };
     }
 
     private static string Clean(string? value, int max, bool multiline = false)

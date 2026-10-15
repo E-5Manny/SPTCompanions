@@ -42,6 +42,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
                     return new OkResponse();
                 })),
 
+            new RouteAction<SavePlayerRequest>("/companions/player/save",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.SavePlayerAsync(sessionId, info.Player))),
+
             new RouteAction<CompanionIdRequest>("/companions/setActive",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                 {
