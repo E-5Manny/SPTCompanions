@@ -53,15 +53,51 @@ public static class BunkerTarp
         var copy = Object.Instantiate(source.gameObject, target.transform.parent, false);
         copy.name = "Companions_SquadTarp";
 
-        // Turn it so its length runs the way the bunker's cloth does, then put it where that one lies
-        copy.transform.rotation = Quaternion.FromToRotation(Length(source.transform), Length(target.transform)) * source.transform.rotation;
-        copy.transform.position = target.transform.position;
+        // Level, whatever slope the original lies on: the model's thinnest side straight up and its
+        // length the way the bunker's cloth runs. Then centred where that one lies, its underside on
+        // the floor (the bunker cloth stands on the floor, so its own height is the floor's).
+        Lay(copy.transform, source.transform, Length(target.transform));
         var have = Bounds(copy.transform);
         var want = Bounds(target.transform);
-        copy.transform.position += new Vector3(want.center.x - have.center.x, want.min.y - have.min.y, want.center.z - have.center.z);
+        copy.transform.position += new Vector3(want.center.x - have.center.x, target.transform.position.y - have.min.y, want.center.z - have.center.z);
 
         target.gameObject.SetActive(false);
         CompanionsPlugin.Log.LogInfo("Woods: the squad's tarp is laid in the bunker.");
+    }
+
+    /// <summary>
+    /// Turns an object so that its model lies flat: the model's thinnest axis pointing up, the same
+    /// way up as on <paramref name="original"/> (the model's top is only drawn from above), and its
+    /// longest along <paramref name="length"/> (a flat direction).
+    /// </summary>
+    private static void Lay(Transform root, Transform original, Vector3 length)
+    {
+        var filter = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.sharedMesh != null);
+        if (filter == null)
+        {
+            root.rotation = Quaternion.LookRotation(length, Vector3.up);
+            return;
+        }
+
+        var size = filter.sharedMesh.bounds.size;
+        var axes = new[] { (Size: size.x, Axis: Vector3.right), (Size: size.y, Axis: Vector3.up), (Size: size.z, Axis: Vector3.forward) }
+            .OrderBy(a => a.Size).ToArray();
+        var thin = axes[0].Axis;
+        var longest = axes[2].Axis;
+
+        // Which end of the thin axis is the top: the one facing up where the original lies
+        var originalModel = original.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.sharedMesh == filter.sharedMesh);
+        if (originalModel != null && Vector3.Dot(originalModel.transform.rotation * thin, Vector3.up) < 0)
+        {
+            thin = -thin;
+        }
+
+        // The model's rotation that would put its longest axis on "length" and its thin axis up
+        var model = Quaternion.LookRotation(length, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(longest, thin));
+
+        // The model sits under the root with a rotation of its own; the root makes up the rest
+        var underRoot = Quaternion.Inverse(root.rotation) * filter.transform.rotation;
+        root.rotation = model * Quaternion.Inverse(underRoot);
     }
 
     /// <summary>The direction, flat on the ground, along which an object's model is longest.</summary>
