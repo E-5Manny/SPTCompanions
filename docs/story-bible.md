@@ -9,6 +9,22 @@ the game is listed in `CLAUDE.md` under "Rhea: the story so far" and must not be
 This file is the why behind it: the decisions, who made them, what each place really looks like,
 and the zones. Anything new (side quests, hideout scenes, run lines) has to fit both.
 
+## How she looks (her pictures, 2026-10-14)
+
+The user made three pictures of her, now shipped (casual portrait, geared portrait and trader photo,
+coffee on the quests; originals in `/home/manny/Pictures/rhea images/`). What they show, as a
+reference so new writing doesn't contradict them. **None of it is in her card yet**: the card has
+blue-gray dyed hair, the black cap with the yellow snake patch, tattooed arms and a rook over a
+medic's cross on the left forearm. Ask before adding anything below to what the AI is told.
+- Wavy, chin-to-shoulder-length blue-gray hair, sometimes tied back; amber-yellow eyes; a dark ear
+  cuff on one ear. Black tribal sleeves on both arms. A grey tank top off duty.
+- Geared: the black cap, its patch a yellow "DONT TREAD ON ME" snake; a camouflage headset with a
+  boom mic; a multicam plate carrier with 9x19 magazines, a radio, trauma shears, a medic's pouch and
+  a skeleton flag patch; a pistol in hand.
+- The coffee picture: pour-over coffee from a gooseneck kettle in a bunker kitchen under a strip
+  light. It fits her coffee (cold for a year, hot again at the end), not any one scene.
+- The rook over the medic's cross isn't visible in any of them.
+
 ## Shape
 
 20 main quests, five per act, from level 1 to 40, and five side quests. The first three stages are
@@ -176,6 +192,12 @@ What those two places really are, from the user playing them on 2026-10-11:
 - **All three of the squad are under the tarp** (decided by the user). After a year nobody counts
   what is left. She never covered them, because they were still breathing when she left; the
   player brings the fleece and does it, so her scene can open on "you covered them".
+- **What lies there now (2026-10-15, the user's idea):** the map's own cloth in the bunker covers a
+  single body. The mod swaps it, in every Woods raid, for the wider bloodstained cloth with two shapes
+  under it that the map has by the burnt-out car of the logistics crew (`Lost_caravan`). The user saw
+  that cloth while playing "Empty Cache" and wanted it for the squad. It reads better as three
+  people under one tarp. No text names or describes the cloth, so the scenes stand as written; the
+  same model still lies at the car as well.
 - **The billet is room 220**, second floor, east wing: portable generators, jerry cans, a fuel
   drum, a TerraGroup crate by the window, a balcony shared with room 219. **Her aid post is room
   218**, west wing, a locked room. From the user's screenshots (2026-10-12) it has no generator:
@@ -268,7 +290,7 @@ A place the game has no zone for can be added as one of our own, through WTT-Com
 
 | Map | Zone id | What it is |
 |---|---|---|
-| Woods | `rhea_tarp` | The tarp-covered body inside the bunker under the mountain: leave an item (used: Last Rites; Rook will use it) |
+| Woods | `rhea_tarp` | The squad under the tarp inside the bunker under the mountain (since 2026-10-15 the two-body cloth the mod lays there): leave an item (used: Last Rites, Rook) |
 | Shoreline | `rhea_post` | Just inside the door of room 218, west wing of the resort: visit (used: Carbon Copy) |
 | Lighthouse | `rhea_drop` | The white cabinet by the stairs in the old ops room of the Grand Chalet: leave an item (used: Deserters) |
 | Lighthouse | `rhea_relay` | The stone post of the balcony railing, upstairs at the Grand Chalet, looking over the peninsula, the sea, the bridge and the city: leave an item (used: Cause of Death) |
