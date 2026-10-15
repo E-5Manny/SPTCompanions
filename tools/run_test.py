@@ -16,6 +16,8 @@ its items, the note in her chat, what the chat bubble is told, and for "hurt" th
 her and healing over raids.
 """
 import argparse
+import base64
+import hashlib
 import json
 import pathlib
 import secrets
@@ -217,12 +219,23 @@ def main():
     check("she finds nothing where she won't go", all(w["chance"] == 0 for w in next(pl for pl in wished["places"] if pl.get("refuses"))["wishes"]))
 
     print("== asking her to go")
+    card_dir = pathlib.Path(__file__).resolve().parent.parent / "Server/Characters/rhea"
+    geared = hashlib.md5((card_dir / "portrait-geared.jpg").read_bytes()).hexdigest()
+    def portrait():
+        got = call("/companions/portrait/get", {"companionId": companion})
+        return got.get("version"), hashlib.md5(base64.b64decode(got.get("dataBase64") or "")).hexdigest()
+    home_version, home_picture = portrait()
     before = {i["_id"]: i for i in kit_items()}
     asked = call("/companions/runs/start", {"companionId": companion, "type": "medical", "place": near["id"]})
     check("she says yes and waits for the raid", asked.get("status") == "asked" and asked.get("pending") == "medical" and asked.get("pendingPlace") == near["id"]
           and "pharmac" in (asked.get("said") or ""), asked.get("said") or "")
+    out_version, out_picture = portrait()
+    check("asked out, her portrait is the geared one, under a new version the page is told", out_picture == geared and out_picture != home_picture
+          and out_version > home_version and asked.get("portraitVersion") == out_version, f"version {home_version} -> {out_version}")
     cancelled = call("/companions/runs/cancel", {"companionId": companion})
     check("it can be called off", cancelled.get("status") == "ready" and cancelled.get("pending") is None)
+    back_version, back_picture = portrait()
+    check("and then she is in her own portrait again", back_picture == home_picture and back_version > out_version)
     call("/companions/runs/start", {"companionId": companion, "type": "medical"})
     mails_before = sum(len(d.get("messages", [])) for d in call("/client/mail/dialog/list").get("data") or [])
 
@@ -242,6 +255,7 @@ def main():
           and (waiting.get("key") or "").startswith("run-") and not waiting.get("sceneId"), json.dumps(waiting)[:200])
     after_state = state()
     check("and no longer once her page has been opened", call("/companions/attention").get("from") is None)
+    check("back from the run, she is out of her gear", portrait()[1] == home_picture and after_state.get("portraitVersion") == portrait()[0])
     report = after_state.get("last") or {}
     check("the report says how it went", report.get("outcome") == outcome and report.get("type") == "medical" and report.get("place") == near["id"] and len(report.get("line", "")) > 20,
           f"{report.get('outcome')}: {report.get('line')}")

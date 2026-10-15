@@ -399,6 +399,9 @@ public record RunsStateResponse
     /// <summary>What the player's last action did, in the mod's voice, for a message on screen.</summary>
     [JsonPropertyName("notice")] public string? Notice { get; init; }
 
+    /// <summary>Her portrait's version: it moves on when she is asked to go out and when she is back (geared, then not).</summary>
+    [JsonPropertyName("portraitVersion")] public int PortraitVersion { get; init; }
+
     [JsonPropertyName("injury")] public RunInjuryView? Injury { get; init; }
     [JsonPropertyName("last")] public RunReport? Last { get; init; }
 }

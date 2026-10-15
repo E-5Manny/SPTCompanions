@@ -172,15 +172,22 @@ public class CompanionService(
 
     public async Task<PortraitResponse> GetPortraitAsync(string sessionId, string companionId)
     {
-        var (path, version) = await store.WithProfileAsync(sessionId, scope =>
+        var (path, version, geared) = await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
             var file = companion.PortraitFile == null ? null : Path.Combine(scope.PortraitFolder, companion.PortraitFile);
-            return (file, companion.PortraitVersion);
+
+            // A story character asked out on a loot run wears their gear until they are back
+            var goingOut = companion.BuiltIn != null && config.EnableLootRuns && scope.Data.Runs.GetValueOrDefault(companion.BuiltIn)?.Pending != null;
+            return (file, companion.PortraitVersion, goingOut ? characters.ReadBytes(companion.BuiltIn!, "portrait-geared.jpg") : null);
         });
 
         string? data = null;
-        if (path != null && File.Exists(path))
+        if (geared != null)
+        {
+            data = Convert.ToBase64String(geared);
+        }
+        else if (path != null && File.Exists(path))
         {
             data = Convert.ToBase64String(await File.ReadAllBytesAsync(path));
         }
@@ -225,7 +232,7 @@ public class CompanionService(
             return companion.PortraitVersion;
         });
 
-        // A story character wears the same face on the trader screen
+        // Remembered for the next save the story character turns up in
         avatars.Update(builtIn, bytes, extension);
 
         return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = null };

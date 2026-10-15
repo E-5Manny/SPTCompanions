@@ -139,6 +139,7 @@ public class StoryTraderRegistration(
         }
 
         var quests = Read<Dictionary<MongoId, Quest>>(card, "trader/quests.json") ?? [];
+        avatars.RegisterQuestImages(card, quests.Values);
         foreach (var (id, quest) in quests)
         {
             if (!templateTable.Quests.TryAdd(id, quest))

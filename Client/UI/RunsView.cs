@@ -70,6 +70,7 @@ public class RunsView
 
             _state = state;
             _screen.ShowRunsTab(state.Available);
+            _screen.OnPortraitVersion(companion.Id, state.PortraitVersion);
             Render();
         }
         catch (ApiException ex)
@@ -98,6 +99,7 @@ public class RunsView
             if (token == _loadToken)
             {
                 _state = state;
+                _screen.OnPortraitVersion(_loaded.Id, state.PortraitVersion);
                 Render();
                 if (!string.IsNullOrEmpty(state.Notice))
                 {

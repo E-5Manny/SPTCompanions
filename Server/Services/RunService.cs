@@ -125,18 +125,14 @@ public class RunService(
                 return run.Rules.Lines.NotYet;
             }
 
-            run.Progress.Pending = type.Id;
-            run.Progress.PendingPlace = place.Id;
-            run.Scope.MarkDataDirty();
+            SetPending(run, type.Id, place.Id);
             return place.Go.Length > 0 ? place.Go : type.Ask;
         });
 
     public Task<RunsStateResponse> CancelAsync(string sessionId, string companionId) =>
         With(sessionId, companionId, run =>
         {
-            run.Progress.Pending = null;
-            run.Progress.PendingPlace = null;
-            run.Scope.MarkDataDirty();
+            SetPending(run, null, null);
             return null;
         });
 
@@ -273,6 +269,22 @@ public class RunService(
         return state with { Notice = notice };
     }
 
+    /// <summary>
+    /// Sets or clears the run she has been asked for. Her portrait goes with it (geared from the
+    /// moment she is asked until she is back), so its version moves on and the game fetches it again.
+    /// </summary>
+    private static void SetPending(Run run, string? type, string? place)
+    {
+        if ((run.Progress.Pending != null) != (type != null))
+        {
+            run.Companion.PortraitVersion++;
+        }
+
+        run.Progress.Pending = type;
+        run.Progress.PendingPlace = place;
+        run.Scope.MarkDataDirty();
+    }
+
     /// <summary>The healing meds can still give this injury: they cover a share of it at most.</summary>
     private static double TreatRoom(Run run, RunInjury injury) =>
         Math.Min(injury.Points * run.Rules.Recovery.TreatShare - injury.Treated, injury.Points - injury.Healed);
@@ -302,7 +314,7 @@ public class RunService(
         var kit = kits.Open(run.SessionId, run.Card);
         if (!unlocked || kit == null)
         {
-            return new RunsStateResponse { Available = true, Unlocked = unlocked, KitArea = RunKitService.KitArea, KitReady = kit != null };
+            return new RunsStateResponse { Available = true, Unlocked = unlocked, KitArea = RunKitService.KitArea, KitReady = kit != null, PortraitVersion = run.Companion.PortraitVersion };
         }
 
         var score = kits.Score(kit, run.Rules);
@@ -314,6 +326,7 @@ public class RunService(
         {
             Available = true,
             Unlocked = true,
+            PortraitVersion = run.Companion.PortraitVersion,
             KitArea = RunKitService.KitArea,
             KitReady = true,
             Score = (int)Math.Round(score.Total),
@@ -520,9 +533,7 @@ public class RunService(
         var type = rules.Types.FirstOrDefault(t => t.Id == progress.Pending);
         var place = Place(rules, progress.PendingPlace) ?? Places(rules)[0];
         var kit = kits.Open(run.SessionId, run.Card);
-        progress.Pending = null;
-        progress.PendingPlace = null;
-        run.Scope.MarkDataDirty();
+        SetPending(run, null, null);
         if (type == null || kit == null)
         {
             return;

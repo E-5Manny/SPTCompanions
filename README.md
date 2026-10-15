@@ -27,7 +27,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Scripted scenes** with reply choices at story moments: getting back to your hideout after the firefight where you met, handing in her quests, and building the hideout areas she cares about. Your choices are remembered and colour how she talks to you later | client + server |
 | A **chat bubble** over the menus when she has a scene waiting for you or is back from a loot run: it points at the COMPANIONS tab, and clicking it opens her conversation or her Loot Runs page | client + server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
-| Rhea is a **trader**: basic medical supplies on the game's own trader screen, wearing the portrait you gave her | server |
+| Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
 | Task awareness: a chat note when you complete a task for any trader, and her own jobs listed in her context | server |
 | **Loot runs**, once her story has her on her feet (the end of the second act): you kit her out with real gear in the game's own equipment screen, say where to go and what to look for, and she goes out while you raid. She starts with the blocks around the hideout and goes further as she comes home from more runs. She comes back with a haul in your messenger, with nothing, or hurt and benched for a few raids. Her kit gets used, worn and sometimes lost. No AI key needed | client + server |
@@ -214,8 +214,11 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
    the Talk tab just has nothing between scenes.
 5. Play. After a raid, a hideout upgrade or a completed task, a note appears in her chat, and she
    brings it up herself the next time you open it.
-6. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her picture there is the portrait
-   you chose for her (the game caches trader pictures, so a changed portrait can take a restart to show).
+6. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her trader picture is her own and
+   doesn't change with the portrait you give her in the Companions screen; to replace it, put a
+   `rhea.trader.png` or `.jpg` in `<server>/user/mods/daddyfrostt-Companions/characters/` (the game caches
+   trader pictures, so it can take a restart to show). From the moment you send her on a loot run until
+   she is back, her portrait in the Companions screen is her geared one.
 7. **Loot Runs** tab (opens at the end of her second act): **Change her kit** opens the game's equipment screen on her own loadout; drag gear
    from your stash onto her. She needs at least a gun and something medical; a better kit means safer runs and better finds, and her free backpack space is what she can carry. Put up to three items on her **wish list** (search by name) and she keeps an eye out for them on every run; cheap things turn up often, rare ones rarely. Some keys open a door for her: put one in her kit, send her to its place, and she brings back what was behind it too, at the cost of one use of the key and a more dangerous run (the page shows which keys count where). Pick where she goes and what she should look for, and **Send her**: she leaves
    when you start your next raid and is back when it ends. What she found arrives as a message from her in the messenger; the tab shows
@@ -350,7 +353,7 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     SceneService.cs          scripted scenes: starting, walking and remembering choices
     CharacterCatalog.cs      shipped characters: loading, seeding into profiles, local notes
     StoryTraderRegistration.cs  adds a character's trader, stock, quests and texts to the game
-    TraderAvatarService.cs   trader picture: the player's portrait, or the shipped placeholder
+    TraderAvatarService.cs   her pictures: trader photo, quest pictures, a new save's portrait
   Patches/                   read-only hooks on raid end, hideout upgrades and quest completion
 Client/                      BepInEx plugin (netstandard2.1)
   CompanionsPlugin.cs        entry point, config, hotkey

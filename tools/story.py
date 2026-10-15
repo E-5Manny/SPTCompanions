@@ -250,6 +250,10 @@ def check(character):
                     problems.append(f"quest {name}: objective {condition.get('id')} has no text in locale.json")
                 elif group == "AvailableForFinish" and "TODO" in locale[condition["id"]]:
                     problems.append(f"quest {name}: the text of objective {condition['id']} is still a placeholder")
+        # A picture of her own ships under trader/images/; a 24-character name is one of the game's own
+        picture = pathlib.PurePosixPath(quest.get("image") or "").name
+        if picture and len(pathlib.PurePosixPath(picture).stem) != 24 and not (trader / "images" / picture).exists():
+            problems.append(f"quest {name}: its image {quest.get('image')} isn't in trader/images/")
         level, after = start_conditions(quest)
         for earlier in after:
             if earlier not in quests:
@@ -706,13 +710,15 @@ def scaffold(character, args):
                               loyaltyLevel=assort.get("loyal_level_items", {}).get(offer["_id"], 1), traderId=card["traderId"]))
         unlocks[offer["_id"]] = quest_id
 
+    # The picture her other quests show (shipped under trader/images/), or a stock one for a first quest
+    image = next((q["image"] for q in quests.values() if q.get("image")), "/files/quest/icon/59689e1c86f7740d14064725.jpg")
     quests[quest_id] = {
         "QuestName": args.name, "_id": quest_id, "acceptPlayerMessage": f"{quest_id} acceptPlayerMessage", "acceptanceAndFinishingSource": "eft",
         "arenaLocations": [], "canShowNotificationsInGame": True, "changeQuestMessageText": f"{quest_id} changeQuestMessageText",
         "completePlayerMessage": f"{quest_id} completePlayerMessage",
         "conditions": {"AvailableForFinish": finish, "AvailableForStart": start, "Fail": []},
         "declinePlayerMessage": f"{quest_id} declinePlayerMessage", "description": f"{quest_id} description",
-        "failMessageText": f"{quest_id} failMessageText", "gameModes": [], "image": "/files/quest/icon/59689e1c86f7740d14064725.jpg",
+        "failMessageText": f"{quest_id} failMessageText", "gameModes": [], "image": image,
         "instantComplete": False, "isKey": False, "location": map_id, "name": f"{quest_id} name", "note": f"{quest_id} note",
         "progressSource": "eft", "rankingModes": [], "restartable": False, "rewards": {"Fail": [], "Started": started, "Success": rewards},
         "secretQuest": False, "side": "Pmc", "startedMessageText": f"{quest_id} startedMessageText", "status": 0,

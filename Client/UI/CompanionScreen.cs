@@ -457,6 +457,38 @@ public class CompanionScreen : MonoBehaviour
         ApplyPortrait(companionId, texture);
     }
 
+    /// <summary>
+    /// The server moved a portrait on by itself (a story character dressed for a loot run, or back
+    /// from one): picks up the new picture everywhere it shows.
+    /// </summary>
+    public async void OnPortraitVersion(string companionId, int version)
+    {
+        var changed = false;
+        if (Current != null && Current.Id == companionId && Current.PortraitFile != null && Current.PortraitVersion != version)
+        {
+            Current.PortraitVersion = version;
+            changed = true;
+        }
+
+        var summary = _boot?.Companions.FirstOrDefault(c => c.Id == companionId);
+        if (summary != null && summary.PortraitVersion > 0 && summary.PortraitVersion != version)
+        {
+            summary.PortraitVersion = version;
+            changed = true;
+        }
+
+        if (!changed || version <= 0)
+        {
+            return;
+        }
+
+        var texture = await PortraitCache.Get(companionId, version);
+        if (texture != null)
+        {
+            ApplyPortrait(companionId, texture);
+        }
+    }
+
     // ---------- rendering ----------
 
     private void RenderRoster()

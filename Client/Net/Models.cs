@@ -354,6 +354,9 @@ namespace SPTCompanions.Client.Net
         // What the last action did, in the mod's voice, for a message on screen
         [JsonProperty("notice")] public string Notice;
 
+        // Her portrait's version: it moves on when she is asked out and when she is back (geared, then not)
+        [JsonProperty("portraitVersion")] public int PortraitVersion;
+
         // Her answer to what was just done on the page
         [JsonProperty("said")] public string Said;
         [JsonProperty("injury")] public RunInjury Injury;

@@ -1,7 +1,6 @@
-using System.Reflection;
-using System.Text.Json;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
+using Quest = SPTarkov.Server.Core.Models.Eft.Common.Tables.Quest;
 using SPTarkov.Server.Core.Routers;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
@@ -9,55 +8,78 @@ using SPTCompanions.Server.Models;
 namespace SPTCompanions.Server.Services;
 
 /// <summary>
-/// The picture shown for a story character on the trader screen. It is the portrait the player gave
-/// them in the Companions screen when there is one, otherwise the placeholder shipped with the card.
-/// The file lives in &lt;mod folder&gt;/characters/&lt;id&gt;.avatar.png|jpg.
+/// The pictures of a story character the game shows: the trader photo, the pictures on their quests,
+/// and the portrait a save starts with in the Companions screen. All three ship with the card
+/// (<c>trader/avatar.png</c>, <c>trader/images/</c>, <c>portrait.jpg</c>). The game serves pictures
+/// from files, so the shipped ones are written into &lt;mod folder&gt;/characters/ at server start.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
-public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, CharacterCatalog characters, CompanionStore store, ImageRouter imageRouter)
+public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, CharacterCatalog characters, ImageRouter imageRouter)
 {
     private static readonly string[] Extensions = [".png", ".jpg"];
 
-    // card id -> image route (the avatar url without its extension)
-    private readonly Dictionary<string, string> _routes = new(StringComparer.OrdinalIgnoreCase);
-
     private static string Folder => Path.Combine(CompanionConfigRegistration.ModFolder, "characters");
 
-    /// <summary>Serves the card's avatar at the url its trader data names.</summary>
+    /// <summary>
+    /// Serves the trader photo at the url the trader data names: the shipped picture, or a
+    /// &lt;id&gt;.trader.png|jpg the player put in the characters folder to replace it.
+    /// </summary>
     public void Register(CharacterCard card, string avatarUrl)
     {
-        var route = Path.ChangeExtension(avatarUrl, null)!.Replace('\\', '/');
-        _routes[card.Id] = route;
-
-        var path = Existing(card.Id) ?? CopyPlayerPortrait(card) ?? WritePlaceholder(card);
-        if (path != null)
+        var path = Existing($"{card.Id}.trader") ?? Shipped(card, "trader/avatar.png", $"{card.Id}.shipped-trader.png");
+        if (path == null)
         {
-            imageRouter.AddRoute(route, path);
+            logger.Warning($"[Companions] {card.Name} has no trader picture.");
+            return;
+        }
+
+        imageRouter.AddRoute(Route(avatarUrl), path);
+    }
+
+    /// <summary>Serves each picture the card's quests name that the card ships under trader/images/.</summary>
+    public void RegisterQuestImages(CharacterCard card, IEnumerable<Quest> quests)
+    {
+        foreach (var url in quests.Select(q => q.Image).Where(u => !string.IsNullOrWhiteSpace(u)).Distinct())
+        {
+            var name = Path.GetFileName(url!);
+            var path = Shipped(card, $"trader/images/{name}", $"{card.Id}.quest-{name}");
+            if (path != null)
+            {
+                imageRouter.AddRoute(Route(url!), path);
+            }
         }
     }
 
-    /// <summary>Called when the player changes the character's portrait.</summary>
+    /// <summary>
+    /// Called when the player changes the character's portrait: remembered, so the next save they
+    /// meet the character in starts with the same face. The trader photo stays as it is.
+    /// </summary>
     public void Update(string? cardId, byte[] image, string extension)
     {
-        if (cardId == null || !_routes.TryGetValue(cardId, out var route))
+        if (cardId == null)
         {
             return;
         }
 
         try
         {
-            imageRouter.AddRoute(route, Write(cardId, image, extension));
+            Directory.CreateDirectory(Folder);
+            foreach (var ext in Extensions.Where(ext => ext != extension))
+            {
+                File.Delete(Path.Combine(Folder, $"{cardId}.avatar{ext}"));
+            }
+
+            File.WriteAllBytes(Path.Combine(Folder, $"{cardId}.avatar{extension}"), image);
         }
         catch (Exception ex)
         {
-            logger.Warning($"[Companions] Could not update the trader picture: {ex.Message}");
+            logger.Warning($"[Companions] Could not remember the portrait: {ex.Message}");
         }
     }
 
     /// <summary>
-    /// A story character without a portrait on this save gets the picture already chosen for them
-    /// (on another save, or dropped into the mod folder), so they don't show up as initials. The
-    /// shipped placeholder doesn't count. Returns true when a portrait was given.
+    /// A story character without a portrait on this save gets one: the picture the player chose for
+    /// them on another save, otherwise the one shipped with the card. Returns true when one was given.
     /// </summary>
     public bool GiveDefaultPortrait(CompanionStore.ProfileScope scope, Companion companion)
     {
@@ -68,21 +90,16 @@ public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, Charact
 
         try
         {
-            var picture = Existing(companion.BuiltIn);
-            if (picture == null)
-            {
-                return false;
-            }
-
-            var image = File.ReadAllBytes(picture);
-            var placeholder = characters.ReadBytes(companion.BuiltIn, "trader/avatar.png");
-            if (placeholder != null && image.AsSpan().SequenceEqual(placeholder))
+            var chosen = Existing($"{companion.BuiltIn}.avatar");
+            var image = chosen != null ? File.ReadAllBytes(chosen) : characters.ReadBytes(companion.BuiltIn, "portrait.jpg");
+            if (image == null)
             {
                 return false;
             }
 
             Directory.CreateDirectory(scope.PortraitFolder);
-            var fileName = $"{CompanionStore.SafeId(companion.Id)}{Path.GetExtension(picture).ToLowerInvariant()}";
+            var extension = chosen != null ? Path.GetExtension(chosen).ToLowerInvariant() : ".jpg";
+            var fileName = $"{CompanionStore.SafeId(companion.Id)}{extension}";
             File.WriteAllBytes(Path.Combine(scope.PortraitFolder, fileName), image);
             companion.PortraitFile = fileName;
             companion.PortraitVersion++;
@@ -96,62 +113,32 @@ public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, Charact
         }
     }
 
-    private static string? Existing(string cardId) =>
-        Extensions.Select(ext => Path.Combine(Folder, $"{cardId}.avatar{ext}")).FirstOrDefault(File.Exists);
+    /// <summary>An image route is the url without its extension.</summary>
+    private static string Route(string url) => Path.ChangeExtension(url, null)!.Replace('\\', '/');
 
-    private static string Write(string cardId, byte[] image, string extension)
+    private static string? Existing(string name) =>
+        Extensions.Select(ext => Path.Combine(Folder, name + ext)).FirstOrDefault(File.Exists);
+
+    /// <summary>Writes a picture shipped with the card into the characters folder (every start, so a new version's shows) and returns its path.</summary>
+    private string? Shipped(CharacterCard card, string path, string fileName)
     {
-        Directory.CreateDirectory(Folder);
-        foreach (var ext in Extensions.Where(ext => ext != extension))
+        var image = characters.ReadBytes(card.Id, path);
+        if (image == null)
         {
-            File.Delete(Path.Combine(Folder, $"{cardId}.avatar{ext}"));
+            return null;
         }
 
-        var path = Path.Combine(Folder, $"{cardId}.avatar{extension}");
-        File.WriteAllBytes(path, image);
-        return path;
-    }
-
-    /// <summary>A portrait set before this character became a trader: use the most recent one.</summary>
-    private string? CopyPlayerPortrait(CharacterCard card)
-    {
         try
         {
-            if (!Directory.Exists(store.RootFolder))
-            {
-                return null;
-            }
-
-            var newest = Directory.GetFiles(store.RootFolder, "companions.json", SearchOption.AllDirectories)
-                .Select(file =>
-                {
-                    var data = JsonSerializer.Deserialize<CompanionProfileData>(File.ReadAllText(file), Json.Compact);
-                    var companion = data?.Companions.FirstOrDefault(c =>
-                        c.PortraitFile != null && (c.BuiltIn == card.Id || string.Equals(c.Name.Trim(), card.Name, StringComparison.OrdinalIgnoreCase)));
-                    return companion == null ? null : Path.Combine(Path.GetDirectoryName(file)!, "portraits", companion.PortraitFile!);
-                })
-                .Where(portrait => portrait != null && File.Exists(portrait) && Extensions.Contains(Path.GetExtension(portrait).ToLowerInvariant()))
-                .OrderByDescending(portrait => File.GetLastWriteTimeUtc(portrait!))
-                .FirstOrDefault();
-
-            return newest == null ? null : Write(card.Id, File.ReadAllBytes(newest), Path.GetExtension(newest).ToLowerInvariant());
+            Directory.CreateDirectory(Folder);
+            var target = Path.Combine(Folder, fileName);
+            File.WriteAllBytes(target, image);
+            return target;
         }
         catch (Exception ex)
         {
-            logger.Warning($"[Companions] Could not reuse the portrait for {card.Name}: {ex.Message}");
+            logger.Warning($"[Companions] Could not write {card.Name}'s picture {fileName}: {ex.Message}");
             return null;
         }
-    }
-
-    private string? WritePlaceholder(CharacterCard card)
-    {
-        var image = characters.ReadBytes(card.Id, "trader/avatar.png");
-        if (image == null)
-        {
-            logger.Warning($"[Companions] {card.Name} has no trader picture.");
-            return null;
-        }
-
-        return Write(card.Id, image, ".png");
     }
 }
