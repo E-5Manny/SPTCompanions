@@ -348,6 +348,10 @@ def main():
             expected_places = [pl["id"] for pl in run_places if not pl.get("needs") or pl["needs"] in expected_unlocks]
             check("her loot runs list exactly the places the story has opened", [pl["id"] for pl in runs["places"]] == expected_places,
                   ", ".join(pl["id"] for pl in runs["places"]))
+            opened = [pl for pl in runs["places"] if any(r["id"] == pl["id"] and r.get("needs") for r in run_places)]
+            if opened:
+                check("and the ones her scenes opened are open at once, however few runs she has done", all(pl["open"] for pl in opened),
+                      ", ".join(f"{pl['id']}: {'open' if pl['open'] else str(pl.get('runsToOpen')) + ' more runs'}" for pl in opened))
 
     print("\n== after the last quest")
     check("every quest was completed", len(done) == len(order), f"{len(done)} of {len(order)}")

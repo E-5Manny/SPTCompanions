@@ -416,9 +416,10 @@ def check_runs(runs, card, problems, notes):
         problems.append("runs.json: two places share an id")
     if places and (places[0].get("opensAfter", 0) != 0 or places[0].get("refuses")):
         problems.append("runs.json places: the first place must be open from the start")
-    opening = [pl.get("opensAfter", 0) for pl in places if not pl.get("refuses")]
+    # A place the story opens (needs) sits where it fits by danger and value; the others open by runs, in order
+    opening = [pl.get("opensAfter", 0) for pl in places if not pl.get("refuses") and not pl.get("needs")]
     if opening != sorted(opening):
-        problems.append("runs.json places: list them in the order they open")
+        problems.append("runs.json places: list the places that open by runs in the order they open")
 
     pools = runs.get("keyPools", {})
     for pool_id, pool in pools.items():
