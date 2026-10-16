@@ -73,6 +73,16 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<ChatPollRequest>("/companions/chat/regenerate",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.RegenerateAsync(sessionId, info))),
 
+            new RouteAction<ChatEditRequest>("/companions/chat/edit",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.EditAsync(sessionId, info))),
+
+            new RouteAction<ChatDeleteRequest>("/companions/chat/delete",
+                async (_, info, sessionId, _, _) => await cb.Run(async () =>
+                {
+                    await cb.Chat.DeleteAsync(sessionId, info);
+                    return new OkResponse();
+                })),
+
             new RouteAction<SceneChooseRequest>("/companions/scene/choose",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.ChooseAsync(sessionId, info))),
 

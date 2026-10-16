@@ -164,6 +164,11 @@ namespace SPTCompanions.Client.Net
         public const string Failed = "failed";
     }
 
+    public class ChatMessageResponse : ApiResult
+    {
+        [JsonProperty("message")] public ChatMessage Message;
+    }
+
     public class ChatJobResponse : ApiResult
     {
         [JsonProperty("clientMessageId")] public string ClientMessageId;

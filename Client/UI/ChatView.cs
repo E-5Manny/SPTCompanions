@@ -50,6 +50,12 @@ public class ChatView
     private SceneView _scene;
     private bool _loading;
 
+    // The message being rewritten in place, if any
+    private ChatMessage _editMessage;
+    private GameObject _editRow;
+    private TMP_InputField _editInput;
+    private bool _saveEditRequested;
+
     public ChatView(CompanionScreen screen)
     {
         _screen = screen;
@@ -127,6 +133,12 @@ public class ChatView
         {
             _sendRequested = false;
             Send();
+        }
+
+        if (_saveEditRequested)
+        {
+            _saveEditRequested = false;
+            SaveEdit();
         }
     }
 
@@ -415,6 +427,11 @@ public class ChatView
             }
 
             SetPending(row, false);
+            if (job.UserMessage != null)
+            {
+                local.Id = job.UserMessage.Id; // so it can be edited or deleted from now on
+            }
+
             await HandleJob(job, token);
         }
         catch (ApiException ex)
@@ -670,23 +687,315 @@ public class ChatView
         UIKit.Border(bubble, mine ? Theme.AccentDim : voice != null ? Theme.BorderVoice : Theme.Border);
         UIKit.VStack(bubble, 6, UIKit.Pad(18, 18, 12, 14));
 
+        // Free chat can be rewritten, the player's own lines also deleted; scenes are the story as written
+        var editable = voice == null && !message.Scripted;
+        var headerParent = bubble.transform;
+        if (editable)
+        {
+            var headerRow = UIKit.Node("Header", bubble.transform);
+            UIKit.HStack(headerRow, 16, null, controlWidth: true, expandHeight: false);
+            headerParent = headerRow;
+        }
+
         var speaker = mine ? (_screen.PlayerName ?? "You") : (voice ?? _companion?.Name ?? "Companion");
         var channel = voice != null ? $"<color=#{Theme.ToHex(Theme.TextFaint)}>RADIO</color>   " : "";
-        var header = UIKit.Text(bubble.transform,
+        var header = UIKit.Text(headerParent,
             $"{Escape(speaker).ToUpperInvariant()}   {channel}<color=#{Theme.ToHex(Theme.TextFaint)}>{FormatTime(message.CreatedAt)}</color>",
             Theme.FontXS, mine ? Theme.TextDim : voice != null ? Theme.Good : Theme.Accent, wrap: false);
         header.characterSpacing = 3f;
 
+        var toolsWidth = 0f;
+        if (editable)
+        {
+            UIKit.Layout(header, flexibleWidth: 1);
+            var tools = UIKit.Node("Tools", headerParent);
+            UIKit.HStack(tools, 14, null, expandHeight: false);
+            var group = tools.gameObject.AddComponent<CanvasGroup>();
+            ShowTools(group, false);
+            var edit = Tool(tools, "Edit", () => BeginEdit(message, row.gameObject));
+            toolsWidth = edit.GetPreferredValues(edit.text, 9999, 0).x;
+            if (mine)
+            {
+                var delete = Tool(tools, "Delete", () => ConfirmDelete(message, row.gameObject));
+                toolsWidth += 14 + delete.GetPreferredValues(delete.text, 9999, 0).x;
+            }
+
+            toolsWidth += 16;
+            bubble.raycastTarget = true;
+            UIKit.OnHover(bubble.gameObject, () => ShowTools(group, _editRow != row.gameObject), () => ShowTools(group, false));
+        }
+
         var body = UIKit.Text(bubble.transform, Format(text), Theme.FontS + 1, Theme.Text);
+        body.name = "Body";
         body.lineSpacing = 6f;
 
         // Size the bubble to its text, up to a readable maximum width
         var max = MaxBubbleWidth();
         var textWidth = body.GetPreferredValues(body.text, max - 38, 0).x;
-        var headerWidth = header.GetPreferredValues(header.text, 9999, 0).x;
+        var headerWidth = header.GetPreferredValues(header.text, 9999, 0).x + toolsWidth;
         var width = Mathf.Clamp(Mathf.Max(textWidth, headerWidth) + 40, 160, max);
         UIKit.Layout(bubble, preferredWidth: width);
         return row.gameObject;
+    }
+
+    /// <summary>A small word in a bubble's header that acts as a button.</summary>
+    private static TextMeshProUGUI Tool(Transform parent, string label, Action onClick)
+    {
+        var text = UIKit.Text(parent, label, Theme.FontXS - 1, Color.white, TextAlignmentOptions.MidlineRight, FontStyles.UpperCase, wrap: false);
+        text.characterSpacing = 3f;
+        text.raycastTarget = true;
+        var button = text.gameObject.AddComponent<Button>();
+        button.targetGraphic = text;
+        var colors = button.colors;
+        colors.normalColor = Theme.TextDim;
+        colors.highlightedColor = Theme.AccentBright;
+        colors.selectedColor = Theme.TextDim;
+        colors.pressedColor = Theme.Accent;
+        colors.colorMultiplier = 1f;
+        colors.fadeDuration = 0.08f;
+        button.colors = colors;
+        button.onClick.AddListener(() => onClick());
+        return text;
+    }
+
+    private static void ShowTools(CanvasGroup group, bool show)
+    {
+        if (group == null)
+        {
+            return;
+        }
+
+        group.alpha = show ? 1f : 0f;
+        group.interactable = show;
+        group.blocksRaycasts = show;
+    }
+
+    /// <summary>Turns a bubble into a text box with the message in it, to be saved or put back.</summary>
+    private void BeginEdit(ChatMessage message, GameObject row)
+    {
+        if (!CanChange(message))
+        {
+            return;
+        }
+
+        CancelEdit();
+        var bubble = row.transform.Find("Bubble");
+        var body = bubble?.Find("Body");
+        if (body == null)
+        {
+            return;
+        }
+
+        body.gameObject.SetActive(false);
+        ShowTools(bubble.GetComponentInChildren<CanvasGroup>(), false);
+        UIKit.Layout(bubble.GetComponent<Image>(), preferredWidth: MaxBubbleWidth());
+
+        var input = UIKit.Input(bubble, "", multiline: true, height: ComposerMinHeight, characterLimit: 4000);
+        input.text = message.Text;
+        input.onValidateInput = OnValidateEdit;
+        input.onValueChanged.AddListener(_ => FitInput(input, ComposerMinHeight, 420f));
+
+        var buttons = UIKit.Node("EditButtons", bubble);
+        UIKit.HStack(buttons, 8, null, expandHeight: false, align: TextAnchor.MiddleRight);
+        UIKit.Spacer(buttons);
+        UIKit.Text(buttons, "Enter to save", Theme.FontXS, Theme.TextFaint, TextAlignmentOptions.MidlineRight, wrap: false);
+        UIKit.Button(buttons, "Cancel", CancelEdit, ButtonStyle.Ghost, height: 32);
+        UIKit.Button(buttons, "Save", () => _saveEditRequested = true, ButtonStyle.Primary, height: 32);
+
+        _editMessage = message;
+        _editRow = row;
+        _editInput = input;
+        _screen.StartCoroutine(FocusEditNextFrame(input));
+    }
+
+    private IEnumerator FocusEditNextFrame(TMP_InputField input)
+    {
+        yield return null;
+        if (input == null || input != _editInput)
+        {
+            yield break;
+        }
+
+        FitInput(input, ComposerMinHeight, 420f);
+        input.ActivateInputField();
+        input.MoveTextEnd(false);
+    }
+
+    // Enter saves the edit, Shift+Enter is a new line, as in the composer
+    private char OnValidateEdit(string text, int charIndex, char added)
+    {
+        if (added == '\n' || added == '\r')
+        {
+            var enterPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+            var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (enterPressed && !shift)
+            {
+                _saveEditRequested = true;
+                return '\0';
+            }
+
+            return '\n';
+        }
+
+        return added;
+    }
+
+    /// <summary>Puts the bubble being edited back as it was.</summary>
+    private void CancelEdit()
+    {
+        if (_editRow != null && _editMessage != null)
+        {
+            ReplaceRow(_editRow, _editMessage);
+        }
+
+        _editMessage = null;
+        _editRow = null;
+        _editInput = null;
+    }
+
+    private async void SaveEdit()
+    {
+        var message = _editMessage;
+        var input = _editInput;
+        if (message == null || input == null || _companion == null || !CanChange(message))
+        {
+            return;
+        }
+
+        var text = (input.text ?? "").Trim();
+        if (text.Length == 0)
+        {
+            _screen.ShowToast("A message can't be empty. Delete it instead.", error: true);
+            return;
+        }
+
+        if (text == message.Text)
+        {
+            CancelEdit();
+            return;
+        }
+
+        var token = _loadToken;
+        input.interactable = false;
+        try
+        {
+            var result = await CompanionApi.EditMessage(_companion.Id, message.Id, text);
+            if (token != _loadToken || message != _editMessage)
+            {
+                return;
+            }
+
+            message.Text = result.Message?.Text ?? text;
+            CancelEdit(); // rebuilds the bubble with the new text
+        }
+        catch (ApiException ex)
+        {
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            _screen.ShowToast(ex.Message, error: true);
+            if (input != null)
+            {
+                input.interactable = true;
+            }
+        }
+    }
+
+    private void ConfirmDelete(ChatMessage message, GameObject row)
+    {
+        if (!CanChange(message))
+        {
+            return;
+        }
+
+        _screen.Modal.Show(
+            "Delete message",
+            "Take this message out of the conversation? It can't be brought back.",
+            560,
+            ("Cancel", ButtonStyle.Ghost, null),
+            ("Delete", ButtonStyle.Danger, () => Delete(message, row)));
+    }
+
+    private async void Delete(ChatMessage message, GameObject row)
+    {
+        var token = _loadToken;
+        try
+        {
+            await CompanionApi.DeleteMessage(_companion.Id, message.Id);
+            if (token == _loadToken)
+            {
+                if (message == _editMessage)
+                {
+                    _editMessage = null;
+                    _editRow = null;
+                    _editInput = null;
+                }
+
+                RemoveRow(row);
+            }
+        }
+        catch (ApiException ex)
+        {
+            if (token == _loadToken)
+            {
+                _screen.ShowToast(ex.Message, error: true);
+            }
+        }
+    }
+
+    /// <summary>False, with a word to the player, while a message can't be touched yet.</summary>
+    private bool CanChange(ChatMessage message)
+    {
+        if (_companion == null || message == null)
+        {
+            return false;
+        }
+
+        if (_busy)
+        {
+            _screen.ShowToast($"Wait for {_companion.Name} to finish first.");
+            return false;
+        }
+
+        // Still on its way to the server: it has no id there yet
+        return !string.IsNullOrEmpty(message.Id) && !message.Id.StartsWith("local-");
+    }
+
+    /// <summary>Draws a message's bubble again in the same place.</summary>
+    private void ReplaceRow(GameObject old, ChatMessage message)
+    {
+        var index = _rows.FindIndex(r => r.Row == old);
+        if (index < 0 || old == null)
+        {
+            return;
+        }
+
+        var row = BuildBubbleRow(message, message.Text, null);
+        row.transform.SetSiblingIndex(old.transform.GetSiblingIndex());
+        _rows[index] = (message, row);
+        UnityEngine.Object.Destroy(old);
+    }
+
+    /// <summary>Grows a text box with its text, up to a limit.</summary>
+    private void FitInput(TMP_InputField input, float min, float max)
+    {
+        var width = input.textViewport.rect.width;
+        if (width <= 1f)
+        {
+            return; // not laid out yet
+        }
+
+        var text = input.text ?? "";
+        var probe = text.EndsWith("\n") ? text + "." : text;
+        var height = Mathf.Clamp(input.textComponent.GetPreferredValues(probe, width, 0).y + 28f, min, max);
+        var size = input.GetComponent<LayoutElement>();
+        if (!Mathf.Approximately(height, size.preferredHeight))
+        {
+            size.minHeight = height;
+            size.preferredHeight = height;
+        }
     }
 
     private float MaxBubbleWidth()
@@ -708,6 +1017,13 @@ public class ChatView
 
     private void RemoveRow(GameObject row)
     {
+        if (row != null && row == _editRow)
+        {
+            _editMessage = null;
+            _editRow = null;
+            _editInput = null;
+        }
+
         _rows.RemoveAll(r => r.Row == row);
         if (row != null)
         {
@@ -717,6 +1033,9 @@ public class ChatView
 
     private void Clear()
     {
+        _editMessage = null;
+        _editRow = null;
+        _editInput = null;
         _rows.Clear();
         UIKit.DestroyChildren(_content);
     }

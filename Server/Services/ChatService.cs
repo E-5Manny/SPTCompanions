@@ -52,6 +52,10 @@ public partial class ChatService(
     // event notes the companion has already been asked to react to (by message id)
     private readonly ConcurrentDictionary<string, byte> _reactedTo = new();
 
+    // how many times the player has edited or deleted a message, so a memory update that read the
+    // log before that knows its excerpt is out of date
+    private readonly ConcurrentDictionary<string, int> _edits = new();
+
     /// <summary>The player with their profile: the name on it, when they gave one, is the name the companion uses.</summary>
     public async Task<PlayerContext> GetPlayerAsync(string sessionId)
     {
@@ -293,6 +297,83 @@ public partial class ChatService(
         });
     }
 
+    /// <summary>
+    /// Rewrites a message of free chat, the player's or hers. What a scene said is the story as
+    /// written, and a note is what happened, so neither can be changed.
+    /// </summary>
+    public async Task<ChatMessageResponse> EditAsync(string sessionId, ChatEditRequest request)
+    {
+        var text = (request.Text ?? "").Trim();
+        if (text.Length == 0)
+        {
+            throw new ChatException("A message can't be empty. Delete it instead.");
+        }
+
+        if (text.Length > MaxMessageChars)
+        {
+            text = text[..MaxMessageChars];
+        }
+
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var (chat, index) = FindEditable(scope, sessionId, request.CompanionId, request.MessageId);
+            var message = chat.Messages[index];
+            if (message.Text != text)
+            {
+                message.Text = text;
+                _edits.AddOrUpdate(Key(sessionId, request.CompanionId!), 1, (_, n) => n + 1);
+                scope.MarkChatDirty(request.CompanionId!);
+            }
+
+            return new ChatMessageResponse { Message = message };
+        });
+    }
+
+    /// <summary>Takes a message of free chat out of the conversation.</summary>
+    public async Task DeleteAsync(string sessionId, ChatDeleteRequest request)
+    {
+        await store.WithProfileAsync(sessionId, scope =>
+        {
+            var (chat, index) = FindEditable(scope, sessionId, request.CompanionId, request.MessageId);
+            chat.Messages.RemoveAt(index);
+
+            // Memory covers the first so many messages of the log: one gone from there moves the line back
+            var companion = scope.Find(request.CompanionId!)!;
+            if (index < companion.MemorizedMessageCount)
+            {
+                companion.MemorizedMessageCount--;
+                scope.MarkDataDirty();
+            }
+
+            _edits.AddOrUpdate(Key(sessionId, request.CompanionId!), 1, (_, n) => n + 1);
+            scope.MarkChatDirty(request.CompanionId!);
+        });
+    }
+
+    private (ChatLog Chat, int Index) FindEditable(CompanionStore.ProfileScope scope, string sessionId, string? companionId, string? messageId)
+    {
+        _ = scope.Find(companionId ?? "") ?? throw new CompanionNotFoundException();
+        if (_activeByCompanion.TryGetValue(Key(sessionId, companionId!), out var busy) && busy.State == JobStates.Pending)
+        {
+            throw new ChatException("Still waiting on the last reply.", "busy");
+        }
+
+        var chat = scope.Chat(companionId!);
+        var index = chat.Messages.FindIndex(m => m.Id == messageId);
+        if (index < 0)
+        {
+            throw new ChatException("That message is no longer in the conversation.", "not_found");
+        }
+
+        var message = chat.Messages[index];
+        if (message.Scripted || message.Role == ChatRoles.Event)
+        {
+            throw new ChatException("Story lines and notes can't be changed.", "locked");
+        }
+
+        return (chat, index);
+    }
+
     private void RequireNoScene(CompanionStore.ProfileScope scope, Companion companion)
     {
         if (scenes.Current(scope, companion) != null)
@@ -429,6 +510,7 @@ public partial class ChatService(
             List<RaidReport> raids = [];
             Companion? snapshot = null;
             var foldUntil = 0;
+            var edits = 0;
             await store.WithProfileAsync(sessionId, scope =>
             {
                 var companion = scope.Find(companionId);
@@ -464,6 +546,7 @@ public partial class ChatService(
                 snapshot = companion with { };
                 raids = scope.Data.Raids.ToList();
                 foldUntil = cut;
+                edits = _edits.GetValueOrDefault(Key(sessionId, companionId));
             });
 
             if (excerpt == null || snapshot == null)
@@ -485,8 +568,9 @@ public partial class ChatService(
             await store.WithProfileAsync(sessionId, scope =>
             {
                 var companion = scope.Find(companionId);
-                // Only apply if nothing changed underneath us (e.g. a reset)
-                if (companion == null || companion.MemorizedMessageCount != snapshot.MemorizedMessageCount)
+                // Only apply if nothing changed underneath us (a reset, or a message edited or deleted)
+                if (companion == null || companion.MemorizedMessageCount != snapshot.MemorizedMessageCount
+                    || _edits.GetValueOrDefault(Key(sessionId, companionId)) != edits)
                 {
                     return;
                 }

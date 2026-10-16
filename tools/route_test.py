@@ -172,6 +172,14 @@ def main():
     check("placeholders filled in greeting",
           "{{" not in greeting and "Route Test Mira" in greeting and boot.get("playerName", "?") in greeting, greeting)
     check("greeting not duplicated on reload", len(history(cid)["messages"]) == 1)
+    if had_active:
+        # The story character's first meeting is a scene: what it says can't be rewritten or removed
+        scripted = next((m for m in history(had_active)["messages"] if m.get("scripted")), None)
+        if check("story character's first scene has scripted lines", scripted is not None):
+            locked = post("/companions/chat/edit", {"companionId": had_active, "messageId": scripted["id"], "text": "Changed."})
+            check("scripted line can't be edited", locked.get("code") == "locked", json.dumps(locked))
+            locked = post("/companions/chat/delete", {"companionId": had_active, "messageId": scripted["id"]})
+            check("scripted line can't be deleted", locked.get("code") == "locked", json.dumps(locked))
 
     section("chat send")
     empty = post("/companions/chat/send", {"companionId": cid, "clientMessageId": new_id(), "text": "   "})
@@ -231,6 +239,27 @@ def main():
         lost = post("/companions/chat/poll", {"companionId": cid, "clientMessageId": new_id()})
         check("polling an unknown id fails readably", lost.get("state") == "failed" and bool(lost.get("error")), json.dumps(lost))
 
+        section("chat edit and delete")
+        mine = next(m for m in reversed(messages) if m["role"] == "user")
+        edited = post("/companions/chat/edit", {"companionId": cid, "messageId": mine["id"], "text": "  How was your night?  "})
+        check("player's message edited", edited.get("ok") is True and (edited.get("message") or {}).get("text") == "How was your night?",
+              json.dumps(edited)[:300])
+        theirs = messages[-1]
+        edited = post("/companions/chat/edit", {"companionId": cid, "messageId": theirs["id"], "text": "*Shrugs.* \"Quiet.\""})
+        check("her reply edited", edited.get("ok") is True, json.dumps(edited)[:300])
+        after = {m["id"]: m for m in history(cid)["messages"]}
+        check("edits stored", after[mine["id"]]["text"] == "How was your night?" and after[theirs["id"]]["text"] == "*Shrugs.* \"Quiet.\"")
+        empty = post("/companions/chat/edit", {"companionId": cid, "messageId": mine["id"], "text": "   "})
+        check("empty edit refused", empty.get("ok") is False, json.dumps(empty))
+        unknown = post("/companions/chat/delete", {"companionId": cid, "messageId": new_id()})
+        check("unknown message -> not_found", unknown.get("code") == "not_found", json.dumps(unknown))
+        count = len(after)
+        deleted = post("/companions/chat/delete", {"companionId": cid, "messageId": mine["id"]})
+        check("player's message deleted", deleted.get("ok") is True, json.dumps(deleted))
+        left = history(cid)["messages"]
+        check("one message fewer, the rest in order", len(left) == count - 1 and all(m["id"] != mine["id"] for m in left),
+              f"{count} -> {len(left)} messages")
+
         if args.memory_test:
             section(f"long-term memory ({args.memory_test} long messages)")
             filler = "I ran Customs again and want to tell you every detail of it. " * 25
@@ -252,6 +281,13 @@ def main():
             check("memorizedMessageCount advanced", 0 < current.get("memorizedMessageCount", 0) < total,
                   f"{current.get('memorizedMessageCount')} of {total} messages folded")
             print(f"  memory: {(current.get('memory') or '')[:300]!r}")
+            folded = current.get("memorizedMessageCount", 0)
+            if folded > 0:
+                old = history(cid, 500)["messages"][0]
+                post("/companions/chat/delete", {"companionId": cid, "messageId": old["id"]})
+                current = post("/companions/get", {"companionId": cid})["companion"]
+                check("deleting a remembered message moves the memory line back",
+                      current.get("memorizedMessageCount") == folded - 1, f"{folded} -> {current.get('memorizedMessageCount')}")
 
     section("chat reset")
     reset = post("/companions/chat/reset", {"companionId": cid, "clearMemory": True})

@@ -41,6 +41,20 @@ public record ChatPollRequest : IRequestData
     [JsonPropertyName("clientMessageId")] public string? ClientMessageId { get; set; }
 }
 
+/// <summary>Rewrites one message of free chat. Scripted lines and notes can't be changed.</summary>
+public record ChatEditRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+    [JsonPropertyName("messageId")] public string? MessageId { get; set; }
+    [JsonPropertyName("text")] public string? Text { get; set; }
+}
+
+public record ChatDeleteRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+    [JsonPropertyName("messageId")] public string? MessageId { get; set; }
+}
+
 public record SceneChooseRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -207,6 +221,14 @@ public record ChatJobResponse
     [JsonPropertyName("reply")] public ChatMessage? Reply { get; init; }
 
     [JsonPropertyName("error")] public string? Error { get; init; }
+}
+
+public record ChatMessageResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>The message as it is stored now.</summary>
+    [JsonPropertyName("message")] public ChatMessage? Message { get; init; }
 }
 
 public record SceneChoiceView
