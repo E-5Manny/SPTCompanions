@@ -1,0 +1,45 @@
+{
+  "id": "open-hours-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "bec98986197d5ade7f11dc53"
+  },
+  "start": "sign",
+  "nodes": {
+    "sign": {
+      "text": "*She has a square of cardboard on her knee and a marker in her hand. On the cardboard, in her small careful capitals: MEDIC. TUESDAYS. NO WEAPONS PAST THIS POINT. And under it, smaller: NO, NOT EVEN THAT ONE.* *She holds it up for {{user}}.* \"Well?\"",
+      "choices": [
+        {
+          "text": "\"It's a bad idea.\"",
+          "next": "bad"
+        },
+        {
+          "text": "\"You're really doing this.\"",
+          "next": "really"
+        },
+        {
+          "text": "\"Where do you want me on Tuesdays?\"",
+          "next": "where",
+          "flags": [
+            "took_tuesday_watch"
+          ]
+        }
+      ]
+    },
+    "bad": {
+      "text": "\"It's a terrible idea. Strangers, a door, a medic who can't see the street.\" *She caps the marker.* \"I've had worse ones. Most of them worked.\"",
+      "next": "end"
+    },
+    "really": {
+      "text": "\"I'm really doing this.\" *She turns the sign over in her hands.* \"I spent a year making sure nobody knew I was alive. I'd like to try the other thing for a while.\"",
+      "next": "end"
+    },
+    "where": {
+      "text": "*She looks up.* \"Across the street with a rifle, being boring.\" *A beat.* \"I was going to ask. You saved me the trouble.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She props the sign up to dry and starts packing the bloodsets into a box with a lid, labelled, the way every box she has ever packed is labelled.* \"That's a clinic. A box, a sign and one medic. Every clinic started like that.\" *She snaps the lid on.* \"And a clinic stocks what it uses. There's CALOK and antibiotics on the shelf for you from now on.\""
+    }
+  }
+}

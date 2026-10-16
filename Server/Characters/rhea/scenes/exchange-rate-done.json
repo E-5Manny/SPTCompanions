@@ -1,0 +1,42 @@
+{
+  "id": "exchange-rate-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "6438d1f79016bbe8b5588c23"
+  },
+  "start": "call",
+  "nodes": {
+    "call": {
+      "text": "*The handset is propped on the crate. She keys it.* \"Tower, Rook. Your Wilston's at the drop. Three. Genuine.\"\n\n[Tower] \"Rook, you're a saint. Did you smell them? You have to smell them. The fakes smell of cardboard.\"\n\n\"I'm not smelling your cigarettes, Victor.\"\n\n[Tower] \"Your loss. There'll be a little something extra in the next box. For the household.\"\n\n*She clicks off and sets the handset down. Her hand goes to her vest pocket, where the pack she kept back from the first deal still sits, still sealed, and rests there without her seeming to notice.*",
+      "choices": [
+        {
+          "text": "\"Does he smoke all of them?\"",
+          "next": "smoke"
+        },
+        {
+          "text": "\"You keep that one sealed.\"",
+          "next": "sealed"
+        },
+        {
+          "text": "*Say nothing.*",
+          "next": "quiet"
+        }
+      ]
+    },
+    "smoke": {
+      "text": "\"Some. He trades the rest. Cigarettes are money out here, and Victor likes money he can smell.\" *Drier:* \"He'll have two of those gone by tonight and swear he's rationing.\"",
+      "next": "end"
+    },
+    "sealed": {
+      "text": "\"I don't smoke.\" *She doesn't take her hand away from the pocket.* \"Next question.\"",
+      "next": "end"
+    },
+    "quiet": {
+      "text": "*She notices her own hand, and takes it off the pocket.* \"He'll be sniffing them right now. Grown man.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*The next box from Victor's drop does have something extra in it: a tin of condensed milk with the label half torn off and FOR THE HOUSEHOLD written on the lid in pencil. She sets it in front of {{user}}.* \"Yours. I don't do sweet.\" *A beat.* \"Half of it.\""
+    }
+  }
+}

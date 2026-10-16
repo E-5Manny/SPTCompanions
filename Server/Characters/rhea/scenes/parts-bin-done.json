@@ -1,0 +1,47 @@
+{
+  "id": "parts-bin-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "f0b7c717f6e39eefb8e2632b"
+  },
+  "effects": {
+    "unlocks": [
+      "runs-parts"
+    ]
+  },
+  "start": "sort",
+  "nodes": {
+    "sort": {
+      "text": "*She tips the first box out onto a flattened sheet of cardboard: springs, pins, a cracked stock, a scope ring, a bolt carrier gone brown, screws of every size. She sorts it into three piles with two fingers, fast, not looking up.* \"Keep. Fix. Scrap.\" *The scrap pile is the biggest.*",
+      "choices": [
+        {
+          "text": "\"Triage?\"",
+          "next": "triage"
+        },
+        {
+          "text": "\"Need a hand?\"",
+          "next": "hand"
+        },
+        {
+          "text": "\"What's the good stuff?\"",
+          "next": "good"
+        }
+      ]
+    },
+    "triage": {
+      "text": "\"Everything's triage.\" *A spring goes on the keep pile.* \"Who can be saved, who can't, and who you're wasting time on. Parts are easier. Parts don't look at you.\"",
+      "next": "end"
+    },
+    "hand": {
+      "text": "*She pushes the second box across without a word, and then, after watching for a minute:* \"That's a fix, not a scrap. See the thread? Clean it and it's fine.\" *She keeps correcting, quietly, until there's nothing left to correct.*",
+      "next": "end"
+    },
+    "good": {
+      "text": "*She holds up the scope ring.* \"This is the junk.\" *Then she ticks things off on her fingers.* \"Good glass. A barrel that's been looked after. A stock that fits a person. They're all in weapon crates out there, if you know which crates and you're patient.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She wipes her hands on a rag and looks at the three piles with something like satisfaction.* \"Now I know what I'm looking at.\" *She nods at {{user}}.* \"Add weapon parts to the things you send me for. Crates, not bodies. I'll bring back the good ones.\""
+    }
+  }
+}

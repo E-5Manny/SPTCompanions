@@ -148,6 +148,7 @@ public class RunsView
         RenderTypes(place);
         RenderWishes(place);
         RenderKit();
+        RenderPerks();
         RenderLastRun();
     }
 
@@ -542,6 +543,22 @@ public class RunsView
 
         hint = UIKit.Text(parts, idle, Theme.FontXS, Theme.TextFaint);
         UIKit.Layout(hint, minHeight: 40);
+    }
+
+    /// <summary>What the story has given her that makes every run go better, one line each. Nothing until it has.</summary>
+    private void RenderPerks()
+    {
+        if (_state.Perks == null || _state.Perks.Count == 0)
+        {
+            return;
+        }
+
+        var panel = Panel("Perks", horizontal: false);
+        UIKit.Caption(panel, "In her favour");
+        foreach (var perk in _state.Perks)
+        {
+            UIKit.Text(panel, $"{perk.Name}  <color=#{Theme.ToHex(Theme.TextDim)}>{perk.Blurb}</color>", Theme.FontXS, Theme.Text);
+        }
     }
 
     /// <summary>The last run as a result card: how it went, what she said, what she found and what it cost her kit, as pictures.</summary>

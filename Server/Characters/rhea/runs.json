@@ -39,6 +39,17 @@
       "itemTypes": ["5485a8684bdc2da71d8b4567", "543be5cb4bdc2deb348b4568", "5448bc234bdc2d3c308b4569", "5448fe124bdc2da5018b4567", "543be6564bdc2df4348b4568", "5422acb9af1c889c16000029"],
       "ask": "You want me to go where the shooting was. Copy. That's where the kit is, and the people looking for it. I go when you go.",
       "containers": ["5909d89086f77472591234a0", "5909d76c86f77471e53d2adf", "5909d7cf86f77470ee57d75a", "5909d5ef86f77467974efbd8", "5909d36d86f774660f0bb900", "5909d45286f77465a8136dc6", "5909e4b686f7747f5b744fa4"]
+    },
+    {
+      "id": "parts",
+      "name": "Weapon parts",
+      "blurb": "Sights, barrels, stocks, rails. Out of weapon crates, for building something better.",
+      "danger": 0.4,
+      "budget": 65000,
+      "itemTypes": ["550aa4154bdc2dd8348b456b", "55802f3e4bdc2de7118b4584", "55802f4a4bdc2ddb688b4569"],
+      "ask": "Parts. I know what I'm looking for now: glass, a barrel, a stock that fits. Crates, not bodies. I go when you go.",
+      "containers": ["5909d89086f77472591234a0", "5909d76c86f77471e53d2adf", "5909d7cf86f77470ee57d75a", "5909d5ef86f77467974efbd8", "5909e4b686f7747f5b744fa4"],
+      "needs": "runs-parts"
     }
   ],
   "places": [
@@ -50,7 +61,7 @@
       "opensAfter": 0,
       "danger": 0.8,
       "value": 1.0,
-      "focus": { "weapons": 0.35 }
+      "focus": { "weapons": 0.35, "parts": 0.5 }
     },
     {
       "id": "groundzero",
@@ -243,6 +254,16 @@
   },
   "keyDanger": 1.25,
   "wish": { "max": 3, "budget": 60000, "chance": 0.5, "power": 2, "least": 0.01, "elsewhere": 0.25 },
+  "perks": [
+    { "unlock": "perk-instruments", "name": "Proper instruments", "blurb": "A real surgical kit at home. Her injuries heal a quarter faster.", "recovery": 1.25 },
+    { "unlock": "perk-water", "name": "Purification tablets", "blurb": "She drinks what she finds out there. A run uses less of her food and much less of her water.", "eat": 0.85, "drink": 0.5 },
+    { "unlock": "perk-zeroed", "name": "Zeroed rifle", "blurb": "She trusts her rifle to hit where she points it. A little less chance of coming back hurt.", "danger": 0.93 },
+    { "unlock": "perk-quiet", "name": "Light and quiet", "blurb": "A light, suppressed build for close work. She is heard less and gets out faster.", "danger": 0.9 },
+    { "unlock": "perk-comms", "name": "On the net", "blurb": "A headset and a radio. She calls trouble early, and loses less of her kit when a run goes bad.", "loss": 0.6 },
+    { "unlock": "perk-maps", "name": "Marked maps", "blurb": "She has the city marked up. One more thing on her wish list.", "wish": 1 },
+    { "unlock": "perk-rifle", "name": "Her own rifle", "blurb": "The rifle you built her. She knows what she's carrying and what she's looking for. One more thing on her wish list.", "wish": 1 }
+  ],
+  "worth": { "c39d86abb6e092b3ac6ac46f": 120000 },
   "lines": {
     "haul": ["Back. In and out, nobody saw me. It's all there. Count it if you like, I already did.", "Good run. Quiet. Found a place nobody had been through properly. Your share is all of it.", "I know I'm late. I was being careful, which is slower. It's all there. Don't thank me.", "Went fine. Had to wait out two Scavs arguing over a shopping cart. I brought back what was worth carrying."],
     "empty": ["Nothing. Somebody got there first and they were thorough. I walked a long way to look at empty shelves.", "Negative. Too many people on the street, so I sat in a stairwell for an hour and came home. I'm not getting shot for a maybe.", "Dry run. The place was stripped down to the wiring. The kit's a little lighter and I'm in one piece. That's the whole report."],

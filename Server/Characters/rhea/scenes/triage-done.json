@@ -1,0 +1,45 @@
+{
+  "id": "triage-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "4008cf8b01e57e8d09b198b5"
+  },
+  "start": "drill",
+  "nodes": {
+    "drill": {
+      "text": "*She tears the packet off one of the tourniquets and holds it up between two fingers.* \"This is the most important thing you own. More than the rifle.\" *She drops it in {{user}}'s lap.* \"Left arm, high, above the elbow. Right hand only. The left one's done for, pretend it's pouring. I'm counting.\" *And she does, out loud and flat, the way she counts out pills.* \"One. Two.\"",
+      "choices": [
+        {
+          "text": "*Do it fast.*",
+          "next": "fast"
+        },
+        {
+          "text": "*Do it slowly, and properly.*",
+          "next": "slow"
+        },
+        {
+          "text": "\"Why one-handed?\"",
+          "next": "why",
+          "flags": [
+            "asked_why_one_handed"
+          ]
+        }
+      ]
+    },
+    "fast": {
+      "text": "*She lets the count run to eleven, then reaches over and tugs the strap with one finger. It slides.* \"Eleven seconds, and you'd still be dead in four minutes. Fast is nothing if it's loose.\" *She slackens it the rest of the way.* \"Again. Slow is smooth.\"",
+      "next": "again"
+    },
+    "slow": {
+      "text": "*She lets the count run all the way to thirty-one without a word. Then she reaches over and tugs the strap with one finger. It doesn't move.* \"Thirty-one. You'd live.\" *She slackens it.* \"Next time, twenty.\"",
+      "next": "again"
+    },
+    "why": {
+      "text": "*She stops counting.* \"Because the other hand is usually the one that's bleeding.\" *She starts again, from one.* \"Clock's running.\"",
+      "next": "again"
+    },
+    "again": {
+      "text": "\"Again. And again after that. You're not done until you stop thinking about it.\" *When she is finally satisfied she takes the rubber tourniquet back, rolls it tight and tucks it into the left chest pocket of {{user}}'s jacket.* \"There. Where your right hand finds it without looking.\" *Then she sets a second one on the crate from the stock: a black CAT, the good kind, still sealed.* \"That one's for when you can do it in the dark. Don't let anybody borrow it.\""
+    }
+  }
+}

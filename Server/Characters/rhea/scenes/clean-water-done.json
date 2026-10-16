@@ -1,0 +1,47 @@
+{
+  "id": "clean-water-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "499f7bdb847fed91ba4d7402"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-water"
+    ]
+  },
+  "start": "fizz",
+  "nodes": {
+    "fizz": {
+      "text": "*She reads the whole leaflet first, both sides, then drops one tablet into a full canteen and screws the cap down. It fizzes against the inside.* \"Thirty minutes.\" *She sets the canteen down and doesn't look at it, the way you don't look at a pot.*",
+      "choices": [
+        {
+          "text": "\"You'll still boil it at home?\"",
+          "next": "boil"
+        },
+        {
+          "text": "\"Does it taste of anything?\"",
+          "next": "taste"
+        },
+        {
+          "text": "*Wait the thirty minutes with her.*",
+          "next": "wait"
+        }
+      ]
+    },
+    "boil": {
+      "text": "\"Obviously.\" *No hesitation at all.* \"Tablets are for when I can't. Here I can. Here, the water gets boiled.\"",
+      "next": "end"
+    },
+    "taste": {
+      "text": "\"Swimming pool.\" *She shrugs.* \"It's fine. It isn't meant to be a cup of tea. It's meant to not be dysentery.\"",
+      "next": "end"
+    },
+    "wait": {
+      "text": "*Neither of them says much. When the half hour is up she unscrews the cap, smells it, and drinks, a long swallow.* \"Swimming pool,\" *she reports.* \"Safe.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She packs the rest of the tablets into the side pocket of her kit bag, where her fingers can find them in the dark.* \"That's a litre less to carry every run, and room for something else coming home.\" *She caps the canteen.* \"At home I'm still boiling it.\""
+    }
+  }
+}

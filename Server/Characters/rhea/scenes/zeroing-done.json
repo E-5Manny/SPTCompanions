@@ -1,0 +1,50 @@
+{
+  "id": "zeroing-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "a16c799113b3b75ac6091368"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-zeroed"
+    ]
+  },
+  "start": "range",
+  "nodes": {
+    "range": {
+      "text": "*Up top in the rubble, a hundred metres out, she has propped an old fridge door against a broken wall and painted a circle on it. She lies down behind the rifle on a folded jacket and taps her sidearm twice, out of habit, before she settles.* \"Three rounds. Then you tell me where they went.\" *Three shots, slow and even.*",
+      "choices": [
+        {
+          "text": "\"Low and left. About a hand.\"",
+          "next": "call",
+          "flags": [
+            "spotted_for_her"
+          ]
+        },
+        {
+          "text": "\"Nice group.\"",
+          "next": "group"
+        },
+        {
+          "text": "\"You've done this before.\"",
+          "next": "before"
+        }
+      ]
+    },
+    "call": {
+      "text": "*She adjusts the sight without a word: two clicks, then two more.* \"Copy. Low and left.\" *She fires three more.* \"And now?\" *She doesn't argue with the next call either, and seems faintly surprised that she doesn't.*",
+      "next": "end"
+    },
+    "group": {
+      "text": "\"A nice group in the wrong place is still the wrong place.\" *She looks through the scope.* \"Low and left. I can see it from here.\" *Two clicks, two more, three more rounds.*",
+      "next": "end"
+    },
+    "before": {
+      "text": "\"Every USEC has. Marcus made us zero before every deployment, even when nobody had touched the rifles.\" *She adjusts the sight.* \"He said a rifle forgets. He was wrong. It's the shooter that forgets.\" *Three more rounds.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*The last three go through the circle close enough to cover with a thumb. She stays down behind the rifle a second longer than she needs to.* \"There. Now it hits where I look.\" *She sits up and brushes the grit off her sleeves.* \"Put it in my kit.\" *A pause.* \"I'll be honest, since you were spotting. I'd forgotten I liked this.\""
+    }
+  }
+}

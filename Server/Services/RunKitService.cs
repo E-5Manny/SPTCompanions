@@ -139,7 +139,7 @@ public class RunKitService(
 
         // Guns: the best long gun by what the whole build is worth, and a sidearm on top of it
         var guns = WeaponSlots.Select(kit.In).Where(i => i != null && Is(i, Weapon)).Select(i => i!).ToList();
-        var gun = guns.Where(g => g.SlotId != "Holster").OrderByDescending(g => Worth(kit, g)).FirstOrDefault();
+        var gun = guns.Where(g => g.SlotId != "Holster").OrderByDescending(g => Worth(kit, g, rules)).FirstOrDefault();
         var sidearm = guns.FirstOrDefault(g => g.SlotId == "Holster");
 
         // Only rounds she can fire count, and what they do to armour counts as much as how many
@@ -147,14 +147,14 @@ public class RunKitService(
         var rounds = all.Where(i => Is(i, Ammo) && calibres.Contains(Props(i)?.Caliber)).ToList();
         var count = rounds.Sum(Stack);
         var penetration = count == 0 ? 0 : rounds.Sum(r => Stack(r) * (double)(Props(r)?.PenetrationPower ?? 0)) / count;
-        var weapon = (gun == null ? 0 : w.GunValue * Quality(kit, gun, w.GunValueFull))
+        var weapon = (gun == null ? 0 : w.GunValue * Quality(kit, gun, w.GunValueFull, rules))
                      + (guns.Count == 0 ? 0 : w.Rounds * Math.Min(1, count / Math.Max(1, w.RoundsFull))
                                               + w.Penetration * Math.Min(1, penetration / Math.Max(1, w.PenetrationFull)));
         parts.Add(Part("Weapon", weapon, w.GunValue + w.Rounds + w.Penetration,
             guns.Count == 0 ? "none"
-            : (gun == null ? "no long gun" : $"{Name(gun)}, a build worth about {Worth(kit, gun):N0} roubles") + $", {count} rounds, penetration {penetration:0}"));
-        parts.Add(Part("Sidearm", sidearm == null ? 0 : w.Sidearm * Quality(kit, sidearm, w.SidearmValueFull), w.Sidearm,
-            sidearm == null ? "none" : $"{Name(sidearm)}, worth about {Worth(kit, sidearm):N0} roubles"));
+            : (gun == null ? "no long gun" : $"{Name(gun)}, a build worth about {Worth(kit, gun, rules):N0} roubles") + $", {count} rounds, penetration {penetration:0}"));
+        parts.Add(Part("Sidearm", sidearm == null ? 0 : w.Sidearm * Quality(kit, sidearm, w.SidearmValueFull, rules), w.Sidearm,
+            sidearm == null ? "none" : $"{Name(sidearm)}, worth about {Worth(kit, sidearm, rules):N0} roubles"));
 
         // Armour: the best class on her, weighed by the state it is in
         var (bodyClass, bodyState) = Armor(kit, BodyArmorSlots);
@@ -197,14 +197,18 @@ public class RunKitService(
     private static KitPartView Part(string label, double points, double max, string note) =>
         new() { Label = label, Points = Math.Round(points, 1), Max = Math.Round(max, 1), Note = note };
 
-    /// <summary>What a gun is worth with everything on it, in handbook roubles. The rounds in it are not part of the gun.</summary>
-    private double Worth(Kit kit, Item gun) => kit.Tree(gun).Where(i => !Is(i, Ammo)).Sum(i => handbook.GetTemplatePrice(i.Template));
+    /// <summary>
+    /// What a gun is worth with everything on it, in handbook roubles. The rounds in it are not part
+    /// of the gun. The character's own items have no handbook price; the rules say what they count for.
+    /// </summary>
+    private double Worth(Kit kit, Item gun, RunRules rules) => kit.Tree(gun).Where(i => !Is(i, Ammo))
+        .Sum(i => rules.Worth.TryGetValue(i.Template.ToString(), out var worth) ? worth : handbook.GetTemplatePrice(i.Template));
 
     /// <summary>
     /// A gun from 0 to 1: what it is worth against <paramref name="full"/>, by the state it is in.
     /// The square root keeps a plain rifle worth something next to an expensive build.
     /// </summary>
-    private double Quality(Kit kit, Item gun, double full) => Math.Sqrt(Math.Min(1, Worth(kit, gun) / Math.Max(1, full))) * Condition(gun);
+    private double Quality(Kit kit, Item gun, double full, RunRules rules) => Math.Sqrt(Math.Min(1, Worth(kit, gun, rules) / Math.Max(1, full))) * Condition(gun);
 
     /// <summary>The best armour class worn in these slots, and how whole that armour is (0 to 1).</summary>
     private (int Class, double State) Armor(Kit kit, string[] slots)

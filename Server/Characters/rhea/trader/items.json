@@ -57,5 +57,12 @@
     "name": "Battered USEC IFAK",
     "shortName": "Rook",
     "description": "A USEC-issue individual first aid kit, the pouch worn white at the corners. It was Rhea's from the day she deployed, and she never let anybody else touch it. She says it's lucky."
+  },
+  {
+    "id": "c39d86abb6e092b3ac6ac46f",
+    "copyOf": "5fbcc1d9016cce60e8341ab3",
+    "name": "Rook's MCX .300 Blackout",
+    "shortName": "Rook's MCX",
+    "description": "A SIG MCX in .300 Blackout, built light and quiet for one particular medic. A small rook is scratched into the lower receiver, over a cross. It goes in her kit."
   }
 ]

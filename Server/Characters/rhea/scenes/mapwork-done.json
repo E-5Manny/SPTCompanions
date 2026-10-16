@@ -1,0 +1,47 @@
+{
+  "id": "mapwork-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "6ecb0748e6618e255f513c96"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-maps"
+    ]
+  },
+  "start": "mark",
+  "nodes": {
+    "mark": {
+      "text": "*She has the three maps spread side by side, weighted at the corners with whatever was nearest, and is working over them with two pens, red and black. Crosses for stripped. Circles for worth the walk. Red hatching here and there. And, in a few places only, a tiny rook drawn in black.*",
+      "choices": [
+        {
+          "text": "\"What are the rooks?\"",
+          "next": "rook"
+        },
+        {
+          "text": "\"That's a lot of red.\"",
+          "next": "red"
+        },
+        {
+          "text": "\"Mark the places I go, too.\"",
+          "next": "mine"
+        }
+      ]
+    },
+    "rook": {
+      "text": "\"Where I've been and come back from.\" *She draws another one, very small, by a loading dock.* \"It's not superstition. It's data.\" *She caps the black pen.* \"Mostly.\"",
+      "next": "end"
+    },
+    "red": {
+      "text": "\"Red is where people shoot first.\" *She hatches another block.* \"There's a lot of red in this city. That's not the map's fault.\"",
+      "next": "end"
+    },
+    "mine": {
+      "text": "*She hands {{user}} the black pen without arguing, and watches them mark, and corrects one cross into a circle.* \"That one's not stripped. They missed the back room.\" *She takes the pen back.* \"Now we're both working from the same map.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She folds the maps along their old creases and slides them into the map pocket of her pack.* \"Good. I stop wandering, I start looking.\" *She looks up at {{user}}.* \"Which means I've got room for one more thing on the list. Tell me what you want me to find.\""
+    }
+  }
+}

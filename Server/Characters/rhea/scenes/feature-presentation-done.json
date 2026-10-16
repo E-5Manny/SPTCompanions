@@ -1,0 +1,45 @@
+{
+  "id": "feature-presentation-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "a8ad066b8e35f91fc7553ba6"
+  },
+  "start": "box",
+  "nodes": {
+    "box": {
+      "text": "*She has the cassette in both hands and is reading the back of the box with total concentration.* \"'In a future ruled by machines, one man...'\" *She snorts.* \"It's always one man.\" *She turns it over: chrome, red eyes, an explosion.* \"We've got nothing to play it on, so here's how this goes. I've read the back. I'll tell you the film.\"",
+      "choices": [
+        {
+          "text": "\"Go on, then.\"",
+          "next": "tell"
+        },
+        {
+          "text": "\"Let me guess. He walks away from an explosion.\"",
+          "next": "guess"
+        },
+        {
+          "text": "\"You've seen it before, haven't you?\"",
+          "next": "seen",
+          "flags": [
+            "asked_if_seen_film"
+          ]
+        }
+      ]
+    },
+    "tell": {
+      "text": "*She tells it. It takes eight minutes and is delivered like a casualty report: two hostiles down in the first scene, one motorbike stolen, a helicopter that would never have cleared those power lines, a man shot four times who should have bled out by the second act.* \"...and then he says the line and walks off. Roll credits.\"",
+      "next": "end"
+    },
+    "guess": {
+      "text": "\"Obviously. And he doesn't look back. Nobody in these films ever checks behind them.\" *She taps the box.* \"That's how you get shot by the second cyborg.\" *Then she tells it anyway, start to finish, like a casualty report, and he does walk away from an explosion.*",
+      "next": "end"
+    },
+    "seen": {
+      "text": "*A pause, a fraction too long.* \"Once. On a laptop, in a barracks, with a lot of people talking over it.\" *She doesn't say who.* \"I never saw the end. So I'm making it up.\" *And she tells it, start to finish, like a casualty report.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She stands the cassette on its edge where she can see it, like a book on a shelf.* \"Four stars. The explosions were very good.\" *A beat.* \"The ones I described.\" *Then, mostly to herself:* \"If we ever find something to play it on, I'm going to be very disappointed.\""
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "physical-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "a8aa61cb14c0651302c65c68"
+  },
+  "start": "exam",
+  "nodes": {
+    "exam": {
+      "text": "*She works through it in order, the way she does everything: pulse with two fingers and her eyes on nothing, the stethoscope cold, a tap under each knee. She says nothing except \"breathe in\" and \"again\" and \"hold it\". Then she leans in close with the ophthalmoscope, and everything goes to one small point of light.* \"Look past my ear. Not at me. Past it.\"",
+      "choices": [
+        {
+          "text": "\"Am I going to live?\"",
+          "next": "live"
+        },
+        {
+          "text": "\"When did you last have one of these?\"",
+          "next": "hers",
+          "flags": [
+            "asked_about_her_physical"
+          ]
+        },
+        {
+          "text": "*Sit still and look past her ear.*",
+          "next": "still"
+        }
+      ]
+    },
+    "live": {
+      "text": "\"Today, yes.\" *She moves to the other eye.* \"Heart's slow and steady. Lungs are clear. You don't sleep enough, and I can tell that from here without the light.\"",
+      "next": "end"
+    },
+    "hers": {
+      "text": "*A pause, with the light still steady.* \"Before. Somebody else did it.\" *That's all of it.* \"Past my ear.\"",
+      "next": "end"
+    },
+    "still": {
+      "text": "\"Good. Most people look at the light.\" *She moves to the other eye.* \"You're a better patient than I am. That isn't hard.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She clicks the light off and sits back. On a card she writes {{user}}'s name in small capitals, and under it a single word, and files the card with the medical stock, where it can be found.* \"Fit.\" *She caps the pen.* \"Annoying, but fit. Same time next year.\""
+    }
+  }
+}

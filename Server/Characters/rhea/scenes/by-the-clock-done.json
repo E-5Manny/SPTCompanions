@@ -1,0 +1,42 @@
+{
+  "id": "by-the-clock-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "6ec2fa534f8c8f8e2516c9d9"
+  },
+  "start": "read",
+  "nodes": {
+    "read": {
+      "text": "*She has the cook book open on her knee and is going down a page with one finger, the way she reads the leaflet in a box of pills.* \"'Brown the onions.' For how long? 'Until golden.' That's not a time.\" *Next line.* \"'Season to taste.'\" *She looks up at {{user}}, personally offended.* \"That's not a dose. You can't run a kitchen on 'to taste'. People die of 'to taste'.\"",
+      "choices": [
+        {
+          "text": "\"A pinch is about this much.\"",
+          "next": "pinch"
+        },
+        {
+          "text": "\"Can you actually cook?\"",
+          "next": "cook"
+        },
+        {
+          "text": "\"Make whatever you like. I'll eat it.\"",
+          "next": "eat"
+        }
+      ]
+    },
+    "pinch": {
+      "text": "*She watches the demonstration with great seriousness, then takes the pen from behind her ear and writes in the margin, in small capitals:* PINCH = APPROX. 0.5 G. \"Thank you. That's a measurement now.\"",
+      "next": "end"
+    },
+    "cook": {
+      "text": "\"I can follow a protocol.\" *She turns the page.* \"Cooking is a protocol written by people who don't like protocols.\" *A pause.* \"I made a decent stew once. Once. Everybody said so, so I never risked making it again.\"",
+      "next": "end"
+    },
+    "eat": {
+      "text": "\"You'll eat it because I'll stand there until you do.\" *She keeps reading.* \"But it's a low bar, and I'd like to clear it by more than you think.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*Three pages on she stops, reads one recipe twice, and folds the corner down. Then she writes a time next to it, and a temperature, and underlines both.* \"Tushonka pie.\" *She shows {{user}} the picture, which looks nothing like anything that has ever come out of a tin.* \"Forty minutes in 'a moderate oven'. I'll find out what a moderate oven is. Approved.\""
+    }
+  }
+}

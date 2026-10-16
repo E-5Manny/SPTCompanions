@@ -1,0 +1,45 @@
+{
+  "id": "night-reading-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "1f97ee280bf9e452e02432e2"
+  },
+  "start": "book",
+  "nodes": {
+    "book": {
+      "text": "*She turns the book over in both hands the way she'd look over a wound: spine, corners, the water stain along the bottom edge. It's Russian, old, the paper gone soft and brown. She pulls out the sock somebody used as a bookmark, holds it at arm's length between two fingers, and sets it aside. A long way aside.* \"Somebody got halfway.\" *She opens it at the first page.* \"I'm going to get a chapter a night. Rationed.\"",
+      "choices": [
+        {
+          "text": "\"You read Russian?\"",
+          "next": "russian"
+        },
+        {
+          "text": "\"What's it about?\"",
+          "next": "about"
+        },
+        {
+          "text": "\"Read it out loud.\"",
+          "next": "aloud",
+          "flags": [
+            "asked_her_to_read"
+          ]
+        }
+      ]
+    },
+    "russian": {
+      "text": "*She doesn't look up.* \"Well enough for the label on Russian morphine. Not well enough to talk my way out of anything.\" *She reads one line twice.* \"Novels are slower.\"",
+      "next": "end"
+    },
+    "about": {
+      "text": "*She reads the first page, and then the second, slowly, her lips moving very slightly.* \"A man, a house, and a great deal of weather. Nobody's been shot yet.\" *She turns the page.* \"There's time.\"",
+      "next": "end"
+    },
+    "aloud": {
+      "text": "*She gives {{user}} a long look over the top of the book.* \"No.\" *She reads on to herself. Then, without looking up, flat as a radio report, she reads the first sentence out loud in Russian, and then again in English, like an order she's passing down the line.* \"That's all you get.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She folds the corner of the page over, thinks better of it, unfolds it, and tears a strip off a roll of gauze for a bookmark instead.* \"Thank you.\" *She says it quickly, the way she'd say \"copy\".* \"Go on. I'm reading.\""
+    }
+  }
+}

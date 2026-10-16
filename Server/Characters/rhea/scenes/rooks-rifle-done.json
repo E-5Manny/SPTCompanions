@@ -1,0 +1,47 @@
+{
+  "id": "rooks-rifle-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "12377e76627bba4a571d8960"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-rifle"
+    ]
+  },
+  "start": "mark",
+  "nodes": {
+    "mark": {
+      "text": "*She has the MCX across her knees and her knife out, and she is scratching something into the side of the lower receiver with the point of it, slowly, holding the rifle steady with her other forearm. A small rook, and under it a cross.* *She blows the filings away and tilts it to the light.*",
+      "choices": [
+        {
+          "text": "\"It's the same as your tattoo.\"",
+          "next": "tattoo"
+        },
+        {
+          "text": "\"Why put your mark on it?\"",
+          "next": "why"
+        },
+        {
+          "text": "*Let her finish.*",
+          "next": "finish"
+        }
+      ]
+    },
+    "tattoo": {
+      "text": "*She turns her left forearm up beside the receiver: the same rook, the same cross.* \"It's the same as me.\" *She puts the knife away.* \"That's the idea.\"",
+      "next": "end"
+    },
+    "why": {
+      "text": "\"Everything I've carried for a year belonged to somebody else first.\" *She runs her thumb over the scratches.* \"This didn't. You built it, I marked it. Nobody else has ever had it.\"",
+      "next": "end"
+    },
+    "finish": {
+      "text": "*She works on it a little longer, cleaning up a line, deepening the cross. When it's done she doesn't say anything about it. She just looks at it, for a while, the way she looked at the photograph the first time she showed it.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She holds the rifle out to {{user}}, across both palms, like something being handed over properly.* \"Put it in my kit. You built it. You do it.\" *A beat.* \"And give me one more thing for the list. I know exactly what I'm carrying now. I'd like to know exactly what I'm looking for.\""
+    }
+  }
+}

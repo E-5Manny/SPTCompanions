@@ -1,0 +1,42 @@
+{
+  "id": "needle-and-thread-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "9918495a6a92a96cfb676ddf"
+  },
+  "start": "sew",
+  "nodes": {
+    "sew": {
+      "text": "*She is sitting wrapped in a blanket with the trousers inside out across her knees, and she threads the needle on the first try.* \"Don't watch. It's undignified.\" *She doesn't wait to see if {{user}} looks away. The stitches go in small and even, each one tied off on its own, the way she'd close skin.*",
+      "choices": [
+        {
+          "text": "\"Those look like sutures.\"",
+          "next": "sutures"
+        },
+        {
+          "text": "\"You could just find new trousers.\"",
+          "next": "new"
+        },
+        {
+          "text": "*Look at the wall, as ordered.*",
+          "next": "wall"
+        }
+      ]
+    },
+    "sutures": {
+      "text": "\"Simple interrupted. If one goes, the rest hold.\" *She ties off another.* \"My first instructor said the way you sew tells you how you think. Mine's a pessimist.\"",
+      "next": "end"
+    },
+    "new": {
+      "text": "*She looks up with the needle in her hand.* \"These are USEC issue. They've been through worse than a bullet.\" *Back to the stitch.* \"They can go a bit further.\"",
+      "next": "end"
+    },
+    "wall": {
+      "text": "*For a while there is only the small sound of thread being pulled tight. Then, to nobody in particular:* \"Thank you for not making this a thing.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She bites off the thread, turns the trousers right side out and holds them up. Two neat little scars, front and back.* \"Matching.\" *Then her eyes go to {{user}}'s sleeve, where the seam has been coming apart for days.* \"Give me that. I've still got thread.\""
+    }
+  }
+}

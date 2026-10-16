@@ -1,0 +1,42 @@
+{
+  "id": "tuesday-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "41d86846c7a8097413e22c62"
+  },
+  "start": "net",
+  "nodes": {
+    "net": {
+      "text": "*She has the handset in one hand and a card of frequencies in the other, and the CMS kit's own leaflet laid out flat on the crate, which she doesn't need and reads anyway. She hands {{user}} the card.* \"Every ninety seconds, the next one down. Hold it where I can see it.\" *She keys.* \"Lantern, Rook. You've got the kit. Open it and tell me what's in front of you.\"\n\n[Lantern] \"Rook, Lantern. A man with a hole in his arm who says it doesn't hurt. And your kit.\"\n\n\"He's lying. Is it still bleeding?\"\n\n[Lantern] \"Slowly.\"\n\n\"Then it's a good day. Wash your hands. Then wash them again.\" *She talks him through it from there, flat and exact: what to clean, what to cut away, how deep the needle goes, how far apart the stitches.*\n\n[Lantern] *A long pause. Then:* \"I've soldered worse.\"\n\n\"Same job. Keep them small. Skin's just a board that complains.\"",
+      "choices": [
+        {
+          "text": "\"You're good at this.\"",
+          "next": "good"
+        },
+        {
+          "text": "\"Does it bother you, not being there?\"",
+          "next": "there"
+        },
+        {
+          "text": "*Hold the card up. The ninety seconds are nearly gone.*",
+          "next": "card"
+        }
+      ]
+    },
+    "good": {
+      "text": "*She doesn't take her eyes off the handset.* \"I'm good at it with my hands. This is doing it with somebody else's.\" *She keys.* \"Lantern, tie off. Now the next one.\"",
+      "next": "end"
+    },
+    "there": {
+      "text": "\"Yes.\" *Just that. She keys again.* \"Lantern, check his fingers. All of them. Make him move them, and tell me if he can't.\"",
+      "next": "end"
+    },
+    "card": {
+      "text": "*She glances at the card, nods once, and turns the dial a notch as the time runs out.* \"Lantern, Rook. Moving.\" *The hiss, a click, and Hale's voice again, one frequency down, as if nothing happened.* \"Good,\" *she says, to {{user}} and not to the radio.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "[Lantern] \"Done. He's asleep. He runs my boat, so I'll be glad of him back. He'll be on it again by Tuesday.\"\n\n\"Keep it dry. Change the dressing every day. If it goes red and hot, call me, whatever the hour. Rook out.\"\n\n*She puts the handset down and sits back, and for a moment her hands, which have been perfectly steady for an hour, aren't.* \"Tuesday,\" *she says.* \"Good.\" *She folds the leaflet back along its creases.* \"I always said you can't stitch over the radio. You can. It's just worse.\""
+    }
+  }
+}

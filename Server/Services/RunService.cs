@@ -172,7 +172,7 @@ public class RunService(
                 return new RunMedsResponse();
             }
 
-            var run = new Run(scope, sessionId, companion, card, card.Runs, Progress(scope, card));
+            var run = new Run(scope, sessionId, companion, card, Effective(scope, companion, card.Runs), Progress(scope, card));
             var injury = run.Progress.Injury ?? throw new ChatException("She isn't hurt.", "run_not_hurt");
             var left = RaidsLeft(run, injury);
             var room = TreatRoom(run, injury);
@@ -303,7 +303,7 @@ public class RunService(
                 return new RunsStateResponse();
             }
 
-            var run = new Run(scope, sessionId, companion, card, card.Runs, Progress(scope, card));
+            var run = new Run(scope, sessionId, companion, card, Effective(scope, companion, card.Runs), Progress(scope, card));
             var said = act?.Invoke(run);
             return State(run, said);
         });
@@ -372,6 +372,7 @@ public class RunService(
             RunsDone = progress.Count,
             Wanted = wanted.Select(View).ToList(),
             WishMax = run.Rules.Wish.Max,
+            Perks = Perks(run.Scope, run.Companion, run.Rules).Select(perk => new RunPerkView { Name = perk.Name, Blurb = perk.Blurb }).ToList(),
             Status = progress.Injury != null ? RunStatuses.Benched : progress.Pending != null ? RunStatuses.Asked : RunStatuses.Ready,
             Pending = progress.Pending,
             PendingPlace = progress.Pending == null ? null : (Place(run.Rules, progress.PendingPlace) ?? Places(run.Rules)[0]).Id,
@@ -408,7 +409,7 @@ public class RunService(
             return "";
         }
 
-        var run = new Run(scope, sessionId, companion, card, card.Runs, scope.Data.Runs.GetValueOrDefault(card.Id) ?? new RunProgress());
+        var run = new Run(scope, sessionId, companion, card, Effective(scope, companion, card.Runs), scope.Data.Runs.GetValueOrDefault(card.Id) ?? new RunProgress());
         if (!Unlocked(run))
         {
             return "";
@@ -485,7 +486,7 @@ public class RunService(
                     return;
                 }
 
-                var run = new Run(scope, sessionId.ToString(), companion, card, card.Runs, progress);
+                var run = new Run(scope, sessionId.ToString(), companion, card, Effective(scope, companion, card.Runs), progress);
                 if (progress.Injury != null)
                 {
                     Heal(run);
@@ -984,6 +985,39 @@ public class RunService(
     /// <summary>A key's name as the game has it, or as the rules call it when the game's can't be had.</summary>
     private string KeyName(RunRules rules, string tpl) =>
         wishable.Find(tpl)?.Name ?? rules.Keys.FirstOrDefault(k => k.Tpl == tpl)?.Name ?? "a key";
+
+    /// <summary>
+    /// The rules as they stand in this save: the card's, with what the story has given her for her
+    /// runs (perks) worked in, and the kinds of run the story is still holding back left out. A copy:
+    /// the card's own stay as authored.
+    /// </summary>
+    private RunRules Effective(CompanionStore.ProfileScope scope, Companion companion, RunRules rules)
+    {
+        var perks = Perks(scope, companion, rules);
+        if (perks.Count == 0 && rules.Types.All(t => t.Needs.Length == 0))
+        {
+            return rules;
+        }
+
+        double Times(Func<RunPerk, double> factor) => perks.Aggregate(1.0, (total, perk) => total * factor(perk));
+        var danger = Times(p => p.Danger);
+        var loss = Times(p => p.Loss);
+        return rules with
+        {
+            Types = rules.Types
+                .Where(type => type.Needs.Length == 0 || config.DebugOpenPlaces || scenes.IsUnlocked(scope, companion, type.Needs))
+                .Select(type => type with { Danger = type.Danger * danger })
+                .ToList(),
+            Loss = rules.Loss.ToDictionary(outcome => outcome.Key, outcome => outcome.Value.ToDictionary(slot => slot.Key, slot => Math.Clamp(slot.Value * loss, 0, 1))),
+            Recovery = rules.Recovery with { PerRaid = rules.Recovery.PerRaid * Times(p => p.Recovery) },
+            Wear = rules.Wear with { Eat = rules.Wear.Eat * Times(p => p.Eat), Drink = rules.Wear.Drink * Times(p => p.Drink) },
+            Wish = rules.Wish with { Max = rules.Wish.Max + perks.Sum(p => p.Wish) },
+        };
+    }
+
+    /// <summary>The perks this save's story has given her, in the order the rules list them.</summary>
+    private List<RunPerk> Perks(CompanionStore.ProfileScope scope, Companion companion, RunRules rules) =>
+        rules.Perks.Where(perk => scenes.IsUnlocked(scope, companion, perk.Unlock)).ToList();
 
     private bool Unlocked(Run run) => config.DebugUnlockRuns || scenes.IsUnlocked(run.Scope, run.Companion, RunKitService.RunsUnlock);
 

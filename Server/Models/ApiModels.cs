@@ -289,6 +289,13 @@ public record RunTypeView
     [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
 }
 
+/// <summary>Something the story has given her for her runs, for the page.</summary>
+public record RunPerkView
+{
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
+}
+
 /// <summary>Her chances for one kind of run at one place, with the kit she has now, in percent.</summary>
 public record RunChanceView
 {
@@ -423,6 +430,9 @@ public record RunsStateResponse
     /// <summary>Her wish list, and how many things it can hold.</summary>
     [JsonPropertyName("wanted")] public List<RunWishView> Wanted { get; init; } = [];
     [JsonPropertyName("wishMax")] public int WishMax { get; init; }
+
+    /// <summary>What the story has given her that makes every run go better.</summary>
+    [JsonPropertyName("perks")] public List<RunPerkView> Perks { get; init; } = [];
     [JsonPropertyName("status")] public string Status { get; init; } = RunStatuses.Ready;
 
     /// <summary>The run type she has been asked for and where, while Status is "asked".</summary>

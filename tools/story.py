@@ -398,6 +398,30 @@ def check_runs(runs, card, problems, notes):
             problems.append(f"{label}: containers must be container ids from a map's static loot table")
     if len({t.get("id") for t in types}) != len(types):
         problems.append("runs.json: two run types share an id")
+    for run_type in types:
+        if run_type.get("needs") and run_type["needs"] not in card.get("unlocks", {}):
+            problems.append(f"runs.json type '{run_type.get('id')}': waits for the unlock '{run_type['needs']}', which isn't declared under \"unlocks\" in card.json")
+    if types and all(t.get("needs") for t in types):
+        problems.append("runs.json types: every kind of run waits for an unlock, so none is offered when runs open")
+
+    # Perks: each waits for an unlock a scene records, and changes the numbers by a factor
+    perks = runs.get("perks", [])
+    for perk in perks:
+        label = f"runs.json perk '{perk.get('name') or perk.get('unlock')}'"
+        if not str(perk.get("name", "")).strip() or not str(perk.get("blurb", "")).strip():
+            problems.append(f"{label}: needs a name and a blurb for the page")
+        if perk.get("unlock") not in card.get("unlocks", {}):
+            problems.append(f"{label}: waits for the unlock '{perk.get('unlock')}', which isn't declared under \"unlocks\" in card.json")
+        for factor in ("danger", "loss", "recovery", "eat", "drink"):
+            if perk.get(factor, 1) <= 0:
+                problems.append(f"{label}: {factor} is a factor and must be above 0")
+        if not isinstance(perk.get("wish", 0), int) or perk.get("wish", 0) < 0:
+            problems.append(f"{label}: wish is how many more things her wish list holds, a whole number")
+    if len({p.get("unlock") for p in perks}) != len(perks):
+        problems.append("runs.json perks: two perks wait for the same unlock")
+    for tpl, worth in runs.get("worth", {}).items():
+        if len(tpl) != 24 or not isinstance(worth, (int, float)) or worth <= 0:
+            problems.append(f"runs.json worth: '{tpl}' must be an item id with a price in roubles above 0")
 
     places = runs.get("places", [])
     for place in places:

@@ -1,0 +1,47 @@
+{
+  "id": "proper-instruments-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "3d155cfafecf9117b0daec75"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-instruments"
+    ]
+  },
+  "start": "lay",
+  "nodes": {
+    "lay": {
+      "text": "*She spreads a clean cloth, smooths it flat with both hands, and lays the instruments out on it one at a time in a straight row: forceps, needle holder, scissors, scalpel handle, clamps, smallest to largest. Then she counts them. Then she counts them again.* \"Don't touch. Look.\"",
+      "choices": [
+        {
+          "text": "\"What's that one for?\"",
+          "next": "what"
+        },
+        {
+          "text": "\"You look happy.\"",
+          "next": "happy"
+        },
+        {
+          "text": "*Hand her the CMS kit.*",
+          "next": "kit"
+        }
+      ]
+    },
+    "what": {
+      "text": "*She follows {{user}}'s finger.* \"Haemostat. You clamp a bleeder with it so you can see what you're doing.\" *Next.* \"Needle holder. So you're not pushing a needle through skin with your fingertips, which is what I've been doing.\" *She doesn't say how long for.*",
+      "next": "end"
+    },
+    "happy": {
+      "text": "\"I'm not happy. I'm adequately equipped.\" *She straightens the scalpel handle by a millimetre.* \"It's a very similar feeling.\"",
+      "next": "end"
+    },
+    "kit": {
+      "text": "*She opens it, checks the seals, checks the dates, and fits it in at the end of the row like the last instrument of a set.* \"Good. That's the field version. This is the home version.\" *She taps the cloth.* \"Now there are two.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She rolls the cloth up around the instruments, ties it off, and puts the roll where her hand can find it without looking.* \"Now when somebody comes home with a hole in them, it's a procedure, not an improvisation. Faster for whoever's on the table.\" *A dry look.* \"Try not to be the first one.\""
+    }
+  }
+}

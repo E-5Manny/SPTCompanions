@@ -202,7 +202,12 @@ def main():
     unlocks, resupply = quest_assort.get("success", {}), quest_assort.get("started", {})
     scenes = {s["trigger"].get("quest"): s for s in (load(p) for p in sorted((folder / "scenes").glob("*.json"))) if s["trigger"].get("on") == "questCompleted"}
     trader_id = card["traderId"]
-    order = sorted(quests, key=lambda q: (start_conditions(quests[q])[0], quests[q]["QuestName"]))
+    # By level, but never before a quest it follows (a side quest can share its level with that quest)
+    by_level, order = sorted(quests, key=lambda q: (start_conditions(quests[q])[0], quests[q]["QuestName"])), []
+    while by_level:
+        ready = next((q for q in by_level if set(start_conditions(quests[q])[1]) <= set(order)), by_level[0])
+        order.append(ready)
+        by_level.remove(ready)
 
     call("/client/game/start")
     locale = call("/client/locale/en")["data"]
@@ -234,10 +239,12 @@ def main():
         conditions = quest["conditions"]["AvailableForFinish"]
         print(f"\n== {quest['QuestName']} (level {level})")
 
-        handovers = [c for c in conditions if c["conditionType"] == "HandoverItem"]
+        # A weapon build is handed over like an item: only the game client checks the build itself,
+        # so here a bare gun of the right kind stands in for it
+        handovers = [c for c in conditions if c["conditionType"] in ("HandoverItem", "WeaponAssembly")]
         picked_up = [c for c in conditions if c["conditionType"] == "FindItem" and set(c["target"]) & quest_items]
         visits = [c for c in conditions if c["conditionType"] in ("CounterCreator", "LeaveItemAtLocation")] + picked_up
-        other = [c["conditionType"] for c in conditions if c["conditionType"] not in ("HandoverItem", "FindItem", "CounterCreator", "LeaveItemAtLocation")]
+        other = [c["conditionType"] for c in conditions if c["conditionType"] not in ("HandoverItem", "WeaponAssembly", "FindItem", "CounterCreator", "LeaveItemAtLocation")]
         if other:
             check("only objectives this tool can play", False, f"can't play {other}")
             continue

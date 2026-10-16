@@ -1,0 +1,42 @@
+{
+  "id": "hot-coffee-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "e7ae9b1dbfb9488072d7f891"
+  },
+  "start": "brew",
+  "nodes": {
+    "brew": {
+      "text": "*She makes it the way she made the first can, all that time ago: measured with a spoon, level, exact. Then she pours two cups, sits down with hers, wraps both hands round it, and drinks it. Not half. All of it, while it's still steaming.* *She sets the empty cup down and looks into it.*",
+      "choices": [
+        {
+          "text": "\"Well?\"",
+          "next": "well"
+        },
+        {
+          "text": "\"It was hot.\"",
+          "next": "hot"
+        },
+        {
+          "text": "*Drink yours while it's hot, too.*",
+          "next": "both"
+        }
+      ]
+    },
+    "well": {
+      "text": "\"It's good coffee.\" *She thinks about it, honestly.* \"It isn't that good. Nothing is that good. But it's good.\"",
+      "next": "end"
+    },
+    "hot": {
+      "text": "*The corner of her mouth goes.* \"Temperature is a preference.\" *She pours herself a second cup.* \"I've changed my preference.\"",
+      "next": "end"
+    },
+    "both": {
+      "text": "*She watches {{user}} drink it, and this time she doesn't say \"show-off\". She's busy with her own second cup.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She screws the lid down and puts the can on the shelf with the medical stock, next to what's left of the Majaica, next to the photograph.* \"Rationed. One cup a day each.\" *A beat.* \"Mine's two. I'm making up for lost time.\""
+    }
+  }
+}

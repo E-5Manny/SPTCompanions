@@ -36,6 +36,45 @@ public record RunRules
 
     [JsonPropertyName("wish")] public RunWish Wish { get; set; } = new();
     [JsonPropertyName("lines")] public RunLines Lines { get; set; } = new();
+
+    /// <summary>What the story has given her for her runs: each perk waits for a story unlock and changes the numbers above.</summary>
+    [JsonPropertyName("perks")] public List<RunPerk> Perks { get; set; } = [];
+
+    /// <summary>
+    /// What items with no handbook price of their own (the character's own, copied from a game item)
+    /// count for when her kit is scored, in roubles, by template id.
+    /// </summary>
+    [JsonPropertyName("worth")] public Dictionary<string, double> Worth { get; set; } = [];
+}
+
+/// <summary>
+/// Something a quest gave her that makes every run go better from then on. It waits for a story
+/// unlock (see "unlocks" in card.json), recorded by the scene of the quest that earns it. The
+/// factors multiply: 0.9 is a tenth less.
+/// </summary>
+public record RunPerk
+{
+    [JsonPropertyName("unlock")] public string Unlock { get; set; } = "";
+
+    /// <summary>For the page: a short name and one line on what it does.</summary>
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; set; } = "";
+
+    /// <summary>Times the chance of coming back hurt, on every kind of run.</summary>
+    [JsonPropertyName("danger")] public double Danger { get; set; } = 1;
+
+    /// <summary>Times every chance of losing a piece of her kit for good.</summary>
+    [JsonPropertyName("loss")] public double Loss { get; set; } = 1;
+
+    /// <summary>Times how fast an injury heals.</summary>
+    [JsonPropertyName("recovery")] public double Recovery { get; set; } = 1;
+
+    /// <summary>Times the food and water a run uses.</summary>
+    [JsonPropertyName("eat")] public double Eat { get; set; } = 1;
+    [JsonPropertyName("drink")] public double Drink { get; set; } = 1;
+
+    /// <summary>More things on her wish list.</summary>
+    [JsonPropertyName("wish")] public int Wish { get; set; }
 }
 
 public record RunType
@@ -60,6 +99,9 @@ public record RunType
 
     /// <summary>What she says when asked to go.</summary>
     [JsonPropertyName("ask")] public string Ask { get; set; } = "";
+
+    /// <summary>A story unlock this kind of run waits for, the same as a place's. Until then it isn't offered.</summary>
+    [JsonPropertyName("needs")] public string Needs { get; set; } = "";
 }
 
 /// <summary>

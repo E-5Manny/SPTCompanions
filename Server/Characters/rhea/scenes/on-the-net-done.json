@@ -1,0 +1,50 @@
+{
+  "id": "on-the-net-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "edafcfb74f5054114f92df4d"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-comms"
+    ]
+  },
+  "start": "check",
+  "nodes": {
+    "check": {
+      "text": "*She has the headset on, one ear cup pushed back, and a handset in each hand. She gives one to {{user}}.* \"Radio check. I'm Rook. You're Bunker. Not glamorous. It's accurate.\" *She steps out of the room and keys.* \"Bunker, Rook. Radio check, over.\"",
+      "choices": [
+        {
+          "text": "\"Rook, Bunker. Loud and clear.\"",
+          "next": "clear"
+        },
+        {
+          "text": "\"Can I pick my own callsign?\"",
+          "next": "pick",
+          "flags": [
+            "asked_own_callsign"
+          ]
+        },
+        {
+          "text": "*Key the handset twice and say nothing.*",
+          "next": "click"
+        }
+      ]
+    },
+    "clear": {
+      "text": "\"Bunker, Rook. Loud and clear. Out.\" *She comes back in, pulling the ear cup down.* \"Good. Short. Nobody needs to know how your day is going.\"",
+      "next": "end"
+    },
+    "pick": {
+      "text": "*A pause on the net.* \"Negative. Callsigns are given, not picked.\" *Another pause.* \"Somebody gave me mine. Bunker, Rook. Radio check, over.\"",
+      "next": "end"
+    },
+    "click": {
+      "text": "*Two clicks come back to her down the hall. She comes back in, almost smiling.* \"Two clicks is yes. One is no. Nothing at all is: something's wrong, come and look.\" *She pulls the ear cup down.* \"You learn fast.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "\"One more thing.\" *She sets the handset down on its side so it can't roll.* \"If you ever hear me say 'coming home heavy', I'm hurt. Don't call back. Just come and meet me.\" *She taps the headset.* \"I can hear the floor creak two rooms away. I'm going to hate this, and it's going to keep me alive.\""
+    }
+  }
+}

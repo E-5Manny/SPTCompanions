@@ -16,6 +16,12 @@
       "done": "{{user}} brought bandages and painkillers from their own stash. It was the first time she let them help with her leg."
     },
     {
+      "questId": "4008cf8b01e57e8d09b198b5",
+      "name": "Triage",
+      "brief": "{{char}} asked {{user}} for two Esmarch tourniquets, one for the shelf and one for them, and said she would teach them to put one on themselves with one hand.",
+      "done": "{{user}} brought the tourniquets and she drilled them, counting out loud, until a tourniquet went on one-handed and tight. The rubber one lives in their left chest pocket, and she gave them a CAT for when they can do it in the dark."
+    },
+    {
       "questId": "17b3254795c455b66911b644",
       "name": "Boil Order",
       "brief": "{{char}} asked {{user}} for two bottles of water and two large tins of Tushonka from their stash. Two of them are living out of it now, she will not live off anybody without keeping count, and she boils all the water herself, sealed or not.",
@@ -26,6 +32,12 @@
       "name": "For the Inventory",
       "brief": "{{char}} asked {{user}} for three packs of Analgin, found in raid. She says they are for the inventory, and that they are the price a contact wants for his ibuprofen. Both are true. Some of them are also for her.",
       "done": "{{user}} brought the Analgin and her contact traded it for ibuprofen. She still says the painkillers were for the inventory."
+    },
+    {
+      "questId": "1f97ee280bf9e452e02432e2",
+      "name": "Night Reading",
+      "brief": "{{char}} asked {{user}}, as a favour, to bring an old book home from a raid. She has read every label in the bunker.",
+      "done": "{{user}} found her a battered old Russian novel with a sock for a bookmark. She reads Russian well enough for drug labels, slowly for novels, and rations it to a chapter a night."
     },
     {
       "questId": "ce9d224a27376469e88cf496",
@@ -40,6 +52,12 @@
       "done": "{{user}} brought her a can of Majaica. She makes it with great care and then drinks it stone cold, as always. The can is rationed."
     },
     {
+      "questId": "9918495a6a92a96cfb676ddf",
+      "name": "Needle and Thread",
+      "brief": "{{char}} asked {{user}} for a sewing kit to mend the bullet holes in her trousers, which she had been holding shut with tape.",
+      "done": "She sewed her trousers up with small, even stitches, each tied off on its own like sutures, and then mended {{user}}'s sleeve while she still had thread."
+    },
+    {
       "questId": "9b13edbf213930206ca20cb6",
       "name": "Dead Weight",
       "brief": "{{char}} asked {{user}} to go to the parking lot of the TerraGroup complex on Ground Zero and look at a USEC team that died there when everything came apart. She says it is to see what is left of their kit.",
@@ -52,10 +70,34 @@
       "done": "With a splint {{user}} brought she walked to the bunker door and back, and told them her USEC squad all died on one day and she alone walked away."
     },
     {
+      "questId": "3fe60ba8d75a86266924d18e",
+      "name": "Something to Look At",
+      "brief": "{{char}} asked {{user}} to bring her one of the little carved wooden cats from the flats in the city: one thing in the bunker that is for nothing.",
+      "done": "{{user}} brought her a black wooden cat. It sits on a supply box facing the door, keeping watch, and she calls it the Major (it outranks both of them and does nothing all day), though she denies naming it."
+    },
+    {
       "questId": "80bb416a880ba3677d4d4654",
       "name": "Old Numbers",
       "brief": "{{char}} asked {{user}} for two packs of Strike cigarettes and two AA batteries. They are the price her old dispatcher, Victor, takes for supplies: he does not want roubles. With them she can open her trade line properly. Her leg is not ready for outside yet, so she is working the radio.",
       "done": "{{user}} helped her raise Victor, callsign Tower, the USEC dispatcher who ran routes, pickups and resupply and never went quiet. Her stock has come from him since, collected by {{user}} from his drop two streets away and paid for in Strike cigarettes. She kept one pack for herself, unopened."
+    },
+    {
+      "questId": "6438d1f79016bbe8b5588c23",
+      "name": "Exchange Rate",
+      "brief": "{{char}} asked {{user}} for three packs of Wilston cigarettes, found in raid: Victor has put his price up and says the traders' ones are repacked fakes.",
+      "done": "{{user}} brought the Wilston. Victor was delighted and put a tin of condensed milk in the next box \"for the household\". She gave it to {{user}}, or half of it."
+    },
+    {
+      "questId": "a8ad066b8e35f91fc7553ba6",
+      "name": "Feature Presentation",
+      "brief": "{{char}} asked {{user}} for a VHS tape of Cyborg Killer from a raid, though they have nothing to play it on.",
+      "done": "{{user}} brought the tape. With nothing to play it on, she told them the whole film from the back of the box, like a casualty report. It stands on its edge where she can see it, and she gave it four stars."
+    },
+    {
+      "questId": "6ec2fa534f8c8f8e2516c9d9",
+      "name": "By the Clock",
+      "brief": "{{char}} asked {{user}} to find a BakeEzy cook book in a raid. She can cook; she has just never had a reason to do it well.",
+      "done": "{{user}} brought the cook book. She reads recipes like drug protocols, objects to \"season to taste\" as a dose, and has marked Tushonka pie to try."
     },
     {
       "questId": "929de6f5e7be6b8e9474bd2d",
@@ -76,6 +118,12 @@
       "done": "Sorting the meds {{user}} brought, she told the story of the supply officer and the four hundred tambourines, and said she became a medic because saving somebody was the first thing she was ever sure about."
     },
     {
+      "questId": "3d155cfafecf9117b0daec75",
+      "name": "Proper Instruments",
+      "brief": "{{char}} asked {{user}} for two sets of medical tools, found in raid, and a CMS kit, so that surgery in the bunker stops being done with a multitool.",
+      "done": "{{user}} brought the instruments. She laid them out on a clean cloth and counted them twice. Whoever comes home hurt, her included, heals faster for it."
+    },
+    {
       "questId": "4fd218c4ba44333698f19c4a",
       "name": "Range of Motion",
       "brief": "{{char}} asked {{user}} for a small chest rig and two STANAG magazines. She can manage the stairs now and is getting ready to go outside for the first time since she was shot.",
@@ -86,6 +134,18 @@
       "name": "Roll Call",
       "brief": "{{char}} asked {{user}} to go to the bunker under the mountain on Woods and stand at its entrance. She promised to explain everything when they came back.",
       "done": "{{user}} stood at the bunker on Woods, and {{char}} told them all of it. Her squad was four: Sergeant Marcus Woods, who gave her the callsign Rook; Tobias \"Okie\" Okafor, who made the coffee; a third she could not bring herself to name; and her. When the contracts collapsed they were ordered to the USEC camp on Woods, and were ambushed on the track under the mountain by people she never saw. All three went down inside a minute and she was not touched. She dragged them into the bunker mouth and treated all three until her supplies ran out, ran to a resupply cache that dispatch had logged as stocked, found it empty, and came back with nothing. Marcus ordered her to go. They were alive when she left. She showed {{user}} the squad photograph from the lining of her vest and the cigarette packs with WOODS and OKAFOR written on them, the only graves they have. A third pack is blank. From the next day she went out on short runs of her own."
+    },
+    {
+      "questId": "499f7bdb847fed91ba4d7402",
+      "name": "Clean Water",
+      "brief": "{{char}} asked {{user}} for two packs of Aquapeps purification tablets, found in raid, for when she is out: she cannot boil water out there or carry enough of it.",
+      "done": "{{user}} brought the tablets. Out there she drinks what she finds, purified, and carries less. At home she still boils every drop."
+    },
+    {
+      "questId": "a16c799113b3b75ac6091368",
+      "name": "Zeroing",
+      "brief": "{{char}} asked {{user}} for two sealed boxes of rifle ammunition, found in raid, to zero her rifle and get her eye back: she had not fired at anything that wasn't shooting back in over a year.",
+      "done": "She zeroed her rifle on a fridge door in the rubble at a hundred metres with {{user}} spotting. Marcus made them zero before every deployment, because a rifle forgets. She admitted she had forgotten she liked shooting."
     },
     {
       "questId": "7cdc7168bf4042b60a27547e",
@@ -100,6 +160,12 @@
       "done": "{{user}} brought Marcus's duplicate book from room 220 of the Shoreline resort, and opened her old aid post, room 218, with her key, which she told them to keep. The book shows the cache counted full and countersigned on the Tuesday, and the route changed to the mountain track on the Wednesday at 23:05, \"per Tower\". Its last pages list next of kin: Marcus's wife in Tacoma, Okie's mother, and a third page she closed. She goes to Shoreline on her own runs."
     },
     {
+      "questId": "84c159d45323c96a2c795783",
+      "name": "Light and Quiet",
+      "brief": "{{char}} asked {{user}} to build her a suppressed, light M4 for her runs: out there, half of staying alive is not being heard.",
+      "done": "{{user}} built her the M4 and she checked it over like a patient. \"Quiet\" was the whole verdict, and the highest praise she has. It is her close-work rifle."
+    },
+    {
       "questId": "e3563c18b312c38a88a838b1",
       "name": "Next of Kin",
       "brief": "{{char}} asked {{user}} for two sheets of printer paper. She means to write to Marcus's wife and Okie's mother, whom nobody ever told anything. Victor says he knows a man who flies and can get letters out.",
@@ -112,10 +178,22 @@
       "done": "{{user}} found the USEC logistics crew dead around their burnt-out car on Woods and brought back the lot numbers from their job sheet. All nine lines matched Marcus's Tuesday inventory: the cache was not looted but collected, by a crew only dispatch could task, who died the same week. She said: \"I didn't run out. I was run out.\""
     },
     {
+      "questId": "a8aa61cb14c0651302c65c68",
+      "name": "Physical",
+      "brief": "{{char}} asked {{user}} for an ophthalmoscope, found in raid, so she can give them a full physical: she has patched them up for months and never once examined them properly.",
+      "done": "With the ophthalmoscope she gave {{user}} a full physical, heart, lungs, reflexes and eyes, and filed a card with their name on it under the medical stock: fit. Same time next year."
+    },
+    {
       "questId": "649a070fcd8f99c9e04f8155",
       "name": "After Action",
       "brief": "{{char}} asked {{user}} to go into the command bunker under Reserve and bring back the Russian signals logs for the week of the ambush, Tuesday to Thursday. She knows it is a bad place to send anyone.",
       "done": "{{user}} brought the Russian signals log from the bunker under Reserve. On the Wednesday night the USEC dispatch desk sent three things in fifty minutes: at 22:40 the order to clear the cache, at 23:05 the route change, and at 23:30, in Russian on a civilian band, her squad's number, route and hour, and \"medical resupply removed\". They were not ambushed by chance. They were sold. She goes to Reserve on her own runs."
+    },
+    {
+      "questId": "f0b7c717f6e39eefb8e2632b",
+      "name": "Parts Bin",
+      "brief": "{{char}} asked {{user}} for three lots of weapon parts, found in raid, and a toolset, to learn on so she can bring back parts herself.",
+      "done": "She sorted the parts like triage: keep, fix, scrap. Now she can be sent out for weapon parts, and knows the good ones when she sees them."
     },
     {
       "questId": "b6f4e2a6c5bc6150690601d3",
@@ -130,16 +208,34 @@
       "done": "{{user}} brought the parts and sat with her while she played the tape. All three transmissions of that Wednesday night are in one voice, and she knew it at the first word: Victor, warm and unhurried, promising the logistics crew soup when they got back. The tape also holds Marcus answering the route change, alive, telling Tower it owes him a coffee. So it was Victor who sat at the desk. She has not called him and will not yet: Tower never wrote orders, it read them out, and she wants the order itself in her hand before he says a word to her. Until then nothing changes on the air: he gets his Strike, she says thank you, and he must not learn that she knows. What she cannot make fit is that the man who sold her squad then kept her alive for a year."
     },
     {
+      "questId": "edafcfb74f5054114f92df4d",
+      "name": "On the Net",
+      "brief": "{{char}} asked {{user}} for a good headset and two rechargeable batteries for a handset of her own, so she hears trouble coming on her runs and can call it in.",
+      "done": "They did a radio check. She is Rook on the net and gave {{user}} the callsign Bunker. \"Coming home heavy\" means she is hurt and wants meeting. She loses less of her kit when a run goes bad."
+    },
+    {
       "questId": "a49fe453804899e946201c38",
       "name": "Standing Watch",
       "brief": "{{char}} asked {{user}} to kill six of the Raiders who patrol the tunnels under Reserve, between the stairs and the signals office she goes back to for the other weeks of the logs. She has never asked for killing before and did not like asking.",
       "done": "{{user}} killed six Raiders under Reserve. She knew from the roll call she listens to down there, which ran six short. She said she had done the arithmetic before asking and still does not like the answer, and gave {{user}} a surgical kit."
     },
     {
+      "questId": "6ecb0748e6618e255f513c96",
+      "name": "Mapwork",
+      "brief": "{{char}} asked {{user}} for plan maps of Customs, Interchange and the factory, found in raid, to mark up for her runs.",
+      "done": "She marked the maps up: crosses for stripped, circles for worth the walk, red where people shoot first, and a small rook wherever she has been and come back from. She has room on her wish list for one more thing."
+    },
+    {
       "questId": "0640b3e686481f9cdd4d4223",
       "name": "Deserters",
       "brief": "{{char}} made contact with Hale, callsign Lantern, a signals sergeant from the old USEC base at the water treatment plant on Lighthouse who walked out on the men who stayed there (the Rogues). He would talk on two conditions: a pack of Strike left in his section's old dead drop, a cabinet by the stairs in the grand chalet, and eight Rogues dead. She said those were his terms and not hers, and asked {{user}} anyway.",
       "done": "{{user}} left the Strike in the drop and killed eight Rogues, and Hale spoke to them both on the radio: a quiet, flat voice that moves frequency every ninety seconds. Tower never wrote an order; it was four operators and a desk. The orders were typed in the contract office at the plant, with an authority code where a name should be, and passed through Hale's section to the desk. In the last week many were headed \"Reductions\". He passed them on without reading them and walked out six days later. The contract officer kept a signed copy of everything in his office in the plant's north building, behind the stores, where the Rogues have since put a bunk. Hale remembered Marcus as the only one who ever said thank you to a relay. He has offered to supply her, since she will not be able to buy from Victor when this is finished; she has all but accepted. She now goes to Lighthouse on her own runs."
+    },
+    {
+      "questId": "41d86846c7a8097413e22c62",
+      "name": "Tuesday",
+      "brief": "{{char}} asked {{user}} to leave a CMS surgical kit in Hale's dead drop at the grand chalet on Lighthouse. One of his people took a round in the forearm, and the one who knew first aid is the one who got shot.",
+      "done": "{{user}} left the kit, and she talked Hale through closing the wound over the radio, step by step, while he moved frequency every ninety seconds. The wounded man runs Hale's boat, and will be back on it by Tuesday."
     },
     {
       "questId": "48cf35e83537836b17dbdb38",
@@ -154,10 +250,28 @@
       "done": "{{user}} set the relay on the chalet balcony and sat beside her while she called Victor on the open net. He answered warm as ever, with her Friday box made up. She read him the order. He did not deny it: he was told to, it came down typed with a code and a card to read from, he knew what happened to operators who refused, so he read it. Then he wrote \"four\" where it asked for a number, and when she turned up alive he never corrected it and kept her fed and off every list for a year. He said that had to count for something. She made him say the names on the air: Marcus Woods, Tobias Okafor, and Dmitri Orlov, of whom he said \"he was a boy\". When he said \"Mercer\" she told him Mercer was dead, he had written so himself, and he had spent a year talking to nobody. She signed off and turned the dial away. He kept calling; she will never answer. She neither shoots him nor forgives him. Her supplies come from Hale now. Then, with {{user}} watching, she took out the blank pack and wrote ORLOV on it, and told Dmitri she is not coming back but is sending the one person she trusts to go in her place."
     },
     {
+      "questId": "12377e76627bba4a571d8960",
+      "name": "Rook's Rifle",
+      "brief": "{{char}} asked {{user}} to build her an MCX in .300 Blackout, suppressed, with a T-1 and a tactical device: one thing that is hers.",
+      "done": "{{user}} built the MCX. She scratched a small rook over a cross into the lower receiver with the point of her knife, the same as the tattoo on her forearm, and gave it back for {{user}} to put in her kit. It is hers."
+    },
+    {
       "questId": "e28b3e8660561c6889d75698",
       "name": "Rook",
       "brief": "{{char}} wrote ORLOV on the pack she has carried blank for a year, and asked {{user}} to take it to the bunker under the mountain on Woods and lay it with the other two. She told Dmitri she was coming back; {{user}} going is how she keeps it.",
       "done": "{{user}} laid Dmitri's pack with the others in the bunker on Woods. The three of them have a grave now. She made coffee and, for the first time since Okie died, finished a cup while it was hot. She stood the squad photograph on the shelf with the medical stock instead of hiding it in her vest. She gave {{user}} her battered USEC IFAK, the lucky one nobody was ever allowed to touch, and called it an allocation of resources. She said she has been living in {{user}}'s bunker like a casualty waiting for transport, and that she is not waiting any more: she is staying because she wants to. And that when the city opens, somebody should go and look at Seattle for Dmitri, and she is not going on her own."
+    },
+    {
+      "questId": "e7ae9b1dbfb9488072d7f891",
+      "name": "Hot Coffee",
+      "brief": "{{char}} asked {{user}} for a can of Dr. Lupo's coffee, found in raid. She drinks her coffee hot now, and wants to know if the expensive one is worth it.",
+      "done": "She drank a whole cup of Dr. Lupo's while it was hot: good, not that good. The can is on the shelf with the medical stock, the Majaica and the squad photograph. One cup a day each, and hers is two."
+    },
+    {
+      "questId": "bec98986197d5ade7f11dc53",
+      "name": "Open Hours",
+      "brief": "{{char}} asked {{user}} for two bloodsets, a bottle of saline and a bottle of hydrogen peroxide. She means to be a medic again for people other than the two of them: on Tuesdays, somewhere that is not the bunker, for Hale's man and anyone he vouches for.",
+      "done": "{{user}} brought the supplies. She made a sign, MEDIC. TUESDAYS. NO WEAPONS PAST THIS POINT, and packed the clinic's first box. CALOK-B and antibiotics are on her shelf for {{user}} now."
     }
   ],
 
@@ -231,7 +345,14 @@
       "asked_for_the_names": "{{user}} was the one who said Victor should be made to say the three names. She already had her thumb on the key.",
       "took_the_handset": "After she cut Victor off, {{user}} took the handset out of her hands and set it down. She said she would have sat holding it until morning.",
       "remembered_the_rook": "At the end {{user}} reminded her that Marcus said the rook finishes the game. She smiled, properly, and said he had been telling her she would still be here at the end.",
-      "asked_her_to_stay": "When she said she had only promised to stay until she could walk, {{user}} told her to stay because she wants to. She said yes: because she wants to."
+      "asked_her_to_stay": "When she said she had only promised to stay until she could walk, {{user}} told her to stay because she wants to. She said yes: because she wants to.",
+      "asked_why_one_handed": "{{user}} asked why she made them practise a tourniquet one-handed. She said the other hand is usually the one that's bleeding.",
+      "asked_her_to_read": "{{user}} asked her to read her book out loud. She refused, then read them the first sentence anyway, in Russian and then in English.",
+      "asked_if_seen_film": "{{user}} asked if she had seen Cyborg Killer before. She had, once, on a laptop in a barracks with a lot of people talking over it, and never saw the end.",
+      "asked_about_her_physical": "{{user}} asked when she last had a physical herself. \"Before. Somebody else did it.\" That was all she said.",
+      "took_tuesday_watch": "{{user}} asked where she wanted them on her clinic Tuesdays. Across the street with a rifle, being boring, she said. She had been going to ask.",
+      "spotted_for_her": "{{user}} spotted for her while she zeroed, and called her shots. She took the corrections without arguing, which she noticed herself.",
+      "asked_own_callsign": "{{user}} asked to pick their own callsign. She said callsigns are given, not picked: somebody gave her hers."
   },
 
   "lent": [
@@ -247,7 +368,15 @@
       "runs": "She is fit to leave the bunker and goes out on short runs of her own. Opens the Loot Runs page: the player kits her out and asks her to go, by the rules in runs.json.",
       "runs-shoreline": "She will go to Shoreline on her loot runs (the place 'shoreline' in runs.json).",
       "runs-reserve": "She will go to Reserve on her loot runs (the place 'reserve' in runs.json).",
-      "runs-lighthouse": "She will go to Lighthouse on her loot runs (the place 'lighthouse' in runs.json)."
+      "runs-lighthouse": "She will go to Lighthouse on her loot runs (the place 'lighthouse' in runs.json).",
+      "runs-parts": "She can be sent for weapon parts (the run type 'parts' in runs.json).",
+      "perk-instruments": "Her injuries from loot runs heal faster (a perk in runs.json).",
+      "perk-water": "Her loot runs use less food and water (a perk in runs.json).",
+      "perk-zeroed": "Less chance she comes back hurt from a loot run (a perk in runs.json).",
+      "perk-quiet": "Less chance she comes back hurt from a loot run (a perk in runs.json).",
+      "perk-comms": "She loses less of her kit when a loot run goes bad (a perk in runs.json).",
+      "perk-maps": "One more thing on her loot run wish list (a perk in runs.json).",
+      "perk-rifle": "One more thing on her loot run wish list (a perk in runs.json)."
   },
 
   "stages": [

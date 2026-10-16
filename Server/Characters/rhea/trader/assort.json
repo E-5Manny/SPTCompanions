@@ -227,6 +227,30 @@
         "BuyRestrictionMax": 3,
         "BuyRestrictionCurrent": 0
       }
+    },
+    {
+      "_id": "5e163a28a46f7556a4106e1b",
+      "_tpl": "5e8488fa988a8701445df1e4",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd": {
+        "UnlimitedCount": false,
+        "StackObjectsCount": 60,
+        "BuyRestrictionMax": 4,
+        "BuyRestrictionCurrent": 0
+      }
+    },
+    {
+      "_id": "071b98336743611e8a613f06",
+      "_tpl": "590c695186f7741e566b64a2",
+      "parentId": "hideout",
+      "slotId": "hideout",
+      "upd": {
+        "UnlimitedCount": false,
+        "StackObjectsCount": 40,
+        "BuyRestrictionMax": 3,
+        "BuyRestrictionCurrent": 0
+      }
     }
   ],
   "barter_scheme": {
@@ -381,6 +405,22 @@
           "_tpl": "5449016a4bdc2d6f028b456f"
         }
       ]
+    ],
+    "5e163a28a46f7556a4106e1b": [
+      [
+        {
+          "count": 6200,
+          "_tpl": "5449016a4bdc2d6f028b456f"
+        }
+      ]
+    ],
+    "071b98336743611e8a613f06": [
+      [
+        {
+          "count": 15000,
+          "_tpl": "5449016a4bdc2d6f028b456f"
+        }
+      ]
     ]
   },
   "loyal_level_items": {
@@ -402,6 +442,8 @@
     "d0ed9cecc8698ef1fce94d77": 1,
     "fdac81087a13ce140370291f": 1,
     "81e7b723f1e8790228771900": 1,
-    "4f2094a1b97d58b39544aacd": 1
+    "4f2094a1b97d58b39544aacd": 1,
+    "5e163a28a46f7556a4106e1b": 1,
+    "071b98336743611e8a613f06": 1
   }
 }

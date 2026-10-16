@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What her loot runs are worth, per place and kind of run, at a few kit levels and points in the story.
 
-    python3 tools/run_balance.py [runs.json]
+    python3 tools/run_balance.py [runs.json] [--perks]
 
 Reads the rules in Server/Characters/rhea/runs.json and prints, for every place she goes, the chance
 she comes back hurt, the chance of a haul, what a haul is worth, and what a run is worth per raid of
@@ -9,17 +9,27 @@ the player's once the raids she sits out when hurt are counted. Compare that wit
 own raids bring home (lootValue of the raids in their companions.json).
 
 The formulas copy RunService.Chances, the haul budget in RunService.Resolve and RunService.TopPrice.
-Change them here when they change there. Not counted: a haul is also capped by the room in her bag
+Change them here when they change there. With --perks every perk in the rules counts as earned
+(their danger and recovery factors; RunService.Effective applies them in the game). Not counted: a haul is also capped by the room in her bag
 and by what the place's containers hold, keys add what is behind a door, and the kit wears.
 """
 import json
 import pathlib
 import sys
 
-path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent / "Server/Characters/rhea/runs.json"
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+path = pathlib.Path(args[0]) if args else pathlib.Path(__file__).resolve().parent.parent / "Server/Characters/rhea/runs.json"
 rules = json.loads(path.read_text(encoding="utf-8"))
 odds, recovery = rules["odds"], rules["recovery"]
 types = [t for t in rules["types"]]
+if "--perks" in sys.argv:
+    danger = recovery_factor = 1.0
+    for perk in rules.get("perks", []):
+        danger *= perk.get("danger", 1)
+        recovery_factor *= perk.get("recovery", 1)
+    types = [dict(t, danger=t["danger"] * danger) for t in types]
+    recovery = dict(recovery, perRaid=recovery["perRaid"] * recovery_factor)
+    print(f"With every perk: danger x{danger:.2f}, healing x{recovery_factor:.2f}")
 places = sorted([p for p in rules["places"] if not p.get("refuses")], key=lambda p: p.get("opensAfter", 0))
 injuries = recovery["injuries"]
 average_injury = sum(i["points"] * i["weight"] for i in injuries) / sum(i["weight"] for i in injuries)

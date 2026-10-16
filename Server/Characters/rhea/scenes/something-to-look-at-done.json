@@ -1,0 +1,42 @@
+{
+  "id": "something-to-look-at-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "3fe60ba8d75a86266924d18e"
+  },
+  "start": "cat",
+  "nodes": {
+    "cat": {
+      "text": "*She sets the cat on top of the nearest supply box, moves it an inch, then turns it so it faces the door.* \"There.\" *She sits back and looks at it. It is small and black and polished smooth, and it does absolutely nothing.* \"It's keeping watch.\"",
+      "choices": [
+        {
+          "text": "\"Does it have a name?\"",
+          "next": "name"
+        },
+        {
+          "text": "\"It suits the place.\"",
+          "next": "suits"
+        },
+        {
+          "text": "*Say nothing. Look at it with her.*",
+          "next": "look"
+        }
+      ]
+    },
+    "name": {
+      "text": "\"It's a statue. It doesn't have a name.\" *A pause.* \"If it did, it would be the Major. It outranks both of us and it does nothing all day.\"",
+      "next": "end"
+    },
+    "suits": {
+      "text": "*She gives it a considering look.* \"It does. Small, quiet, faces the door, does nothing useful.\" *Drily:* \"I'm choosing not to take that personally.\"",
+      "next": "end"
+    },
+    "look": {
+      "text": "*For a while neither of them says anything, and the cat goes on keeping watch.* \"Good,\" *she says eventually.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*Later, sorting dressings with her back to it, she says over her shoulder,* \"Major. You have the watch.\" *Then she remembers {{user}} is there, and doesn't turn round.* \"Not a word.\""
+    }
+  }
+}

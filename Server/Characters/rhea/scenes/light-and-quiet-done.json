@@ -1,0 +1,47 @@
+{
+  "id": "light-and-quiet-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "84c159d45323c96a2c795783"
+  },
+  "effects": {
+    "unlocks": [
+      "perk-quiet"
+    ]
+  },
+  "start": "check",
+  "nodes": {
+    "check": {
+      "text": "*She checks the rifle the way she'd check a patient: everything first by eye, then by hand. She clears it, strips it, looks down the barrel, puts it back together, and works the action three times, listening. Then she shoulders it and swings it slowly across the doorway, and back.* *She says nothing at all for a long time.*",
+      "choices": [
+        {
+          "text": "\"Will it do?\"",
+          "next": "do"
+        },
+        {
+          "text": "\"You're examining it like a patient.\"",
+          "next": "patient"
+        },
+        {
+          "text": "*Wait for the verdict.*",
+          "next": "wait"
+        }
+      ]
+    },
+    "do": {
+      "text": "\"It'll do.\" *She weighs it on one hand.* \"Light enough to carry all day. Short enough for a stairwell. And nobody two streets away will know I've been there.\"",
+      "next": "end"
+    },
+    "patient": {
+      "text": "\"Same questions. Is anything broken. Is anything going to break. Will it do what I need when I need it.\" *She works the action again.* \"This one passes.\"",
+      "next": "end"
+    },
+    "wait": {
+      "text": "*At last she lowers it.* \"Ergonomics are good. Weight's good. Somebody balanced it.\" *She looks at {{user}}.* \"That was you. Fine.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*Up the stairs, she fires one round into the rubble, suppressed. It is barely louder than a door shutting.* \"Quiet,\" *she says.* *From her, it is the whole verdict, and the highest praise she has.* \"This one's for close work. I'm keeping it.\""
+    }
+  }
+}

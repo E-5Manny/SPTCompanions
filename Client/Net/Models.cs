@@ -194,6 +194,13 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("blurb")] public string Blurb;
     }
 
+    /// <summary>Something the story has given her that makes every run go better.</summary>
+    public class RunPerk
+    {
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("blurb")] public string Blurb;
+    }
+
     /// <summary>Her chances for one kind of run at one place, with the kit she has now, in percent.</summary>
     public class RunChance
     {
@@ -360,6 +367,9 @@ namespace SPTCompanions.Client.Net
         // Her wish list, and how many things it can hold
         [JsonProperty("wanted")] public List<RunWish> Wanted = new List<RunWish>();
         [JsonProperty("wishMax")] public int WishMax;
+
+        // What the story has given her that makes every run go better
+        [JsonProperty("perks")] public List<RunPerk> Perks = new List<RunPerk>();
         [JsonProperty("status")] public string Status;
 
         // The run she has been asked for and where, while Status is "asked"
