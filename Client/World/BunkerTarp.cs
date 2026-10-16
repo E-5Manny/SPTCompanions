@@ -53,6 +53,16 @@ public static class BunkerTarp
         var copy = Object.Instantiate(source.gameObject, target.transform.parent, false);
         copy.name = "Companions_SquadTarp";
 
+        // The game's culling switches a prop's visible models off while the player is far from it,
+        // and the copy is taken from the crash at raid start, when the player is far from it: its
+        // models arrive switched off, and nothing in the game knows the copy is there to switch them
+        // back on (only its shadow model, never culled, was drawn). On they go; its LODGroup still
+        // picks which detail level to draw.
+        foreach (var renderer in copy.GetComponentsInChildren<Renderer>(true))
+        {
+            renderer.enabled = true;
+        }
+
         // Level, whatever slope the original lies on: the model's thinnest side straight up and its
         // length the way the bunker's cloth runs. Then centred where that one lies, its underside on
         // the floor (the bunker cloth stands on the floor, so its own height is the floor's).
@@ -72,7 +82,7 @@ public static class BunkerTarp
     /// </summary>
     private static void Lay(Transform root, Transform original, Vector3 length)
     {
-        var filter = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.sharedMesh != null);
+        var filter = Drawn(root);
         if (filter == null)
         {
             root.rotation = Quaternion.LookRotation(length, Vector3.up);
@@ -86,7 +96,7 @@ public static class BunkerTarp
         var longest = axes[2].Axis;
 
         // Which end of the thin axis is the top: the one facing up where the original lies
-        var originalModel = original.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.sharedMesh == filter.sharedMesh);
+        var originalModel = Drawn(original);
         if (originalModel != null && Vector3.Dot(originalModel.transform.rotation * thin, Vector3.up) < 0)
         {
             thin = -thin;
@@ -103,7 +113,7 @@ public static class BunkerTarp
     /// <summary>The direction, flat on the ground, along which an object's model is longest.</summary>
     private static Vector3 Length(Transform root)
     {
-        var filter = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.sharedMesh != null);
+        var filter = Drawn(root);
         if (filter == null)
         {
             return Vector3.forward;
@@ -113,6 +123,24 @@ public static class BunkerTarp
         var axis = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
         var flat = Vector3.ProjectOnPlane(filter.transform.rotation * axis, Vector3.up);
         return flat.sqrMagnitude > 0.0001f ? flat.normalized : Vector3.forward;
+    }
+
+    /// <summary>
+    /// The model that is actually drawn up close: the first renderer of the object's nearest LOD. A
+    /// prop also carries models that are never seen (for bullets, collisions, shadows), each with an
+    /// angle of its own, so the first model found is not necessarily the one on screen.
+    /// </summary>
+    private static MeshFilter Drawn(Transform root)
+    {
+        var lods = root.GetComponent<LODGroup>()?.GetLODs();
+        var shown = lods == null || lods.Length == 0 ? null : lods[0].renderers.FirstOrDefault(r => r != null);
+        var filter = shown != null ? shown.GetComponent<MeshFilter>() : null;
+        return filter != null && filter.sharedMesh != null
+            ? filter
+            : root.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)
+                .Select(r => r.GetComponent<MeshFilter>())
+                .FirstOrDefault(m => m != null && m.sharedMesh != null);
     }
 
     /// <summary>Everything drawn by an object and its children, in world space.</summary>
