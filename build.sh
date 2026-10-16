@@ -11,8 +11,8 @@ GAME_PATH="${1:?Usage: ./build.sh <game folder> [--install]}"
 INSTALL="${2:-}"
 SERVER_FOLDER="${SERVER_FOLDER:-SPT_Runtime}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-MOD_FOLDER="daddyfrostt-Companions"
-VERSION="0.1.0"
+MOD_FOLDER="e4manny-rhea-companion"
+VERSION="1.0.0"
 
 if [[ ! -f "$GAME_PATH/EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll" ]]; then
   echo "Couldn't find EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll under '$GAME_PATH'." >&2
@@ -35,6 +35,8 @@ mkdir -p "$SERVER_OUT" "$CLIENT_OUT/Portraits"
 cp "$ROOT/Server/bin/Release/$MOD_FOLDER/SPTCompanions.Server.dll" "$SERVER_OUT/"
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
 cp -r "$ROOT/Server/db" "$SERVER_OUT/"
+# The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
+cp "$ROOT/README.md" "$SERVER_OUT/"
 cp "$ROOT/Client/bin/Release/SPTCompanions.Client.dll" "$CLIENT_OUT/"
 cp "$ROOT/Client/Portraits/README.txt" "$CLIENT_OUT/Portraits/"
 

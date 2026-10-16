@@ -91,7 +91,7 @@ def main():
 
     server = pathlib.Path(args.server_dir)
     templates = json.loads((server / "SPT_Data/database/templates/items.json").read_text(encoding="utf-8"))
-    config = json.loads((server / "user/mods/daddyfrostt-Companions/config.json").read_text(encoding="utf-8"))
+    config = json.loads((server / "user/mods/e4manny-rhea-companion/config.json").read_text(encoding="utf-8"))
     outcome = config.get("debugRunOutcome", "")
     if outcome not in ("haul", "empty", "hurt") or not config.get("debugUnlockRuns"):
         sys.exit("Set debugUnlockRuns and debugRunOutcome in the test server's config.json first (see --help).")

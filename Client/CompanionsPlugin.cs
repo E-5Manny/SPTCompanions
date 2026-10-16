@@ -10,12 +10,12 @@ using UnityEngine;
 
 namespace SPTCompanions.Client;
 
-[BepInPlugin(Guid, "Companions", Version)]
+[BepInPlugin(Guid, "Rhea Companion", Version)]
 [BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
 public class CompanionsPlugin : BaseUnityPlugin
 {
-    public const string Guid = "com.daddyfrostt.companions";
-    public const string Version = "0.1.0";
+    public const string Guid = "com.e4manny.rheacompanion";
+    public const string Version = "1.0.0";
 
     internal static ManualLogSource Log;
     internal static ConfigEntry<KeyboardShortcut> OpenShortcut;

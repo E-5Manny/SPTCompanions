@@ -14,8 +14,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$modFolder = "daddyfrostt-Companions"
-$version = "0.1.0"
+$modFolder = "e4manny-rhea-companion"
+$version = "1.0.0"
 
 if (-not (Test-Path (Join-Path $GamePath "EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll"))) {
     throw "Couldn't find EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll under '$GamePath'. Point -GamePath at your SPT game folder."
@@ -40,6 +40,8 @@ New-Item -ItemType Directory -Force -Path $serverOut, (Join-Path $clientOut "Por
 Copy-Item "$root\Server\bin\Release\$modFolder\SPTCompanions.Server.dll" $serverOut
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
 Copy-Item "$root\Server\db" $serverOut -Recurse
+# The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
+Copy-Item "$root\README.md" $serverOut
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
 Copy-Item "$root\Client\Portraits\README.txt" (Join-Path $clientOut "Portraits")
 

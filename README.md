@@ -1,20 +1,20 @@
-# Companions — v0.1.0
+# Rhea Companion — v1.0.0
 
-An AI companion system for **Single Player Tushonka 4.1.x** (built against 4.1.6).
+A story companion for **Single Player Tushonka 4.1.x** (built against 4.1.6).
 
-The mod ships with **Rhea "Rook" Mercer**, an ex-USEC combat medic who dragged you out of a raid gone
-wrong and now runs the bunker you both live in. She has her own section in the main menu, remembers
-your conversations, hears about every raid you come back from, and notices what you build in the
-hideout.
+You meet **Rhea "Rook" Mercer**, an ex-USEC combat medic, in a firefight you both barely survive. She
+takes a round through the leg, you get her back to your hideout, and she stays: she runs the medical
+side of the bunker, trades through a few old contacts, and slowly tells you what happened to her
+squad. She has her own section in the main menu, her own trader, a four-act questline, and, once she
+is on her feet again, loot runs of her own while you raid.
 
 Her story is told in **scripted scenes**: at the moments that matter she speaks written lines and you
 pick your reply from a few options, so the story plays the same for everyone and works with no AI
 key. Between scenes, with an AI key, you can talk to her about anything.
 
-> **Status: working on SPT 4.1.6.** The menu button, taskbar tab, Companions screen and AI chat have
-> been used in game, and every server route, long-term memory and raid debriefs pass the scripts in
-> `tools/` on a real 4.1.6 server. Still to be confirmed through normal play: a memory update on a
-> real model after a long conversation, and the debrief after an actual raid.
+> **Status: complete on SPT 4.1.6.** Her whole story (four acts, 25 quests, every scene) has been
+> played through in game, along with her trader, her loot runs and the AI chat. The scripts in
+> `tools/` check every server route, the whole questline and the loot runs on a real 4.1.6 server.
 
 ---
 
@@ -36,12 +36,9 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
 | **Your profile** (the PROFILE tab): your name, gender, pronouns, age, looks and background, so she knows who she's talking to. The name replaces your PMC's nickname in her chat and scenes | client + server |
 | AI chat (any OpenAI-compatible API: OpenRouter, OpenAI, DeepSeek, Groq…) with regenerate and new conversation | server |
-| Long-term memory: old conversation gets summarized into memories the companion keeps (editable) | server |
+| Long-term memory: old conversation gets summarized into memories she keeps | server |
 | Raids: a note in her chat with your own tally (map, outcome, kills, killer). She wasn't there, so the AI is only told what she could see when you came back: where you went, about how long, the state you were in, and what stood out as you unpacked. The rest she has to ask you. A task finished for another trader is the same: she can tell a job was settled, not whose or which | server |
 | Your API key stays on the server and is never sent to the game client | server |
-
-Not built yet: the last act of her questline (levels 30 to 40). See the roadmap at the
-end.
 
 ---
 
@@ -70,12 +67,13 @@ end.
 
 - Single Player Tushonka **4.1.x** (tested target: 4.1.6)
 - **WTT-CommonLib 3.0.6 or newer**, both halves: `WTT-ServerCommonLib` in the server's `user/mods` and
-  `WTT-ClientCommonLib` in `BepInEx/plugins`. Two of Rhea's quests send you to places and things
-  this mod adds to the maps (a spot in a bunker on Woods, a book in the Shoreline resort), and that
-  library is what puts them there. Without the server half this mod doesn't load; without the
-  client half the spot on Woods doesn't exist in the raid and "Last Rites" can't be finished.
-- **.NET 10 SDK** to build (`dotnet --version` should print 10.x)
-- An API key for an OpenAI-compatible provider. [OpenRouter](https://openrouter.ai) is the default.
+  `WTT-ClientCommonLib` in `BepInEx/plugins`. From her third act on, several of Rhea's quests send
+  you to spots and things this mod adds to the maps (on Woods, Shoreline, Reserve and Lighthouse),
+  and that library is what puts them there. Without the server half this mod doesn't load; without
+  the client half those spots don't exist in the raid and those quests can't be finished.
+- Optional: an API key for an OpenAI-compatible provider, for free chat between scenes.
+  [OpenRouter](https://openrouter.ai) is the default. Everything else works without one.
+- To build from source: the **.NET 10 SDK** (`dotnet --version` should print 10.x).
 
 ---
 
@@ -93,7 +91,7 @@ From this folder, in PowerShell (Windows) or a terminal (Linux):
 
 The path is your SPT game folder (the one containing `EscapeFromTarkov.exe`), with WTT-ServerCommonLib
 already installed in it: the server mod is compiled against that DLL. The script builds
-both projects and writes `Release/daddyfrostt-Companions-0.1.0.zip`. Add `-Install` (`--install` on
+both projects and writes `Release/e4manny-rhea-companion-1.0.0.zip`. Add `-Install` (`--install` on
 Linux) to also copy the files into your game folder.
 
 If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
@@ -125,16 +123,17 @@ Install WTT-CommonLib first (see Requirements). Then close the server and extrac
 game folder. You should end up with:
 
 ```
-<game>\SPT_Runtime\user\mods\daddyfrostt-Companions\SPTCompanions.Server.dll
-<game>\SPT_Runtime\user\mods\daddyfrostt-Companions\db\
-<game>\BepInEx\plugins\daddyfrostt-Companions\SPTCompanions.Client.dll
-<game>\BepInEx\plugins\daddyfrostt-Companions\Portraits\
+<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\SPTCompanions.Server.dll
+<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\db\
+<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\README.md
+<game>\BepInEx\plugins\e4manny-rhea-companion\SPTCompanions.Client.dll
+<game>\BepInEx\plugins\e4manny-rhea-companion\Portraits\
 ```
 
 Start the server once. It creates `config.json` and `traits.json` next to the server DLL and logs:
 
 ```
-[Companions] 0.1.0 loaded, but AI chat is off: No API key set...
+[Companions] 1.0.0 loaded, but AI chat is off: No API key set...
 ```
 
 ### Before you uninstall
@@ -146,17 +145,20 @@ save has been loaded with this mod, removing the mod means that save won't start
 save (her stock, standing and quest progress are lost; your other progress is kept). Back up
 `SPT_Runtime\user\profiles` before trying the mod on a save you care about.
 
-Rhea's loot run kit is real gear kept in your save. Before removing the mod, take everything back
-from her on the **Loot Runs** tab, set `enableLootRuns` to `false` in the config and start the game
-once: that removes her empty kit from the save. Gear left on her when the mod is removed is no longer
-reachable.
+Rhea's loot run kit is real gear kept in your save. Before removing the mod, open **Change her kit**
+on the **Loot Runs** tab and move everything back to your stash, set `enableLootRuns` to `false` in
+the config and start the game once: that removes her empty kit from the save. Gear left on her when
+the mod is removed is no longer reachable.
+
+Her own data (chat, memory, your profile, portraits) is in `SPT_Runtime\user\profiles\companions\`;
+delete that folder too if you don't want to keep it.
 
 ---
 
 ## Configure the AI
 
 Edit the config in the **SIC config editor** (the Server Information Center web app opened from the
-launcher), or directly in `SPT_Runtime\user\mods\daddyfrostt-Companions\config.json`:
+launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.json`:
 
 ```json
 {
@@ -216,7 +218,7 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
    brings it up herself the next time you open it.
 6. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her trader picture is her own and
    doesn't change with the portrait you give her in the Companions screen; to replace it, put a
-   `rhea.trader.png` or `.jpg` in `<server>/user/mods/daddyfrostt-Companions/characters/` (the game caches
+   `rhea.trader.png` or `.jpg` in `<server>/user/mods/e4manny-rhea-companion/characters/` (the game caches
    trader pictures, so it can take a restart to show). From the moment you send her on a loot run until
    she is back, her portrait in the Companions screen is her geared one.
 7. **Loot Runs** tab (opens at the end of her second act): **Change her kit** opens the game's equipment screen on her own loadout; drag gear
@@ -230,30 +232,12 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
    name you give replaces your PMC's nickname in her chat and her scenes. It is kept per save.
 
 Her own text ships with the mod and isn't edited in the game. For additions on your machine, put them in
-`SPT_Runtime\user\mods\daddyfrostt-Companions\characters\rhea.local.md` (restart the server
+`SPT_Runtime\user\mods\e4manny-rhea-companion\characters\rhea.local.md` (restart the server
 afterwards). That file is yours: it is added to her character text on your machine only and is never
 part of a release.
 
 The hotkey, the menu button, the taskbar tab and the chat bubble can each be changed or turned off in the BepInEx config
-(`BepInEx\config\com.daddyfrostt.companions.cfg`) or with the F12 configuration manager if installed.
-
-### Writing a good personality
-
-The **Personality** field is the companion's AI context, like a character card. Concrete details
-beat adjectives. A sample:
-
-```
-{{char}} is Mira Sokolova, 34, a former EMERCOM paramedic from Tarkov who stayed when the city fell.
-She patched up {{user}} after a bad night on Customs and has been running with them ever since.
-
-She's blunt, tired and funny in a dry way. Hides how much she cares behind complaints about
-{{user}}'s "terrible life choices". Hates Scavs who loot the dead, loves strong tea and old Soviet
-cartoons. Afraid of the Lab and won't explain why.
-
-She keeps a notebook of every medical kit she's ever found.
-```
-
-Traits add short behavior notes on top. Edit or add traits in `traits.json` (restart the server).
+(`BepInEx\config\com.e4manny.rheacompanion.cfg`) or with the F12 configuration manager if installed.
 
 ---
 
@@ -262,7 +246,8 @@ Traits add short behavior notes on top. Edit or add traits in `traits.json` (res
 ```
 SPT_Runtime\user\profiles\companions\<profileId>\companions.json   her data and memory, your profile, raid debriefs
 SPT_Runtime\user\profiles\companions\<profileId>\chat\<id>.json     chat history per companion
-SPT_Runtime\user\profiles\companions\<profileId>\portraits\         uploaded portraits
+SPT_Runtime\user\profiles\companions\<profileId>\portraits\         her portrait in that save
+SPT_Runtime\user\mods\e4manny-rhea-companion\characters\             her pictures as the game serves them, and your rhea.local.md
 ```
 
 It sits next to your SPT profiles, so updating or reinstalling the mod never touches it. SPT only reads
@@ -354,14 +339,19 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     CharacterCatalog.cs      shipped characters: loading, seeding into profiles, local notes
     StoryTraderRegistration.cs  adds a character's trader, stock, quests and texts to the game
     TraderAvatarService.cs   her pictures: trader photo, quest pictures, a new save's portrait
-  Patches/                   read-only hooks on raid end, hideout upgrades and quest completion
+    RunService.cs            her loot runs: the page, playing a run out, treating her
+    RunKitService.cs         her kit in the save: scoring it, wearing it, keys
+  Patches/                   hooks on raid end, game start, hideout upgrades and quest completion
 Client/                      BepInEx plugin (netstandard2.1)
   CompanionsPlugin.cs        entry point, config, hotkey
   Patches/MenuPatches.cs     menu button, menu state, input blocking
   Patches/TaskBarPatches.cs  COMPANIONS tab in the bottom taskbar
+  Patches/KitScreenPatches.cs  the game's equipment screen opened on her kit
+  Patches/RaidPatches.cs     things of her story laid into a map when its raid starts
   Net/                       API client and models
-  UI/                        screen, chat, profile, portraits, modal, theme
+  UI/                        screen, chat, your profile, loot runs, portraits, modal, theme
   UI/AttentionBubble.cs      the chat bubble over the menus while a scene or a loot run report is waiting
+  World/BunkerTarp.cs        the two-body tarp in the bunker on Woods
 tools/                       server test scripts and a mock AI provider
 build.ps1 / build.sh         build both and package the release zip (Windows / Linux)
 ```
@@ -373,5 +363,5 @@ character with a story you play through outside raids.
 
 - Medical **services** and stock that grows with her loyalty levels. Ten offers are already
   unlocked by quests
-- More things she notices: quests finished for other traders, level-ups, trader loyalty
+- More things she notices: level-ups, trader loyalty
 - The chat bubble also showing when an unprompted comment from her is waiting, not only a scene or a loot run report

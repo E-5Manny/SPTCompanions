@@ -6,8 +6,8 @@
     <RootNamespace>SPTCompanions.Client</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.1.0</Version>
-    <ModFolderName>daddyfrostt-Companions</ModFolderName>
+    <Version>1.0.0</Version>
+    <ModFolderName>e4manny-rhea-companion</ModFolderName>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>

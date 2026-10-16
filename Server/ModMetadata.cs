@@ -4,14 +4,14 @@ namespace SPTCompanions.Server;
 
 public record ModMetadata : IModMetadata
 {
-    public const string Guid = "com.daddyfrostt.companions";
-    public const string DisplayName = "Companions";
+    public const string Guid = "com.e4manny.rheacompanion";
+    public const string DisplayName = "Rhea Companion";
 
     public string ModGuid { get; init; } = Guid;
     public string Name { get; init; } = DisplayName;
-    public string Author { get; init; } = "daddyfrostt";
+    public string Author { get; init; } = "e4manny";
     public List<string>? Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("0.1.0");
+    public SemanticVersioning.Version Version { get; init; } = new("1.0.0");
 
     // Matches the NuGet package version we compile against; ~ allows any 4.1.x at or above it.
     public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.6");
