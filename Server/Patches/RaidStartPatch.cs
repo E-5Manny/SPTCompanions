@@ -1,0 +1,33 @@
+using System.Reflection;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Reflection.Patching;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Match;
+using SPTarkov.Server.Core.Services.InRaid;
+using SPTCompanions.Server.Services;
+
+namespace SPTCompanions.Server.Patches;
+
+/// <summary>
+/// Notes the game's own time of day in the raid that is starting (day or night side, Factory day or
+/// night), so the story clock knows when the player got there. Read-only: the raid starts as it would.
+/// </summary>
+[Injectable]
+public class RaidStartPatch : AbstractPatch
+{
+    private static PresenceService? _presence;
+
+    public RaidStartPatch(PresenceService presence)
+    {
+        _presence = presence;
+    }
+
+    protected override MethodBase? GetTargetMethod() =>
+        typeof(LocationLifecycleService).GetMethod(nameof(LocationLifecycleService.StartLocalRaidAsync));
+
+    [PatchPrefix]
+    public static void Prefix(MongoId sessionId, StartLocalRaidRequestData request)
+    {
+        _presence?.RaidStarted(sessionId, request?.Location, request?.TimeVariant);
+    }
+}

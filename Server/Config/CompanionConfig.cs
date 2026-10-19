@@ -85,6 +85,13 @@ public record CompanionConfig
     [JsonPropertyName("enableLootRuns")]
     public bool EnableLootRuns { get; set; } = true;
 
+    /// <summary>
+    /// Her work in the hideout: she can be put to work at an area she knows, and crafts there run
+    /// faster while she is at it. Off hides the choice and leaves every craft at its own speed.
+    /// </summary>
+    [JsonPropertyName("enableHerWork")]
+    public bool EnableHerWork { get; set; } = true;
+
     /// <summary>Open the Loot Runs page before the story has unlocked it (for testing).</summary>
     [JsonPropertyName("debugUnlockRuns")]
     public bool DebugUnlockRuns { get; set; } = false;

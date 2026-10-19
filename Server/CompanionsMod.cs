@@ -17,7 +17,9 @@ public class CompanionsMod(
     EndLocalRaidPatch endRaidPatch,
     HideoutUpgradePatch hideoutPatch,
     QuestCompletePatch questPatch,
-    GameStartPatch gameStartPatch) : IOnLoad
+    GameStartPatch gameStartPatch,
+    CraftSpeedPatch craftSpeedPatch,
+    RaidStartPatch raidStartPatch) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -57,6 +59,24 @@ public class CompanionsMod(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Loot runs disabled, could not hook game start: {ex.Message}");
+        }
+
+        try
+        {
+            craftSpeedPatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Her work won't speed up crafts, could not hook the hideout's timers: {ex.Message}");
+        }
+
+        try
+        {
+            raidStartPatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Raids won't set her clock by their time of day, could not hook raid start: {ex.Message}");
         }
 
         if (characters.All.Count == 0)

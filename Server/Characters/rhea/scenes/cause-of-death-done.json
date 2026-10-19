@@ -4,6 +4,7 @@
     "on": "questCompleted",
     "quest": "129de6717835a19669a3c072"
   },
+  "at": "late-evening",
   "start": "keyed",
   "nodes": {
     "keyed": {

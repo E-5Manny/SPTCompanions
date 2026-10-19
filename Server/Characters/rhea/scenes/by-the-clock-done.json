@@ -4,6 +4,11 @@
     "on": "questCompleted",
     "quest": "6ec2fa534f8c8f8e2516c9d9"
   },
+  "effects": {
+    "unlocks": [
+      "work-kitchen"
+    ]
+  },
   "start": "read",
   "nodes": {
     "read": {

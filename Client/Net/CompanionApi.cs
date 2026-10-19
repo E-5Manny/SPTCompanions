@@ -86,6 +86,28 @@ public static class CompanionApi
     public static Task<RunItemSearchResponse> RunsItems(string companionId, string query) =>
         Post<RunItemSearchResponse>("/companions/runs/items", new { companionId, query });
 
+    // An empty companion id means the story character
+    public static Task<PresenceResponse> PresenceState(string companionId) =>
+        Post<PresenceResponse>("/companions/presence/state", new { companionId });
+
+    public static Task<PresenceResponse> PresenceRest(string companionId) =>
+        Post<PresenceResponse>("/companions/presence/rest", new { companionId });
+
+    public static Task<PresenceResponse> PresenceWake(string companionId) =>
+        Post<PresenceResponse>("/companions/presence/wake", new { companionId });
+
+    public static Task<PresenceResponse> PresenceWork(string companionId, string area) =>
+        Post<PresenceResponse>("/companions/presence/work", new { companionId, area });
+
+    public static Task<PresenceResponse> PresenceStop(string companionId) =>
+        Post<PresenceResponse>("/companions/presence/stop", new { companionId });
+
+    public static Task<PresenceResponse> PresenceDebrief(string companionId) =>
+        Post<PresenceResponse>("/companions/presence/debrief", new { companionId });
+
+    public static Task<PresenceResponse> PresenceSkip(string companionId, string kind) =>
+        Post<PresenceResponse>("/companions/presence/skip", new { companionId, kind });
+
     public static string NewClientId() => Guid.NewGuid().ToString("N");
 
     private static async Task<T> Post<T>(string path, object body)

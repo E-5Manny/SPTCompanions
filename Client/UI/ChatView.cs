@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using SPTCompanions.Client.Net;
+using SPTCompanions.Client.Patches;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -40,6 +41,15 @@ public class ChatView
     private Button _regenerateButton;
     private Button _resetButton;
     private Coroutine _typingRoutine;
+
+    // What she is doing at the hideout, and the buttons that change it
+    private GameObject _presenceRow;
+    private TextMeshProUGUI _presenceText;
+    private Button _debriefButton;
+    private Button _restButton;
+    private Button _workButton;
+    private Button _skipButton;
+    private PresenceResponse _presence;
 
     private readonly List<(ChatMessage Message, GameObject Row)> _rows = new List<(ChatMessage, GameObject)>();
     private Companion _companion;
@@ -96,6 +106,18 @@ public class ChatView
         _retryButton = UIKit.Button(error.transform, "Retry", Retry, ButtonStyle.Secondary, height: 34);
         _errorRow = error.gameObject;
         _errorRow.SetActive(false);
+
+        // What she is doing: awake, asleep, at work somewhere. Works without AI, like the scenes
+        var presence = UIKit.Box(_root, "Presence", Theme.PanelRaised);
+        UIKit.HStack(presence, 8, UIKit.Pad(14, 8, 6, 6), expandHeight: false);
+        _presenceText = UIKit.Text(presence.transform, "", Theme.FontXS, Theme.TextDim);
+        UIKit.Layout(_presenceText, flexibleWidth: 1);
+        _debriefButton = UIKit.Button(presence.transform, "Debrief her", Debrief, ButtonStyle.Secondary, height: 30);
+        _restButton = UIKit.Button(presence.transform, "Let her rest", ToggleRest, ButtonStyle.Ghost, height: 30);
+        _workButton = UIKit.Button(presence.transform, "Put her to work", ToggleWork, ButtonStyle.Ghost, height: 30);
+        _skipButton = UIKit.Button(presence.transform, "Skip time", AskSkip, ButtonStyle.Ghost, height: 30);
+        _presenceRow = presence.gameObject;
+        _presenceRow.SetActive(false);
 
         // Replies to pick from during a scripted scene (takes the composer's place)
         var choices = UIKit.Node("Choices", _root);
@@ -211,6 +233,7 @@ public class ChatView
         _choicePanel.SetActive(inScene);
         _composerRow.SetActive(free && aiReady);
         _actionsRow.SetActive(free && aiReady);
+        _presenceRow.SetActive(free && _presence != null && _presence.Available);
 
         _banner.SetActive(free && !aiReady);
         if (free && !aiReady)
@@ -300,6 +323,10 @@ public class ChatView
 
             SetBusy(false);
             ShowScene(result.Scene);
+            if (result.Scene == null)
+            {
+                await LoadPresence(_companion, token);
+            }
         }
         catch (ApiException ex)
         {
@@ -331,6 +358,7 @@ public class ChatView
         HideError();
         SetTyping(false);
         _loading = companion != null;
+        _presence = null;
         ShowScene(null);
         if (companion == null)
         {
@@ -344,6 +372,8 @@ public class ChatView
             {
                 return;
             }
+
+            await LoadPresence(companion, token);
 
             foreach (var message in history.Messages)
             {
@@ -372,6 +402,187 @@ public class ChatView
         catch (Exception ex)
         {
             CompanionsPlugin.Log.LogError(ex);
+        }
+    }
+
+    private async Task LoadPresence(Companion companion, int token)
+    {
+        if (string.IsNullOrEmpty(companion.BuiltIn))
+        {
+            return;
+        }
+
+        try
+        {
+            var presence = await CompanionApi.PresenceState(companion.Id);
+            if (token == _loadToken)
+            {
+                ShowPresence(presence);
+            }
+        }
+        catch (ApiException)
+        {
+            // An older server mod: no presence controls
+        }
+    }
+
+    /// <summary>Shows what she is doing, and which buttons make sense for it.</summary>
+    private void ShowPresence(PresenceResponse presence)
+    {
+        _presence = presence;
+        CraftSpeed.Apply(presence);
+        if (presence != null && presence.Available)
+        {
+            var name = Escape(FirstName());
+            var faint = Theme.ToHex(Theme.TextFaint);
+            var held = presence.Held > 0
+                ? $"  <color=#{faint}>{presence.Held} {(presence.Held == 1 ? "thing" : "things")} to tell her</color>"
+                : "";
+            var resting = presence.State == PresenceStates.Resting;
+            var working = presence.State == PresenceStates.Working && !string.IsNullOrEmpty(presence.AreaName);
+            var percent = working ? presence.Areas.Find(a => a.Area == presence.Area)?.Percent ?? 0 : 0;
+            var clock = presence.Day > 0 ? $"<color=#{Theme.ToHex(Theme.Accent)}>DAY {presence.Day} · {Escape(presence.Time)}</color>   " : "";
+            _presenceText.text = clock + (resting ? $"<b>{name} is asleep.</b>{held}"
+                : working ? $"<b>{name} is at the {Escape(presence.AreaName)}:</b> {Escape(presence.Line)}." +
+                            (percent > 0 ? $"  <color=#{faint}>Crafts there take {percent}% less time.</color>" : "") + held
+                : !string.IsNullOrEmpty(presence.IdleLine) ? $"<b>{name}</b> is {Escape(presence.IdleLine)}.{held}"
+                : $"<b>{name} is up and about.</b>{held}");
+
+            UIKit.SetLabel(_debriefButton, presence.Held > 0 ? $"Debrief her ({presence.Held})" : "Debrief her");
+            _debriefButton.gameObject.SetActive(presence.Debriefable);
+            UIKit.SetLabel(_restButton, resting ? "Wake her" : "Let her rest");
+            UIKit.SetLabel(_workButton, working ? "Stop work" : "Put her to work");
+            _workButton.gameObject.SetActive(!resting && presence.WorkEnabled && (working || presence.Areas.Count > 0));
+            if (_input.placeholder is TextMeshProUGUI placeholder)
+            {
+                placeholder.text = resting ? $"{name} is asleep. Say something anyway..." : "Say something...";
+            }
+        }
+
+        RefreshInput();
+    }
+
+    private string FirstName()
+    {
+        var name = (_companion?.Name ?? "").Trim();
+        var space = name.IndexOf(' ');
+        return space > 0 ? name.Substring(0, space) : name.Length > 0 ? name : "She";
+    }
+
+    private void ToggleRest()
+    {
+        if (_presence?.State == PresenceStates.Resting)
+        {
+            // Waking her can start a scene that waited, or her own word about it: the chat is read again
+            ChangePresence(id => CompanionApi.PresenceWake(id), reload: true);
+        }
+        else
+        {
+            ChangePresence(id => CompanionApi.PresenceRest(id), reload: false);
+        }
+    }
+
+    private void ToggleWork()
+    {
+        if (_presence == null || _busy)
+        {
+            return;
+        }
+
+        if (_presence.State == PresenceStates.Working)
+        {
+            ChangePresence(id => CompanionApi.PresenceStop(id), reload: false);
+            return;
+        }
+
+        var actions = new List<(string Label, ButtonStyle Style, Action Action)> { ("Cancel", ButtonStyle.Ghost, null) };
+        var closed = new List<string>();
+        foreach (var area in _presence.Areas)
+        {
+            var id = area.Area;
+            if (area.Open)
+            {
+                actions.Add(($"{area.Name} ({area.Percent}%)", ButtonStyle.Primary, () => ChangePresence(c => CompanionApi.PresenceWork(c, id), reload: false)));
+            }
+            else
+            {
+                closed.Add($"{Escape(area.Name)}: {Escape(area.Reason)}");
+            }
+        }
+
+        var body = $"While {Escape(FirstName())} works at an area, crafts there take less time (the percentage). " +
+                   "She can't work and go out on a loot run at once." +
+                   (closed.Count > 0 ? $"\n\n<color=#{Theme.ToHex(Theme.TextDim)}>{string.Join("\n", closed)}</color>" : "");
+        _screen.Modal.Show("Put her to work", body, 720, actions.ToArray());
+    }
+
+    private void AskSkip()
+    {
+        if (_presence == null || _busy)
+        {
+            return;
+        }
+
+        _screen.Modal.Show(
+            "Skip time",
+            $"Let some time pass. {Escape(FirstName())} wakes up if she was asleep, and hears what you did while you were out.",
+            760,
+            ("Cancel", ButtonStyle.Ghost, null),
+            ("A while later", ButtonStyle.Secondary, () => Skip(TimeSkips.Later)),
+            ("That evening", ButtonStyle.Secondary, () => Skip(TimeSkips.Evening)),
+            ("The next morning", ButtonStyle.Primary, () => Skip(TimeSkips.Morning)));
+    }
+
+    private void Skip(string kind) => ChangePresence(id => CompanionApi.PresenceSkip(id, kind), reload: true);
+
+    // Telling her starts her answer, and any hideout scene that waited for the news: the chat is read again
+    private void Debrief() => ChangePresence(id => CompanionApi.PresenceDebrief(id), reload: true);
+
+    private async void ChangePresence(Func<string, Task<PresenceResponse>> call, bool reload)
+    {
+        if (_busy || _companion == null)
+        {
+            return;
+        }
+
+        var companion = _companion;
+        var token = _loadToken;
+        SetBusy(true);
+        try
+        {
+            var presence = await call(companion.Id);
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            SetBusy(false);
+            if (!string.IsNullOrEmpty(presence.Notice))
+            {
+                _screen.ShowToast(presence.Notice);
+            }
+
+            if (reload)
+            {
+                Load(companion);
+                return;
+            }
+
+            if (presence.Message != null)
+            {
+                AddRow(presence.Message);
+                ScrollToBottom(force: true);
+            }
+
+            ShowPresence(presence);
+        }
+        catch (ApiException ex)
+        {
+            if (token == _loadToken)
+            {
+                SetBusy(false);
+                _screen.ShowToast(ex.Message, error: true);
+            }
         }
     }
 
@@ -409,6 +620,7 @@ public class ChatView
             Text = text,
             CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ClientMessageId = clientId,
+            StoryAt = PresenceClock(),
         };
 
         var row = AddRow(local, pending: true);
@@ -433,6 +645,12 @@ public class ChatView
             }
 
             await HandleJob(job, token);
+
+            // Talk moves her clock a little
+            if (token == _loadToken)
+            {
+                await LoadPresence(_companion, token);
+            }
         }
         catch (ApiException ex)
         {
@@ -654,16 +872,30 @@ public class ChatView
 
     private GameObject BuildEventRow(ChatMessage message)
     {
-        var row = UIKit.Node("Event", _content);
-        UIKit.HStack(row, 14, UIKit.Pad(40, 40, 6, 6), controlWidth: true, expandWidth: false, expandHeight: false,
-            align: TextAnchor.MiddleCenter);
+        if (message.Debrief)
+        {
+            return BuildDebriefRow(message);
+        }
 
-        var left = UIKit.Box(row, "Line", Theme.Divider);
+        // A divider marks time passing ("Day 12 · 21:40"): it stands out from the notes, like a new page
+        var divider = message.Divider;
+        var row = UIKit.Node(divider ? "Divider" : "Event", _content);
+        UIKit.HStack(row, 14, divider ? UIKit.Pad(24, 24, 18, 10) : UIKit.Pad(40, 40, 6, 6), controlWidth: true, expandWidth: false,
+            expandHeight: false, align: TextAnchor.MiddleCenter);
+
+        var lineColor = divider ? Theme.AccentDim : Theme.Divider;
+        var left = UIKit.Box(row, "Line", lineColor);
         UIKit.Layout(left, minHeight: 1, preferredHeight: 1, flexibleWidth: 1);
-        var text = UIKit.Text(row, Escape(message.Text), Theme.FontXS, Theme.TextDim, TextAlignmentOptions.Center);
+        var text = UIKit.Text(row, divider ? Escape(message.Text).ToUpperInvariant() : Escape(message.Text), Theme.FontXS,
+            divider ? Theme.Accent : Theme.TextDim, TextAlignmentOptions.Center);
+        if (divider)
+        {
+            text.characterSpacing = 3f;
+        }
+
         var width = Mathf.Min(text.GetPreferredValues(text.text, 9999, 0).x + 4, MaxBubbleWidth());
         UIKit.Layout(text, preferredWidth: width);
-        var right = UIKit.Box(row, "Line", Theme.Divider);
+        var right = UIKit.Box(row, "Line", lineColor);
         UIKit.Layout(right, minHeight: 1, preferredHeight: 1, flexibleWidth: 1);
         return row.gameObject;
     }
@@ -700,7 +932,7 @@ public class ChatView
         var speaker = mine ? (_screen.PlayerName ?? "You") : (voice ?? _companion?.Name ?? "Companion");
         var channel = voice != null ? $"<color=#{Theme.ToHex(Theme.TextFaint)}>RADIO</color>   " : "";
         var header = UIKit.Text(headerParent,
-            $"{Escape(speaker).ToUpperInvariant()}   {channel}<color=#{Theme.ToHex(Theme.TextFaint)}>{FormatTime(message.CreatedAt)}</color>",
+            $"{Escape(speaker).ToUpperInvariant()}   {channel}<color=#{Theme.ToHex(Theme.TextFaint)}>{StoryTime(message.StoryAt)}</color>",
             Theme.FontXS, mine ? Theme.TextDim : voice != null ? Theme.Good : Theme.Accent, wrap: false);
         header.characterSpacing = 3f;
 
@@ -1051,6 +1283,10 @@ public class ChatView
         _sendButton.interactable = !busy;
         _regenerateButton.interactable = !busy;
         _resetButton.interactable = !busy;
+        _restButton.interactable = !busy;
+        _workButton.interactable = !busy;
+        _skipButton.interactable = !busy;
+        _debriefButton.interactable = !busy;
     }
 
     private void SetTyping(bool on)
@@ -1107,15 +1343,57 @@ public class ChatView
         _scroll.verticalNormalizedPosition = 0f;
     }
 
-    private static string FormatTime(long unixSeconds)
+    /// <summary>When it was said, on her clock: "DAY 2 · 12:06". Nothing for messages from before the clock.</summary>
+    private static string StoryTime(long? storyAt)
     {
-        if (unixSeconds <= 0)
+        if (storyAt is not { } at || at < 0)
         {
             return "";
         }
 
-        var time = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToLocalTime();
-        return time.Date == DateTime.Today ? time.ToString("HH:mm") : time.ToString("dd MMM HH:mm");
+        var minute = at % 1440;
+        return $"DAY {at / 1440 + 1} · {minute / 60:00}:{minute % 60:00}";
+    }
+
+    /// <summary>The clock as the bar last showed it, in minutes since Day 1, for a message not yet stored.</summary>
+    private long? PresenceClock()
+    {
+        if (_presence == null || _presence.Day <= 0 || string.IsNullOrEmpty(_presence.Time))
+        {
+            return null;
+        }
+
+        var parts = _presence.Time.Split(':');
+        return parts.Length == 2 && int.TryParse(parts[0], out var h) && int.TryParse(parts[1], out var m)
+            ? (_presence.Day - 1) * 1440L + h * 60 + m
+            : (long?)null;
+    }
+
+    /// <summary>The player's debrief: a bordered card with a heading and one line per thing told.</summary>
+    private GameObject BuildDebriefRow(ChatMessage message)
+    {
+        var row = UIKit.Node("Debrief", _content);
+        UIKit.HStack(row, 0, UIKit.Pad(72, 72, 8, 8), controlWidth: true, expandWidth: true, expandHeight: false);
+
+        var card = UIKit.Box(row, "Card", Theme.PanelRaised);
+        UIKit.Border(card, Theme.AccentDim);
+        UIKit.VStack(card, 4, UIKit.Pad(18, 18, 10, 12));
+        UIKit.Layout(card, flexibleWidth: 1);
+
+        var lines = (message.Text ?? "").Split('\n');
+        var heading = UIKit.Text(card.transform, "DEBRIEF" + (StoryTime(message.StoryAt) is { Length: > 0 } when ? $"   <color=#{Theme.ToHex(Theme.TextFaint)}>{when}</color>" : ""),
+            Theme.FontXS, Theme.Accent, wrap: false);
+        heading.characterSpacing = 3f;
+        UIKit.Text(card.transform, Escape(lines[0]), Theme.FontS, Theme.TextDim, style: FontStyles.Italic);
+        for (var i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].Trim().Length > 0)
+            {
+                UIKit.Text(card.transform, "·  " + Escape(lines[i].Trim()), Theme.FontS, Theme.Text);
+            }
+        }
+
+        return row.gameObject;
     }
 
     // ---------- text formatting ----------

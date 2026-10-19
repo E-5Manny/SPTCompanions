@@ -57,6 +57,9 @@ public record CharacterCard
     /// </summary>
     [JsonPropertyName("lent")] public List<LentItem> Lent { get; set; } = [];
 
+    /// <summary>Where in the hideout the character can be put to work, and how much faster crafts run there. Null when nowhere.</summary>
+    [JsonPropertyName("work")] public WorkRules? Work { get; set; }
+
     /// <summary>The rules of the character's loot runs, from runs.json next to the card. Null when they have none.</summary>
     [JsonIgnore] public RunRules? Runs { get; set; }
 
@@ -82,6 +85,49 @@ public record LentItem
 
     /// <summary>What the character says in the messenger when she sends it. Plain speech.</summary>
     [JsonPropertyName("line")] public string Line { get; set; } = "";
+}
+
+/// <summary>
+/// The character's work in the hideout. While they work at an area, its crafts take <c>reduction</c>
+/// less time: the area's base, plus every boost the story has earned for it, at most <see cref="Cap"/>.
+/// </summary>
+public record WorkRules
+{
+    /// <summary>The most a craft's time can be cut, as a share (0.35 is 35% less time).</summary>
+    [JsonPropertyName("cap")] public double Cap { get; set; } = 0.35;
+
+    /// <summary>Keyed by hideout area name (HideoutAreas enum).</summary>
+    [JsonPropertyName("areas")] public Dictionary<string, WorkArea> Areas { get; set; } = [];
+
+    [JsonPropertyName("boosts")] public List<WorkBoost> Boosts { get; set; } = [];
+
+    /// <summary>What she does when she isn't working, by part of the day (DayParts names).</summary>
+    [JsonPropertyName("routine")] public Dictionary<string, List<string>> Routine { get; set; } = [];
+}
+
+public record WorkArea
+{
+    /// <summary>A story unlock the area waits for. Empty when it is open from the start.</summary>
+    [JsonPropertyName("needs")] public string Needs { get; set; } = "";
+
+    /// <summary>How much less time a craft takes there from the moment the area opens.</summary>
+    [JsonPropertyName("base")] public double Base { get; set; }
+
+    /// <summary>What the character is doing there, one picked at a time: "sorting the dressings by lot".</summary>
+    [JsonPropertyName("lines")] public List<string> Lines { get; set; } = [];
+
+    /// <summary>Lines for one part of the day only (DayParts names), used before <see cref="Lines"/> at that time.</summary>
+    [JsonPropertyName("at")] public Dictionary<string, List<string>> At { get; set; } = [];
+}
+
+public record WorkBoost
+{
+    /// <summary>The story unlock that earns it.</summary>
+    [JsonPropertyName("needs")] public string Needs { get; set; } = "";
+    [JsonPropertyName("area")] public string Area { get; set; } = "";
+
+    /// <summary>Added to the area's reduction.</summary>
+    [JsonPropertyName("add")] public double Add { get; set; }
 }
 
 public record StoryStage

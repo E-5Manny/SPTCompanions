@@ -24,9 +24,14 @@ public partial class ChatService(
     QuestReportService quests,
     SceneService scenes,
     RunService runs,
+    PresenceService presence,
+    CharacterCatalog characters,
     ProfileHelper profileHelper)
 {
     private const int MaxMessageChars = 4000;
+
+    /// <summary>How far the story clock moves for each thing said.</summary>
+    private const int MinutesPerExchange = 2;
 
     private sealed class Job
     {
@@ -93,8 +98,18 @@ public partial class ChatService(
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
             var chat = scope.Chat(companionId);
 
-            // A scripted scene that is due goes first: the first meeting, or one a quest or the hideout lined up
-            var sceneStarted = scenes.Begin(scope, companion, chat, player, questStates);
+            // A scripted scene that is due goes first: the first meeting, or one a quest or the hideout
+            // lined up. While she sleeps nothing starts; it waits until she is up.
+            var resting = presence.IsResting(scope, companion);
+            if (!resting && scenes.Waiting(scope, companion, chat, questStates) is { } due
+                && characters.Get(companion.BuiltIn)?.Scenes.GetValueOrDefault(due) is { } dueScene
+                && scenes.Current(scope, companion) == null)
+            {
+                // A scene set "tonight" waits for the evening; the first meeting opens the diary
+                presence.BeforeScene(scope, companion, dueScene);
+            }
+
+            var sceneStarted = !resting && scenes.Begin(scope, companion, chat, player, questStates);
 
             // Otherwise, character-card style: a conversation opens with the greeting. Notes may
             // already be there (a raid before the first visit), so the greeting goes in front of them.
@@ -107,7 +122,7 @@ public partial class ChatService(
             var scene = scenes.Current(scope, companion);
             _activeByCompanion.TryGetValue(Key(sessionId, companionId), out var active);
             var pending = active?.State == JobStates.Pending ? active : null;
-            if (pending == null && scene == null && ShouldReact(chat))
+            if (pending == null && scene == null && !resting && ShouldReact(chat))
             {
                 // Something happened since they last talked: let the companion bring it up first
                 pending = reaction = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = Guid.NewGuid().ToString("N") };
@@ -137,12 +152,14 @@ public partial class ChatService(
 
     /// <summary>
     /// True when the conversation ends on notes (raid, hideout, task) the companion hasn't answered yet.
-    /// Each note triggers at most one attempt, so a failing AI call isn't retried on every visit.
+    /// Each note triggers at most one attempt, so a failing AI call isn't retried on every visit. A
+    /// quiet note (she was put to work, let sleep) only says what was just done: nothing to bring up.
     /// </summary>
     private bool ShouldReact(ChatLog chat) =>
         config.ReactToEvents
         && chat.Messages.Count > 0
         && chat.Messages[^1].Role == ChatRoles.Event
+        && chat.Messages[^1].Quiet != true
         && llm.GetConfigurationProblem() == null
         && _reactedTo.TryAdd(chat.Messages[^1].Id, 0);
 
@@ -208,6 +225,7 @@ public partial class ChatService(
             message.ClientMessageId = clientId;
             chat.Messages.Add(message);
             scope.MarkChatDirty(companionId);
+            presence.Advance(scope, companion, MinutesPerExchange);
 
             var created = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = clientId, UserMessage = message };
             _activeByCompanion[Key(sessionId, companionId)] = created;
@@ -293,6 +311,7 @@ public partial class ChatService(
         {
             var companion = scope.Find(request.CompanionId) ?? throw new CompanionNotFoundException();
             var messages = scenes.Choose(scope, companion, scope.Chat(companion.Id), player, request);
+            presence.Advance(scope, companion, MinutesPerExchange);
             return new SceneChooseResponse { Messages = messages, Scene = scenes.Current(scope, companion) };
         });
     }
@@ -429,7 +448,12 @@ public partial class ChatService(
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
-                world = world with { Runs = runs.Describe(scope, job.SessionId, companion) };
+                world = world with
+                {
+                    Runs = runs.Describe(scope, job.SessionId, companion),
+                    Presence = presence.Describe(scope, companion),
+                    Clock = presence.ClockOf(scope, companion),
+                };
                 messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scenes.FlagNotes(scope, companion),
                     scope.Chat(job.CompanionId).Messages);
             });

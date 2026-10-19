@@ -304,6 +304,8 @@ def check(character):
             problems.append(f"{label}: unknown trigger '{trigger.get('on')}'")
         if trigger.get("on") == "questCompleted" and trigger.get("quest") not in quests:
             problems.append(f"{label}: triggers on a quest that isn't in quests.json")
+        if "at" in scene and scene["at"] not in DAY_PARTS:
+            problems.append(f"{label}: 'at' must be a part of the day ({', '.join(DAY_PARTS)})")
         if trigger.get("on") == "hideoutArea" and trigger.get("area") not in HIDEOUT_AREAS:
             problems.append(f"{label}: unknown hideout area '{trigger.get('area')}'")
         elif trigger.get("on") == "hideoutArea":
@@ -375,7 +377,59 @@ def check(character):
     runs = load(folder / "runs.json")
     if runs is not None:
         check_runs(runs, card, problems, notes)
+    if card.get("work") is not None:
+        check_work(card, problems)
     return problems, notes
+
+
+DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")
+
+
+def check_lines(label, lines, problems):
+    """Lines of what she is doing read on after "she is": lower case, no placeholders, no full stop."""
+    for line in lines:
+        if not str(line).strip() or "{{" in line or line.strip() != line or line.endswith(".") or line[:1].isupper():
+            problems.append(f"{label}: '{line}' should read on after \"she is\": lower case, no placeholders, no full stop")
+
+
+def check_work(card, problems):
+    """card.json "work": where she can be put to work in the hideout, and how much faster crafts run there."""
+    work = card["work"]
+    unlocks = card.get("unlocks", {})
+    cap = work.get("cap", 0.35)
+    if not 0 < cap < 0.9:
+        problems.append("work: cap is a share of a craft's time, above 0 and below 0.9")
+    areas = work.get("areas", {})
+    if not areas:
+        problems.append("work: no areas")
+    for name, area in areas.items():
+        label = f"work area '{name}'"
+        if name not in HIDEOUT_AREAS:
+            problems.append(f"{label}: not a hideout area (one of {', '.join(HIDEOUT_AREAS)})")
+        if area.get("needs") and area["needs"] not in unlocks:
+            problems.append(f"{label}: waits for the unlock '{area['needs']}', which isn't declared under \"unlocks\" in card.json")
+        if not 0 < area.get("base", 0) <= cap:
+            problems.append(f"{label}: base must be above 0 and no more than the cap")
+        if not [l for l in area.get("lines", []) if str(l).strip()]:
+            problems.append(f"{label}: no lines (what she is doing there)")
+        check_lines(label, area.get("lines", []), problems)
+    for part, lines in work.get("routine", {}).items():
+        if part not in DAY_PARTS:
+            problems.append(f"work routine: '{part}' is not a part of the day ({', '.join(DAY_PARTS)})")
+        check_lines(f"work routine '{part}'", lines, problems)
+    for name, area in areas.items():
+        for part, lines in area.get("at", {}).items():
+            if part not in DAY_PARTS:
+                problems.append(f"work area '{name}': '{part}' is not a part of the day ({', '.join(DAY_PARTS)})")
+            check_lines(f"work area '{name}' at {part}", lines, problems)
+    for boost in work.get("boosts", []):
+        label = f"work boost '{boost.get('needs')}'"
+        if boost.get("needs") not in unlocks:
+            problems.append(f"{label}: waits for the unlock '{boost.get('needs')}', which isn't declared under \"unlocks\" in card.json")
+        if boost.get("area") not in areas:
+            problems.append(f"{label}: names an area that isn't under work.areas ('{boost.get('area')}')")
+        if not 0 < boost.get("add", 0) < 1:
+            problems.append(f"{label}: add must be a share above 0")
 
 
 def check_runs(runs, card, problems, notes):

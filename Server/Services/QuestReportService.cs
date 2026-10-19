@@ -14,7 +14,7 @@ namespace SPTCompanions.Server.Services;
 
 /// <summary>
 /// Which quests the player has taken or finished, and a note in chat whenever a trader's task is
-/// completed. Fed by <see cref="Patches.QuestCompletePatch"/>.
+/// completed (another trader's is held until the player is next home). Fed by <see cref="Patches.QuestCompletePatch"/>.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
 public class QuestReportService(
@@ -23,6 +23,7 @@ public class QuestReportService(
     CompanionConfig config,
     CharacterCatalog characters,
     SceneService scenes,
+    PresenceService presence,
     ProfileHelper profileHelper,
     TemplateTable templateTable,
     LocaleService localeService,
@@ -170,20 +171,32 @@ public class QuestReportService(
             var trader = locale.GetValueOrDefault($"{quest.TraderId} Nickname") ?? "a trader";
             var note = $"Task completed for {trader}: {name}.";
 
+            // Her own jobs are handed to her in person; another trader's was settled out there, and
+            // she hears about it when the player is next home
+            var hers = characters.All.Any(c => !string.IsNullOrWhiteSpace(c.TraderId) && c.TraderId == quest.TraderId.ToString());
+
             _ = store.WithProfileAsync(sessionId.ToString(), scope =>
             {
                 characters.EnsureSeeded(scope);
                 scenes.QueueForQuest(scope, questId.ToString());
                 if (config.PostQuestChatNote && scope.Find(scope.Data.ActiveCompanionId) is { } active)
                 {
-                    scope.Chat(active.Id).Messages.Add(new ChatMessage
+                    var message = new ChatMessage
                     {
                         Id = Guid.NewGuid().ToString("N"),
                         Role = ChatRoles.Event,
                         Text = note,
                         CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                    });
-                    scope.MarkChatDirty(active.Id);
+                    };
+                    if (hers)
+                    {
+                        scope.Chat(active.Id).Messages.Add(message);
+                        scope.MarkChatDirty(active.Id);
+                    }
+                    else
+                    {
+                        presence.Hold(scope, active, message);
+                    }
                 }
             });
 

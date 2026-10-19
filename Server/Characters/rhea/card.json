@@ -370,13 +370,90 @@
       "runs-reserve": "She will go to Reserve on her loot runs (the place 'reserve' in runs.json).",
       "runs-lighthouse": "She will go to Lighthouse on her loot runs (the place 'lighthouse' in runs.json).",
       "runs-parts": "She can be sent for weapon parts (the run type 'parts' in runs.json).",
-      "perk-instruments": "Her injuries from loot runs heal faster (a perk in runs.json).",
-      "perk-water": "Her loot runs use less food and water (a perk in runs.json).",
+      "perk-instruments": "Her injuries from loot runs heal faster (a perk in runs.json). Also speeds up crafts while she works at the Medstation (\"work\" boosts).",
+      "perk-water": "Her loot runs use less food and water (a perk in runs.json). Also speeds up crafts while she works at the Nutrition unit (\"work\" boosts).",
       "perk-zeroed": "Less chance she comes back hurt from a loot run (a perk in runs.json).",
       "perk-quiet": "Less chance she comes back hurt from a loot run (a perk in runs.json).",
       "perk-comms": "She loses less of her kit when a loot run goes bad (a perk in runs.json).",
       "perk-maps": "One more thing on her loot run wish list (a perk in runs.json).",
-      "perk-rifle": "One more thing on her loot run wish list (a perk in runs.json)."
+      "perk-rifle": "One more thing on her loot run wish list (a perk in runs.json). Also speeds up crafts while she works at the Workbench (\"work\" boosts).",
+      "work-kitchen": "She can be put to work at the Nutrition unit, and crafts there run faster (the area 'Kitchen' under \"work\")."
+  },
+
+  "work": {
+    "cap": 0.35,
+    "areas": {
+      "MedStation": {
+        "base": 0.10,
+        "lines": [
+          "sorting the dressings by lot number",
+          "checking the dates on every box, one by one",
+          "repacking the first aid kits the way she likes them",
+          "counting the painkillers, twice",
+          "relabelling the lids in her small careful capitals"
+        ],
+        "at": {
+          "night": ["doing a count she could do in her sleep, because she can't sleep"]
+        }
+      },
+      "Workbench": {
+        "needs": "runs-parts",
+        "base": 0.10,
+        "lines": [
+          "cleaning and oiling everything that moves",
+          "sorting springs, pins and screws into tins",
+          "checking magazines, spring by spring",
+          "loading magazines and counting every round"
+        ],
+        "at": {
+          "night": ["loading magazines in the dark, by feel"]
+        }
+      },
+      "Kitchen": {
+        "needs": "work-kitchen",
+        "base": 0.10,
+        "lines": [
+          "portioning out the week's food",
+          "going through the cook book with one finger",
+          "writing out the week's meals on the back of a ration box",
+          "working out what is still good and what isn't"
+        ]
+      }
+    },
+    "routine": {
+      "early-morning": [
+        "boiling the day's water",
+        "making coffee she will let go cold"
+      ],
+      "morning": [
+        "making coffee she will let go cold",
+        "going down the stock list with a pencil",
+        "checking the door, the way she does every morning"
+      ],
+      "afternoon": [
+        "going down the stock list with a pencil",
+        "cleaning her pistol",
+        "writing up what the stock is short of"
+      ],
+      "evening": [
+        "cleaning her pistol",
+        "eating out of a can, standing up",
+        "counting what is left of the week's food"
+      ],
+      "late-evening": [
+        "sitting with her back to the wall, listening to the bunker",
+        "reading by flashlight"
+      ],
+      "night": [
+        "sitting up by the door with her pistol in her lap",
+        "awake, and not admitting it"
+      ]
+    },
+    "boosts": [
+      { "needs": "perk-instruments", "area": "MedStation", "add": 0.10 },
+      { "needs": "perk-rifle", "area": "Workbench", "add": 0.10 },
+      { "needs": "perk-water", "area": "Kitchen", "add": 0.10 }
+    ]
   },
 
   "stages": [

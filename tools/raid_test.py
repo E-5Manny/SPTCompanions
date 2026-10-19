@@ -84,13 +84,25 @@ def add_found_in_raid_loot(character):
     return min(len(loot), len(free))
 
 
+def home_at_night(minutes):
+    """Whether a raid that started just now would come home while she sleeps (00:30 to 06:30 on her clock)."""
+    path = os.path.join(args.server_dir, "user", "profiles", "companions", args.session, "companions.json")
+    with open(path, encoding="utf-8") as f:
+        at = next(iter(json.load(f).get("presence", {}).values()), {}).get("raidAt")
+    return at is not None and 30 <= (at + minutes + 45) % 1440 < 390
+
+
 def play_raid(title, location, side, result, exit_name, minutes, prepare):
     print(f"\n== {title}")
     before = len(stored_raids())
-    started = post("/client/match/local/start", {
-        "location": location, "timeVariant": "CURR", "mode": "PVE_OFFLINE", "playerSide": side,
-        "sptSkipLootGeneration": True,
-    })
+    # Home in the small hours she would be asleep and say nothing: take the side of the clock that brings the player home by day
+    for variant in ("CURR", "PAST"):
+        started = post("/client/match/local/start", {
+            "location": location, "timeVariant": variant, "mode": "PVE_OFFLINE", "playerSide": side,
+            "sptSkipLootGeneration": True,
+        })
+        if not home_at_night(minutes):
+            break
     server_id = (started.get("data") or {}).get("serverId")
     check("raid started", bool(server_id), f"serverId={server_id!r} err={started.get('err')} {started.get('errmsg') or ''}")
     if not server_id:
@@ -145,7 +157,8 @@ def main():
             break
         scene = post("/companions/scene/choose", {"companionId": active, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
                                                    "choiceId": scene["choices"][0]["id"]}).get("scene")
-    notes_before = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"] if m["role"] == "event"]
+    notes_before = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"]
+                    if m["role"] == "event" and not m.get("divider")]
 
     def survived(character, stats):
         stats["TotalSessionExperience"] = 4321
@@ -195,7 +208,8 @@ def main():
 
     print("\n== chat notes")
     opened = post("/companions/chat/history", {"companionId": active, "limit": 500})
-    notes = [m for m in opened["messages"] if m["role"] == "event"]
+    # The rules marking the time between raids ("Day 2 · 14:10") aren't raid notes
+    notes = [m for m in opened["messages"] if m["role"] == "event" and not m.get("divider")]
     new_notes = notes[len(notes_before):]
     headlines = [r["headline"] for r in stored_raids()[-len(new_notes):]] if new_notes else []
     check("active companion got one note per raid", len(new_notes) == 3 and [n["text"] for n in new_notes] == headlines,

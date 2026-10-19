@@ -11,8 +11,8 @@ namespace SPTCompanions.Server.Services;
 public record HideoutAreaState(HideoutAreas Type, int Level, bool Constructing);
 
 /// <summary>
-/// What the player's hideout looks like right now, and a note in chat whenever an upgrade completes.
-/// Fed by <see cref="Patches.HideoutUpgradePatch"/>.
+/// What the player's hideout looks like right now, and a note in chat whenever an upgrade completes
+/// (held, with its scene, until the player is next home: see <see cref="PresenceService"/>). Fed by <see cref="Patches.HideoutUpgradePatch"/>.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
 public class HideoutReportService(
@@ -20,7 +20,7 @@ public class HideoutReportService(
     CompanionStore store,
     CompanionConfig config,
     CharacterCatalog characters,
-    SceneService scenes,
+    PresenceService presence,
     ProfileHelper profileHelper)
 {
     private static readonly Dictionary<HideoutAreas, string> AreaNames = new()
@@ -81,20 +81,20 @@ public class HideoutReportService(
             var name = AreaName(area);
             var note = level <= 1 ? $"Hideout: {name} built." : $"Hideout: {name} upgraded to level {level}.";
 
+            // The work is news for the next homecoming, and so is her scene about it
             _ = store.WithProfileAsync(sessionId.ToString(), scope =>
             {
                 characters.EnsureSeeded(scope);
-                scenes.QueueForHideout(scope, area, level);
+                presence.HoldHideout(scope, area, level);
                 if (config.PostHideoutChatNote && scope.Find(scope.Data.ActiveCompanionId) is { } active)
                 {
-                    scope.Chat(active.Id).Messages.Add(new ChatMessage
+                    presence.Hold(scope, active, new ChatMessage
                     {
                         Id = Guid.NewGuid().ToString("N"),
                         Role = ChatRoles.Event,
                         Text = note,
                         CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                     });
-                    scope.MarkChatDirty(active.Id);
                 }
             });
 

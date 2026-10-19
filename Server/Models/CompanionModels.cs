@@ -77,6 +77,87 @@ public record ChatMessage
 
     /// <summary>True for lines from a scripted scene (the character's and the player's picked replies).</summary>
     [JsonPropertyName("scripted")] public bool Scripted { get; set; }
+
+    /// <summary>
+    /// For a note: what the model is told in its place, with {{char}} and {{user}}. The note itself is
+    /// written for the player. Empty for notes the model reads as they are.
+    /// </summary>
+    [JsonPropertyName("about")] public string? About { get; set; }
+
+    /// <summary>For a note: true when the character doesn't bring it up unasked (it only says what was just done).</summary>
+    [JsonPropertyName("quiet")] public bool? Quiet { get; set; }
+
+    /// <summary>For a note: true when it only marks the time ("Day 12 · 21:40"), drawn as a rule across the chat.</summary>
+    [JsonPropertyName("divider")] public bool? Divider { get; set; }
+
+    /// <summary>For a note: true when it is the player's debrief, the trip home told in one go (several lines).</summary>
+    [JsonPropertyName("debrief")] public bool? Debrief { get; set; }
+
+    /// <summary>The story clock when the message was written. Null on messages from before the clock.</summary>
+    [JsonPropertyName("storyAt")] public long? StoryAt { get; set; }
+}
+
+public static class PresenceStates
+{
+    public const string Awake = "awake";
+    public const string Resting = "resting";
+    public const string Working = "working";
+}
+
+/// <summary>
+/// What a story character is doing at the hideout right now, set by the player's buttons, and the
+/// news that is waiting for the next homecoming. Missing means awake with nothing held.
+/// </summary>
+public record Presence
+{
+    [JsonPropertyName("state")] public string State { get; set; } = PresenceStates.Awake;
+
+    /// <summary>The hideout area she works at (HideoutAreas name) while working.</summary>
+    [JsonPropertyName("area")] public string? Area { get; set; }
+
+    /// <summary>What she is doing there, one of the area's lines.</summary>
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+
+    [JsonPropertyName("since")] public long Since { get; set; }
+
+    /// <summary>Notes about things that happened while the player was out (other traders' tasks, hideout work), not posted yet.</summary>
+    [JsonPropertyName("held")] public List<ChatMessage> Held { get; set; } = [];
+
+    /// <summary>Hideout levels reached meanwhile, whose scenes are lined up when the news is.</summary>
+    [JsonPropertyName("heldHideout")] public List<HeldUpgrade> HeldHideout { get; set; } = [];
+
+    /// <summary>The story clock: minutes since Day 1, 00:00. Null until the save first has one.</summary>
+    [JsonPropertyName("clock")] public long? Clock { get; set; }
+
+    /// <summary>The game's time of day (minutes after midnight) in the raid the player is in, null when none.</summary>
+    [JsonPropertyName("raidAt")] public int? RaidAt { get; set; }
+
+    /// <summary>Where she was working before she went to sleep on her own; she goes back to it when she wakes.</summary>
+    [JsonPropertyName("resumeArea")] public string? ResumeArea { get; set; }
+
+    /// <summary>True when she went to sleep on her own (her hours), not because the player asked.</summary>
+    [JsonPropertyName("ownHours")] public bool OwnHours { get; set; }
+
+    /// <summary>The part of the day her current line was picked for, so a new one is picked when it changes.</summary>
+    [JsonPropertyName("linePart")] public string? LinePart { get; set; }
+
+    /// <summary>Real time (unix seconds) from which messages are dated on the story clock; older ones aren't.</summary>
+    [JsonPropertyName("clockFrom")] public long? ClockFrom { get; set; }
+
+    /// <summary>Real time (unix seconds) the player's current or last raid started: news from before it is the previous trip's.</summary>
+    [JsonPropertyName("raidStartedAt")] public long? RaidStartedAt { get; set; }
+
+    /// <summary>The raid that last came home and hasn't been told about in a debrief.</summary>
+    [JsonPropertyName("lastRaid")] public string? LastRaid { get; set; }
+}
+
+public record HeldUpgrade
+{
+    [JsonPropertyName("area")] public string Area { get; set; } = "";
+    [JsonPropertyName("level")] public int Level { get; set; }
+
+    /// <summary>Real time (unix seconds) the level was reached.</summary>
+    [JsonPropertyName("at")] public long At { get; set; }
 }
 
 public record ChatLog
@@ -118,6 +199,9 @@ public record RaidReport
     [JsonPropertyName("lootValue")] public long LootValue { get; set; }
     [JsonPropertyName("experience")] public int Experience { get; set; }
 
+    /// <summary>The story clock when the player was home again. Null on reports from before the clock.</summary>
+    [JsonPropertyName("storyAt")] public long? StoryAt { get; set; }
+
     /// <summary>One-line summary used for chat notes.</summary>
     [JsonPropertyName("headline")] public string Headline { get; set; } = "";
 }
@@ -152,6 +236,9 @@ public record CompanionProfileData
 
     /// <summary>Loot runs per shipped character, keyed by card id.</summary>
     [JsonPropertyName("runs")] public Dictionary<string, RunProgress> Runs { get; set; } = [];
+
+    /// <summary>What each shipped character is doing at the hideout, keyed by card id.</summary>
+    [JsonPropertyName("presence")] public Dictionary<string, Presence> Presence { get; set; } = [];
 }
 
 public record TraitDefinition

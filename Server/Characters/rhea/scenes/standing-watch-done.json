@@ -4,6 +4,7 @@
     "on": "questCompleted",
     "quest": "a49fe453804899e946201c38"
   },
+  "at": "late-evening",
   "start": "roll",
   "nodes": {
     "roll": {

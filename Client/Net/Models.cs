@@ -135,6 +135,15 @@ namespace SPTCompanions.Client.Net
 
         // True for lines from a scripted scene
         [JsonProperty("scripted")] public bool Scripted;
+
+        // True for a note that only marks the time ("Day 12 · 21:40")
+        [JsonProperty("divider")] public bool Divider;
+
+        // True for the player's debrief: the trip home told in one go, a heading line and then one per thing
+        [JsonProperty("debrief")] public bool Debrief;
+
+        // The story clock when it was said (minutes since Day 1, 00:00); null on messages from before the clock
+        [JsonProperty("storyAt")] public long? StoryAt;
     }
 
     public class SceneChoice
@@ -398,5 +407,63 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("hasMore")] public bool HasMore;
         [JsonProperty("pendingClientMessageId")] public string PendingClientMessageId;
         [JsonProperty("scene")] public SceneView Scene;
+    }
+
+    public static class PresenceStates
+    {
+        public const string Awake = "awake";
+        public const string Resting = "resting";
+        public const string Working = "working";
+    }
+
+    public static class TimeSkips
+    {
+        public const string Later = "later";
+        public const string Evening = "evening";
+        public const string Morning = "morning";
+    }
+
+    // What a story character is doing at the hideout, and where she can be put to work
+    public class PresenceResponse : ApiResult
+    {
+        // False for a character with no presence of their own: no controls
+        [JsonProperty("available")] public bool Available;
+
+        // The story clock: the day (shown to the player only), the time, the part of the day
+        [JsonProperty("day")] public int Day;
+        [JsonProperty("time")] public string Time = "";
+        [JsonProperty("partOfDay")] public string PartOfDay = "";
+
+        // What she is doing while awake and not working
+        [JsonProperty("idleLine")] public string IdleLine;
+        [JsonProperty("state")] public string State = PresenceStates.Awake;
+        [JsonProperty("area")] public string Area;
+        [JsonProperty("areaName")] public string AreaName;
+        [JsonProperty("line")] public string Line;
+
+        // Notes waiting for the next homecoming
+        [JsonProperty("held")] public int Held;
+
+        // Something to tell her and she is awake: the DEBRIEF button
+        [JsonProperty("debriefable")] public bool Debriefable;
+        [JsonProperty("workEnabled")] public bool WorkEnabled;
+        [JsonProperty("areas")] public List<WorkAreaView> Areas = new List<WorkAreaView>();
+
+        // For the game's own craft timers: the area (EAreaType number) whose crafts run faster, and how much. -1 and 1 when none.
+        [JsonProperty("craftArea")] public int CraftArea = -1;
+        [JsonProperty("craftSpeed")] public double CraftSpeed = 1;
+        [JsonProperty("notice")] public string Notice;
+
+        // The note the action put in her chat
+        [JsonProperty("message")] public ChatMessage Message;
+    }
+
+    public class WorkAreaView
+    {
+        [JsonProperty("area")] public string Area;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("percent")] public int Percent;
+        [JsonProperty("open")] public bool Open;
+        [JsonProperty("reason")] public string Reason;
     }
 }

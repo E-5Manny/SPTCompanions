@@ -116,6 +116,22 @@ public record ChatResetRequest : IRequestData
     [JsonPropertyName("clearMemory")] public bool ClearMemory { get; set; }
 }
 
+public record PresenceWorkRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>A hideout area name (HideoutAreas enum), one of those the state lists.</summary>
+    [JsonPropertyName("area")] public string? Area { get; set; }
+}
+
+public record PresenceSkipRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>How much time passes, one of <see cref="Services.TimeSkips"/>.</summary>
+    [JsonPropertyName("kind")] public string? Kind { get; set; }
+}
+
 // ---------- Responses ----------
 
 public record ApiError
@@ -498,4 +514,71 @@ public record RunMedsResponse
 public record OkResponse
 {
     [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+}
+
+/// <summary>What a story character is doing at the hideout, and where they could be put to work.</summary>
+public record PresenceResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>False for a character with no presence of their own: the controls are hidden.</summary>
+    [JsonPropertyName("available")] public bool Available { get; init; }
+
+    /// <summary>The story clock, for the player: the day (never told to her), the time and the part of the day.</summary>
+    [JsonPropertyName("day")] public int Day { get; init; }
+    [JsonPropertyName("time")] public string Time { get; init; } = "";
+    [JsonPropertyName("partOfDay")] public string PartOfDay { get; init; } = "";
+
+    /// <summary>What she is doing while she isn't working and isn't asleep: "making coffee she'll let go cold".</summary>
+    [JsonPropertyName("idleLine")] public string? IdleLine { get; init; }
+
+    /// <summary>One of <see cref="PresenceStates"/>.</summary>
+    [JsonPropertyName("state")] public string State { get; init; } = PresenceStates.Awake;
+
+    /// <summary>Where she works (HideoutAreas name) and the area's name as the game shows it, while working.</summary>
+    [JsonPropertyName("area")] public string? Area { get; init; }
+    [JsonPropertyName("areaName")] public string? AreaName { get; init; }
+
+    /// <summary>What she is doing there.</summary>
+    [JsonPropertyName("line")] public string? Line { get; init; }
+
+    /// <summary>How many notes are waiting for the next homecoming.</summary>
+    [JsonPropertyName("held")] public int Held { get; init; }
+
+    /// <summary>True when there is something to tell her and she is awake to hear it: the DEBRIEF button.</summary>
+    [JsonPropertyName("debriefable")] public bool Debriefable { get; init; }
+
+    /// <summary>False when her work is switched off in the config: no work button.</summary>
+    [JsonPropertyName("workEnabled")] public bool WorkEnabled { get; init; }
+
+    /// <summary>Every area she knows, open or not, in the card's order.</summary>
+    [JsonPropertyName("areas")] public List<WorkAreaView> Areas { get; init; } = [];
+
+    /// <summary>
+    /// For the game client's own craft timers: the area whose crafts run faster (its number in the
+    /// game's area list) and by how much (1.25 is a quarter faster). 1 and -1 when nowhere.
+    /// </summary>
+    [JsonPropertyName("craftArea")] public int CraftArea { get; init; } = -1;
+    [JsonPropertyName("craftSpeed")] public double CraftSpeed { get; init; } = 1;
+
+    /// <summary>What the player's last action did, for a message on screen.</summary>
+    [JsonPropertyName("notice")] public string? Notice { get; init; }
+
+    /// <summary>The note the action put in her chat, to show without reloading it. Null when none.</summary>
+    [JsonPropertyName("message")] public ChatMessage? Message { get; init; }
+}
+
+public record WorkAreaView
+{
+    [JsonPropertyName("area")] public string Area { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>How much less time a craft takes while she works there, in percent.</summary>
+    [JsonPropertyName("percent")] public int Percent { get; init; }
+
+    /// <summary>True when she can be put to work there now.</summary>
+    [JsonPropertyName("open")] public bool Open { get; init; }
+
+    /// <summary>Why not, when it isn't open: "Not built yet".</summary>
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
 }

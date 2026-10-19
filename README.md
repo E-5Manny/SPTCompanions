@@ -27,10 +27,13 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Scripted scenes** with reply choices at story moments: getting back to your hideout after the firefight where you met, handing in her quests, and building the hideout areas she cares about. Your choices are remembered and colour how she talks to you later | client + server |
 | A **chat bubble** over the menus when she has a scene waiting for you or is back from a loot run: it points at the COMPANIONS tab, and clicking it opens her conversation or her Loot Runs page | client + server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
+| **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
+| **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
+| **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | On Woods, the bunker where her squad lies shows the map's own two-body tarp from the car crash in place of its single-body one | client |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
-| Task awareness: a chat note when you complete a task for any trader, and her own jobs listed in her context | server |
+| Task awareness: a chat note when you complete a task for any trader (another trader's when you are next home), and her own jobs listed in her context | server |
 | **Loot runs**, once her story has her on her feet (the end of the second act): you kit her out with real gear in the game's own equipment screen, say where to go and what to look for, and she goes out while you raid. She starts with the blocks around the hideout and goes further as she comes home from more runs. She comes back with a haul in your messenger, with nothing, or hurt and benched for a few raids. Her kit gets used, worn and sometimes lost. No AI key needed | client + server |
 | She speaks first: open her chat after a raid, hideout upgrade or completed task and she comments without being asked | server |
 | Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
@@ -190,6 +193,7 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `postHideoutChatNote` | true | Post a note in the active companion's chat when a hideout upgrade completes |
 | `postQuestChatNote` | true | Post a note in the active companion's chat when you complete a trader's task |
 | `reactToEvents` | true | Let the companion comment on new raid, hideout and task notes when you open their chat. Costs one AI reply each time there are new notes |
+| `enableHerWork` | true | Putting her to work at a hideout area, which makes crafts there faster. Off hides the choice and leaves every craft at its own speed |
 | `enableLootRuns` | true | Rhea's loot runs and the kit she keeps in your save. Off hides the page and removes her kit from the save at the next game start, if it is empty |
 | `debugUnlockRuns` | false | Open the Loot Runs page before her story does (for testing) |
 | `debugOpenPlaces` | false | Let her go to every place at once, however few runs she has come home from (for testing) |
@@ -214,21 +218,46 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
 4. Between scenes, with AI configured: Enter sends, Shift+Enter adds a new line, **Regenerate** rerolls
    her last free reply (written story lines can't be rerolled). Without AI, her story still plays;
    the Talk tab just has nothing between scenes.
-5. Play. After a raid, a hideout upgrade or a completed task, a note appears in her chat, and she
-   brings it up herself the next time you open it.
-6. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her trader picture is her own and
+5. Play. A note appears in her chat for a raid, a hideout upgrade or a completed task, and she brings
+   it up herself the next time you open it. A task for another trader and a hideout upgrade count as
+   things you did while out: their notes (and her scene about a new hideout area) wait until you come
+   home from your next raid or use **Skip time**, and then arrive together.
+6. The bar above the chat box says what she is doing, with three buttons. **Let her rest** puts her to
+   sleep: nothing starts and she doesn't speak up until **Wake her**, a time skip or the end of a raid;
+   what you say to her meanwhile gets at most a mumble. **Put her to work** sends her to the Medstation
+   (and later in her story the Workbench or the Nutrition unit), once it is built: while she is there,
+   crafts in that area take less time (the percentage shown, which grows as some of her side quests are
+   done, to at most 35%). She can't work and go out on a loot run at once; sending her out stops her
+   work. **Skip time** lets an hour or two, the evening or the night pass.
+
+   The bar also shows **her clock**: the day and the time. A raid moves it to the game's own time of
+   day in that raid, plus how long you were in and the way back, so a night raid on Factory brings you
+   home around two in the morning. A rule across the chat ("DAY 12 · 21:40") marks each time it jumps.
+   Between half past midnight and half past six she is asleep on her own when you get back (you can
+   still wake her); in the morning she is up and back at her work. Some of her scenes are set in the
+   evening ("tonight"), and the clock moves on to the evening before they start. Each chat bubble
+   shows the day and time it was said.
+
+   **Debrief her** (the first button in the bar, with a count) appears when you have something to tell
+   her: the tasks you handed in to other traders and the hideout work you finished since your last raid
+   came home. It puts it all in her chat as one card (the raid, then "Prapor — Shooting Cans", and so
+   on), and she answers it once. Told this way she knows which trader and which job, and the raid as
+   you came in; never your kill count, the names or the extract. If you don't debrief her, it comes in
+   on its own with your next raid or time skip, as separate notes, and then she only knows that jobs
+   were settled.
+7. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her trader picture is her own and
    doesn't change with the portrait you give her in the Companions screen; to replace it, put a
    `rhea.trader.png` or `.jpg` in `<server>/user/mods/e4manny-rhea-companion/characters/` (the game caches
    trader pictures, so it can take a restart to show). From the moment you send her on a loot run until
    she is back, her portrait in the Companions screen is her geared one.
-7. **Loot Runs** tab (opens at the end of her second act): **Change her kit** opens the game's equipment screen on her own loadout; drag gear
+8. **Loot Runs** tab (opens at the end of her second act): **Change her kit** opens the game's equipment screen on her own loadout; drag gear
    from your stash onto her. She needs at least a gun and something medical; a better kit means safer runs and better finds, and her free backpack space is what she can carry. Put up to three items on her **wish list** (search by name) and she keeps an eye out for them on every run; cheap things turn up often, rare ones rarely. Some keys open a door for her: put one in her kit, send her to its place, and she brings back what was behind it too, at the cost of one use of the key and a more dangerous run (the page shows which keys count where). Pick where she goes and what she should look for, and **Send her**: she leaves
    when you start your next raid and is back when it ends. What she found arrives as a message from her in the messenger; the tab shows
    what the run used up, wore down or lost from her kit. If she comes back hurt she sits out a few of your raids, fewer with a better
    Medstation and Rest space. **Treat her** lets you hand her a med kit or a surgical kit from your stash or her own kit to
    shorten it: the list shows how many raids each one takes off, the item is used up whole, and meds can do about half the
    healing at most.
-8. **Profile** is about you: what you write there (all optional) is what she knows about you, and the
+9. **Profile** is about you: what you write there (all optional) is what she knows about you, and the
    name you give replaces your PMC's nickname in her chat and her scenes. It is kept per save.
 
 Her own text ships with the mod and isn't edited in the game. For additions on your machine, put them in
@@ -289,6 +318,9 @@ python3 tools/raid_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # The built-in character, hideout upgrade notes, her unprompted reaction, and her hideout scenes
 python3 tools/hideout_test.py --session <profileId>
+
+# What she is doing: rest, work, time skips, and news held until you are home
+python3 tools/presence_test.py --session <profileId> --server-dir <game>/SPT_Runtime --mock http://127.0.0.1:8089
 
 # Scripted scenes: the first meeting, the rules around it, and free chat opening afterwards
 python3 tools/scene_test.py --session <profileId> --transcript

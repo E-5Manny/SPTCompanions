@@ -4,6 +4,7 @@
     "on": "questCompleted",
     "quest": "dcdbc9b846fabdef487ac6c6"
   },
+  "at": "evening",
   "effects": {
     "stage": 2,
     "unlocks": [

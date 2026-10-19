@@ -17,6 +17,12 @@ public record StoryScene
 
     [JsonPropertyName("nodes")] public Dictionary<string, SceneNode> Nodes { get; set; } = [];
 
+    /// <summary>
+    /// The part of the day the scene is set in (one of <c>DayParts</c>), when its text names one
+    /// ("tonight"). The story clock moves forward to it before the scene starts. Null: any time.
+    /// </summary>
+    [JsonPropertyName("at")] public string? At { get; set; }
+
     /// <summary>What changes once the scene has been played to its end.</summary>
     [JsonPropertyName("effects")] public SceneEffects Effects { get; set; } = new();
 }

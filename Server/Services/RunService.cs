@@ -33,6 +33,7 @@ public class RunService(
     CompanionConfig config,
     CharacterCatalog characters,
     SceneService scenes,
+    PresenceService presence,
     RunKitService kits,
     HideoutReportService hideout,
     ProfileHelper profileHelper,
@@ -94,8 +95,10 @@ public class RunService(
     /// Asks her to go to <paramref name="placeId"/> for <paramref name="typeId"/>. She answers either
     /// way; a refusal changes nothing.
     /// </summary>
-    public Task<RunsStateResponse> StartAsync(string sessionId, string companionId, string typeId, string? placeId) =>
-        With(sessionId, companionId, run =>
+    public async Task<RunsStateResponse> StartAsync(string sessionId, string companionId, string typeId, string? placeId)
+    {
+        string? leftWork = null;
+        var state = await With(sessionId, companionId, run =>
         {
             var type = run.Rules.Types.FirstOrDefault(t => t.Id == typeId) ?? throw new ChatException("That isn't a run she does.", "run_type");
             var place = Place(run.Rules, placeId) ?? throw new ChatException("That isn't somewhere she goes.", "run_place");
@@ -126,8 +129,14 @@ public class RunService(
             }
 
             SetPending(run, type.Id, place.Id);
+
+            // She can't be at a workbench and out on a run at once
+            leftWork = presence.StopForRun(run.Scope, run.Companion);
             return place.Go.Length > 0 ? place.Go : type.Ask;
         });
+
+        return leftWork == null ? state : state with { Notice = $"She stopped work at the {leftWork} to get ready." };
+    }
 
     public Task<RunsStateResponse> CancelAsync(string sessionId, string companionId) =>
         With(sessionId, companionId, run =>

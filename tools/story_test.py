@@ -161,6 +161,9 @@ def raid(location, level, exp_table, loot, visited, quest_items=()):
                     "inSession": True, "favorite": False, "playTime": 900},
         "lostInsuredItems": [], "transferItems": {}, "locationTransit": None,
     })
+    # Home after midnight, she is asleep and her scenes wait for the morning: the player waits for it too
+    if ended.get("err") == 0 and call("/companions/presence/state", {"companionId": ""}).get("state") == "resting":
+        call("/companions/presence/skip", {"companionId": "", "kind": "morning"})
     return ended.get("err") == 0, f"err={ended.get('err')} {ended.get('errmsg') or ''}"
 
 

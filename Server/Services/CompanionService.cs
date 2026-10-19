@@ -15,6 +15,7 @@ public class CompanionService(
     LlmClient llm,
     ChatService chat,
     SceneService scenes,
+    PresenceService presence,
     QuestReportService quests)
 {
     private const int MaxCompanions = 12;
@@ -78,7 +79,10 @@ public class CompanionService(
         return await store.WithProfileAsync(sessionId, scope =>
         {
             characters.EnsureSeeded(scope);
-            foreach (var companion in scope.Data.Companions.Where(c => c.BuiltIn != null))
+
+            // Asleep, she has no scene for anybody; what her run brought back is on the page either way
+            var awake = scope.Data.Companions.Where(c => c.BuiltIn != null && !presence.IsResting(scope, c)).ToList();
+            foreach (var companion in awake)
             {
                 if (scenes.Waiting(scope, companion, scope.Chat(companion.Id), questStates) is { } scene)
                 {

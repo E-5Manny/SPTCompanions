@@ -7,8 +7,9 @@ ONLY use a throwaway test profile with a created character: this completes hideo
 through the game's real route (/client/game/profile/items/moving), without paying for them.
 
 Checks that the shipped character exists and can't be dismissed, that finishing an upgrade posts a
-note in her chat, that she comments on it by herself the next time her chat is opened (when the
-server has AI configured), and that an area she has a scripted scene for starts that scene instead.
+note in her chat once the player is home (here: a time skip), that she comments on it by herself the
+next time her chat is opened (when the server has AI configured), and that an area she has a
+scripted scene for starts that scene instead.
 """
 import argparse
 import json
@@ -48,6 +49,11 @@ def complete_upgrade(area):
         "data": [{"Action": "HideoutUpgradeComplete", "areaType": area, "timestamp": int(time.time())}],
         "tm": 2, "reload": 0,
     })
+
+
+def come_home(companion_id):
+    """News of the hideout waits for the player to be home: a time skip brings it (to a morning, when she is up)."""
+    return post("/companions/presence/skip", {"companionId": companion_id, "kind": "morning"})
 
 
 def finish_scene(companion_id, log):
@@ -111,11 +117,13 @@ def main():
     done = complete_upgrade(WATER_COLLECTOR)
     check("upgrade accepted by the server", done.get("err") == 0, f"err={done.get('err')} {done.get('errmsg') or ''}")
     time.sleep(0.5)
+    check("the note waits for the player to be home", len(history(cid)["messages"]) == len(before))
+    come_home(cid)
 
     log = history(cid)
     notes = [m["text"] for m in log["messages"][len(before):] if m["role"] == "event"]
     print(f"  notes: {notes}")
-    check("a note for the upgrade", len(notes) == 1 and "Water collector" in notes[0], str(notes))
+    check("a note for the time passing, then the upgrade", len(notes) == 2 and "Water collector" in notes[1], str(notes))
     check("an area without a scene starts none", log.get("scene") is None)
 
     print("\n== she brings it up herself")
@@ -139,6 +147,8 @@ def main():
         done = complete_upgrade(area)
         check("upgrade accepted by the server", done.get("err") == 0, f"err={done.get('err')} {done.get('errmsg') or ''}")
         time.sleep(0.5)
+    check("no scene before the player is home", history(cid).get("scene") is None and post("/companions/attention").get("from") is None)
+    come_home(cid)
     for expected in ("hideout-generator", "hideout-medstation"):
         waiting = post("/companions/attention")
         check(f"she asks for the player with '{expected}'", (waiting.get("from") or {}).get("id") == cid and waiting.get("sceneId") == expected,
@@ -151,16 +161,18 @@ def main():
         finish_scene(cid, log)
     log = history(cid)
     notes = [m["text"] for m in log["messages"][len(before):] if m["role"] == "event"]
-    check("both notes were posted too", len(notes) == 2 and "Generator" in notes[0] and "Medstation" in notes[1], str(notes))
+    check("both notes were posted too", len(notes) == 3 and "Generator" in notes[1] and "Medstation" in notes[2], str(notes))
     check("both scenes are over", log.get("scene") is None)
     check("and she no longer asks for the player", post("/companions/attention").get("from") is None)
     complete_upgrade(GENERATOR)
     time.sleep(0.5)
+    come_home(cid)
     check("a later level without a scene of its own starts none", history(cid).get("scene") is None)
 
     print("\n== a scene belongs to one level")
     complete_upgrade(MEDSTATION)
     time.sleep(0.5)
+    come_home(cid)
     log = history(cid)
     check("level 2 starts the scene written for level 2", (log.get("scene") or {}).get("sceneId") == "hideout-medstation-2",
           json.dumps(log.get("scene"))[:120])
@@ -168,13 +180,12 @@ def main():
     complete_upgrade(HEATING)
     complete_upgrade(HEATING)
     time.sleep(0.5)
+    come_home(cid)
     log = history(cid)
-    check("two levels at once: both scenes wait, in order", (log.get("scene") or {}).get("sceneId") == "hideout-heating",
+    check("two levels while out: only the level it stands at has its scene", (log.get("scene") or {}).get("sceneId") == "hideout-heating-2",
           json.dumps(log.get("scene"))[:120])
     finish_scene(cid, log)
-    log = history(cid)
-    check("then the second", (log.get("scene") or {}).get("sceneId") == "hideout-heating-2", json.dumps(log.get("scene"))[:120])
-    finish_scene(cid, log)
+    check("and the other is not played", history(cid).get("scene") is None)
 
     print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
     return 1 if failures else 0

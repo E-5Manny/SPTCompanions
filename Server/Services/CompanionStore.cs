@@ -89,7 +89,30 @@ public class CompanionStore(ISptLogger<CompanionStore> logger)
 
             foreach (var companionId in _dirtyChats)
             {
+                StampStoryTime(companionId);
                 store.WriteJson(store.ChatPath(profileId, companionId), Chat(companionId));
+            }
+        }
+
+        /// <summary>
+        /// Dates the messages this request added by the story clock as it now stands, so each one shows
+        /// the time it was said in the story. Messages from before the save had a clock stay undated.
+        /// </summary>
+        private void StampStoryTime(string companionId)
+        {
+            if (Find(companionId)?.BuiltIn is not { } card
+                || !Data.Presence.TryGetValue(card, out var presence)
+                || presence is not { Clock: { } clock, ClockFrom: { } from })
+            {
+                return;
+            }
+
+            foreach (var message in Chat(companionId).Messages)
+            {
+                if (message.StoryAt == null && message.CreatedAt >= from)
+                {
+                    message.StoryAt = clock;
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using SPTCompanions.Client.Net;
+using SPTCompanions.Client.Patches;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -361,7 +362,13 @@ public class RunsView
 
             var id = type.Id;
             var where = place?.Id;
-            var send = UIKit.Button(card.transform, asked ? "Asked" : "Send her", () => Act(companion => CompanionApi.RunsStart(companion, id, where)),
+            var send = UIKit.Button(card.transform, asked ? "Asked" : "Send her", () => Act(async companion =>
+            {
+                // Going out stops her work: the game's craft timers hear it at once
+                var started = await CompanionApi.RunsStart(companion, id, where);
+                CraftSpeed.Refresh();
+                return started;
+            }),
                 asked ? ButtonStyle.Secondary : ButtonStyle.Primary, height: 40, width: 100);
             UIKit.Layout(send, minHeight: 40, preferredHeight: 40, flexibleWidth: 1);
             send.interactable = canAsk;

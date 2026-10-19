@@ -107,6 +107,27 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<RunItemSearchRequest>("/companions/runs/items",
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Runs.SearchItems(info.Query ?? "")))),
 
+            new RouteAction<CompanionIdRequest>("/companions/presence/state",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.StateAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<CompanionIdRequest>("/companions/presence/rest",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.RestAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<CompanionIdRequest>("/companions/presence/wake",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.WakeAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<PresenceWorkRequest>("/companions/presence/work",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.WorkAsync(sessionId, info.CompanionId ?? "", info.Area ?? ""))),
+
+            new RouteAction<CompanionIdRequest>("/companions/presence/stop",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.StopWorkAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<CompanionIdRequest>("/companions/presence/debrief",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.DebriefAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<PresenceSkipRequest>("/companions/presence/skip",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.SkipAsync(sessionId, info.CompanionId ?? "", info.Kind ?? ""))),
+
             new RouteAction<ChatResetRequest>("/companions/chat/reset",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                 {
@@ -117,11 +138,12 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs)
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence)
 {
     public CompanionService Companions => companions;
     public ChatService Chat => chat;
     public RunService Runs => runs;
+    public PresenceService Presence => presence;
 
     /// <summary>Runs a handler and serializes its result, turning exceptions into a JSON error.</summary>
     public async ValueTask<string> Run<T>(Func<Task<T>> handler)

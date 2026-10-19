@@ -4,6 +4,7 @@
     "on": "questCompleted",
     "quest": "6438d1f79016bbe8b5588c23"
   },
+  "at": "afternoon",
   "start": "call",
   "nodes": {
     "call": {

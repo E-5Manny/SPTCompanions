@@ -4,6 +4,7 @@
     "on": "questCompleted",
     "quest": "48cf35e83537836b17dbdb38"
   },
+  "at": "evening",
   "start": "sheet",
   "nodes": {
     "sheet": {

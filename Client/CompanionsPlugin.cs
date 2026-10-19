@@ -49,6 +49,16 @@ public class CompanionsPlugin : BaseUnityPlugin
         new InputBlockPatch().Enable();
         try
         {
+            new ProductionEnergyPatch().Enable();
+        }
+        catch (Exception ex)
+        {
+            // Crafts only keep their own speed
+            Log.LogWarning($"Couldn't hook the hideout's craft timers: {ex.Message}");
+        }
+
+        try
+        {
             new RaidStartedPatch().Enable();
         }
         catch (Exception ex)
@@ -65,6 +75,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         MenuHooks.SyncWithMenu();
         TaskBarHooks.Sync();
         AttentionBubble.Tick();
+        CraftSpeed.Tick();
         KitScreen.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)

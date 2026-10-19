@@ -21,6 +21,7 @@ public class RaidReportService(
     CompanionStore store,
     CompanionConfig config,
     CharacterCatalog characters,
+    PresenceService presence,
     ItemHelper itemHelper,
     HandbookHelper handbookHelper)
 {
@@ -97,6 +98,13 @@ public class RaidReportService(
                 }
 
                 scope.MarkDataDirty();
+
+                // The clock moves to when the player is home: what happened while they were out comes
+                // first, the raid last. A transit to another map isn't home yet.
+                if (scope.Find(data.ActiveCompanionId) is { } home)
+                {
+                    presence.RaidEnded(scope, home, report);
+                }
 
                 if (config.PostRaidChatNote && scope.Find(data.ActiveCompanionId) is { } active)
                 {

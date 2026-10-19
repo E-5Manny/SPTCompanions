@@ -16,7 +16,9 @@ public record WorldState(
     IReadOnlyList<HideoutAreaState> Hideout,
     IReadOnlyDictionary<string, QuestStatusEnum> Quests,
     IReadOnlySet<string> LockedQuests,
-    string Runs = "");
+    string Runs = "",
+    string Presence = "",
+    long? Clock = null);
 
 /// <summary>
 /// Turns a companion's character card + memory + what they saw of the player's raids + chat history
@@ -140,7 +142,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         sb.AppendLine("- {{char}} stays at the hideout while {{user}} is out. About a raid {{char}} knows only what could be seen when {{user}} came back (the lines under \"{{user}}'s raids, as {{char}} saw them\") and whatever {{user}} has said about it since. Not how many were killed or who they were, not what happened out there, not the way out, not the minutes. Never state any of that unless {{user}} said it. A guess is spoken as a guess, and what {{char}} wants to know, {{char}} asks.");
         sb.AppendLine("- The same goes for {{user}}'s dealings with the traders: {{char}} can tell that a job was settled, not for which trader or what it was, unless {{user}} says. Only the jobs {{char}} gave are {{char}}'s to know about.");
         sb.AppendLine("- When {{user}} comes back, don't sum the raid up and don't list what was seen. Do what a person who had been waiting would do, in {{char}}'s own way: one thing noticed, one question, or something practical. A line or two is often enough, and not every return is an event.");
-        sb.AppendLine("- Lines in [square brackets] are notes about things that just happened (a raid, work on the hideout), not something {{user}} said. If the conversation ends on such notes, open with {{char}}'s own reaction to them, the way someone who lives there would bring it up.");
+        sb.AppendLine("- Lines in [square brackets] are notes about things that just happened (a raid, work on the hideout, time passing), not something {{user}} said. If the conversation ends on such notes, open with {{char}}'s own reaction to them, the way someone who lives there would bring it up. When a note says time has passed, it has: pick up from there, not from where the talk left off.");
         if (card is { Scenes.Count: > 0 })
         {
             // Scripted scenes mark another speaker's paragraphs; the chat draws those as that speaker's own bubble
@@ -234,6 +236,13 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             sb.AppendLine(hideoutSection);
         }
 
+        if (!string.IsNullOrWhiteSpace(world.Presence))
+        {
+            sb.AppendLine();
+            sb.AppendLine("## What {{char}} is doing right now");
+            sb.AppendLine(world.Presence);
+        }
+
         if (!string.IsNullOrWhiteSpace(world.Runs))
         {
             sb.AppendLine();
@@ -255,7 +264,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             sb.AppendLine("## {{user}}'s raids, as {{char}} saw them from the hideout (newest first; this is all {{char}} knows of them unless {{user}} has told more)");
             foreach (var raid in recentRaids)
             {
-                sb.AppendLine($"- {RelativeTime(raid.EndedAt)}: {Seen(raid)}");
+                // Dated by the story's clock; reports from before it by the real one
+                var when = world.Clock is { } now && raid.StoryAt is { } at ? StoryClock.Ago(now, at) : RelativeTime(raid.EndedAt);
+                sb.AppendLine($"- {when}: {Seen(raid)}");
             }
         }
 
@@ -447,6 +458,14 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
     /// </summary>
     public static string Note(ChatMessage message, IReadOnlyList<RaidReport> raids, CharacterCard? card, bool answering)
     {
+        // A note that carries its own words for the model (she was let sleep, time passed)
+        if (!string.IsNullOrWhiteSpace(message.About))
+        {
+            return message.About + (answering && message.Debrief == true
+                ? " Take it as a whole: a few lines, the one thing that matters to {{char}}, never a list back."
+                : "");
+        }
+
         if (TaskNote().Match(message.Text) is { Success: true } task)
         {
             // A job of the character's own is theirs to know about, and the jobs list says how it went
