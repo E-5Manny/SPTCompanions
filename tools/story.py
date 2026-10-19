@@ -413,10 +413,25 @@ def check_work(card, problems):
         if not [l for l in area.get("lines", []) if str(l).strip()]:
             problems.append(f"{label}: no lines (what she is doing there)")
         check_lines(label, area.get("lines", []), problems)
-    for part, lines in work.get("routine", {}).items():
-        if part not in DAY_PARTS:
-            problems.append(f"work routine: '{part}' is not a part of the day ({', '.join(DAY_PARTS)})")
-        check_lines(f"work routine '{part}'", lines, problems)
+    # Her routine is keyed by relationship stage: the highest key at or below hers applies
+    stages = len(card.get("stages", []))
+    routine = work.get("routine", {})
+    if routine and "0" not in routine:
+        problems.append("work routine: needs an entry for stage 0, or she has nothing to do at the start")
+    for stage, entry in routine.items():
+        label = f"work routine stage {stage}"
+        if not stage.isdigit() or int(stage) >= stages:
+            problems.append(f"{label}: not a relationship stage (0 to {stages - 1})")
+        sleep = entry.get("sleep", "")
+        if sleep and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d", sleep):
+            problems.append(f"{label}: sleep must read \"HH:MM-HH:MM\", not '{sleep}'")
+        for part, lines in entry.get("lines", {}).items():
+            if part not in DAY_PARTS:
+                problems.append(f"{label}: '{part}' is not a part of the day ({', '.join(DAY_PARTS)})")
+            check_lines(f"{label} {part}", lines, problems)
+        missing = [p for p in DAY_PARTS if not entry.get("lines", {}).get(p)]
+        if missing:
+            problems.append(f"{label}: nothing for {', '.join(missing)}")
     for name, area in areas.items():
         for part, lines in area.get("at", {}).items():
             if part not in DAY_PARTS:

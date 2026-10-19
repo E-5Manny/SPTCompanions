@@ -101,8 +101,24 @@ public record WorkRules
 
     [JsonPropertyName("boosts")] public List<WorkBoost> Boosts { get; set; } = [];
 
-    /// <summary>What she does when she isn't working, by part of the day (DayParts names).</summary>
-    [JsonPropertyName("routine")] public Dictionary<string, List<string>> Routine { get; set; } = [];
+    /// <summary>
+    /// What she does when she isn't working, keyed by relationship stage: the highest key at or below
+    /// her stage applies, so her days follow her story (hurt, then light work, then everything).
+    /// </summary>
+    [JsonPropertyName("routine")] public Dictionary<int, RoutineStage> Routine { get; set; } = [];
+
+    /// <summary>The routine for a character at <paramref name="stage"/>. Null when there is none.</summary>
+    public RoutineStage? RoutineAt(int stage) =>
+        Routine.Where(r => r.Key <= stage).OrderByDescending(r => r.Key).Select(r => r.Value).FirstOrDefault();
+}
+
+public record RoutineStage
+{
+    /// <summary>When she sleeps on her own at this stage, "22:00-08:00". Empty means the usual hours.</summary>
+    [JsonPropertyName("sleep")] public string Sleep { get; set; } = "";
+
+    /// <summary>Her lines by part of the day (DayParts names).</summary>
+    [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
 }
 
 public record WorkArea

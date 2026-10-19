@@ -85,11 +85,15 @@ def add_found_in_raid_loot(character):
 
 
 def home_at_night(minutes):
-    """Whether a raid that started just now would come home while she sleeps (00:30 to 06:30 on her clock)."""
+    """Whether a raid that started just now would come home while she sleeps (her hours, from the server)."""
     path = os.path.join(args.server_dir, "user", "profiles", "companions", args.session, "companions.json")
     with open(path, encoding="utf-8") as f:
         at = next(iter(json.load(f).get("presence", {}).values()), {}).get("raidAt")
-    return at is not None and 30 <= (at + minutes + 45) % 1440 < 390
+    state = post("/companions/presence/state", {"companionId": ""})
+    to_minutes = lambda text: int(text[:2]) * 60 + int(text[3:5])
+    start, end = to_minutes(state.get("sleepFrom") or "00:30"), to_minutes(state.get("sleepUntil") or "06:30")
+    home = (at + minutes + 45) % 1440 if at is not None else None
+    return home is not None and ((start <= home < end) if start <= end else (home >= start or home < end))
 
 
 def play_raid(title, location, side, result, exit_name, minutes, prepare):

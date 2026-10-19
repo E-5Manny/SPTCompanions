@@ -71,8 +71,8 @@ public partial class PresenceService(
                 return null;
             }
 
-            var night = StoryClock.Asleep(Clock(here.Presence)) ? " in the middle of the night" : "";
-            WakeUp(here.Card, here.Presence);
+            var night = StoryClock.Asleep(Clock(here.Presence), Window(here.Card, Stage(here))) ? " in the middle of the night" : "";
+            WakeUp(here.Card, here.Presence, Stage(here));
             Changed(here);
             return Note(here, $"You woke {FirstName(here)}.", $"{{{{user}}}} has woken {{{{char}}}} up{night}.", quiet: false);
         });
@@ -101,7 +101,7 @@ public partial class PresenceService(
             here.Presence.Area = view.Area;
             here.Presence.ResumeArea = null;
             here.Presence.OwnHours = false;
-            Touch(here.Card, here.Presence, force: true);
+            Touch(here.Card, here.Presence, Stage(here), force: true);
             Changed(here);
             return Note(here, $"{FirstName(here)} is at the {view.Name}: {here.Presence.Line}.",
                 $"{{{{char}}}} has gone to work at the {view.Name}: {here.Presence.Line}.", quiet: true);
@@ -129,16 +129,19 @@ public partial class PresenceService(
         With(sessionId, companionId, here =>
         {
             var now = Clock(here.Presence);
+
+            // Morning is when she is up: later while she is hurt and sleeps more
+            var morning = Math.Max(7 * 60, Window(here.Card, Stage(here)).Until);
             var (to, label, about) = kind switch
             {
                 TimeSkips.Later => (now + 120, "A while later", "Time passes: an hour or two later. {{char}} has been getting on with things meanwhile."),
                 TimeSkips.Evening => (StoryClock.Next(now + 60, 19 * 60), "That evening", "Time passes: it is evening now."),
-                TimeSkips.Morning => (StoryClock.Next(now + 60, 7 * 60), "The next morning", "The night passes: it is the next morning, and both of them have slept."),
+                TimeSkips.Morning => (StoryClock.Next(now + 60, morning), "The next morning", "The night passes: it is the next morning, and both of them have slept."),
                 _ => throw new ChatException("That isn't a way time passes.", "skip_kind"),
             };
             var wasResting = here.Presence.State == PresenceStates.Resting;
             here.Presence.Clock = to;
-            Arrive(here.Card, here.Presence);
+            Arrive(here.Card, here.Presence, Stage(here));
             var resting = here.Presence.State == PresenceStates.Resting;
             about += $" It is now {StoryClock.Words(StoryClock.Part(to))}, {StoryClock.Time(to)}."
                      + (resting ? " {{char}} is asleep." : wasResting ? " {{char}} is awake again." : "");
@@ -253,7 +256,7 @@ public partial class PresenceService(
         presence.Clock = Clock(presence) + minutes;
         if (characters.Get(companion.BuiltIn) is { } card)
         {
-            Touch(card, presence);
+            Touch(card, presence, companion.StoryStage);
         }
 
         scope.MarkDataDirty();
@@ -280,7 +283,7 @@ public partial class PresenceService(
         if (DayParts.IsPart(scene.At) && StoryClock.Into(now, scene.At!) is var then && then != now)
         {
             presence.Clock = then;
-            Touch(card, presence);
+            Touch(card, presence, companion.StoryStage);
             Divider(scope, companion, then, null, $"Later: it is now {StoryClock.Words(scene.At!)}, {StoryClock.Time(then)}.", quiet: true);
             scope.MarkDataDirty();
         }
@@ -342,11 +345,11 @@ public partial class PresenceService(
         scope.MarkDataDirty();
         if (report.Ending == RaidEndings.Transit)
         {
-            Touch(card, presence);
+            Touch(card, presence, companion.StoryStage);
             return;
         }
 
-        Arrive(card, presence);
+        Arrive(card, presence, companion.StoryStage);
         Divider(scope, companion, home, null,
             $"Later: it is now {StoryClock.Words(StoryClock.Part(home))}, {StoryClock.Time(home)}."
             + (presence.State == PresenceStates.Resting ? " {{char}} went to bed while {{user}} was out and is asleep." : ""),
@@ -475,7 +478,7 @@ public partial class PresenceService(
         }
 
         var presence = Of(scope, companion.BuiltIn);
-        if (Touch(card, presence))
+        if (Touch(card, presence, companion.StoryStage))
         {
             scope.MarkDataDirty();
         }
@@ -492,7 +495,7 @@ public partial class PresenceService(
             _ when presence.Line.Length > 0 => $"Until {{{{user}}}} turned up, {{{{char}}}} was {presence.Line}.",
             _ => "",
         };
-        if (presence.State != PresenceStates.Resting && StoryClock.Asleep(now))
+        if (presence.State != PresenceStates.Resting && StoryClock.Asleep(now, Window(card, companion.StoryStage)))
         {
             doing += " At this hour {{char}} would normally be asleep, and it shows.";
         }
@@ -550,18 +553,21 @@ public partial class PresenceService(
         var working = presence.State == PresenceStates.Working && presence.Area != null;
         HideoutAreas? area = working && Enum.TryParse<HideoutAreas>(presence.Area, true, out var parsed) ? parsed : null;
         var speed = CraftSpeed(here.Scope.ProfileId, area);
-        if (Touch(here.Card, presence))
+        if (Touch(here.Card, presence, Stage(here)))
         {
             here.Scope.MarkDataDirty();
         }
 
         var now = Clock(presence);
+        var window = Window(here.Card, Stage(here));
         return new PresenceResponse
         {
             Available = true,
             Day = StoryClock.DayNumber(now),
             Time = StoryClock.Time(now),
             PartOfDay = StoryClock.Part(now),
+            SleepFrom = StoryClock.TimeOfDay(window.From),
+            SleepUntil = StoryClock.TimeOfDay(window.Until),
             IdleLine = presence.State == PresenceStates.Awake && presence.Line.Length > 0 ? presence.Line : null,
             State = presence.State,
             Area = working ? presence.Area : null,
@@ -683,23 +689,32 @@ public partial class PresenceService(
     /// otherwise one of her routine's. Only when the part of the day has changed, or <paramref name="force"/>.
     /// Returns true when it picked.
     /// </summary>
-    private static bool Touch(CharacterCard card, Presence presence, bool force = false)
+    private static bool Touch(CharacterCard card, Presence presence, int stage, bool force = false)
     {
         var part = StoryClock.Part(Clock(presence));
-        if (!force && presence.LinePart == part && (presence.Line.Length > 0 || presence.State == PresenceStates.Resting))
+
+        // A new part of the day, or a new stage of her story (on her feet now), is a new line
+        var key = $"{part}@{stage}";
+        if (!force && presence.LinePart == key && (presence.Line.Length > 0 || presence.State == PresenceStates.Resting))
         {
             return false;
         }
 
-        presence.LinePart = part;
+        presence.LinePart = key;
         presence.Line = presence.State switch
         {
             PresenceStates.Working => Pick(AreaLines(card, presence.Area, part), presence.Line) ?? "busy",
-            PresenceStates.Awake => Pick(card.Work?.Routine.GetValueOrDefault(part) ?? [], presence.Line) ?? "",
+            PresenceStates.Awake => Pick(card.Work?.RoutineAt(stage)?.Lines.GetValueOrDefault(part) ?? [], presence.Line) ?? "",
             _ => "",
         };
         return true;
     }
+
+    /// <summary>When she sleeps on her own at <paramref name="stage"/> of her story.</summary>
+    private static (int From, int Until) Window(CharacterCard card, int stage) =>
+        StoryClock.SleepWindow(card.Work?.RoutineAt(stage)?.Sleep);
+
+    private static int Stage(Here here) => here.Companion.StoryStage;
 
     private static List<string> AreaLines(CharacterCard card, string? area, string part)
     {
@@ -722,9 +737,9 @@ public partial class PresenceService(
     /// is asleep (her work waits for the morning); outside it, if she was asleep on her own or because
     /// she was let sleep, she is up, and back at her work if she had some.
     /// </summary>
-    private static void Arrive(CharacterCard card, Presence presence)
+    private static void Arrive(CharacterCard card, Presence presence, int stage)
     {
-        if (StoryClock.Asleep(Clock(presence)))
+        if (StoryClock.Asleep(Clock(presence), Window(card, stage)))
         {
             if (presence.State == PresenceStates.Working)
             {
@@ -743,20 +758,20 @@ public partial class PresenceService(
         }
         else if (presence.State == PresenceStates.Resting)
         {
-            WakeUp(card, presence);
+            WakeUp(card, presence, stage);
         }
 
-        Touch(card, presence);
+        Touch(card, presence, stage);
     }
 
-    private static void WakeUp(CharacterCard card, Presence presence)
+    private static void WakeUp(CharacterCard card, Presence presence, int stage)
     {
         presence.State = presence.ResumeArea != null ? PresenceStates.Working : PresenceStates.Awake;
         presence.Area = presence.ResumeArea;
         presence.ResumeArea = null;
         presence.OwnHours = false;
         presence.Since = Now();
-        Touch(card, presence, force: true);
+        Touch(card, presence, stage, force: true);
     }
 
     /// <summary>A rule across her chat with the day and the time, for the player; the time of day only, for the model.</summary>

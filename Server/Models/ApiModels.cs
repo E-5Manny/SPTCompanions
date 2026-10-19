@@ -529,6 +529,10 @@ public record PresenceResponse
     [JsonPropertyName("time")] public string Time { get; init; } = "";
     [JsonPropertyName("partOfDay")] public string PartOfDay { get; init; } = "";
 
+    /// <summary>When she sleeps on her own at her stage of the story ("22:00" to "08:00" while she is hurt).</summary>
+    [JsonPropertyName("sleepFrom")] public string SleepFrom { get; init; } = "";
+    [JsonPropertyName("sleepUntil")] public string SleepUntil { get; init; } = "";
+
     /// <summary>What she is doing while she isn't working and isn't asleep: "making coffee she'll let go cold".</summary>
     [JsonPropertyName("idleLine")] public string? IdleLine { get; init; }
 

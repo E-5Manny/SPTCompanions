@@ -421,33 +421,131 @@
       }
     },
     "routine": {
-      "early-morning": [
-        "boiling the day's water",
-        "making coffee she will let go cold"
-      ],
-      "morning": [
-        "making coffee she will let go cold",
-        "going down the stock list with a pencil",
-        "checking the door, the way she does every morning"
-      ],
-      "afternoon": [
-        "going down the stock list with a pencil",
-        "cleaning her pistol",
-        "writing up what the stock is short of"
-      ],
-      "evening": [
-        "cleaning her pistol",
-        "eating out of a can, standing up",
-        "counting what is left of the week's food"
-      ],
-      "late-evening": [
-        "sitting with her back to the wall, listening to the bunker",
-        "reading by flashlight"
-      ],
-      "night": [
-        "sitting up by the door with her pistol in her lap",
-        "awake, and not admitting it"
-      ]
+      "0": {
+        "sleep": "22:00-08:00",
+        "lines": {
+          "night": [
+            "awake on the cot, and pretending the leg doesn't hurt",
+            "watching the door from the cot"
+          ],
+          "early-morning": [
+            "lying awake on the cot, watching the door"
+          ],
+          "morning": [
+            "checking the dressing on her leg",
+            "boiling water over a fuel tablet, sitting on the floor",
+            "reading the label on the painkillers, again"
+          ],
+          "afternoon": [
+            "lying on the cot with her leg up on a rolled jacket",
+            "rolling bandages from the cot",
+            "going over her pistol without getting up"
+          ],
+          "evening": [
+            "checking the dressing on her leg",
+            "eating out of a can, sitting on the cot",
+            "reading the label on the painkillers, again"
+          ],
+          "late-evening": [
+            "watching the door from the cot",
+            "lying on the cot with her leg up on a rolled jacket"
+          ]
+        }
+      },
+      "1": {
+        "lines": {
+          "night": [
+            "sitting up by the door with her pistol in her lap",
+            "awake, and not admitting it"
+          ],
+          "early-morning": [
+            "boiling the day's water",
+            "making coffee she will let go cold"
+          ],
+          "morning": [
+            "limping a lap of the bunker with the splint on",
+            "making coffee she will let go cold",
+            "going through the stash shelf by shelf, sitting down for the low ones"
+          ],
+          "afternoon": [
+            "going through the stash shelf by shelf, sitting down for the low ones",
+            "cleaning her pistol, sitting down",
+            "going down the stock list with a pencil"
+          ],
+          "evening": [
+            "eating out of a can, sitting on a crate",
+            "checking the dressing on her leg",
+            "cleaning her pistol, sitting down"
+          ],
+          "late-evening": [
+            "sitting with her back to the wall, the splint off and the leg up",
+            "reading by flashlight"
+          ]
+        }
+      },
+      "2": {
+        "lines": {
+          "night": [
+            "sitting up by the door with her pistol in her lap",
+            "awake, and not admitting it"
+          ],
+          "early-morning": [
+            "boiling the day's water",
+            "making coffee she will let go cold"
+          ],
+          "morning": [
+            "making coffee she will let go cold",
+            "going down the stock list with a pencil",
+            "checking the door, the way she does every morning"
+          ],
+          "afternoon": [
+            "going down the stock list with a pencil",
+            "cleaning her pistol",
+            "writing up what the stock is short of"
+          ],
+          "evening": [
+            "cleaning her pistol",
+            "eating out of a can, standing up",
+            "counting what is left of the week's food"
+          ],
+          "late-evening": [
+            "sitting with her back to the wall, listening to the bunker",
+            "reading by flashlight"
+          ]
+        }
+      },
+      "4": {
+        "lines": {
+          "night": [
+            "sitting up by the door with her pistol in her lap",
+            "awake, and not admitting it"
+          ],
+          "early-morning": [
+            "boiling the day's water",
+            "drinking her coffee while it is still hot"
+          ],
+          "morning": [
+            "drinking her coffee while it is still hot",
+            "going down the stock list with a pencil",
+            "checking the door, the way she does every morning"
+          ],
+          "afternoon": [
+            "going down the stock list with a pencil",
+            "cleaning her pistol",
+            "writing up what the stock is short of",
+            "writing a list for a trip that hasn't happened yet"
+          ],
+          "evening": [
+            "cleaning her pistol",
+            "eating out of a can, sitting down for once",
+            "counting what is left of the week's food"
+          ],
+          "late-evening": [
+            "sitting with her back to the wall, listening to the bunker",
+            "reading by flashlight"
+          ]
+        }
+      }
     },
     "boosts": [
       { "needs": "perk-instruments", "area": "MedStation", "add": 0.10 },

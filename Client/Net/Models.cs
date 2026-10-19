@@ -434,6 +434,10 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("time")] public string Time = "";
         [JsonProperty("partOfDay")] public string PartOfDay = "";
 
+        // When she sleeps on her own at her stage of the story ("22:00" to "08:00" while she is hurt)
+        [JsonProperty("sleepFrom")] public string SleepFrom = "";
+        [JsonProperty("sleepUntil")] public string SleepUntil = "";
+
         // What she is doing while awake and not working
         [JsonProperty("idleLine")] public string IdleLine;
         [JsonProperty("state")] public string State = PresenceStates.Awake;

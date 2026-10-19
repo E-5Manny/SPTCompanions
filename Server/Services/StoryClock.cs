@@ -56,7 +56,33 @@ public static class StoryClock
         _ => part,
     };
 
-    public static bool Asleep(long clock) => MinuteOfDay(clock) is >= SleepFrom and < SleepUntil;
+    public static bool Asleep(long clock) => Asleep(clock, (SleepFrom, SleepUntil));
+
+    /// <summary>Whether the clock is inside a sleep window, which may run past midnight (22:00 to 08:00).</summary>
+    public static bool Asleep(long clock, (int From, int Until) window)
+    {
+        var minute = MinuteOfDay(clock);
+        return window.From <= window.Until
+            ? minute >= window.From && minute < window.Until
+            : minute >= window.From || minute < window.Until;
+    }
+
+    /// <summary>A window written "22:00-08:00", or the usual hours when it is empty or can't be read.</summary>
+    public static (int From, int Until) SleepWindow(string? text)
+    {
+        var parts = (text ?? "").Split('-');
+        return parts.Length == 2 && Minute(parts[0]) is { } from && Minute(parts[1]) is { } until ? (from, until) : (SleepFrom, SleepUntil);
+    }
+
+    public static string TimeOfDay(int minuteOfDay) => $"{minuteOfDay / 60:00}:{minuteOfDay % 60:00}";
+
+    private static int? Minute(string text)
+    {
+        var bits = text.Trim().Split(':');
+        return bits.Length == 2 && int.TryParse(bits[0], out var h) && int.TryParse(bits[1], out var m) && h is >= 0 and < 24 && m is >= 0 and < 60
+            ? h * 60 + m
+            : null;
+    }
 
     /// <summary>The first moment at or after <paramref name="earliest"/> whose time of day is <paramref name="minuteOfDay"/>.</summary>
     public static long Next(long earliest, int minuteOfDay)

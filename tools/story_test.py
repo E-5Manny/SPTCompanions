@@ -340,6 +340,15 @@ def main():
         else:
             check("no scene for this quest, and none started", played is None, f"played: {played}")
         check(f"relationship stage is {expected_stage}", stage() == expected_stage, f"stage={stage()}")
+        if scene and scene.get("effects", {}).get("stage") is not None:
+            # Her days follow her story: the bar's line now comes from the routine of the stage reached
+            routine = card.get("work", {}).get("routine", {})
+            at = max((int(k) for k in routine if int(k) <= expected_stage), default=None)
+            presence = call("/companions/presence/state", {"companionId": companion_id})
+            line = presence.get("idleLine")
+            allowed = {l for lines in routine.get(str(at), {}).get("lines", {}).values() for l in lines} if at is not None else set()
+            if line:
+                check(f"what she is doing fits stage {expected_stage}", line in allowed, line)
 
         on_sale = {i["_id"] for i in call(f"/client/trading/api/getTraderAssort/{trader_id}")["data"]["items"]}
         for offer, unlocking in unlocks.items():

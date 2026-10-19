@@ -155,7 +155,11 @@ def main():
     state = presence("state", cid)
     check("the bar has the day and the time", state.get("day") == 1 and state.get("time", "") >= "18:00", f"Day {state.get('day')} {state.get('time')}")
     check("picking replies moved it a little", state.get("time") != "18:00", state.get("time"))
-    check("she is doing something of her evening", bool(state.get("idleLine")), state.get("idleLine"))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Server", "Characters", "rhea", "card.json"), encoding="utf-8") as f:
+        hurt = json.load(f)["work"]["routine"]["0"]
+    check("she is doing something of her evening, and hurt", state.get("idleLine") in hurt["lines"]["evening"], state.get("idleLine"))
+    check("hurt, she sleeps from 22:00 to 08:00", state.get("sleepFrom") == "22:00" and state.get("sleepUntil") == "08:00",
+          f"{state.get('sleepFrom')}-{state.get('sleepUntil')}")
 
     print("\n== at the start")
     check("she is up and about", state.get("available") and state.get("state") == "awake", json.dumps(state)[:200])
@@ -301,10 +305,10 @@ def main():
     check("she remembers her work", (stored("presence") or {}).get("rhea", {}).get("resumeArea") == "MedStation")
     check("nothing starts in the night", history(cid).get("scene") is None and not history(cid).get("pendingClientMessageId"))
     morning = presence("skip", cid, kind="morning")
-    check("in the morning she is up and back at the Medstation", morning.get("time") == "07:00" and morning.get("state") == "working"
+    check("in the morning (08:00 while she is hurt) she is up and back at the Medstation", morning.get("time") == "08:00" and morning.get("state") == "working"
           and morning.get("area") == "MedStation", f"{morning.get('time')} {morning.get('state')} {morning.get('area')}")
     late = presence("skip", cid, kind="later")
-    check("a skip moves two hours", late.get("time") == "09:00")
+    check("a skip moves two hours", late.get("time") == "10:00")
 
     print("\n== the debrief")
     refused = presence("debrief", cid)
