@@ -11,11 +11,18 @@ namespace SPTCompanions.Server.Models;
 /// </summary>
 public record TravelRules
 {
-    /// <summary>The places that are home: from any of them every home map can be picked, and the hideout is there.</summary>
+    /// <summary>The places that are home: from any of them every home map (and their neighbours) can be picked, and the hideout is there.</summary>
     [JsonPropertyName("home")] public List<string> Home { get; set; } = [];
 
     /// <summary>Places by key: their name and the game's location ids that are that place (Factory by day and by night).</summary>
     [JsonPropertyName("places")] public Dictionary<string, TravelPlace> Places { get; set; } = [];
+
+    /// <summary>
+    /// Which places border which (the game has a transit both ways between them; Labs also borders
+    /// Ground Zero). A PMC raid can start where the player is or on a neighbouring place; anything
+    /// further is reached through transits and extracts. Listed both ways.
+    /// </summary>
+    [JsonPropertyName("neighbours")] public Dictionary<string, List<string>> Neighbours { get; set; } = [];
 
     /// <summary>An ordinary extract from these places leaves the player somewhere else (out of the Lab is out in the city).</summary>
     [JsonPropertyName("extractTo")] public Dictionary<string, string> ExtractTo { get; set; } = [];

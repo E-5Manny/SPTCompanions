@@ -30,7 +30,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, and at different points of her story: on the cot with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
-| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief | client + server |
+| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief | client + server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | On Woods, the bunker where her squad lies shows the map's own two-body tarp from the car crash in place of its single-body one | client |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
@@ -269,12 +269,19 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
 9. **Travel** (turn it off with `enableTravel`). The bottom taskbar says where you are: **HOME** or
    **AT CUSTOMS**.
    - **Home** is your hideout, between Ground Zero and the Streets. From home a PMC raid starts on
-     Ground Zero or the Streets; a Scav run can start anywhere and doesn't move you.
+     Ground Zero, the Streets, or their neighbours Interchange and the Lab (with its keycard, as
+     always); a Scav run can start anywhere and doesn't move you.
    - **Where you extract is where you are.** Extract on Customs and you are at Skier's: the next raid
-     starts on Customs, and Skier is the trader you can see (Fence and traders added by other mods are
+     starts on Customs or a neighbouring map, and Skier is the trader you can see (Fence and traders added by other mods are
      everywhere). A transit takes you straight into the next map. Extracting from the Lab leaves you in
      the city, so at home. Dying, or running out of time, brings you home: to Therapist's clinic on the
      Streets while Rhea is still hurt, to your bunker after that.
+   - **Neighbouring maps** are the ones the game joins with a transit both ways (and the Lab and
+     Ground Zero): Ground Zero, Streets and the Lab border each other; Streets–Interchange;
+     Interchange–Customs; Customs–Factory and Reserve; Factory–Woods and the Lab; Woods–Reserve and
+     Lighthouse; Reserve–Lighthouse; Lighthouse–Shoreline. Starting a raid on a neighbouring map
+     doesn't move you; how it ends does. Anything further takes more than one raid: Customs to
+     Woods is through Factory.
    - Where each trader is: Skier on Customs, Ragman on Interchange, Mechanic on Factory, Prapor on
      Reserve, Jaeger on Woods, Peacekeeper on Shoreline, Lightkeeper on Lighthouse, Therapist on the
      Streets, Rhea at home. The transits between maps are the game's own: from the Streets you reach

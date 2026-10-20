@@ -13,6 +13,18 @@
     "labs": { "name": "The Lab", "maps": ["laboratory"] },
     "labyrinth": { "name": "The Labyrinth", "maps": ["labyrinth"] }
   },
+  "neighbours": {
+    "groundzero": ["streets", "labs"],
+    "streets": ["groundzero", "interchange", "labs"],
+    "interchange": ["streets", "customs"],
+    "customs": ["interchange", "factory", "reserve"],
+    "factory": ["customs", "woods", "labs"],
+    "woods": ["factory", "reserve", "lighthouse"],
+    "reserve": ["customs", "woods", "lighthouse"],
+    "lighthouse": ["woods", "reserve", "shoreline"],
+    "shoreline": ["lighthouse"],
+    "labs": ["streets", "factory", "groundzero"]
+  },
   "extractTo": {
     "labs": "streets",
     "labyrinth": "shoreline"

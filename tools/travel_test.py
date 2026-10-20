@@ -13,7 +13,7 @@ stash; trades at Skier's from what the player carries
 (no money on them, then money moved into the pockets, purchases that land on the player until there is
 no room, a sale paid into the pockets, Therapist refusing); transits on to Interchange and Streets and
 an extract home (one homecoming for the whole trip, quiet notes for the raids away, a debrief that
-tells each raid); a death away (home again, and where they came to), a death at home; a Scav run from home (nobody moves); out of the Lab (in
+tells each raid); on to a neighbouring map; a death away (home again, and where they came to), a death at home; a Scav run from home (nobody moves); out of the Lab (in
 the city, so home).
 """
 import argparse
@@ -184,7 +184,8 @@ def main():
     home = state()
     if not check("travel is on and the player starts at home", home.get("enabled") and home.get("home") and home.get("at") is None, json.dumps(home)):
         return 1
-    check("home raids are Ground Zero and Streets", set(m.lower() for m in home["raidMaps"]) == {"sandbox", "sandbox_high", "tarkovstreets"}, str(home["raidMaps"]))
+    check("home raids are Ground Zero and Streets, and their neighbours Interchange and the Lab",
+          set(m.lower() for m in home["raidMaps"]) == {"sandbox", "sandbox_high", "tarkovstreets", "interchange", "laboratory"}, str(home["raidMaps"]))
     baseline = locked_maps()
     check("at home the server locks no map (the client locks PMC raids)", "bigmap" not in baseline and "tarkovstreets" not in baseline, str(sorted(baseline)))
     off = disabled_traders()
@@ -196,10 +197,11 @@ def main():
     print("\n== a raid on Customs, extracted there")
     play("bigmap", "Survived")
     away = expect_at("customs", 1, "after the extract")
-    check("only Customs can be raided", [m.lower() for m in away["raidMaps"]] == ["bigmap"], str(away["raidMaps"]))
+    check("Customs and its neighbours can be raided", set(m.lower() for m in away["raidMaps"]) == {"bigmap", "interchange", "factory4_day", "factory4_night", "rezervbase"},
+          str(away["raidMaps"]))
     locked = locked_maps()
-    check("the map list locks every map but Customs", "bigmap" not in locked and {"tarkovstreets", "woods", "sandbox"} <= locked,
-          f"{len(locked)} locked")
+    check("the map list locks every map but Customs and its neighbours", not ({"bigmap", "interchange", "factory4_day", "rezervbase"} & locked)
+          and {"tarkovstreets", "woods", "sandbox", "lighthouse", "shoreline", "laboratory"} <= locked, f"{len(locked)} locked")
     off = disabled_traders()
     check("Skier is open, Therapist and Rhea are not, Fence still is", SKIER not in off and {THERAPIST, RHEA, PRAPOR} <= off and FENCE not in off,
           str(sorted(off)))
@@ -322,8 +324,12 @@ def main():
     print("\n== a death away")
     play("bigmap", "Survived")
     expect_at("customs", 1, "out to Customs again")
-    play("bigmap", "Killed")
-    expect_at(None, 0, "after dying on Customs")
+    play("rezervbase", "Survived")
+    reserve = expect_at("reserve", 2, "on to Reserve, a neighbour of Customs, and extracted there")
+    check("Reserve and its neighbours can be raided", set(m.lower() for m in reserve["raidMaps"]) == {"rezervbase", "bigmap", "woods", "lighthouse"},
+          str(reserve["raidMaps"]))
+    play("rezervbase", "Killed")
+    expect_at(None, 0, "after dying on Reserve")
     notes = chat_notes(story)
     last = companions_data()["raids"][-1]
     check("the note says where they came to (Therapist's clinic, she's still hurt) and isn't quiet",
@@ -340,6 +346,8 @@ def main():
     expect_at(None, 0, "after a Scav run on Woods")
 
     print("\n== out of the Lab")
+    play("laboratory", "Survived")
+    expect_at(None, 0, "after the Lab straight from home (a neighbour) and out into the city")
     play("factory4_day", "Survived")
     expect_at("factory", 1, "after an extract at Factory")
     play("laboratory", "Survived")

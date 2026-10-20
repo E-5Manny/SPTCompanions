@@ -87,10 +87,15 @@ public class TravelService(
 
     private bool IsHome(string? place) => place == null || Rules?.Home.Contains(place, StringComparer.OrdinalIgnoreCase) == true;
 
-    /// <summary>The game location ids a PMC raid may start on from here: every home map at home, else the place's own.</summary>
+    /// <summary>
+    /// The game location ids a PMC raid may start on from here: the place's own maps (every home map at
+    /// home) and those of its neighbours. Starting on a neighbour doesn't move the player; how the raid
+    /// ends does.
+    /// </summary>
     public List<string> RaidMaps(string? at)
     {
-        var places = at == null ? Rules?.Home ?? [] : [at];
+        List<string> here = at == null ? Rules?.Home ?? [] : [at];
+        var places = here.Concat(here.SelectMany(p => Rules?.Neighbours.GetValueOrDefault(p) ?? [])).Distinct(StringComparer.OrdinalIgnoreCase);
         return places
             .SelectMany(p => Rules?.Places.TryGetValue(p, out var place) == true ? place.Maps : [p])
             .Distinct(StringComparer.OrdinalIgnoreCase)

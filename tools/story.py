@@ -410,6 +410,17 @@ def check_travel(travel, folder, problems):
     for key in home:
         if key not in places:
             problems.append(f"travel.json home: '{key}' isn't a place")
+    neighbours = travel.get("neighbours") or {}
+    for key, others in neighbours.items():
+        if key not in places:
+            problems.append(f"travel.json neighbours: '{key}' isn't a place")
+        for other in others:
+            if other not in places:
+                problems.append(f"travel.json neighbours: '{key}' lists '{other}', which isn't a place")
+            elif other == key:
+                problems.append(f"travel.json neighbours: '{key}' lists itself")
+            elif key not in (neighbours.get(other) or []):
+                problems.append(f"travel.json neighbours: '{key}' lists '{other}' but '{other}' doesn't list '{key}'")
     for source, target in (travel.get("extractTo") or {}).items():
         if source not in places or target not in places:
             problems.append(f"travel.json extractTo: '{source}' -> '{target}' names a place that doesn't exist")
