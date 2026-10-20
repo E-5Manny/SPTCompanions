@@ -178,6 +178,9 @@ public static class Travel
     /// <summary>True when travel is on and the player is away from home.</summary>
     internal static bool Away => State != null && State.Enabled && !State.Home;
 
+    /// <summary>Away, and the story has given them the headsets: the Companions screen opens as the radio.</summary>
+    internal static bool RadioOpen => Away && State.Radio;
+
     /// <summary>What the locked things say.</summary>
     internal static string AwayLine => $"Away from home: you're at {State?.AtName ?? "somewhere else"}.";
 
@@ -291,7 +294,7 @@ public static class Travel
                 }
             }
 
-            SetInteractable(false);
+            SetInteractable(false, RadioOpen);
             _locked = true;
             return;
         }
@@ -313,20 +316,20 @@ public static class Travel
             }
         }
 
-        SetInteractable(true);
+        SetInteractable(true, true);
         _locked = false;
     }
 
-    private static void SetInteractable(bool value)
+    private static void SetInteractable(bool hideoutOpen, bool companionsOpen)
     {
-        if (MenuHooks.HideoutButton is { } hideout && hideout.Interactable != value)
+        if (MenuHooks.HideoutButton is { } hideout && hideout.Interactable != hideoutOpen)
         {
-            hideout.Interactable = value;
+            hideout.Interactable = hideoutOpen;
         }
 
-        if (MenuHooks.CompanionButton != null && MenuHooks.CompanionButton.GetComponent<DefaultUIButton>() is { } companions && companions.Interactable != value)
+        if (MenuHooks.CompanionButton != null && MenuHooks.CompanionButton.GetComponent<DefaultUIButton>() is { } companions && companions.Interactable != companionsOpen)
         {
-            companions.Interactable = value;
+            companions.Interactable = companionsOpen;
         }
     }
 
@@ -540,12 +543,17 @@ public class CarriedTradeGridsPatch : ModulePatch
     private static readonly FieldInfo ControllerField = AccessTools.Field(typeof(TraderDealScreen), "_stashController");
     private static readonly FieldInfo UiContextField = AccessTools.Field(typeof(TraderDealScreen), "_itemUiContext");
     private static readonly FieldInfo TraderField = AccessTools.Field(typeof(TraderDealScreen), "_trader");
+    private static readonly FieldInfo FilterPanelField = AccessTools.Field(typeof(SimpleStashPanel), "_filterPanel");
 
     private static readonly EquipmentSlot[] Containers = { EquipmentSlot.Backpack, EquipmentSlot.TacticalVest, EquipmentSlot.Pockets, EquipmentSlot.SecuredContainer };
 
     // The blocks we added under the stash's scroll content
     private static readonly List<GameObject> Blocks = new List<GameObject>();
+    private static readonly List<CompoundItem> Shown = new List<CompoundItem>();
     private static bool _showingCarried;
+
+    // The category filter beside the player's side, driven by us while it shows the carried grids
+    private static FilterPanel _filter;
 
     protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(TraderDealScreen), nameof(TraderDealScreen.ShouldUpdateStashGrid));
 
@@ -661,7 +669,64 @@ public class CarriedTradeGridsPatch : ModulePatch
             }
         }
 
+        Shown.AddRange(carried);
+        HookFilter(FilterPanelField?.GetValue(panel) as FilterPanel ?? view.FilterPanel);
         CompanionsPlugin.Log.LogInfo($"Travel trade screen: {string.Join(", ", drawn)}");
+    }
+
+    /// <summary>
+    /// The category filter beside the gear (weapons, ammo, meds...). The game's grid views would feed it
+    /// only from the stash, and each copy shown resets it, and a trade screen grid only filters when it
+    /// is built from a list of items. So here it is fed every item in the carried grids, and a category
+    /// picked hides the item views that aren't in it.
+    /// </summary>
+    private static void HookFilter(FilterPanel filter)
+    {
+        if (filter == null)
+        {
+            return;
+        }
+
+        _filter = filter;
+        filter.ClearChoice();
+        filter.Show();
+        filter.CurrentFilterChanged += ApplyFilter;
+        ApplyFilter();
+    }
+
+    private static void ApplyFilter()
+    {
+        try
+        {
+            if (_filter == null)
+            {
+                return;
+            }
+
+            // Fed afresh each time: trades since the screen opened change what is carried
+            _filter.ClearItems();
+            foreach (var item in Shown.SelectMany(container => container.Grids ?? Array.Empty<Grid>()).SelectMany(grid => grid.Items))
+            {
+                _filter.RegisterItem(item);
+            }
+
+            var rule = _filter.CurrentFilter;
+            foreach (var view in Blocks.Where(b => b != null).SelectMany(b => b.GetComponentsInChildren<GridView>(true)))
+            {
+                foreach (var itemView in view.GridItemViews.Where(v => v != null))
+                {
+                    var show = rule == null || rule.Type == FilterPanel.EFilterItemType.All || rule.Check(itemView.Item);
+                    if (itemView.gameObject.activeSelf != show)
+                    {
+                        itemView.gameObject.SetActive(show);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel trade screen filter: {ex}");
+        }
     }
 
     /// <summary>A block for one container: its name, then whatever is drawn of it, sized by its contents.</summary>
@@ -759,6 +824,13 @@ public class CarriedTradeGridsPatch : ModulePatch
     /// <summary>Takes the blocks away again (home again, or the trade screen closing).</summary>
     internal static void Clear()
     {
+        if (_filter != null)
+        {
+            _filter.CurrentFilterChanged -= ApplyFilter;
+            _filter = null;
+        }
+
+        Shown.Clear();
         foreach (var block in Blocks.Where(b => b != null))
         {
             foreach (var element in block.GetComponentsInChildren<UIElement>(true))

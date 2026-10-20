@@ -49,7 +49,11 @@ public class ChatView
     private Button _restButton;
     private Button _workButton;
     private Button _skipButton;
+    private Button _checkInButton;
     private PresenceResponse _presence;
+
+    // Open as the radio: the player is away from home, she is at the hideout
+    private bool _radio;
 
     private readonly List<(ChatMessage Message, GameObject Row)> _rows = new List<(ChatMessage, GameObject)>();
     private Companion _companion;
@@ -112,6 +116,8 @@ public class ChatView
         UIKit.HStack(presence, 8, UIKit.Pad(14, 8, 6, 6), expandHeight: false);
         _presenceText = UIKit.Text(presence.transform, "", Theme.FontXS, Theme.TextDim);
         UIKit.Layout(_presenceText, flexibleWidth: 1);
+        _checkInButton = UIKit.Button(presence.transform, "Check in", CheckIn, ButtonStyle.Secondary, height: 30);
+        _checkInButton.gameObject.SetActive(false);
         _debriefButton = UIKit.Button(presence.transform, "Debrief her", Debrief, ButtonStyle.Secondary, height: 30);
         _restButton = UIKit.Button(presence.transform, "Let her rest", ToggleRest, ButtonStyle.Ghost, height: 30);
         _workButton = UIKit.Button(presence.transform, "Put her to work", ToggleWork, ButtonStyle.Ghost, height: 30);
@@ -233,10 +239,17 @@ public class ChatView
         _choicePanel.SetActive(inScene);
         _composerRow.SetActive(free && aiReady);
         _actionsRow.SetActive(free && aiReady);
-        _presenceRow.SetActive(free && _presence != null && _presence.Available);
+        _resetButton.gameObject.SetActive(!_radio);
+        _presenceRow.SetActive(free && _presence != null && (_presence.Available || _radio));
 
         _banner.SetActive(free && !aiReady);
-        if (free && !aiReady)
+        if (free && !aiReady && _radio)
+        {
+            _bannerBackground.color = Theme.PanelRaised;
+            _bannerText.text = $"You're on the net with {Escape(FirstName())}. <color=#{Theme.ToHex(Theme.TextDim)}>Check in to let her know you're alive. " +
+                               "To talk freely, add an AI key in the Companions config.</color>";
+        }
+        else if (free && !aiReady)
         {
             var story = _companion != null && !string.IsNullOrEmpty(_companion.BuiltIn);
             _bannerBackground.color = story ? Theme.PanelRaised : Theme.DangerDim;
@@ -359,6 +372,7 @@ public class ChatView
         SetTyping(false);
         _loading = companion != null;
         _presence = null;
+        _radio = _screen.Radio;
         ShowScene(null);
         if (companion == null)
         {
@@ -431,8 +445,30 @@ public class ChatView
     {
         _presence = presence;
         CraftSpeed.Apply(presence);
-        if (presence != null && presence.Available)
+        if (presence != null && _radio)
         {
+            // On the radio: where the player is, whether she can answer, and the one thing to do
+            var name = Escape(FirstName());
+            var asleep = presence.State == PresenceStates.Resting;
+            var clock = presence.Day > 0 ? $"<color=#{Theme.ToHex(Theme.Accent)}>DAY {presence.Day} · {Escape(presence.Time)}</color>   " : "";
+            var at = Escape(Patches.Travel.State?.AtName ?? "away");
+            _presenceText.text = clock + $"<b>ON THE NET</b>  You're at {at}; {name} is at the hideout." +
+                                 (asleep ? $"  <color=#{Theme.ToHex(Theme.TextFaint)}>She's asleep.</color>" : "");
+            _checkInButton.gameObject.SetActive(true);
+            _debriefButton.gameObject.SetActive(false);
+            _restButton.gameObject.SetActive(false);
+            _workButton.gameObject.SetActive(false);
+            _skipButton.gameObject.SetActive(false);
+            if (_input.placeholder is TextMeshProUGUI radioPlaceholder)
+            {
+                radioPlaceholder.text = asleep ? $"{name} is asleep: nobody will answer." : $"Key the handset: say something to {name}...";
+            }
+        }
+        else if (presence != null && presence.Available)
+        {
+            _checkInButton.gameObject.SetActive(false);
+            _restButton.gameObject.SetActive(true);
+            _skipButton.gameObject.SetActive(true);
             var name = Escape(FirstName());
             var faint = Theme.ToHex(Theme.TextFaint);
             var held = presence.Held > 0
@@ -537,6 +573,49 @@ public class ChatView
 
     // Telling her starts her answer, and any hideout scene that waited for the news: the chat is read again
     private void Debrief() => ChangePresence(id => CompanionApi.PresenceDebrief(id), reload: true);
+
+    /// <summary>A written check-in on the radio: the player's call and her answer (or silence, asleep).</summary>
+    private async void CheckIn()
+    {
+        if (_companion == null || _busy)
+        {
+            return;
+        }
+
+        var token = _loadToken;
+        SetBusy(true);
+        HideError();
+        try
+        {
+            var response = await CompanionApi.RadioCheckIn(_companion.Id);
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            foreach (var message in response.Messages)
+            {
+                AddRow(message);
+            }
+
+            ScrollToBottom(force: true);
+            await LoadPresence(_companion, token);
+        }
+        catch (ApiException ex)
+        {
+            if (token == _loadToken)
+            {
+                ShowError(ex.Message, canRetry: false);
+            }
+        }
+        finally
+        {
+            if (token == _loadToken)
+            {
+                SetBusy(false);
+            }
+        }
+    }
 
     private async void ChangePresence(Func<string, Task<PresenceResponse>> call, bool reload)
     {
@@ -930,7 +1009,7 @@ public class ChatView
         }
 
         var speaker = mine ? (_screen.PlayerName ?? "You") : (voice ?? _companion?.Name ?? "Companion");
-        var channel = voice != null ? $"<color=#{Theme.ToHex(Theme.TextFaint)}>RADIO</color>   " : "";
+        var channel = voice != null || message.Radio ? $"<color=#{Theme.ToHex(Theme.TextFaint)}>RADIO</color>   " : "";
         var header = UIKit.Text(headerParent,
             $"{Escape(speaker).ToUpperInvariant()}   {channel}<color=#{Theme.ToHex(Theme.TextFaint)}>{StoryTime(message.StoryAt)}</color>",
             Theme.FontXS, mine ? Theme.TextDim : voice != null ? Theme.Good : Theme.Accent, wrap: false);
@@ -1287,6 +1366,7 @@ public class ChatView
         _workButton.interactable = !busy;
         _skipButton.interactable = !busy;
         _debriefButton.interactable = !busy;
+        _checkInButton.interactable = !busy;
     }
 
     private void SetTyping(bool on)

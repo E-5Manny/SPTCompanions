@@ -128,6 +128,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<PresenceSkipRequest>("/companions/presence/skip",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.SkipAsync(sessionId, info.CompanionId ?? "", info.Kind ?? ""))),
 
+            new RouteAction<CompanionIdRequest>("/companions/radio/checkin",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.CheckInAsync(sessionId, info.CompanionId ?? ""))),
+
             new RouteAction<EmptyRequestData>("/companions/travel/state",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Travel.StateAsync(sessionId))),
 

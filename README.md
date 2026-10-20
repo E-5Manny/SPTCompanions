@@ -293,6 +293,11 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      paid healing after a raid is only offered at home.
    - Rhea hears about a trip when you get home: the raids away are quiet in her chat, and **Debrief
      her** tells her about every leg of it at once.
+   - **The radio.** Once her side quest "On the Net" has given you both headsets, COMPANIONS opens
+     while you're away as the radio: only her chat, "ON THE NET" above it. **Check in** sends a short
+     call and gets her answer (no AI key needed); with an AI key you can talk, in short
+     transmissions. She is at the hideout and can't see you, keeps her own hours, and doesn't answer
+     in the middle of the night. Her scenes, comments and the debrief wait until you're home.
 10. **Profile** is about you: what you write there (all optional) is what she knows about you, and the
    name you give replaces your PMC's nickname in her chat and her scenes. It is kept per save.
 

@@ -144,6 +144,9 @@ namespace SPTCompanions.Client.Net
 
         // The story clock when it was said (minutes since Day 1, 00:00); null on messages from before the clock
         [JsonProperty("storyAt")] public long? StoryAt;
+
+        // Said over the radio, the player away from home
+        [JsonProperty("radio")] public bool Radio;
     }
 
     public class SceneChoice
@@ -497,5 +500,14 @@ namespace SPTCompanions.Client.Net
 
         // Raids played since leaving home
         [JsonProperty("legs")] public int Legs;
+
+        // Away, with the headsets from her story: her chat opens as the radio
+        [JsonProperty("radio")] public bool Radio;
+    }
+
+    public class RadioCheckInResponse : ApiResult
+    {
+        // The player's call, then her answer (or a note that nobody answered)
+        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
     }
 }

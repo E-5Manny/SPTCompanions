@@ -433,6 +433,25 @@ def check_travel(travel, folder, problems):
     base = load(folder / "trader" / "base.json")
     if base is not None and traders.get(base.get("_id")) != "home":
         problems.append("travel.json traders: the character's own trader should be at 'home'")
+    radio = travel.get("radio")
+    if radio is not None:
+        card = load(folder / "card.json") or {}
+        needs = radio.get("needs") or ""
+        if needs and needs not in (card.get("unlocks") or {}):
+            problems.append(f"travel.json radio: needs '{needs}', which card.json doesn't declare under unlocks")
+        for key in ("asleep", "prompt"):
+            if not str(radio.get(key) or "").strip():
+                problems.append(f"travel.json radio: no '{key}'")
+        checkins = radio.get("checkins") or []
+        if not any(not c.get("parts") and not c.get("minLegs") for c in checkins):
+            problems.append("travel.json radio: needs at least one check-in for any time and any trip")
+        for i, checkin in enumerate(checkins):
+            for key in ("player", "reply"):
+                if not str(checkin.get(key) or "").strip():
+                    problems.append(f"travel.json radio check-in {i}: no '{key}'")
+            for part in checkin.get("parts") or []:
+                if part not in DAY_PARTS:
+                    problems.append(f"travel.json radio check-in {i}: '{part}' isn't a part of the day ({', '.join(DAY_PARTS)})")
     wake = travel.get("wake") or []
     if not any(w.get("stage") == 0 for w in wake):
         problems.append("travel.json wake: needs an entry for stage 0")

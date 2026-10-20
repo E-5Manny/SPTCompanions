@@ -80,6 +80,9 @@ public class CompanionScreen : MonoBehaviour
 
     public string PlayerName => _boot?.PlayerName;
 
+    /// <summary>True while the screen is open as the radio (the player away from home): only her chat.</summary>
+    public bool Radio { get; private set; }
+
     public static void Open()
     {
         if (IsOpen || Time.unscaledTime - _lastOpenTime < 0.3f)
@@ -87,8 +90,8 @@ public class CompanionScreen : MonoBehaviour
             return;
         }
 
-        // Travel: she is at the hideout, and so is this screen
-        if (Patches.Travel.Away)
+        // Travel: she is at the hideout, and so is this screen, except for the radio once they have one
+        if (Patches.Travel.Away && !Patches.Travel.RadioOpen)
         {
             EFT.Communications.NotificationManager.DisplayWarningNotification(Patches.Travel.AwayLine);
             return;
@@ -145,6 +148,15 @@ public class CompanionScreen : MonoBehaviour
         if (_openTo != null)
         {
             _tab = _openToRuns ? Tab.Runs : Tab.Talk;
+        }
+
+        // Away from home only her chat is there, as the radio
+        Radio = Patches.Travel.RadioOpen;
+        _profileTab.gameObject.SetActive(!Radio);
+        if (Radio)
+        {
+            _runsTab.gameObject.SetActive(false);
+            _tab = Tab.Talk;
         }
 
         Refresh(_openTo ?? _selectedId);
@@ -391,7 +403,7 @@ public class CompanionScreen : MonoBehaviour
 
     private void SetTab(Tab tab)
     {
-        _tab = tab;
+        _tab = tab = Radio ? Tab.Talk : tab;
         _chat.Root.SetActive(tab == Tab.Talk);
         _profile.Root.SetActive(tab == Tab.Profile);
         _runs.Root.SetActive(tab == Tab.Runs);
@@ -416,7 +428,7 @@ public class CompanionScreen : MonoBehaviour
     /// <summary>The Loot Runs tab is only there for a character who has runs.</summary>
     public void ShowRunsTab(bool available)
     {
-        _runsTab.gameObject.SetActive(available);
+        _runsTab.gameObject.SetActive(available && !Radio);
         if (!available && _tab == Tab.Runs)
         {
             SetTab(Tab.Talk);

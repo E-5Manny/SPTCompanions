@@ -32,6 +32,38 @@ public record TravelRules
 
     /// <summary>Where the player comes to after a death, by story stage (the highest stage at or below hers applies).</summary>
     [JsonPropertyName("wake")] public List<TravelWake> Wake { get; set; } = [];
+
+    /// <summary>Talking to her over the radio while away from home. Null: no radio.</summary>
+    [JsonPropertyName("radio")] public TravelRadio? Radio { get; set; }
+}
+
+/// <summary>The radio: open away from home once the story has given them both headsets.</summary>
+public record TravelRadio
+{
+    /// <summary>The story unlock it waits for ("perk-comms", from "On the Net"); empty: always.</summary>
+    [JsonPropertyName("needs")] public string Needs { get; set; } = "";
+
+    /// <summary>What the player is told when she doesn't answer (asleep).</summary>
+    [JsonPropertyName("asleep")] public string Asleep { get; set; } = "";
+
+    /// <summary>What the model is told while they talk on the radio, with {{user}}, {{char}} and {{legs}} ("2 raids").</summary>
+    [JsonPropertyName("prompt")] public string Prompt { get; set; } = "";
+
+    /// <summary>Written check-ins: works with no AI key.</summary>
+    [JsonPropertyName("checkins")] public List<TravelCheckin> Checkins { get; set; } = [];
+}
+
+/// <summary>One check-in: the player's call and her answer.</summary>
+public record TravelCheckin
+{
+    [JsonPropertyName("player")] public string Player { get; set; } = "";
+    [JsonPropertyName("reply")] public string Reply { get; set; } = "";
+
+    /// <summary>Only at these parts of the day (DayParts names); empty: any time.</summary>
+    [JsonPropertyName("parts")] public List<string> Parts { get; set; } = [];
+
+    /// <summary>Only once the trip is at least this many raids long.</summary>
+    [JsonPropertyName("minLegs")] public int MinLegs { get; set; }
 }
 
 public record TravelPlace

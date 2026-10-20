@@ -93,6 +93,9 @@ public record ChatMessage
     /// <summary>For a note: true when it is the player's debrief, the trip home told in one go (several lines).</summary>
     [JsonPropertyName("debrief")] public bool? Debrief { get; set; }
 
+    /// <summary>True when it was said over the radio, the player away from home.</summary>
+    [JsonPropertyName("radio")] public bool? Radio { get; set; }
+
     /// <summary>The story clock when the message was written. Null on messages from before the clock.</summary>
     [JsonPropertyName("storyAt")] public long? StoryAt { get; set; }
 }

@@ -294,6 +294,14 @@ def main():
                                  "scheme_id": 0, "scheme_items": [{"id": money["_id"], "count": 1}]})
     check("Therapist, who is on Streets, refuses with the game's 'trader disabled'", not ok and any(str(w.get("code")) == "512" for w in warnings), detail[:160])
 
+    print("\n== no radio without the headsets (\"On the Net\")")
+    check("the radio is shut", state().get("radio") is False, json.dumps(state())[:120])
+    checkin = call("/companions/radio/checkin", {"companionId": story})
+    check("a check-in is refused: she's at the hideout", checkin.get("ok") is False and checkin.get("code") == "away", json.dumps(checkin)[:160])
+    sent = call("/companions/chat/send", {"companionId": story, "clientMessageId": secrets.token_hex(8), "text": "Rook, Bunker. Radio check."})
+    check("a message is refused the same way (or there is no AI configured)", sent.get("ok") is False and sent.get("code") in ("away", "not_configured"),
+          json.dumps(sent)[:160])
+
     print("\n== on to Interchange and home through Streets")
     play("bigmap", "Transit", transit_to="Interchange")
     expect_at("interchange", 2, "after the transit")

@@ -18,7 +18,8 @@ public record WorldState(
     IReadOnlySet<string> LockedQuests,
     string Runs = "",
     string Presence = "",
-    long? Clock = null);
+    long? Clock = null,
+    string Radio = "");
 
 /// <summary>
 /// Turns a companion's character card + memory + what they saw of the player's raids + chat history
@@ -67,6 +68,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
 
                 // The note she is about to answer also says how to take it; older ones are only what she saw
                 ChatRoles.Event => ("user", $"[{Note(message, raids, card, answering: ReferenceEquals(message, picked[^1]))}]"),
+                _ when message.Radio == true => ("user", $"(On the radio) {message.Text}"),
                 _ => ("user", message.Text),
             };
             AppendMerged(history, role, Fill(content, companion, player));
@@ -101,7 +103,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                 ChatRoles.Companion => companion.Name,
                 ChatRoles.Event => "Note",
                 _ => player.Name,
-            };
+            } + (message.Radio == true ? " (on the radio)" : "");
             // What goes into her memory of a raid is what she saw of it, not the player's own tally
             var text = message.Role == ChatRoles.Event ? Note(message, raids, characters.Get(companion.BuiltIn), answering: false) : message.Text;
             transcript.Append(speaker).Append(": ").AppendLine(Fill(text, companion, player));
@@ -231,7 +233,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         if (hideoutSection.Length > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("## The hideout right now (this is where the two of you are talking)");
+            sb.AppendLine(string.IsNullOrWhiteSpace(world.Radio)
+                ? "## The hideout right now (this is where the two of you are talking)"
+                : "## The hideout right now ({{char}} is here; {{user}} is away and on the radio)");
             sb.AppendLine("Each area is exactly as its line says at its current level, and no better equipped. Never give an area furniture, tools or comforts its line doesn't mention.");
             sb.AppendLine(hideoutSection);
         }
@@ -241,6 +245,13 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             sb.AppendLine();
             sb.AppendLine("## What {{char}} is doing right now");
             sb.AppendLine(world.Presence);
+        }
+
+        if (!string.IsNullOrWhiteSpace(world.Radio))
+        {
+            sb.AppendLine();
+            sb.AppendLine("## On the radio right now");
+            sb.AppendLine(world.Radio);
         }
 
         if (!string.IsNullOrWhiteSpace(world.Runs))

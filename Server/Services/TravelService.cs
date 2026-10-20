@@ -65,6 +65,39 @@ public class TravelService(
     /// <summary>True when travel is on and the player is away from home.</summary>
     public bool IsAway(string profileId) => At(profileId) != null;
 
+    /// <summary>The same, for code already inside this profile's store scope (where <see cref="At"/> must not be called).</summary>
+    public bool IsAway(CompanionStore.ProfileScope scope) => Enabled && scope.Data.Travel?.At != null;
+
+    /// <summary>Away, and the story has given them the headsets: her chat is the radio.</summary>
+    public bool RadioOpen(CompanionStore.ProfileScope scope)
+    {
+        if (!IsAway(scope) || Rules?.Radio is not { } radio)
+        {
+            return false;
+        }
+
+        if (radio.Needs.Length == 0)
+        {
+            return true;
+        }
+
+        var card = characters.All.FirstOrDefault(c => c.Travel != null);
+        return card != null && scope.Data.Story.TryGetValue(card.Id, out var progress)
+               && progress.Unlocks.Contains(radio.Needs, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>What the model is told while they talk on the radio; empty when they aren't.</summary>
+    public string RadioPrompt(CompanionStore.ProfileScope scope)
+    {
+        if (!RadioOpen(scope) || Rules?.Radio is not { } radio)
+        {
+            return "";
+        }
+
+        var legs = scope.Data.Travel?.Legs.Count ?? 0;
+        return radio.Prompt.Replace("{{legs}}", legs == 1 ? "one raid" : $"{legs} raids");
+    }
+
     /// <summary>The place a game location id belongs to; a map no place lists is a place of its own.</summary>
     public string PlaceOf(string? locationId)
     {
@@ -329,6 +362,7 @@ public class TravelService(
                 Hideout = at == null,
                 Scav = at == null,
                 Legs = scope.Data.Travel?.Legs.Count ?? 0,
+                Radio = RadioOpen(scope),
             };
         });
 }

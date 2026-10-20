@@ -602,6 +602,17 @@ public record TravelStateResponse
 
     /// <summary>Raids played since leaving home.</summary>
     [JsonPropertyName("legs")] public int Legs { get; init; }
+
+    /// <summary>Away, with the headsets from her story: her chat opens as the radio.</summary>
+    [JsonPropertyName("radio")] public bool Radio { get; init; }
+}
+
+public record RadioCheckInResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>The player's call, then her answer (or a note that nobody answered).</summary>
+    [JsonPropertyName("messages")] public List<ChatMessage> Messages { get; init; } = [];
 }
 
 public record WorkAreaView

@@ -25,6 +25,7 @@ public partial class ChatService(
     SceneService scenes,
     RunService runs,
     PresenceService presence,
+    TravelService travel,
     CharacterCatalog characters,
     ProfileHelper profileHelper)
 {
@@ -99,8 +100,10 @@ public partial class ChatService(
             var chat = scope.Chat(companionId);
 
             // A scripted scene that is due goes first: the first meeting, or one a quest or the hideout
-            // lined up. While she sleeps nothing starts; it waits until she is up.
-            var resting = presence.IsResting(scope, companion);
+            // lined up. While she sleeps nothing starts; it waits until she is up. Away from home (the
+            // radio) nothing starts either: scenes, the greeting and her comments wait for home.
+            var away = travel.IsAway(scope);
+            var resting = presence.IsResting(scope, companion) || away;
             if (!resting && scenes.Waiting(scope, companion, chat, questStates) is { } due
                 && characters.Get(companion.BuiltIn)?.Scenes.GetValueOrDefault(due) is { } dueScene
                 && scenes.Current(scope, companion) == null)
@@ -113,7 +116,7 @@ public partial class ChatService(
 
             // Otherwise, character-card style: a conversation opens with the greeting. Notes may
             // already be there (a raid before the first visit), so the greeting goes in front of them.
-            if (!sceneStarted && chat.Messages.All(m => m.Role == ChatRoles.Event) && !string.IsNullOrWhiteSpace(companion.Greeting))
+            if (!sceneStarted && !away && chat.Messages.All(m => m.Role == ChatRoles.Event) && !string.IsNullOrWhiteSpace(companion.Greeting))
             {
                 chat.Messages.Insert(0, NewMessage(ChatRoles.Companion, PromptBuilder.Fill(companion.Greeting.Trim(), companion, player)));
                 scope.MarkChatDirty(companionId);
@@ -199,6 +202,7 @@ public partial class ChatService(
             }
 
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            var radio = RequireRadio(scope, companion);
             RequireNoScene(scope, companion);
             var chat = scope.Chat(companionId);
 
@@ -223,6 +227,7 @@ public partial class ChatService(
 
             var message = NewMessage(ChatRoles.User, text);
             message.ClientMessageId = clientId;
+            message.Radio = radio ? true : null;
             chat.Messages.Add(message);
             scope.MarkChatDirty(companionId);
             presence.Advance(scope, companion, MinutesPerExchange);
@@ -274,6 +279,7 @@ public partial class ChatService(
                 throw new ChatException("Still waiting on the last reply.", "busy");
             }
 
+            RequireRadio(scope, companion);
             RequireNoScene(scope, companion);
             var chat = scope.Chat(companionId);
             if (chat.Messages.Count == 0 || chat.Messages[^1].Scripted)
@@ -393,6 +399,98 @@ public partial class ChatService(
         return (chat, index);
     }
 
+    /// <summary>
+    /// Away from home she can only be reached on the radio, and only once they have the headsets; she
+    /// doesn't answer it asleep. Returns true when this is the radio (the player is away).
+    /// </summary>
+    private bool RequireRadio(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (!travel.IsAway(scope))
+        {
+            return false;
+        }
+
+        if (!travel.RadioOpen(scope))
+        {
+            throw new ChatException($"{companion.Name} is at the hideout, and you're not.", "away");
+        }
+
+        if (presence.IsResting(scope, companion))
+        {
+            throw new ChatException(Asleep(), "resting");
+        }
+
+        return true;
+    }
+
+    private string Asleep() => travel.Rules?.Radio?.Asleep is { Length: > 0 } text ? text : "No answer on the net.";
+
+    /// <summary>
+    /// A written check-in on the radio: the player's call and her answer, picked by the time of day and
+    /// how long the trip is. Works with no AI key. Asleep, the call goes out and nobody answers.
+    /// </summary>
+    public async Task<RadioCheckInResponse> CheckInAsync(string sessionId, string companionId)
+    {
+        var player = await GetPlayerAsync(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            if (!travel.IsAway(scope) || !travel.RadioOpen(scope) || travel.Rules?.Radio is not { } radio)
+            {
+                throw new ChatException("The radio is for when you're away from home.", "away");
+            }
+
+            RequireNoScene(scope, companion);
+            if (_activeByCompanion.TryGetValue(Key(sessionId, companionId), out var busy) && busy.State == JobStates.Pending)
+            {
+                throw new ChatException("Still waiting on the last reply.", "busy");
+            }
+
+            var chat = scope.Chat(companionId);
+            var added = new List<ChatMessage>();
+            var part = StoryClock.Part(presence.ClockOf(scope, companion));
+            var legs = scope.Data.Travel?.Legs.Count ?? 0;
+            var fitting = radio.Checkins
+                .Where(c => (c.Parts.Count == 0 || c.Parts.Contains(part)) && legs >= c.MinLegs)
+                .ToList();
+            if (fitting.Count == 0)
+            {
+                throw new ChatException("Nothing to say on the net right now.");
+            }
+
+            // Not the same answer twice in a row
+            var lastReply = chat.Messages.LastOrDefault(m => m.Radio == true && m.Role == ChatRoles.Companion)?.Text;
+            var choices = fitting.Where(c => PromptBuilder.Fill(c.Reply, companion, player) != lastReply).ToList();
+            var pick = (choices.Count > 0 ? choices : fitting)[Random.Shared.Next(choices.Count > 0 ? choices.Count : fitting.Count)];
+
+            var call = NewMessage(ChatRoles.User, PromptBuilder.Fill(pick.Player, companion, player));
+            call.Scripted = true;
+            call.Radio = true;
+            chat.Messages.Add(call);
+            added.Add(call);
+            if (presence.IsResting(scope, companion))
+            {
+                var silence = NewMessage(ChatRoles.Event, Asleep());
+                silence.Quiet = true;
+                silence.About = "{{user}} called {{char}} on the radio, and she was asleep and didn't answer.";
+                chat.Messages.Add(silence);
+                added.Add(silence);
+            }
+            else
+            {
+                var answer = NewMessage(ChatRoles.Companion, PromptBuilder.Fill(pick.Reply, companion, player));
+                answer.Scripted = true;
+                answer.Radio = true;
+                chat.Messages.Add(answer);
+                added.Add(answer);
+                presence.Advance(scope, companion, MinutesPerExchange);
+            }
+
+            scope.MarkChatDirty(companionId);
+            return new RadioCheckInResponse { Messages = added };
+        });
+    }
+
     private void RequireNoScene(CompanionStore.ProfileScope scope, Companion companion)
     {
         if (scenes.Current(scope, companion) != null)
@@ -444,15 +542,18 @@ public partial class ChatService(
             var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId), quests.NotYetOffered(job.SessionId));
             List<LlmMessage>? messages = null;
             Companion? snapshot = null;
+            var onRadio = false;
             await store.WithProfileAsync(job.SessionId, scope =>
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
+                onRadio = travel.RadioOpen(scope);
                 world = world with
                 {
                     Runs = runs.Describe(scope, job.SessionId, companion),
-                    Presence = presence.Describe(scope, companion),
+                    Presence = presence.Describe(scope, companion, onRadio),
                     Clock = presence.ClockOf(scope, companion),
+                    Radio = travel.RadioPrompt(scope),
                 };
                 messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scenes.FlagNotes(scope, companion),
                     scope.Chat(job.CompanionId).Messages);
@@ -477,6 +578,7 @@ public partial class ChatService(
                 }
 
                 reply = NewMessage(ChatRoles.Companion, replyText);
+                reply.Radio = onRadio ? true : null;
                 scope.Chat(job.CompanionId).Messages.Add(reply);
                 scope.MarkChatDirty(job.CompanionId);
             });

@@ -356,7 +356,18 @@ public partial class PresenceService(
         scope.MarkDataDirty();
         if (!trip.Home)
         {
-            Touch(card, presence, companion.StoryStage);
+            // With travel on, the player is away and she keeps her own hours at the hideout meanwhile
+            // (asleep in the night, up and at work by day), which is what the radio finds
+            if (trip.Enabled)
+            {
+                Arrive(card, presence, companion.StoryStage);
+                Refresh(scope, companion);
+            }
+            else
+            {
+                Touch(card, presence, companion.StoryStage);
+            }
+
             return;
         }
 
@@ -482,7 +493,7 @@ public partial class PresenceService(
     }
 
     /// <summary>What the model is told about the time of day and what she is doing. Never the day number.</summary>
-    public string Describe(CompanionStore.ProfileScope scope, Companion companion)
+    public string Describe(CompanionStore.ProfileScope scope, Companion companion, bool radio = false)
     {
         if (companion.BuiltIn == null || characters.Get(companion.BuiltIn) is not { } card)
         {
@@ -504,7 +515,9 @@ public partial class PresenceService(
                 ", and nothing has woken {{char}} since. Whatever {{user}} says or does now, {{char}} does not wake up and does not answer in words: at most {{char}} stirs, mumbles something half-formed, turns over or settles again. Write only that, in a line or two, and never have {{char}} wake.",
             PresenceStates.Working when presence.Area != null =>
                 $"{{{{char}}}} is at the {AreaName(presence.Area)}, working: {presence.Line}. {{{{char}}}} can talk while working and keeps at it.",
-            _ when presence.Line.Length > 0 => $"Until {{{{user}}}} turned up, {{{{char}}}} was {presence.Line}.",
+            _ when presence.Line.Length > 0 => radio
+                ? $"Until {{{{user}}}} called on the radio, {{{{char}}}} was {presence.Line}."
+                : $"Until {{{{user}}}} turned up, {{{{char}}}} was {presence.Line}.",
             _ => "",
         };
         if (presence.State != PresenceStates.Resting && StoryClock.Asleep(now, Window(card, companion.StoryStage)))
