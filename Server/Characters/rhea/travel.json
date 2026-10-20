@@ -29,7 +29,25 @@
     "067805d9262a57290d3276df": "home"
   },
   "wake": [
-    { "stage": 0, "place": "streets", "where": "Therapist's clinic" },
-    { "stage": 1, "place": "groundzero", "where": "the bunker" }
+    {
+      "stage": 0, "place": "streets", "where": "Therapist's clinic",
+      "note": "You came to in Therapist's clinic on the Streets.",
+      "told": "It went badly. {{user}} came to in Therapist's clinic on the Streets, with no clear memory of getting there, and walked home from there: hurt, and without the gear they left with."
+    },
+    {
+      "stage": 1, "place": "groundzero", "where": "the bunker",
+      "note": "You came to in the bunker.",
+      "told": "It went badly. {{user}} came to back in the bunker, hurt and without the gear they left with, with no clear memory of the way home.",
+      "bySide": {
+        "bear": {
+          "note": "The BTR driver's crew, Prapor's men, found you and brought you back to the bunker.",
+          "told": "It went badly. The BTR driver's crew, Prapor's men, found {{user}} out there and brought them back to the bunker, and {{char}} saw them carried in: hurt, and without the gear they left with."
+        },
+        "usec": {
+          "note": "A UNTAR patrol found you and brought you back to the bunker.",
+          "told": "It went badly. A UNTAR patrol found {{user}} out there and brought them back to the bunker, and {{char}} saw them carried in: hurt, and without the gear they left with."
+        }
+      }
+    }
   ]
 }

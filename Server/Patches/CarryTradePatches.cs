@@ -9,6 +9,7 @@ using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.Inventory;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
+using SPTarkov.Server.Core.Models.Eft.Quests;
 using SPTarkov.Server.Core.Models.Eft.Trade;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Routers;
@@ -188,6 +189,41 @@ public class TravelTradeRefusePatch : AbstractPatch
     }
 }
 
+/// <summary>Away from home a task's items are handed in from what the player carries, never from the stash.</summary>
+[Injectable]
+public class CarryHandoverPatch : AbstractPatch
+{
+    private static CarryTradeService? _carry;
+    private static EventOutputHolder? _outputs;
+
+    public CarryHandoverPatch(CarryTradeService carry, EventOutputHolder outputs)
+    {
+        _carry = carry;
+        _outputs = outputs;
+    }
+
+    protected override MethodBase? GetTargetMethod() =>
+        typeof(QuestController).GetMethod(nameof(QuestController.HandoverQuest));
+
+    [PatchPrefix]
+    public static bool Prefix(PmcData pmcData, HandoverQuestRequestData request, MongoId sessionID, ref ItemEventRouterResponse __result)
+    {
+        if (_carry == null || _outputs == null)
+        {
+            return true;
+        }
+
+        var output = _outputs.GetOutput(sessionID);
+        if (_carry.CanHandOver(pmcData, request, output))
+        {
+            return true;
+        }
+
+        __result = output;
+        return false;
+    }
+}
+
 /// <summary>All of travel's server patches, switched on together at load.</summary>
 [Injectable]
 public class TravelPatches(
@@ -197,13 +233,14 @@ public class TravelPatches(
     CarryAddItemsPatch addItems,
     CarryMoneyPatch money,
     CarrySaleMoneyPatch saleMoney,
-    TravelTradeRefusePatch refuse)
+    TravelTradeRefusePatch refuse,
+    CarryHandoverPatch handover)
 {
     /// <summary>Enables each; returns what couldn't be hooked, for one warning.</summary>
     public List<string> Enable()
     {
         var failed = new List<string>();
-        foreach (var patch in new AbstractPatch[] { locations, buy, sell, addItems, money, saleMoney, refuse })
+        foreach (var patch in new AbstractPatch[] { locations, buy, sell, addItems, money, saleMoney, refuse, handover })
         {
             try
             {

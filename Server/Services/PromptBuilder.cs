@@ -410,7 +410,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         {
             // The last raid of a long trip: she saw them leave for the first place and come home now
             sb.Append($"{{{{user}}}} has been away on a long trip, {before.Count + 1} raids out and back: they set out for {before[0]}"
-                      + $"{(raid.AsScav ? " dressed as a Scav" : "")} and came home by way of {raid.Map}. They were gone a long time.");
+                      + $"{(raid.AsScav ? " dressed as a Scav" : "")} and {(raid.Woke != null ? "the last place they went was" : "came home by way of")} {raid.Map}. They were gone a long time.");
         }
         else
         {
@@ -433,6 +433,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
 
         sb.Append(ending switch
         {
+            RaidEndings.Killed or RaidEndings.Missing when raid.Woke is { Length: > 0 } woke => " " + woke,
             RaidEndings.Transit => " They went straight on from there to the next place.",
             _ when raid.Away == true => " They got out there and stopped a while before going on.",
             RaidEndings.Survived => " They walked back in on their own feet.",

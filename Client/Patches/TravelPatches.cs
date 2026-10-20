@@ -170,6 +170,7 @@ public static class Travel
     private static bool _wasInMenus;
     private static bool _asking;
     private static bool _locked;
+    private static TMPro.TextMeshProUGUI _where;
 
     /// <summary>The last answer from the server; null until there is one (nothing is locked then).</summary>
     internal static TravelStateResponse State;
@@ -192,7 +193,58 @@ public static class Travel
         if (inMenus)
         {
             Apply();
+            ShowWhere();
         }
+    }
+
+    /// <summary>
+    /// "HOME" or "AT CUSTOMS" in the taskbar's empty middle (its "Spacer"), on every menu screen, so
+    /// the player always knows where they are. Nothing when travel is off or the server didn't answer.
+    /// </summary>
+    private static void ShowWhere()
+    {
+        if (_where == null && !MakeWhere())
+        {
+            return;
+        }
+
+        var text = State is { Enabled: true } now ? now.Home ? "HOME" : $"AT {(now.AtName ?? now.At ?? "?").ToUpperInvariant()}" : string.Empty;
+        if (_where.text != text)
+        {
+            _where.text = text;
+            _where.color = Away ? Theme.AccentBright : Theme.TextDim;
+        }
+    }
+
+    private static bool MakeWhere()
+    {
+        var spacer = TaskBarHooks.TaskBar != null ? TaskBarHooks.TaskBar.transform.Find("Tabs/Spacer") : null;
+        if (spacer == null)
+        {
+            return false;
+        }
+
+        var holder = new GameObject("TravelWhere", typeof(RectTransform));
+        holder.transform.SetParent(spacer, false);
+        holder.AddComponent<LayoutElement>().ignoreLayout = true;
+        var rect = (RectTransform)holder.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(14, 0);
+        rect.offsetMax = new Vector2(-14, 0);
+
+        var template = TaskBarHooks.VisibleHideoutTab?.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+        Theme.EnsureFont();
+        _where = holder.AddComponent<TMPro.TextMeshProUGUI>();
+        _where.font = template != null ? template.font : Theme.Font;
+        _where.fontSize = template != null ? template.fontSize : 14;
+        _where.characterSpacing = 4;
+        _where.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+        _where.enableWordWrapping = false;
+        _where.overflowMode = TMPro.TextOverflowModes.Ellipsis;
+        _where.raycastTarget = false;
+        _where.text = string.Empty;
+        return true;
     }
 
     private static async void Ask()
@@ -276,6 +328,25 @@ public static class Travel
         {
             companions.Interactable = value;
         }
+    }
+
+    /// <summary>True at home; away, says the flea market is at home and returns false.</summary>
+    internal static bool AllowFlea()
+    {
+        if (!Away)
+        {
+            return true;
+        }
+
+        EFT.Communications.NotificationManager.DisplayWarningNotification($"The flea market is at home. {AwayLine}");
+        return false;
+    }
+
+    /// <summary>True when the item lies in the stash or on the sorting table: at home, out of reach while away.</summary>
+    internal static bool AtHome(Inventory inventory, Item item)
+    {
+        var home = new Item[] { inventory.Stash, inventory.SortingTable };
+        return item.GetAllParentItems().Any(parent => home.Contains(parent));
     }
 
     /// <summary>The items the player carries in their backpack, rig, pockets and secure container (not those containers, nor what is worn).</summary>
@@ -719,4 +790,93 @@ public class CarriedTradeGridsClosePatch : ModulePatch
 
     [PatchPostfix]
     public static void Postfix() => CarriedTradeGridsPatch.Clear();
+}
+
+/// <summary>
+/// Quest hand-ins away from home: the game offers every matching item in the stash and on the player
+/// (<c>AllExceptHideoutStashes</c>), and the stash is at home. Away, what lies in the stash or on the
+/// sorting table is taken out of what the hand-over button counts and the hand-over window lists;
+/// what the player carries or wears, and quest items, are offered as before. The server takes a
+/// handed-in item by its id wherever it is, and refuses one from the stash away as well.
+/// </summary>
+public class QuestHandoverItemsPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(EFT.Quests.ConditionsConnectorsManager<EFT.Quests.Quest>), "GetItemsForConditionIEnumerable");
+
+    [PatchPostfix]
+    public static void Postfix(Inventory inventory, ref IEnumerable<Item> __result)
+    {
+        if (Travel.Away && __result != null && inventory != null)
+        {
+            __result = __result.Where(item => !Travel.AtHome(inventory, item)).ToList();
+        }
+    }
+}
+
+/// <summary>The same for a weapon build handed in (Gunsmith-style tasks): away, only a gun on the player counts.</summary>
+public class QuestHandoverWeaponsPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(Inventory), nameof(Inventory.GetWeaponAssembly));
+
+    [PatchPostfix]
+    public static void Postfix(ref List<Item> __result)
+    {
+        if (Travel.Away && __result != null)
+        {
+            __result = __result.Where(item => item.GetAllParentItems().Any(parent => parent is InventoryEquipment)).ToList();
+        }
+    }
+}
+
+/// <summary>
+/// A task that asks for money shows its HAND OVER button by the money in the stash alone. Away, the
+/// button follows the money the player carries instead (the hand-over itself already takes only that).
+/// </summary>
+public class QuestHandoverMoneyButtonPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.OnConditionChanged));
+
+    [PatchPostfix]
+    public static void Postfix(DefaultUIButton ____handoverButton, EFT.Quests.Quest ____quest, EFT.Quests.Condition ___Condition, Profile ___Profile)
+    {
+        try
+        {
+            if (!Travel.Away || ____handoverButton == null || ____quest == null || ___Profile == null
+                || ___Condition is not EFT.Quests.ConditionHandoverItem handover || handover.target == null || handover.target.Length == 0
+                || !CurrencyUtil.IsCurrencyId(handover.target[0]))
+            {
+                return;
+            }
+
+            var carried = EFT.Quests.ConditionalController<EFT.Quests.Quest>.GetItemsForCondition(___Profile.Inventory, handover).Length > 0;
+            ____handoverButton.gameObject.SetActive(____quest.QuestStatus == EFT.Quests.EQuestStatus.Started && !____quest.IsConditionDone(___Condition) && carried);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel hand-over button: {ex}");
+        }
+    }
+}
+
+/// <summary>
+/// The flea market's side doors away from home: an item's "Filter by item", "Linked search" and
+/// "Required search" (and anything else that searches the flea from outside it) go through
+/// <c>RagFair.ExternalRagfairSearch</c>, which opens the flea market. Away, it says why and stays shut.
+/// </summary>
+public class FleaSearchAwayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(RagFair), nameof(RagFair.ExternalRagfairSearch));
+
+    [PatchPrefix]
+    public static bool Prefix() => Travel.AllowFlea();
+}
+
+/// <summary>An item's "Add offer" (selling it on the flea market from the character screen) away from home: refused the same way.</summary>
+public class FleaOfferAwayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ItemUiContext), nameof(ItemUiContext.ShowAddOfferWindow));
+
+    [PatchPrefix]
+    public static bool Prefix() => Travel.AllowFlea();
 }

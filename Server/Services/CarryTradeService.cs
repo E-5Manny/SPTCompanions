@@ -10,6 +10,7 @@ using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.Inventory;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
+using SPTarkov.Server.Core.Models.Eft.Quests;
 using SPTarkov.Server.Core.Models.Eft.Trade;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Inventory;
@@ -201,6 +202,33 @@ public class CarryTradeService(
     }
 
     /// <summary>
+    /// A task hand-in while the player is away: what is handed in has to be on them (or be a quest
+    /// item), not in the stash at home. False, with the error written, when something isn't. The game
+    /// client doesn't offer stash items away; this is for anything that gets around it.
+    /// </summary>
+    public bool CanHandOver(PmcData pmc, HandoverQuestRequestData request, ItemEventRouterResponse output)
+    {
+        if (Id(pmc) is not { } id || !travel.IsAway(id))
+        {
+            return true;
+        }
+
+        var items = pmc.Inventory?.Items ?? [];
+        var parents = Parents(pmc);
+        string?[] reach = [pmc.Inventory?.Equipment?.ToString(), pmc.Inventory?.QuestRaidItems?.ToString(), pmc.Inventory?.QuestStashItems?.ToString()];
+        foreach (var handed in request.Items ?? [])
+        {
+            if (items.FirstOrDefault(i => i.Id == handed.Id) is { } item && !Under(parents, item, reach))
+            {
+                httpResponseUtil.AppendErrorToOutput(output, "What you hand in has to be on you: your stash is at home.", BackendErrorCodes.UnknownError);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// In place of the server's payment for a sale during a carried trade: the money tops up the stacks
     /// the player carries, and the rest is added as new stacks (which <see cref="AddToCarried"/> puts on
     /// them, or in the stash when there's no room). Then the trader's sales and loyalty, as the game does.
@@ -330,13 +358,16 @@ public class CarryTradeService(
         (pmc.Inventory?.Items ?? []).GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First().ParentId);
 
     /// <summary>On the player: somewhere under their equipment, not in the stash, a hideout area or her kit.</summary>
-    private static bool IsCarried(PmcData pmc, Dictionary<MongoId, string?> parents, Item item)
+    private static bool IsCarried(PmcData pmc, Dictionary<MongoId, string?> parents, Item item) =>
+        Under(parents, item, [pmc.Inventory?.Equipment?.ToString()]);
+
+    /// <summary>Whether the item lies somewhere under one of these containers.</summary>
+    private static bool Under(Dictionary<MongoId, string?> parents, Item item, string?[] roots)
     {
-        var equipment = pmc.Inventory?.Equipment?.ToString();
         var at = item.ParentId;
         for (var depth = 0; at != null && depth < 32; depth++)
         {
-            if (at == equipment)
+            if (roots.Contains(at))
             {
                 return true;
             }

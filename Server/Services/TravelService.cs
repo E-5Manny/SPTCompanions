@@ -165,6 +165,22 @@ public class TravelService(
         }
 
         var home = to == null && report.Ending != RaidEndings.Transit;
+
+        // A death away from home (or on the way back) wakes the player up somewhere, by her story stage
+        var wasAway = state.At != null || state.Legs.Count > 0;
+        if (wasAway && !report.AsScav && report.Ending is RaidEndings.Killed or RaidEndings.Missing
+            && WakeAt(rules, scope.Find(scope.Data.ActiveCompanionId)?.StoryStage ?? 0) is { } wake)
+        {
+            // Who brought them back can depend on the side they fight for
+            var side = request.Results?.Profile?.Info?.Side?.ToLowerInvariant() ?? "";
+            var text = wake.BySide?.GetValueOrDefault(side) is { } bySide ? bySide : new TravelWakeText { Note = wake.Note, Told = wake.Told };
+            report.Woke = text.Told.Length > 0 ? text.Told : null;
+            if (text.Note.Length > 0)
+            {
+                report.Headline = $"{report.Headline} {text.Note}";
+            }
+        }
+
         state.Legs.Add(report.Id);
         var legs = state.Legs.ToList();
         var started = state.TripStartedAt;
@@ -195,6 +211,10 @@ public class TravelService(
         scope.MarkDataDirty();
         return new TravelStep(true, home, legs, started);
     }
+
+    /// <summary>The wake-up for this story stage: the entry with the highest stage at or below it.</summary>
+    private static TravelWake? WakeAt(TravelRules rules, int stage) =>
+        rules.Wake.Where(w => w.Stage <= stage).OrderByDescending(w => w.Stage).FirstOrDefault();
 
     private static string Extracted(TravelRules rules, string place) =>
         rules.ExtractTo.TryGetValue(place, out var to) && to.Length > 0 ? to : place;

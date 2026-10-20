@@ -30,6 +30,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, and at different points of her story: on the cot with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
+| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief | client + server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | On Woods, the bunker where her squad lies shows the map's own two-body tarp from the car crash in place of its single-body one | client |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
@@ -153,6 +154,10 @@ on the **Loot Runs** tab and move everything back to your stash, set `enableLoot
 the config and start the game once: that removes her empty kit from the save. Gear left on her when
 the mod is removed is no longer reachable.
 
+Travel switches traders off in your save while you are away from them. If you remove the mod while
+you are away from home, those traders stay switched off in that save. Set `enableTravel` to `false`
+in the config and start the game once before removing the mod: that switches every one of them back on.
+
 Her own data (chat, memory, your profile, portraits) is in `SPT_Runtime\user\profiles\companions\`;
 delete that folder too if you don't want to keep it.
 
@@ -193,6 +198,8 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `postHideoutChatNote` | true | Post a note in the active companion's chat when a hideout upgrade completes |
 | `postQuestChatNote` | true | Post a note in the active companion's chat when you complete a trader's task |
 | `reactToEvents` | true | Let the companion comment on new raid, hideout and task notes when you open their chat. Costs one AI reply each time there are new notes |
+| `enableTravel` | true | Travel: where you extract is where you are, each trader on their own map, the stash, hideout, Rhea and the flea market at home. Off gives back free map choice and every trader (traders switched off by travel are switched back on at the next game start) |
+| `debugTravelAt` | empty | Put you somewhere at every game start, for testing: a place (`groundzero`, `streets`, `customs`, `factory`, `woods`, `interchange`, `reserve`, `shoreline`, `lighthouse`, `labs`) or `home`. Empty leaves you where you are |
 | `enableHerWork` | true | Putting her to work at a hideout area, which makes crafts there faster. Off hides the choice and leaves every craft at its own speed |
 | `enableLootRuns` | true | Rhea's loot runs and the kit she keeps in your save. Off hides the page and removes her kit from the save at the next game start, if it is empty |
 | `debugUnlockRuns` | false | Open the Loot Runs page before her story does (for testing) |
@@ -259,7 +266,27 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
    Medstation and Rest space. **Treat her** lets you hand her a med kit or a surgical kit from your stash or her own kit to
    shorten it: the list shows how many raids each one takes off, the item is used up whole, and meds can do about half the
    healing at most.
-9. **Profile** is about you: what you write there (all optional) is what she knows about you, and the
+9. **Travel** (turn it off with `enableTravel`). The bottom taskbar says where you are: **HOME** or
+   **AT CUSTOMS**.
+   - **Home** is your hideout, between Ground Zero and the Streets. From home a PMC raid starts on
+     Ground Zero or the Streets; a Scav run can start anywhere and doesn't move you.
+   - **Where you extract is where you are.** Extract on Customs and you are at Skier's: the next raid
+     starts on Customs, and Skier is the trader you can see (Fence and traders added by other mods are
+     everywhere). A transit takes you straight into the next map. Extracting from the Lab leaves you in
+     the city, so at home. Dying, or running out of time, brings you home: to Therapist's clinic on the
+     Streets while Rhea is still hurt, to your bunker after that.
+   - Where each trader is: Skier on Customs, Ragman on Interchange, Mechanic on Factory, Prapor on
+     Reserve, Jaeger on Woods, Peacekeeper on Shoreline, Lightkeeper on Lighthouse, Therapist on the
+     Streets, Rhea at home. The transits between maps are the game's own: from the Streets you reach
+     Interchange, the Lab and Ground Zero, and from there the rest.
+   - **Away from home you live out of what you carry.** The stash, the hideout, the Companions screen
+     and the flea market wait at home. At a trader's you sell from your backpack, rig, pockets and
+     secure container, pay with the money you carry, and what you buy goes onto you (a purchase you
+     have no room for is refused). Task items are handed in from what you carry as well. Therapist's
+     paid healing after a raid is only offered at home.
+   - Rhea hears about a trip when you get home: the raids away are quiet in her chat, and **Debrief
+     her** tells her about every leg of it at once.
+10. **Profile** is about you: what you write there (all optional) is what she knows about you, and the
    name you give replaces your PMC's nickname in her chat and her scenes. It is kept per save.
 
 Her own text ships with the mod and isn't edited in the game. For additions on your machine, put them in
@@ -326,6 +353,10 @@ python3 tools/presence_test.py --session <profileId> --server-dir <game>/SPT_Run
 
 # Scripted scenes: the first meeting, the rules around it, and free chat opening afterwards
 python3 tools/scene_test.py --session <profileId> --transcript
+
+# Travel: a trip out and home, trading and handing in from what you carry, a death away, a Scav run
+# (needs enableTravel on; every other test wants "enableTravel": false in the test server's config)
+python3 tools/travel_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # Rhea as a trader: stock, buying, and her first quest from accept to completion
 python3 tools/trader_test.py --session <profileId>

@@ -211,6 +211,9 @@ public record RaidReport
     /// <summary>With travel on: the raid ended away from home (the player went on from there). Null otherwise.</summary>
     [JsonPropertyName("away")] public bool? Away { get; set; }
 
+    /// <summary>With travel on, a death away from home: where the player came to, as she is told it (from travel.json's wake). Null otherwise.</summary>
+    [JsonPropertyName("woke")] public string? Woke { get; set; }
+
     /// <summary>On the raid that ended a trip of several: the maps of the earlier raids, in order. Null otherwise.</summary>
     [JsonPropertyName("tripMaps")] public List<string>? TripMaps { get; set; }
 

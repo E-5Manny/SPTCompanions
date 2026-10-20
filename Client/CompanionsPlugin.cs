@@ -78,6 +78,11 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new CarriedMoneyPatch(), "the trade screen's money");
         Hook(new CarriedTradeGridsPatch(), "the trade screen's gear");
         Hook(new CarriedTradeGridsClosePatch(), "the trade screen closing");
+        Hook(new QuestHandoverItemsPatch(), "the items a task hand-in offers");
+        Hook(new QuestHandoverWeaponsPatch(), "the guns a task hand-in offers");
+        Hook(new QuestHandoverMoneyButtonPatch(), "a task's money hand-in button");
+        Hook(new FleaSearchAwayPatch(), "the flea market's searches");
+        Hook(new FleaOfferAwayPatch(), "an item's flea market offer");
 
         Log.LogInfo($"Companions {Version} loaded");
     }

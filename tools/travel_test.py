@@ -8,11 +8,12 @@ tools/new_profile.py. ONLY use a throwaway test profile: the raids rewrite its i
 spend its money.
 
 What it plays: a raid on Customs that extracts there (the player is now at Customs: only Customs can be
-raided, Skier is open and Therapist and Rhea are not); trades at Skier's from what the player carries
+raided, Skier is open and Therapist and Rhea are not); a task hand-in from the pockets, refused from the
+stash; trades at Skier's from what the player carries
 (no money on them, then money moved into the pockets, purchases that land on the player until there is
 no room, a sale paid into the pockets, Therapist refusing); transits on to Interchange and Streets and
 an extract home (one homecoming for the whole trip, quiet notes for the raids away, a debrief that
-tells each raid); a death away (home again); a Scav run from home (nobody moves); out of the Lab (in
+tells each raid); a death away (home again, and where they came to), a death at home; a Scav run from home (nobody moves); out of the Lab (in
 the city, so home).
 """
 import argparse
@@ -30,6 +31,9 @@ THERAPIST = "54cb57776803fa99248b456e"
 PRAPOR = "54cb50c76803fa8b248b4571"
 FENCE = "579dc571d53a0658a154fbec"
 RHEA = "067805d9262a57290d3276df"
+FIELD_DRESSING = "178ae93c72b50cd2a3474176"
+BANDAGE_CONDITION = "4a7ea660eeb19c69e90ecd23"
+ASEPTIC = "544fb25a4bdc2dfb738b4567"
 
 args = None
 failures = 0
@@ -186,6 +190,8 @@ def main():
     off = disabled_traders()
     check("at home: Skier and Prapor are away, Therapist, Rhea and Fence are open",
           {SKIER, PRAPOR} <= off and not ({THERAPIST, RHEA, FENCE} & off), str(sorted(off)))
+    ok, _, detail = move({"Action": "QuestAccept", "qid": FIELD_DRESSING, "type": "CONDITION"})
+    check("Field Dressing accepted at home (a task to hand in away)", ok, detail)
 
     print("\n== a raid on Customs, extracted there")
     play("bigmap", "Survived")
@@ -201,6 +207,25 @@ def main():
     notes = chat_notes(story)
     check("the raid's note is quiet: she hears about it at home", bool(notes) and notes[-1].get("quiet") is True,
           json.dumps(notes[-1] if notes else None)[:200])
+
+    print("\n== a task hand-in away: from what the player carries, never the stash")
+    character = pmc()
+    bandages = [i for i in character["Inventory"]["items"] if i["_tpl"] == ASEPTIC and where(character, i) == "stash"]
+    if check("the new profile has aseptic bandages in its stash", len(bandages) >= 2, str(len(bandages))):
+        ok, _, detail = move({"Action": "QuestHandover", "qid": FIELD_DRESSING, "conditionId": BANDAGE_CONDITION,
+                              "items": [{"id": bandages[0]["_id"], "count": 1}]})
+        character = pmc()
+        check("a bandage in the stash can't be handed in away", not ok and "stash is at home" in detail
+              and any(i["_id"] == bandages[0]["_id"] for i in character["Inventory"]["items"]), detail[:160])
+        pockets = next(i for i in character["Inventory"]["items"] if i.get("slotId") == "Pockets" and i.get("parentId") == character["Inventory"]["equipment"])
+        ok, _, detail = move({"Action": "Move", "item": bandages[1]["_id"], "to": {"id": pockets["_id"], "container": "pocket2", "location": {"x": 0, "y": 0, "r": "Horizontal"}}})
+        check("moved a bandage into the pockets", ok, detail)
+        ok, _, detail = move({"Action": "QuestHandover", "qid": FIELD_DRESSING, "conditionId": BANDAGE_CONDITION,
+                              "items": [{"id": bandages[1]["_id"], "count": 1}]})
+        character = pmc()
+        counter = (character.get("TaskConditionCounters") or {}).get(BANDAGE_CONDITION, {}).get("value")
+        check("a bandage the player carries is handed in", ok and counter == 1
+              and not any(i["_id"] == bandages[1]["_id"] for i in character["Inventory"]["items"]), f"counter={counter} {detail[:120]}")
 
     print("\n== trading at Skier's from what the player carries")
     offers, assort = offers_1x1(SKIER)
@@ -299,6 +324,16 @@ def main():
     expect_at("customs", 1, "out to Customs again")
     play("bigmap", "Killed")
     expect_at(None, 0, "after dying on Customs")
+    notes = chat_notes(story)
+    last = companions_data()["raids"][-1]
+    check("the note says where they came to (Therapist's clinic, she's still hurt) and isn't quiet",
+          bool(notes) and notes[-1]["text"].endswith("You came to in Therapist's clinic on the Streets.") and notes[-1].get("quiet") is None,
+          json.dumps(notes[-1] if notes else None)[:200])
+    check("her side of it says where they came to", "Therapist's clinic" in (last.get("woke") or ""), str(last.get("woke")))
+    play("TarkovStreets", "Killed")
+    notes = chat_notes(story)
+    check("a death at home wakes nobody anywhere", bool(notes) and "came to" not in notes[-1]["text"] and companions_data()["raids"][-1].get("woke") is None,
+          notes[-1]["text"] if notes else "")
 
     print("\n== a Scav run from home")
     play("Woods", "Survived", side="Savage")

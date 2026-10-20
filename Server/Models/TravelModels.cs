@@ -40,6 +40,22 @@ public record TravelWake
 
     /// <summary>Where exactly, in words: "Therapist's clinic".</summary>
     [JsonPropertyName("where")] public string Where { get; set; } = "";
+
+    /// <summary>Added to the raid's note in her chat, for the player: "You came to in Therapist's clinic on the Streets."</summary>
+    [JsonPropertyName("note")] public string Note { get; set; } = "";
+
+    /// <summary>How the raid ended, as she is told it (in place of the plain "it went badly"), with {{user}}.</summary>
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+
+    /// <summary>Optional: <see cref="Note"/> and <see cref="Told"/> for a PMC side ("bear", "usec"), used in place of the ones above.</summary>
+    [JsonPropertyName("bySide")] public Dictionary<string, TravelWakeText>? BySide { get; set; }
+}
+
+/// <summary>A wake-up's texts for one PMC side.</summary>
+public record TravelWakeText
+{
+    [JsonPropertyName("note")] public string Note { get; set; } = "";
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
 }
 
 /// <summary>A trader's place in <see cref="TravelRules.Traders"/> meaning the hideout.</summary>

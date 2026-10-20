@@ -430,6 +430,15 @@ def check_travel(travel, folder, problems):
             problems.append(f"travel.json wake (stage {entry.get('stage')}): '{entry.get('place')}' isn't a home place")
         if not (entry.get("where") or "").strip():
             problems.append(f"travel.json wake (stage {entry.get('stage')}): no 'where'")
+        for key in ("note", "told"):
+            if not str(entry.get(key) or "").strip():
+                problems.append(f"travel.json wake (stage {entry.get('stage')}): no '{key}'")
+        for side, texts in (entry.get("bySide") or {}).items():
+            if side not in ("bear", "usec"):
+                problems.append(f"travel.json wake (stage {entry.get('stage')}): bySide '{side}' isn't bear or usec")
+            for key in ("note", "told"):
+                if not str((texts or {}).get(key) or "").strip():
+                    problems.append(f"travel.json wake (stage {entry.get('stage')}) bySide {side}: no '{key}'")
 
 
 DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")
