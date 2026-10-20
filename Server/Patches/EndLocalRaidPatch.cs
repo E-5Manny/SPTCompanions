@@ -18,12 +18,14 @@ public class EndLocalRaidPatch : AbstractPatch
     private static RaidReportService? _reports;
     private static RunService? _runs;
     private static QuestReportService? _quests;
+    private static TravelService? _travel;
 
-    public EndLocalRaidPatch(RaidReportService reports, RunService runs, QuestReportService quests)
+    public EndLocalRaidPatch(RaidReportService reports, RunService runs, QuestReportService quests, TravelService travel)
     {
         _reports = reports;
         _runs = runs;
         _quests = quests;
+        _travel = travel;
     }
 
     protected override MethodBase? GetTargetMethod() =>
@@ -36,7 +38,10 @@ public class EndLocalRaidPatch : AbstractPatch
         _runs?.RaidEnded(sessionId);
     }
 
-    /// <summary>Once the server has worked through the raid, and the player's losses are known.</summary>
+    /// <summary>
+    /// Once the server has worked through the raid, and the player's losses are known; and the traders
+    /// switched to match where the player now is, before the game reloads the profile.
+    /// </summary>
     [PatchPostfix]
     public static void Postfix(MongoId sessionId, ref Task __result)
     {
@@ -47,5 +52,9 @@ public class EndLocalRaidPatch : AbstractPatch
     {
         await raid;
         _quests?.ReplaceLostItems(sessionId);
+        if (_travel != null)
+        {
+            await _travel.ApplyAsync(sessionId);
+        }
     }
 }

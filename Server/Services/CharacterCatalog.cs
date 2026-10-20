@@ -157,6 +157,11 @@ public class CharacterCatalog
                     card.Runs = JsonSerializer.Deserialize<RunRules>(Read(assembly, runs), CompanionConfigRegistration.FileJson);
                 }
 
+                if (resources.TryGetValue(folder + "travel.json", out var travel))
+                {
+                    card.Travel = JsonSerializer.Deserialize<TravelRules>(Read(assembly, travel), CompanionConfigRegistration.FileJson);
+                }
+
                 _cards[card.Id] = card;
             }
             catch (Exception ex)

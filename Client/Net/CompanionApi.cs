@@ -27,6 +27,8 @@ public static class CompanionApi
 
     public static Task<AttentionResponse> Attention() => Post<AttentionResponse>("/companions/attention", new { });
 
+    public static Task<TravelStateResponse> TravelState() => Post<TravelStateResponse>("/companions/travel/state", new { });
+
     public static Task<PlayerResponse> SavePlayer(PlayerProfile player) => Post<PlayerResponse>("/companions/player/save", new { player });
 
     public static Task<CompanionResponse> Get(string companionId) =>

@@ -470,4 +470,32 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("open")] public bool Open;
         [JsonProperty("reason")] public string Reason;
     }
+
+    // Where the player is between raids (travel), and what is open to them there
+    public class TravelStateResponse : ApiResult
+    {
+        // False with travel switched off: everything open as in the base game
+        [JsonProperty("enabled")] public bool Enabled;
+        [JsonProperty("home")] public bool Home = true;
+
+        // The place ("customs"), null at home, and its name
+        [JsonProperty("at")] public string At;
+        [JsonProperty("atName")] public string AtName = "";
+
+        // Location ids a PMC raid may start on from here; empty with travel off
+        [JsonProperty("raidMaps")] public List<string> RaidMaps = new List<string>();
+
+        // Of the traders travel.json places: open here, and not
+        [JsonProperty("traders")] public List<string> Traders = new List<string>();
+        [JsonProperty("closedTraders")] public List<string> ClosedTraders = new List<string>();
+
+        // What only home has
+        [JsonProperty("stash")] public bool Stash = true;
+        [JsonProperty("flea")] public bool Flea = true;
+        [JsonProperty("hideout")] public bool Hideout = true;
+        [JsonProperty("scav")] public bool Scav = true;
+
+        // Raids played since leaving home
+        [JsonProperty("legs")] public int Legs;
+    }
 }

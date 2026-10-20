@@ -397,28 +397,44 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
     /// how long they were gone, the state they came back in, whether there had been shooting, and
     /// what stood out as they unpacked. Kills, killers, the way out and the minutes are left out on
     /// purpose: the companion wasn't there, and a model that is given them recites them.
+    /// With <paramref name="told"/> it is the raid as {{user}} tells it in a debrief: a raid that went
+    /// on somewhere else (a transit, or with travel an extract away from home) is told too, not just
+    /// that it happened.
     /// </summary>
-    public static string Seen(RaidReport raid)
+    public static string Seen(RaidReport raid, bool told = false)
     {
         var ending = Ending(raid);
+        var onward = ending == RaidEndings.Transit || raid.Away == true;
         var sb = new StringBuilder();
-        sb.Append($"{{{{user}}}} went out to {raid.Map}{(raid.AsScav ? " dressed as a Scav" : "")}");
-        if (ending == RaidEndings.Transit)
+        if (!told && raid.TripMaps is { Count: > 0 } before)
         {
-            return sb.Append(" and has gone on from there to somewhere else without coming back first.").ToString();
+            // The last raid of a long trip: she saw them leave for the first place and come home now
+            sb.Append($"{{{{user}}}} has been away on a long trip, {before.Count + 1} raids out and back: they set out for {before[0]}"
+                      + $"{(raid.AsScav ? " dressed as a Scav" : "")} and came home by way of {raid.Map}. They were gone a long time.");
+        }
+        else
+        {
+            sb.Append($"{{{{user}}}} went out to {raid.Map}{(raid.AsScav ? " dressed as a Scav" : "")}");
+            if (onward && !told)
+            {
+                return sb.Append(" and has gone on from there to somewhere else without coming back first.").ToString();
+            }
+
+            sb.Append(raid.Minutes switch
+            {
+                <= 0 => ".",
+                < 8 => told && onward ? " and was there only minutes." : " and was back within minutes.",
+                < 20 => told && onward ? " and was there a short while." : " and was gone a short while.",
+                < 35 => told && onward ? " and was there about half an hour." : " and was gone about half an hour.",
+                < 50 => told && onward ? " and was there the better part of an hour." : " and was gone the better part of an hour.",
+                _ => told && onward ? " and was there a long time." : " and was gone a long time.",
+            });
         }
 
-        sb.Append(raid.Minutes switch
-        {
-            <= 0 => ".",
-            < 8 => " and was back within minutes.",
-            < 20 => " and was gone a short while.",
-            < 35 => " and was gone about half an hour.",
-            < 50 => " and was gone the better part of an hour.",
-            _ => " and was gone a long time.",
-        });
         sb.Append(ending switch
         {
+            RaidEndings.Transit => " They went straight on from there to the next place.",
+            _ when raid.Away == true => " They got out there and stopped a while before going on.",
             RaidEndings.Survived => " They walked back in on their own feet.",
             RaidEndings.RunThrough => " They had turned around almost at once.",
             RaidEndings.Killed => " It went badly: they came back hurt and without the gear they left with.",
@@ -435,7 +451,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             _ => " They had been in a lot of shooting, by the state of their magazines.",
         };
         sb.Append(fought);
-        if (ending is RaidEndings.Survived or RaidEndings.RunThrough)
+        if (ending is RaidEndings.Survived or RaidEndings.RunThrough && raid.Away != true)
         {
             sb.Append(raid.Loot.Count == 0 ? " They brought nothing back worth unpacking."
                 : (raid.LootValue switch
@@ -485,7 +501,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         }
 
         var seen = Seen(raid);
-        if (!answering || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
+        if (!answering || raid.Away == true || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
         {
             return seen;
         }

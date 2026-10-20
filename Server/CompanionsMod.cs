@@ -19,7 +19,8 @@ public class CompanionsMod(
     QuestCompletePatch questPatch,
     GameStartPatch gameStartPatch,
     CraftSpeedPatch craftSpeedPatch,
-    RaidStartPatch raidStartPatch) : IOnLoad
+    RaidStartPatch raidStartPatch,
+    TravelPatches travelPatches) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -77,6 +78,11 @@ public class CompanionsMod(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Raids won't set her clock by their time of day, could not hook raid start: {ex.Message}");
+        }
+
+        if (travelPatches.Enable() is { Count: > 0 } failed)
+        {
+            logger.Warning($"[Companions] Travel is incomplete, could not hook: {string.Join(", ", failed)}");
         }
 
         if (characters.All.Count == 0)

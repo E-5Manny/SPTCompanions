@@ -4,6 +4,7 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using SPT.Reflection.Patching;
 using SPTCompanions.Client.Patches;
 using SPTCompanions.Client.UI;
 using UnityEngine;
@@ -67,7 +68,30 @@ public class CompanionsPlugin : BaseUnityPlugin
             Log.LogWarning($"Couldn't hook the start of a raid: {ex.Message}");
         }
 
+        // Travel: each hook on its own, so one the game has changed doesn't take the others with it
+        Hook(new TraderScreenOpenPatch(), "the trader screen");
+        Hook(new NewItemsInBagsPatch(), "items a trade puts in a bag");
+        Hook(new MapSelectPatch(), "the map select");
+        Hook(new ScavSidePatch(), "the Scav side");
+        Hook(new NoStashAwayPatch(), "the character screen");
+        Hook(new CarriedAutoFillPatch(), "the trade screen's auto fill");
+        Hook(new CarriedMoneyPatch(), "the trade screen's money");
+        Hook(new CarriedTradeGridsPatch(), "the trade screen's gear");
+        Hook(new CarriedTradeGridsClosePatch(), "the trade screen closing");
+
         Log.LogInfo($"Companions {Version} loaded");
+    }
+
+    private static void Hook(ModulePatch patch, string what)
+    {
+        try
+        {
+            patch.Enable();
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning($"Travel: couldn't hook {what}: {ex.Message}");
+        }
     }
 
     private void Update()
@@ -76,6 +100,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         TaskBarHooks.Sync();
         AttentionBubble.Tick();
         CraftSpeed.Tick();
+        Travel.Tick();
         KitScreen.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)

@@ -1,0 +1,722 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using EFT;
+using EFT.InventoryLogic;
+using EFT.UI;
+using EFT.UI.Matchmaker;
+using EFT.UI.Ragfair;
+using HarmonyLib;
+using JsonType;
+using SPT.Reflection.Patching;
+using SPTCompanions.Client.Net;
+using UnityEngine;
+using UnityEngine.UI;
+using SPTCompanions.Client.UI;
+using EFT.UI.DragAndDrop;
+
+namespace SPTCompanions.Client.Patches;
+
+/// <summary>
+/// Travel: away from home the server puts a purchase (and sale money that doesn't fit an existing
+/// stack) into the backpack, rig or pockets. The game applies new items from the server only into its
+/// top-level containers (the stash grid, the equipment slots, the quest and hideout stashes): a parent
+/// inside a bag isn't found, the whole update fails and the next trade hangs. Here the new items whose
+/// parent is an item the player already has (a bag, a rig) are taken out and put in that item's grid
+/// the way the game puts the others; the rest go through the game's own code untouched.
+/// </summary>
+public class NewItemsInBagsPatch : ModulePatch
+{
+    private static readonly FieldInfo ProfileField = AccessTools.Field(typeof(ProfileUpdatesHandler), "_profile");
+    private static readonly FieldInfo ControllerField = AccessTools.Field(typeof(ProfileUpdatesHandler), "_inventoryController");
+    private static readonly FieldInfo FactoryField = AccessTools.Field(typeof(ProfileUpdatesHandler), "_itemFactory");
+
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ProfileUpdatesHandler), "ManageNewItems");
+
+    [PatchPrefix]
+    public static void Prefix(ProfileUpdatesHandler __instance, ref FlatItem[] __0)
+    {
+        try
+        {
+            if (__0 == null || __0.Length == 0 || ProfileField.GetValue(__instance) is not Profile { Inventory: { } inventory })
+            {
+                return;
+            }
+
+            var topLevel = new HashSet<string>(new ContainerCollection[] { inventory.Stash, inventory.Equipment, inventory.QuestRaidItems, inventory.QuestStashItems, inventory.SortingTable }
+                .Concat(inventory.HideoutAreaStashes?.Values ?? Enumerable.Empty<ContainerCollection>())
+                .Where(c => c != null)
+                .Select(c => c.Id));
+            var ids = new HashSet<MongoID>(__0.Select(i => i._id));
+            var deep = __0.Where(i => i.parentId.HasValue && !ids.Contains(i.parentId.Value) && !topLevel.Contains(i.parentId.Value.ToString())).ToList();
+            if (deep.Count == 0)
+            {
+                return;
+            }
+
+            // Each such item with whatever is attached to it
+            var ours = new HashSet<MongoID>(deep.Select(i => i._id));
+            for (var grew = true; grew;)
+            {
+                grew = false;
+                foreach (var item in __0)
+                {
+                    if (item.parentId.HasValue && ours.Contains(item.parentId.Value) && ours.Add(item._id))
+                    {
+                        grew = true;
+                    }
+                }
+            }
+
+            var mine = __0.Where(i => ours.Contains(i._id)).ToArray();
+            __0 = __0.Where(i => !ours.Contains(i._id)).ToArray();
+            Place(__instance, inventory, mine);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"New items in bags: {ex}");
+        }
+    }
+
+    private static void Place(ProfileUpdatesHandler handler, Inventory inventory, FlatItem[] flat)
+    {
+        var factory = (ItemFactory)FactoryField.GetValue(handler);
+        var controller = (ItemController)ControllerField.GetValue(handler);
+        var have = inventory.Equipment.GetAllItems().Concat(inventory.Stash?.GetAllItems() ?? Enumerable.Empty<Item>()).ToList();
+        foreach (var top in factory.FlatItemsToTree(flat, true).Items.Values.Where(item => item.CurrentAddress == null))
+        {
+            var item = flat.First(f => f._id == (MongoID)top.Id);
+            var parent = have.FirstOrDefault(i => i.Id == item.parentId.Value.ToString()) as CompoundItem;
+            var container = parent?.GetContainer(item.slotId);
+            ItemAddress to;
+            if (container is Grid grid)
+            {
+                to = grid.CreateItemAddress(ItemDeserializer.CreateItemLocation<LocationInGrid>(item.location));
+            }
+            else if (container is Slot slot)
+            {
+                to = slot.CreateItemAddress();
+            }
+            else
+            {
+                CompanionsPlugin.Log.LogError($"New items in bags: no container {item.slotId} in {item.parentId}");
+                continue;
+            }
+
+            var added = ItemManipulator.AddWithoutRestrictions(top, to, controller);
+            if (added.Succeeded)
+            {
+                added.Value.RaiseEvents(controller, CommandStatus.Begin);
+                added.Value.RaiseEvents(controller, CommandStatus.Succeed);
+            }
+            else
+            {
+                CompanionsPlugin.Log.LogError($"New items in bags: couldn't add {top.Id}: {added.Error}");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Travel switches off the traders who aren't where the player is, Rhea among them away from home,
+/// and she is first in the list. The game's trader screen opens on the trader it was given, or on the
+/// first in the list, and when that one isn't available it stops halfway: the player's panel is left
+/// unfilled and the trade screen's category panel never starts, so the next trader's stock fails to
+/// show. The screen is pointed at the first trader who is available instead.
+/// </summary>
+public class TraderScreenOpenPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(TraderScreensGroup), nameof(TraderScreensGroup.Show), new[] { typeof(TraderScreensGroup.TraderScreenController) });
+
+    [PatchPrefix]
+    public static void Prefix(TraderScreensGroup __instance, TraderScreensGroup.TraderScreenController controller)
+    {
+        try
+        {
+            var wanted = controller.Trader ?? __instance.Trader ?? controller.TradersList?.FirstOrDefault();
+            if (wanted == null || wanted.Info.Available)
+            {
+                return;
+            }
+
+            var open = controller.TradersList?.FirstOrDefault(t => t.Info.Available);
+            if (open == null)
+            {
+                return;
+            }
+
+            controller.Trader = open;
+            __instance.Trader = open;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Trader screen: {ex}");
+        }
+    }
+}
+
+/// <summary>
+/// Where the player is between raids, as the server says (travel), and the locks that follow from it.
+/// Asked each time the menus come back; locks are checked every frame while away, because the game
+/// switches its own buttons back on at times (coming back from a raid, the flea market's status).
+/// </summary>
+public static class Travel
+{
+    private static readonly FieldInfo TooltipAreasField = AccessTools.Field(typeof(MenuTaskBar), "_hoverTooltipAreas");
+    private static readonly FieldInfo RagfairField = AccessTools.Field(typeof(MenuTaskBar), "_ragfair");
+
+    private static bool _wasInMenus;
+    private static bool _asking;
+    private static bool _locked;
+
+    /// <summary>The last answer from the server; null until there is one (nothing is locked then).</summary>
+    internal static TravelStateResponse State;
+
+    /// <summary>True when travel is on and the player is away from home.</summary>
+    internal static bool Away => State != null && State.Enabled && !State.Home;
+
+    /// <summary>What the locked things say.</summary>
+    internal static string AwayLine => $"Away from home: you're at {State?.AtName ?? "somewhere else"}.";
+
+    internal static void Tick()
+    {
+        var inMenus = TaskBarHooks.Found ? TaskBarHooks.Visible : MenuHooks.IsMainMenuVisible;
+        if (inMenus && !_wasInMenus && !_asking)
+        {
+            Ask();
+        }
+
+        _wasInMenus = inMenus;
+        if (inMenus)
+        {
+            Apply();
+        }
+    }
+
+    private static async void Ask()
+    {
+        _asking = true;
+        try
+        {
+            State = await CompanionApi.TravelState();
+            CompanionsPlugin.Log.LogInfo(State.Enabled ? $"Travel: {(State.Home ? "home" : "at " + State.AtName)}" : "Travel: off");
+        }
+        catch (ApiException)
+        {
+            // An older server mod: nothing is locked
+            State = null;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel: {ex}");
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+
+    /// <summary>Locks the taskbar's HIDEOUT and FLEA MARKET and the main menu's HIDEOUT and COMPANIONS away from home, and unlocks them once.</summary>
+    private static void Apply()
+    {
+        var away = Away;
+        if (!away && !_locked)
+        {
+            return;
+        }
+
+        var areas = TaskBarHooks.TaskBar != null ? TooltipAreasField?.GetValue(TaskBarHooks.TaskBar) as Dictionary<EMenuType, HoverTooltipArea> : null;
+        if (away)
+        {
+            foreach (var menu in new[] { EMenuType.Hideout, EMenuType.RagFair })
+            {
+                if (areas != null && areas.TryGetValue(menu, out var area) && area != null && !area.enabled)
+                {
+                    area.SetUnlockStatus(false);
+                    area.SetMessageText(AwayLine, true);
+                }
+            }
+
+            SetInteractable(false);
+            _locked = true;
+            return;
+        }
+
+        // Home again: HIDEOUT opens, the flea market goes back to what the game says of it (level, bans)
+        if (areas != null && areas.TryGetValue(EMenuType.Hideout, out var hideout) && hideout != null)
+        {
+            hideout.SetUnlockStatus(true);
+            hideout.SetMessageText(string.Empty);
+        }
+
+        if (areas != null && areas.TryGetValue(EMenuType.RagFair, out var flea) && flea != null)
+        {
+            var ragfair = RagfairField?.GetValue(TaskBarHooks.TaskBar) as RagFair;
+            flea.SetUnlockStatus(ragfair != null && !ragfair.Disabled);
+            if (ragfair != null)
+            {
+                flea.SetMessageText(ragfair.GetFormattedStatusDescription);
+            }
+        }
+
+        SetInteractable(true);
+        _locked = false;
+    }
+
+    private static void SetInteractable(bool value)
+    {
+        if (MenuHooks.HideoutButton is { } hideout && hideout.Interactable != value)
+        {
+            hideout.Interactable = value;
+        }
+
+        if (MenuHooks.CompanionButton != null && MenuHooks.CompanionButton.GetComponent<DefaultUIButton>() is { } companions && companions.Interactable != value)
+        {
+            companions.Interactable = value;
+        }
+    }
+
+    /// <summary>The items the player carries in their backpack, rig, pockets and secure container (not those containers, nor what is worn).</summary>
+    internal static List<Item> Carried(Inventory inventory)
+    {
+        var carried = new List<Item>();
+        if (inventory?.Equipment == null)
+        {
+            return carried;
+        }
+
+        foreach (var slot in new[] { EquipmentSlot.Backpack, EquipmentSlot.TacticalVest, EquipmentSlot.Pockets, EquipmentSlot.SecuredContainer })
+        {
+            if (inventory.Equipment.GetSlot(slot).ContainedItem is { } container)
+            {
+                carried.AddRange(container.GetAllItems().Where(item => item != container));
+            }
+        }
+
+        return carried;
+    }
+}
+
+/// <summary>
+/// The map select: at home a PMC raid can start only on the home maps (a Scav run anywhere); away
+/// the server has already locked every map but the one the player is at. Each map's own "locked"
+/// flag is what the game greys out and refuses to start, so it is set here for a PMC and put back
+/// for a Scav.
+/// </summary>
+public class MapSelectPatch : ModulePatch
+{
+    private static object _seen;
+    private static Dictionary<LocationSettings.Location, bool> _original = new Dictionary<LocationSettings.Location, bool>();
+
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(EFT.UI.Matchmaker.MatchMakerSelectionLocationScreen), nameof(EFT.UI.Matchmaker.MatchMakerSelectionLocationScreen.Show),
+            new[] { typeof(IEftSession), typeof(RaidSettings), typeof(MatchmakerPlayersController) });
+
+    [PatchPrefix]
+    public static void Prefix(IEftSession session, RaidSettings raidSettings)
+    {
+        try
+        {
+            var locations = session?.LocationSettings?.locations;
+            if (locations == null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(locations, _seen))
+            {
+                // A new list from the server (it is asked again after every raid): its own flags are the originals
+                _seen = locations;
+                _original = locations.Values.Where(l => l != null).ToDictionary(l => l, l => l.Locked);
+            }
+
+            var state = Travel.State;
+            var pmc = raidSettings?.Side == ESideType.Pmc;
+            var open = state != null && state.Enabled && state.RaidMaps.Count > 0 ? new HashSet<string>(state.RaidMaps, StringComparer.OrdinalIgnoreCase) : null;
+            foreach (var location in locations.Values.Where(l => l != null))
+            {
+                var original = _original.TryGetValue(location, out var was) ? was : location.Locked;
+                location.Locked = original || (pmc && open != null && !open.Contains(location.Id));
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel map select: {ex}");
+        }
+    }
+}
+
+/// <summary>A Scav run starts from home only: away, the Scav side is greyed out with a line saying why.</summary>
+public class ScavSidePatch : ModulePatch
+{
+    private static readonly FieldInfo ScavDisabledField = AccessTools.Field(typeof(EFT.UI.Matchmaker.MatchMakerSideSelectionScreen), "_scavDisabled");
+    private static readonly FieldInfo BlockMessageField = AccessTools.Field(typeof(EFT.UI.Matchmaker.MatchMakerSideSelectionScreen), "_savageBlockMessage");
+
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(EFT.UI.Matchmaker.MatchMakerSideSelectionScreen), "SetScavAvailable");
+
+    [PatchPrefix]
+    public static void Prefix(EFT.UI.Matchmaker.MatchMakerSideSelectionScreen __instance)
+    {
+        try
+        {
+            if (Travel.Away)
+            {
+                ScavDisabledField?.SetValue(__instance, true);
+            }
+            else
+            {
+                // What the game itself would say (a ban), in case we set it last time
+                __instance.BanChangedHandler(EBanType.Online);
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel Scav: {ex}");
+        }
+    }
+
+    [PatchPostfix]
+    public static void Postfix(EFT.UI.Matchmaker.MatchMakerSideSelectionScreen __instance)
+    {
+        if (Travel.Away && BlockMessageField?.GetValue(__instance) is TMPro.TMP_Text message)
+        {
+            message.text = "Scav runs start from home.";
+            message.gameObject.SetActive(true);
+        }
+    }
+}
+
+/// <summary>Away from home the character screen (and the gear screen before a raid) shows no stash: the player has what they carry.</summary>
+public class NoStashAwayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.GetDeclaredMethods(typeof(InventoryScreen)).First(m => m.Name == nameof(InventoryScreen.Show) && m.GetParameters().Length == 10);
+
+    [PatchPrefix]
+    public static void Prefix(InventoryController controller, ref CompoundItem lootItem)
+    {
+        if (Travel.Away && lootItem != null && ReferenceEquals(lootItem, controller?.Inventory?.Stash))
+        {
+            lootItem = null;
+        }
+    }
+}
+
+/// <summary>Away from home the trade screen's AUTO fill pays with what the player carries, not what lies in the stash.</summary>
+public class CarriedAutoFillPatch : ModulePatch
+{
+    private static readonly FieldInfo AssortmentField = AccessTools.Field(typeof(BarterSchemePanel), "_traderAssortment");
+    private static readonly FieldInfo ControllerField = AccessTools.Field(typeof(BarterSchemePanel), "_inventoryController");
+
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BarterSchemePanel), nameof(BarterSchemePanel.AutoFill));
+
+    [PatchPrefix]
+    public static bool Prefix(BarterSchemePanel __instance)
+    {
+        try
+        {
+            if (!Travel.Away || !(ControllerField?.GetValue(__instance) is InventoryController controller))
+            {
+                return true;
+            }
+
+            var assortment = AssortmentField?.GetValue(__instance) as EFT.Trading.Assortment;
+            assortment?.CurrentRequisites?.AutoFill(Travel.Carried(controller.Inventory).Where(item => item.IsExchangeable()));
+            return false;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel auto fill: {ex}");
+            return true;
+        }
+    }
+}
+
+/// <summary>Away from home the money shown on the trade screen is the money the player carries.</summary>
+public class CarriedMoneyPatch : ModulePatch
+{
+    private static readonly FieldInfo MoneyField = AccessTools.Field(typeof(TradingPlayerPanel), "_moneyCountPanel");
+
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(TradingPlayerPanel), nameof(TradingPlayerPanel.Set));
+
+    [PatchPostfix]
+    public static void Postfix(TradingPlayerPanel __instance, Profile profile)
+    {
+        if (Travel.Away && MoneyField?.GetValue(__instance) is DisplayMoneyPanelTMPText money)
+        {
+            money.Show(Travel.Carried(profile.Inventory));
+        }
+    }
+}
+
+/// <summary>
+/// Away from home the trade screen's right side shows what the player carries in place of the stash:
+/// a block per container (backpack, rig, pockets, secure container) with its name, stacked in the
+/// stash's own scroll area (its content is a vertical layout). A rig is drawn in its own layout, the
+/// one the character screen uses (<c>ContainedGridsView.CreateGrids</c>); anything else is drawn grid by
+/// grid in a row with copies of the stash's grid view. Items dragged from them to the selling table are
+/// the real items, as from the stash. The game rebuilds that side only when the trader changes
+/// (<c>ShouldUpdateStashGrid</c>), and each grid view follows its own grid after that.
+/// </summary>
+public class CarriedTradeGridsPatch : ModulePatch
+{
+    private static readonly FieldInfo StashGridViewField = AccessTools.Field(typeof(TraderDealScreen), "_stashGridView");
+    private static readonly FieldInfo StashPanelField = AccessTools.Field(typeof(TraderDealScreen), "_stashPanel");
+    private static readonly FieldInfo StashField = AccessTools.Field(typeof(TraderDealScreen), "_stash");
+    private static readonly FieldInfo ControllerField = AccessTools.Field(typeof(TraderDealScreen), "_stashController");
+    private static readonly FieldInfo UiContextField = AccessTools.Field(typeof(TraderDealScreen), "_itemUiContext");
+    private static readonly FieldInfo TraderField = AccessTools.Field(typeof(TraderDealScreen), "_trader");
+
+    private static readonly EquipmentSlot[] Containers = { EquipmentSlot.Backpack, EquipmentSlot.TacticalVest, EquipmentSlot.Pockets, EquipmentSlot.SecuredContainer };
+
+    // The blocks we added under the stash's scroll content
+    private static readonly List<GameObject> Blocks = new List<GameObject>();
+    private static bool _showingCarried;
+
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(TraderDealScreen), nameof(TraderDealScreen.ShouldUpdateStashGrid));
+
+    [PatchPostfix]
+    public static void Postfix(TraderDealScreen __instance, ref bool __result)
+    {
+        try
+        {
+            if (!Travel.Away)
+            {
+                if (_showingCarried)
+                {
+                    // Home again with the screen still set up for the gear: the stash is drawn again
+                    Clear();
+                    _showingCarried = false;
+                    __result = ((EFT.Trading.Trader)TraderField.GetValue(__instance))?.CurrentAssortment != null;
+                }
+
+                return;
+            }
+
+            if (!__result)
+            {
+                return;
+            }
+
+            // The game would show the stash now: show what the player carries instead
+            __result = false;
+            Show(__instance);
+            _showingCarried = true;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel trade screen: {ex}");
+        }
+    }
+
+    private static void Show(TraderDealScreen screen)
+    {
+        var view = (TradingGridView)StashGridViewField.GetValue(screen);
+        var panel = (SimpleStashPanel)StashPanelField.GetValue(screen);
+        var stash = (Stash)StashField.GetValue(screen);
+        var controller = (InventoryController)ControllerField.GetValue(screen);
+        var ui = (ItemUiContext)UiContextField.GetValue(screen);
+        var assortment = ((EFT.Trading.Trader)TraderField.GetValue(screen)).CurrentAssortment;
+
+        Clear();
+        if (view.gameObject.activeSelf)
+        {
+            view.Close();
+        }
+
+        if (panel.gameObject.activeSelf)
+        {
+            panel.Close();
+        }
+
+        var carried = Containers
+            .Select(slot => controller.Inventory.Equipment.GetSlot(slot).ContainedItem as CompoundItem)
+            .Where(item => item != null && item.Grids != null && item.Grids.Length > 0)
+            .ToList();
+        if (carried.Count == 0)
+        {
+            return;
+        }
+
+        var context = new TradingItemContext(stash, ETradeMode.Sale, ETradingSide.Player);
+        panel.Show(carried[0], controller, context, false, null, SimpleStashPanel.EStashSearchAvailability.Unavailable);
+
+        var content = view.transform.parent;
+        var drawn = new List<string>();
+        foreach (var container in carried)
+        {
+            var block = Block(content, container.ShortName.Localized().ToUpperInvariant());
+            Blocks.Add(block);
+            if (container.GetItemComponent<GridLayoutComponent>() != null)
+            {
+                try
+                {
+                    if (Layout(block.transform, container, context, controller, ui) is { } layout)
+                    {
+                        drawn.Add($"{container.ShortName.Localized()} in its layout ({layout.GridViews?.Length ?? 0} grids)");
+                        continue;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // A rig whose layout can't be had (a modded one without it): drawn grid by grid below
+                    CompanionsPlugin.Log.LogWarning($"Travel trade screen: no layout for {container.ShortName.Localized()}: {ex.Message}");
+                    foreach (var leftover in block.GetComponentsInChildren<ContainedGridsView>(true))
+                    {
+                        UnityEngine.Object.Destroy(leftover.gameObject);
+                    }
+                }
+            }
+
+            // A row of the container's grids, each a copy of the stash's view (made from it while it is closed)
+            var row = new GameObject("Grids", typeof(RectTransform));
+            row.transform.SetParent(block.transform, false);
+            var rowLayout = row.AddComponent<HorizontalLayoutGroup>();
+            rowLayout.spacing = 4;
+            rowLayout.childAlignment = TextAnchor.UpperLeft;
+            rowLayout.childControlWidth = rowLayout.childControlHeight = true;
+            rowLayout.childForceExpandWidth = rowLayout.childForceExpandHeight = false;
+            foreach (var grid in container.Grids)
+            {
+                var copy = UnityEngine.Object.Instantiate(view.gameObject, row.transform, false);
+                copy.name = $"Carried {grid.ID}";
+                var gridView = copy.GetComponent<TradingGridView>();
+                gridView.IsMagnified = false;
+                gridView.Show(grid, context, assortment, controller, ui);
+                drawn.Add(DrawWhole(gridView, grid, ui));
+            }
+        }
+
+        CompanionsPlugin.Log.LogInfo($"Travel trade screen: {string.Join(", ", drawn)}");
+    }
+
+    /// <summary>A block for one container: its name, then whatever is drawn of it, sized by its contents.</summary>
+    private static GameObject Block(Transform content, string name)
+    {
+        var block = new GameObject($"Carried {name}", typeof(RectTransform));
+        block.transform.SetParent(content, false);
+        var layout = block.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 2;
+        layout.padding = new RectOffset(0, 0, 4, 10);
+        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+        var fitter = block.AddComponent<ContentSizeFitter>();
+        fitter.horizontalFit = fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        var label = new GameObject("Name", typeof(RectTransform));
+        label.transform.SetParent(block.transform, false);
+        var text = label.AddComponent<TMPro.TextMeshProUGUI>();
+        if (Theme.Font != null)
+        {
+            text.font = Theme.Font;
+        }
+
+        text.text = name;
+        text.fontSize = 14;
+        text.color = new Color(0.72f, 0.74f, 0.70f);
+        text.enableWordWrapping = false;
+        label.AddComponent<LayoutElement>().preferredHeight = 20;
+        return block;
+    }
+
+    /// <summary>The container drawn in its own layout (a rig's), as the character screen draws it; null when there is none.</summary>
+    private static ContainedGridsView Layout(Transform block, CompoundItem container, ItemContext context, InventoryController controller, ItemUiContext ui)
+    {
+        var layout = ContainedGridsView.CreateGrids(container, null);
+        if (layout == null)
+        {
+            return null;
+        }
+
+        layout.transform.SetParent(block, false);
+        layout.Show(container, context, controller, null, ui);
+
+        // Its size, for the block's layout: what its grids take up
+        var rect = (RectTransform)layout.transform;
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+        var size = rect.rect.size;
+        if (size.x < 1 || size.y < 1)
+        {
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            var corners = new Vector3[4];
+            foreach (var child in layout.GetComponentsInChildren<GridView>(true))
+            {
+                ((RectTransform)child.transform).GetWorldCorners(corners);
+                foreach (var corner in corners)
+                {
+                    var local = rect.InverseTransformPoint(corner);
+                    min = Vector2.Min(min, local);
+                    max = Vector2.Max(max, local);
+                }
+            }
+
+            size = max.x > min.x ? max - min : new Vector2(63, 63);
+        }
+
+        var element = layout.gameObject.GetComponent<LayoutElement>() ?? layout.gameObject.AddComponent<LayoutElement>();
+        element.preferredWidth = element.minWidth = size.x;
+        element.preferredHeight = element.minHeight = size.y;
+        return layout;
+    }
+
+    /// <summary>
+    /// A trade screen grid view makes no item views of its own when shown (its <c>PrepareItems</c> only
+    /// registers items with the filter panel; the views come from the magnifier, which knows only the
+    /// stash's view). So each item of the carried grid gets its view here, the way a plain grid view
+    /// makes them. Returns what was drawn, for the log.
+    /// </summary>
+    private static string DrawWhole(TradingGridView view, Grid grid, ItemUiContext ui)
+    {
+        var items = 0;
+        foreach (var pair in grid.ContainedItems.ToList())
+        {
+            items++;
+            if (!view.GridItemViews.Any(v => v.Item == pair.Key))
+            {
+                view.CreateItemView(pair.Key, pair.Value, ui);
+            }
+        }
+
+        return $"{grid.ParentItem?.ShortName.Localized()}/{grid.ID} {items} items, {view.GridItemViews.Count()} drawn";
+    }
+
+    /// <summary>Takes the blocks away again (home again, or the trade screen closing).</summary>
+    internal static void Clear()
+    {
+        foreach (var block in Blocks.Where(b => b != null))
+        {
+            foreach (var element in block.GetComponentsInChildren<UIElement>(true))
+            {
+                try
+                {
+                    if (element is GridView || element is ContainedGridsView)
+                    {
+                        element.Close();
+                    }
+                }
+                catch
+                {
+                    // Destroyed below either way
+                }
+            }
+
+            UnityEngine.Object.Destroy(block);
+        }
+
+        Blocks.Clear();
+    }
+}
+
+/// <summary>The trade screen closing for good takes the carried grid views with it.</summary>
+public class CarriedTradeGridsClosePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(TraderDealScreen), nameof(TraderDealScreen.FullClose));
+
+    [PatchPostfix]
+    public static void Postfix() => CarriedTradeGridsPatch.Clear();
+}

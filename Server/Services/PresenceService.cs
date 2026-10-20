@@ -148,6 +148,7 @@ public partial class PresenceService(
             var note = Divider(here.Scope, here.Companion, to, label, about, quiet: false);
             Deliver(here.Scope, here.Companion);
             here.Presence.LastRaid = null;
+            here.Presence.Trip.Clear();
             Changed(here);
             return note;
         });
@@ -165,7 +166,7 @@ public partial class PresenceService(
                 throw new ChatException($"{FirstName(here)} is asleep.", "resting");
             }
 
-            if (presence.Held.Count == 0 && presence.HeldHideout.Count == 0)
+            if (presence.Held.Count == 0 && presence.HeldHideout.Count == 0 && presence.Trip.Count < 2)
             {
                 throw new ChatException("There is nothing to tell her.", "nothing_to_tell");
             }
@@ -173,10 +174,13 @@ public partial class PresenceService(
             var shown = new List<string>();
             var jobs = new List<string>();
             var work = new List<string>();
-            var raid = presence.LastRaid == null ? null : here.Scope.Data.Raids.FirstOrDefault(r => r.Id == presence.LastRaid);
-            if (raid != null)
+            var legs = (presence.Trip.Count > 0 ? presence.Trip : presence.LastRaid != null ? [presence.LastRaid] : [])
+                .Select(id => here.Scope.Data.Raids.FirstOrDefault(r => r.Id == id))
+                .OfType<RaidReport>()
+                .ToList();
+            foreach (var leg in legs)
             {
-                shown.Add($"{(raid.Map.Length > 0 ? raid.Map : "The raid")}: how it went");
+                shown.Add($"{(leg.Map.Length > 0 ? leg.Map : "The raid")}: how it went");
             }
 
             foreach (var held in presence.Held.OrderBy(n => n.CreatedAt))
@@ -200,9 +204,14 @@ public partial class PresenceService(
             }
 
             var about = "{{user}} sits down and tells {{char}} about the trip.";
-            if (raid != null)
+            if (legs.Count == 1)
             {
-                about += $" The raid, as {{{{user}}}} tells it: {PromptBuilder.Seen(raid)}";
+                about += $" The raid, as {{{{user}}}} tells it: {PromptBuilder.Seen(legs[0], told: true)}";
+            }
+            else if (legs.Count > 1)
+            {
+                about += $" The trip, raid by raid, as {{{{user}}}} tells it: "
+                         + string.Join(" ", legs.Select((leg, i) => $"{i + 1}. {PromptBuilder.Seen(leg, told: true)}"));
             }
 
             if (jobs.Count > 0)
@@ -230,6 +239,7 @@ public partial class PresenceService(
             presence.Held.Clear();
             QueueScenes(here.Scope, presence, presence.HeldHideout.ToList());
             presence.LastRaid = null;
+            presence.Trip.Clear();
             Changed(here);
             return note;
         });
@@ -316,16 +326,17 @@ public partial class PresenceService(
 
     /// <summary>
     /// The raid is over: the clock moves to when the player is home (the raid's own time of day, its
-    /// length and the way back), the report is dated by it, and a divider goes in her chat. A transit to
-    /// another map isn't home: the clock moves and nothing else. News from before this raid started (the
-    /// last trip's, never told) comes in now; what the player settles from here on waits for a debrief.
+    /// length and the way back), the report is dated by it, and a divider goes in her chat. A raid that
+    /// doesn't end at home (a transit, or with travel on any raid away) isn't a homecoming: the clock
+    /// moves and nothing else. News from before the trip started (the last one's, never told) comes in
+    /// now; what the player settled on this trip waits for a debrief.
     /// </summary>
-    public void RaidEnded(CompanionStore.ProfileScope scope, Companion companion, RaidReport report)
+    public void RaidEnded(CompanionStore.ProfileScope scope, Companion companion, RaidReport report, TravelStep trip)
     {
         if (companion.BuiltIn == null || characters.Get(companion.BuiltIn) is not { } card)
         {
             // Any other companion hears everything at once, as it always did
-            if (report.Ending != RaidEndings.Transit)
+            if (trip.Home)
             {
                 Deliver(scope, companion);
             }
@@ -343,7 +354,7 @@ public partial class PresenceService(
         presence.Clock = home;
         report.StoryAt = home;
         scope.MarkDataDirty();
-        if (report.Ending == RaidEndings.Transit)
+        if (!trip.Home)
         {
             Touch(card, presence, companion.StoryStage);
             return;
@@ -354,8 +365,9 @@ public partial class PresenceService(
             $"Later: it is now {StoryClock.Words(StoryClock.Part(home))}, {StoryClock.Time(home)}."
             + (presence.State == PresenceStates.Resting ? " {{char}} went to bed while {{user}} was out and is asleep." : ""),
             quiet: true);
-        Deliver(scope, companion, before: presence.RaidStartedAt);
+        Deliver(scope, companion, before: trip.TripStartedAt ?? presence.RaidStartedAt);
         presence.LastRaid = report.Id;
+        presence.Trip = trip.Legs;
         Refresh(scope, companion);
     }
 
@@ -574,7 +586,7 @@ public partial class PresenceService(
             AreaName = working ? AreaName(presence.Area) : null,
             Line = working ? presence.Line : null,
             Held = presence.Held.Count,
-            Debriefable = presence.State != PresenceStates.Resting && (presence.Held.Count > 0 || presence.HeldHideout.Count > 0),
+            Debriefable = presence.State != PresenceStates.Resting && (presence.Held.Count > 0 || presence.HeldHideout.Count > 0 || presence.Trip.Count > 1),
             WorkEnabled = config.EnableHerWork && here.Card.Work is { Areas.Count: > 0 },
             Areas = config.EnableHerWork ? Areas(here) : [],
             CraftArea = speed > 1 && area != null ? (int)area.Value : -1,

@@ -1,0 +1,309 @@
+using System.Collections.Concurrent;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Eft.Match;
+using SPTCompanions.Server.Config;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// Travel: where the player is between raids. Where they extract is where they are, a transit carries
+/// them on, a death brings them home, a Scav run moves nobody. Home is a set of places (the hideout's);
+/// away, only the map they are at can be raided and only the traders who live there are open. The
+/// server keeps track and switches traders off in the save; the game client greys out the rest.
+/// The rules are travel.json next to the story character's card.
+/// </summary>
+[Injectable(InjectionType.Singleton)]
+public class TravelService(
+    ISptLogger<TravelService> logger,
+    CompanionStore store,
+    CompanionConfig config,
+    CharacterCatalog characters,
+    ProfileHelper profileHelper)
+{
+    // Profile id -> the place the player is at (null at home), for the patches, which must not wait on the store
+    private readonly ConcurrentDictionary<string, string?> _at = new();
+
+    public TravelRules? Rules => characters.All.FirstOrDefault(c => c.Travel != null)?.Travel;
+
+    public bool Enabled => config.EnableTravel && Rules != null;
+
+    // ---------- where the player is ----------
+
+    /// <summary>The place the player is at, null at home (or with travel off).</summary>
+    public string? At(string profileId)
+    {
+        if (!Enabled)
+        {
+            return null;
+        }
+
+        var id = CompanionStore.SafeId(profileId);
+        if (_at.TryGetValue(id, out var at))
+        {
+            return at;
+        }
+
+        try
+        {
+            at = store.WithProfileAsync(profileId, scope => scope.Data.Travel?.At).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not read where the player is: {ex.Message}");
+            return null;
+        }
+
+        _at[id] = at;
+        return at;
+    }
+
+    /// <summary>True when travel is on and the player is away from home.</summary>
+    public bool IsAway(string profileId) => At(profileId) != null;
+
+    /// <summary>The place a game location id belongs to; a map no place lists is a place of its own.</summary>
+    public string PlaceOf(string? locationId)
+    {
+        var id = (locationId ?? "").ToLowerInvariant();
+        foreach (var (key, place) in Rules?.Places ?? [])
+        {
+            if (place.Maps.Any(m => string.Equals(m, id, StringComparison.OrdinalIgnoreCase)))
+            {
+                return key;
+            }
+        }
+
+        return id;
+    }
+
+    public string PlaceName(string? place) =>
+        place == null ? "home"
+        : Rules?.Places.TryGetValue(place, out var known) == true && known.Name.Length > 0 ? known.Name
+        : place;
+
+    private bool IsHome(string? place) => place == null || Rules?.Home.Contains(place, StringComparer.OrdinalIgnoreCase) == true;
+
+    /// <summary>The game location ids a PMC raid may start on from here: every home map at home, else the place's own.</summary>
+    public List<string> RaidMaps(string? at)
+    {
+        var places = at == null ? Rules?.Home ?? [] : [at];
+        return places
+            .SelectMany(p => Rules?.Places.TryGetValue(p, out var place) == true ? place.Maps : [p])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Whether a trader can be traded with from here. A trader travel.json doesn't name is everywhere.</summary>
+    public bool TraderHere(string traderId, string? at)
+    {
+        if (Rules?.Traders.TryGetValue(traderId, out var place) != true || place == null)
+        {
+            return true;
+        }
+
+        return at == null
+            ? string.Equals(place, TravelPlaces.Home, StringComparison.OrdinalIgnoreCase) || IsHome(place)
+            : string.Equals(place, at, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ---------- what raids do ----------
+
+    /// <summary>A raid is starting: from home, that is the start of a trip.</summary>
+    public void RaidStarted(MongoId sessionId)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        try
+        {
+            store.WithProfileAsync(sessionId.ToString(), scope =>
+            {
+                var state = scope.Data.Travel ??= new TravelState();
+                if (state.Legs.Count == 0)
+                {
+                    state.TripStartedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    scope.MarkDataDirty();
+                }
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not note the start of a trip: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// A raid ended (inside the profile's scope, the report already kept): where the player is now, and
+    /// whether that is a homecoming. A transit is never one, even to a home map: the trip goes on.
+    /// </summary>
+    public TravelStep RaidEnded(CompanionStore.ProfileScope scope, EndLocalRaidRequestData request, RaidReport report)
+    {
+        if (!Enabled || Rules is not { } rules)
+        {
+            return new TravelStep(false, report.Ending != RaidEndings.Transit, [report.Id], null);
+        }
+
+        var state = scope.Data.Travel ??= new TravelState();
+        var location = (request.ServerId ?? "").Split('.')[0];
+        var to = report.AsScav ? state.At
+            : report.Ending switch
+            {
+                RaidEndings.Transit => PlaceOf(request.LocationTransit?.Location ?? location),
+                RaidEndings.Survived or RaidEndings.RunThrough => Extracted(rules, PlaceOf(location)),
+                RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Left => null,
+                _ => state.At,
+            };
+        if (IsHome(to))
+        {
+            to = null;
+        }
+
+        var home = to == null && report.Ending != RaidEndings.Transit;
+        state.Legs.Add(report.Id);
+        var legs = state.Legs.ToList();
+        var started = state.TripStartedAt;
+        if (home)
+        {
+            state.Legs.Clear();
+            state.TripStartedAt = null;
+            if (legs.Count > 1)
+            {
+                report.TripMaps = legs[..^1]
+                    .Select(id => scope.Data.Raids.FirstOrDefault(r => r.Id == id)?.Map)
+                    .OfType<string>()
+                    .ToList();
+            }
+        }
+        else
+        {
+            report.Away = true;
+        }
+
+        if (state.At != to)
+        {
+            logger.Info($"[Companions] Travel: {PlaceName(state.At)} -> {PlaceName(to)}{(home ? " (home)" : "")}");
+        }
+
+        state.At = to;
+        _at[CompanionStore.SafeId(scope.ProfileId)] = to;
+        scope.MarkDataDirty();
+        return new TravelStep(true, home, legs, started);
+    }
+
+    private static string Extracted(TravelRules rules, string place) =>
+        rules.ExtractTo.TryGetValue(place, out var to) && to.Length > 0 ? to : place;
+
+    // ---------- the save ----------
+
+    /// <summary>
+    /// At game start: the debug placement, if any, then where the player is, and the traders switched
+    /// to match. With travel off, only switches back on what this mod switched off.
+    /// </summary>
+    public void Load(MongoId sessionId)
+    {
+        try
+        {
+            store.WithProfileAsync(sessionId.ToString(), scope =>
+            {
+                var debug = config.DebugTravelAt.Trim().ToLowerInvariant();
+                if (Enabled && debug.Length > 0)
+                {
+                    var state = scope.Data.Travel ??= new TravelState();
+                    state.At = IsHome(debug) || debug == TravelPlaces.Home ? null : debug;
+                    state.Legs.Clear();
+                    state.TripStartedAt = null;
+                    scope.MarkDataDirty();
+                    logger.Info($"[Companions] Travel (debugTravelAt): the player is at {PlaceName(state.At)}");
+                }
+
+                _at[CompanionStore.SafeId(scope.ProfileId)] = scope.Data.Travel?.At;
+                SwitchTraders(scope, sessionId);
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not set up travel: {ex.Message}");
+        }
+    }
+
+    /// <summary>After a raid has been worked through: the traders switched to match where the player now is.</summary>
+    public Task ApplyAsync(MongoId sessionId) =>
+        store.WithProfileAsync(sessionId.ToString(), scope => SwitchTraders(scope, sessionId));
+
+    /// <summary>
+    /// Switches each trader on or off in the save (the game's own <c>disabled</c>, which hides a trader
+    /// everywhere: list, insurance, repairs, treatment). Only traders this mod switched off are ever
+    /// switched back on, so one another mod disabled stays as it was.
+    /// </summary>
+    private void SwitchTraders(CompanionStore.ProfileScope scope, MongoId sessionId)
+    {
+        var traders = profileHelper.GetPmcProfile(sessionId)?.TradersInfo;
+        if (traders == null)
+        {
+            return;
+        }
+
+        var state = scope.Data.Travel;
+        if (state == null && !Enabled)
+        {
+            return;
+        }
+
+        state ??= scope.Data.Travel = new TravelState();
+        var at = Enabled ? state.At : null;
+        var changed = false;
+        foreach (var (id, info) in traders)
+        {
+            var trader = id.ToString();
+            var off = Enabled && !TraderHere(trader, at);
+            if (off && info.Disabled != true)
+            {
+                info.Disabled = true;
+                state.Disabled.Add(trader);
+                changed = true;
+            }
+            else if (!off && state.Disabled.Contains(trader))
+            {
+                info.Disabled = false;
+                state.Disabled.Remove(trader);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            scope.MarkDataDirty();
+        }
+    }
+
+    // ---------- for the client ----------
+
+    public Task<TravelStateResponse> StateAsync(string sessionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var at = Enabled ? scope.Data.Travel?.At : null;
+            _at[CompanionStore.SafeId(scope.ProfileId)] = at;
+            var listed = Rules?.Traders.Keys.ToList() ?? [];
+            return new TravelStateResponse
+            {
+                Enabled = Enabled,
+                Home = at == null,
+                At = at,
+                AtName = PlaceName(at),
+                RaidMaps = Enabled ? RaidMaps(at) : [],
+                Traders = Enabled ? listed.Where(t => TraderHere(t, at)).ToList() : listed,
+                ClosedTraders = Enabled ? listed.Where(t => !TraderHere(t, at)).ToList() : [],
+                Stash = at == null,
+                Flea = at == null,
+                Hideout = at == null,
+                Scav = at == null,
+                Legs = scope.Data.Travel?.Legs.Count ?? 0,
+            };
+        });
+}

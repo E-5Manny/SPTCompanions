@@ -10,16 +10,19 @@ namespace SPTCompanions.Server.Patches;
 
 /// <summary>
 /// Notes the game's own time of day in the raid that is starting (day or night side, Factory day or
-/// night), so the story clock knows when the player got there. Read-only: the raid starts as it would.
+/// night), so the story clock knows when the player got there, and, from home, that a trip starts.
+/// Read-only: the raid starts as it would.
 /// </summary>
 [Injectable]
 public class RaidStartPatch : AbstractPatch
 {
     private static PresenceService? _presence;
+    private static TravelService? _travel;
 
-    public RaidStartPatch(PresenceService presence)
+    public RaidStartPatch(PresenceService presence, TravelService travel)
     {
         _presence = presence;
+        _travel = travel;
     }
 
     protected override MethodBase? GetTargetMethod() =>
@@ -29,5 +32,6 @@ public class RaidStartPatch : AbstractPatch
     public static void Prefix(MongoId sessionId, StartLocalRaidRequestData request)
     {
         _presence?.RaidStarted(sessionId, request?.Location, request?.TimeVariant);
+        _travel?.RaidStarted(sessionId);
     }
 }

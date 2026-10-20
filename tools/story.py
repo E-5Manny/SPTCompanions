@@ -379,7 +379,57 @@ def check(character):
         check_runs(runs, card, problems, notes)
     if card.get("work") is not None:
         check_work(card, problems)
+    travel = load(folder / "travel.json")
+    if travel is not None:
+        check_travel(travel, folder, problems)
     return problems, notes
+
+
+def check_travel(travel, folder, problems):
+    """travel.json: where the player can be between raids. Places, home, traders and wake-ups must agree."""
+    places = travel.get("places") or {}
+    if not places:
+        problems.append("travel.json: no places")
+    seen_maps = {}
+    for key, place in places.items():
+        if key != key.lower() or key == "home":
+            problems.append(f"travel.json place '{key}': keys are lower case, and 'home' is reserved for the hideout")
+        if not (place.get("name") or "").strip():
+            problems.append(f"travel.json place '{key}': no name")
+        if not place.get("maps"):
+            problems.append(f"travel.json place '{key}': no maps")
+        for location in place.get("maps") or []:
+            if location != location.lower():
+                problems.append(f"travel.json place '{key}': map '{location}' should be lower case")
+            if location in seen_maps:
+                problems.append(f"travel.json: map '{location}' is in both '{seen_maps[location]}' and '{key}'")
+            seen_maps[location] = key
+    home = travel.get("home") or []
+    if not home:
+        problems.append("travel.json: no home places")
+    for key in home:
+        if key not in places:
+            problems.append(f"travel.json home: '{key}' isn't a place")
+    for source, target in (travel.get("extractTo") or {}).items():
+        if source not in places or target not in places:
+            problems.append(f"travel.json extractTo: '{source}' -> '{target}' names a place that doesn't exist")
+    traders = travel.get("traders") or {}
+    for trader, place in traders.items():
+        if len(trader) != 24 or any(c not in "0123456789abcdef" for c in trader):
+            problems.append(f"travel.json traders: '{trader}' isn't a trader id")
+        if place != "home" and place not in places:
+            problems.append(f"travel.json traders: '{trader}' is at '{place}', which isn't a place")
+    base = load(folder / "trader" / "base.json")
+    if base is not None and traders.get(base.get("_id")) != "home":
+        problems.append("travel.json traders: the character's own trader should be at 'home'")
+    wake = travel.get("wake") or []
+    if not any(w.get("stage") == 0 for w in wake):
+        problems.append("travel.json wake: needs an entry for stage 0")
+    for entry in wake:
+        if entry.get("place") not in home:
+            problems.append(f"travel.json wake (stage {entry.get('stage')}): '{entry.get('place')}' isn't a home place")
+        if not (entry.get("where") or "").strip():
+            problems.append(f"travel.json wake (stage {entry.get('stage')}): no 'where'")
 
 
 DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")

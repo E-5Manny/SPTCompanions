@@ -29,6 +29,9 @@ public static class MenuHooks
     internal static GameObject CompanionButton;
     private static DefaultUIButton _hideoutButton;
 
+    /// <summary>The main menu's HIDEOUT button (travel disables it away from home).</summary>
+    internal static DefaultUIButton HideoutButton => _hideoutButton;
+
     // The game hides HIDEOUT when this screen is reused as the in-raid escape menu (and while a
     // reconnect is pending), so its visibility tells the full main menu apart from those.
     public static bool IsMainMenuVisible =>

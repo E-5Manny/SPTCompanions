@@ -1,0 +1,35 @@
+{
+  "home": ["groundzero", "streets"],
+  "places": {
+    "groundzero": { "name": "Ground Zero", "maps": ["sandbox", "sandbox_high"] },
+    "streets": { "name": "Streets of Tarkov", "maps": ["tarkovstreets"] },
+    "interchange": { "name": "Interchange", "maps": ["interchange"] },
+    "customs": { "name": "Customs", "maps": ["bigmap"] },
+    "factory": { "name": "Factory", "maps": ["factory4_day", "factory4_night"] },
+    "reserve": { "name": "Reserve", "maps": ["rezervbase"] },
+    "woods": { "name": "Woods", "maps": ["woods"] },
+    "shoreline": { "name": "Shoreline", "maps": ["shoreline"] },
+    "lighthouse": { "name": "Lighthouse", "maps": ["lighthouse"] },
+    "labs": { "name": "The Lab", "maps": ["laboratory"] },
+    "labyrinth": { "name": "The Labyrinth", "maps": ["labyrinth"] }
+  },
+  "extractTo": {
+    "labs": "streets",
+    "labyrinth": "shoreline"
+  },
+  "traders": {
+    "54cb50c76803fa8b248b4571": "reserve",
+    "54cb57776803fa99248b456e": "streets",
+    "58330581ace78e27b8b10cee": "customs",
+    "5935c25fb3acc3127c3d8cd9": "shoreline",
+    "5a7c2eca46aef81a7ca2145d": "factory",
+    "5ac3b934156ae10c4430e83c": "interchange",
+    "5c0647fdd443bc2504c2d371": "woods",
+    "638f541a29ffd1183d187f57": "lighthouse",
+    "067805d9262a57290d3276df": "home"
+  },
+  "wake": [
+    { "stage": 0, "place": "streets", "where": "Therapist's clinic" },
+    { "stage": 1, "place": "groundzero", "where": "the bunker" }
+  ]
+}

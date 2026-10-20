@@ -63,6 +63,9 @@ public record CharacterCard
     /// <summary>The rules of the character's loot runs, from runs.json next to the card. Null when they have none.</summary>
     [JsonIgnore] public RunRules? Runs { get; set; }
 
+    /// <summary>Where the player can be between raids and what is there, from travel.json next to the card. Null when none.</summary>
+    [JsonIgnore] public TravelRules? Travel { get; set; }
+
     /// <summary>Scripted scenes from the scenes/ folder next to the card, keyed by scene id.</summary>
     [JsonIgnore] public Dictionary<string, StoryScene> Scenes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

@@ -128,6 +128,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<PresenceSkipRequest>("/companions/presence/skip",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.SkipAsync(sessionId, info.CompanionId ?? "", info.Kind ?? ""))),
 
+            new RouteAction<EmptyRequestData>("/companions/travel/state",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Travel.StateAsync(sessionId))),
+
             new RouteAction<ChatResetRequest>("/companions/chat/reset",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                 {
@@ -138,12 +141,13 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence)
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel)
 {
     public CompanionService Companions => companions;
     public ChatService Chat => chat;
     public RunService Runs => runs;
     public PresenceService Presence => presence;
+    public TravelService Travel => travel;
 
     /// <summary>Runs a handler and serializes its result, turning exceptions into a JSON error.</summary>
     public async ValueTask<string> Run<T>(Func<Task<T>> handler)

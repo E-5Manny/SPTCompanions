@@ -87,6 +87,13 @@ public class CompanionScreen : MonoBehaviour
             return;
         }
 
+        // Travel: she is at the hideout, and so is this screen
+        if (Patches.Travel.Away)
+        {
+            EFT.Communications.NotificationManager.DisplayWarningNotification(Patches.Travel.AwayLine);
+            return;
+        }
+
         _lastOpenTime = Time.unscaledTime;
         try
         {

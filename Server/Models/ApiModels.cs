@@ -572,6 +572,38 @@ public record PresenceResponse
     [JsonPropertyName("message")] public ChatMessage? Message { get; init; }
 }
 
+/// <summary>Where the player is between raids (travel), and what is open to them there.</summary>
+public record TravelStateResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>False when travel is switched off: everything is open as in the base game.</summary>
+    [JsonPropertyName("enabled")] public bool Enabled { get; init; }
+
+    /// <summary>True at home (always, with travel off).</summary>
+    [JsonPropertyName("home")] public bool Home { get; init; } = true;
+
+    /// <summary>The place the player is at, a key of travel.json's places ("customs"); null at home.</summary>
+    [JsonPropertyName("at")] public string? At { get; init; }
+    [JsonPropertyName("atName")] public string AtName { get; init; } = "";
+
+    /// <summary>The game location ids a PMC raid may start on from here. Empty with travel off (all of them).</summary>
+    [JsonPropertyName("raidMaps")] public List<string> RaidMaps { get; init; } = [];
+
+    /// <summary>Of the traders travel.json places, the ids open here and the ids that aren't. Unlisted traders are open everywhere.</summary>
+    [JsonPropertyName("traders")] public List<string> Traders { get; init; } = [];
+    [JsonPropertyName("closedTraders")] public List<string> ClosedTraders { get; init; } = [];
+
+    /// <summary>What only home has: the stash, the flea market, the hideout (and her screen), a Scav run.</summary>
+    [JsonPropertyName("stash")] public bool Stash { get; init; } = true;
+    [JsonPropertyName("flea")] public bool Flea { get; init; } = true;
+    [JsonPropertyName("hideout")] public bool Hideout { get; init; } = true;
+    [JsonPropertyName("scav")] public bool Scav { get; init; } = true;
+
+    /// <summary>Raids played since leaving home.</summary>
+    [JsonPropertyName("legs")] public int Legs { get; init; }
+}
+
 public record WorkAreaView
 {
     [JsonPropertyName("area")] public string Area { get; init; } = "";

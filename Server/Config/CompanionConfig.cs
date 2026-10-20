@@ -92,6 +92,21 @@ public record CompanionConfig
     [JsonPropertyName("enableHerWork")]
     public bool EnableHerWork { get; set; } = true;
 
+    /// <summary>
+    /// Travel: where you extract is where you are. Each trader keeps to their own map, home (Ground Zero
+    /// and Streets) is where the hideout, the stash, the flea market and Rhea are, and away from it you
+    /// trade from what you carry. Off, every map and trader is open from the menus as in the base game.
+    /// </summary>
+    [JsonPropertyName("enableTravel")]
+    public bool EnableTravel { get; set; } = true;
+
+    /// <summary>
+    /// Puts the player at a place at every game start (for testing): a place from travel.json such as
+    /// "customs", or "home". Empty leaves them where they are.
+    /// </summary>
+    [JsonPropertyName("debugTravelAt")]
+    public string DebugTravelAt { get; set; } = "";
+
     /// <summary>Open the Loot Runs page before the story has unlocked it (for testing).</summary>
     [JsonPropertyName("debugUnlockRuns")]
     public bool DebugUnlockRuns { get; set; } = false;

@@ -22,6 +22,7 @@ public class RaidReportService(
     CompanionConfig config,
     CharacterCatalog characters,
     PresenceService presence,
+    TravelService travel,
     ItemHelper itemHelper,
     HandbookHelper handbookHelper)
 {
@@ -99,11 +100,15 @@ public class RaidReportService(
 
                 scope.MarkDataDirty();
 
+                // Where the player is now. With travel on, a raid that ends away from home isn't a
+                // homecoming any more than a transit is: the trip goes on.
+                var trip = travel.RaidEnded(scope, request, report);
+
                 // The clock moves to when the player is home: what happened while they were out comes
                 // first, the raid last. A transit to another map isn't home yet.
                 if (scope.Find(data.ActiveCompanionId) is { } home)
                 {
-                    presence.RaidEnded(scope, home, report);
+                    presence.RaidEnded(scope, home, report, trip);
                 }
 
                 if (config.PostRaidChatNote && scope.Find(data.ActiveCompanionId) is { } active)
@@ -115,6 +120,9 @@ public class RaidReportService(
                         Role = ChatRoles.Event,
                         Text = report.Headline,
                         CreatedAt = report.EndedAt,
+
+                        // A raid that ended away is the player's record only: she hears of it when they're home
+                        Quiet = trip.Enabled && !trip.Home ? true : null,
                     });
                     scope.MarkChatDirty(active.Id);
                 }

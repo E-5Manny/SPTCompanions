@@ -149,6 +149,12 @@ public record Presence
 
     /// <summary>The raid that last came home and hasn't been told about in a debrief.</summary>
     [JsonPropertyName("lastRaid")] public string? LastRaid { get; set; }
+
+    /// <summary>
+    /// Every raid of the trip that last came home (report ids, oldest first), not told about in a
+    /// debrief yet. With travel off it is the one raid; empty on saves from before it was kept.
+    /// </summary>
+    [JsonPropertyName("trip")] public List<string> Trip { get; set; } = [];
 }
 
 public record HeldUpgrade
@@ -202,6 +208,12 @@ public record RaidReport
     /// <summary>The story clock when the player was home again. Null on reports from before the clock.</summary>
     [JsonPropertyName("storyAt")] public long? StoryAt { get; set; }
 
+    /// <summary>With travel on: the raid ended away from home (the player went on from there). Null otherwise.</summary>
+    [JsonPropertyName("away")] public bool? Away { get; set; }
+
+    /// <summary>On the raid that ended a trip of several: the maps of the earlier raids, in order. Null otherwise.</summary>
+    [JsonPropertyName("tripMaps")] public List<string>? TripMaps { get; set; }
+
     /// <summary>One-line summary used for chat notes.</summary>
     [JsonPropertyName("headline")] public string Headline { get; set; } = "";
 }
@@ -239,6 +251,9 @@ public record CompanionProfileData
 
     /// <summary>What each shipped character is doing at the hideout, keyed by card id.</summary>
     [JsonPropertyName("presence")] public Dictionary<string, Presence> Presence { get; set; } = [];
+
+    /// <summary>Where the player is between raids (travel). Null means home.</summary>
+    [JsonPropertyName("travel")] public TravelState? Travel { get; set; }
 }
 
 public record TraitDefinition

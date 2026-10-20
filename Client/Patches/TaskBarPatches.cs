@@ -30,8 +30,12 @@ public static class TaskBarHooks
     private static CanvasGroup _hideoutGroup;
     private static Sprite _icon;
 
+    /// <summary>The game's taskbar, once it has woken up (travel locks its buttons).</summary>
+    internal static MenuTaskBar TaskBar;
+
     internal static void InjectTab(MenuTaskBar taskBar)
     {
+        TaskBar = taskBar;
         if (_tab != null)
         {
             return;
@@ -181,6 +185,9 @@ public static class TaskBarHooks
     /// </summary>
     internal static bool MenusAvailable =>
         _hideoutTab != null && _hideoutTab.activeInHierarchy && (_hideoutGroup == null || _hideoutGroup.interactable);
+
+    /// <summary>True while the taskbar is on screen, whether or not HIDEOUT is enabled (travel disables it away from home).</summary>
+    internal static bool Visible => _hideoutTab != null && _hideoutTab.activeInHierarchy;
 
     /// <summary>Our tab while it is on screen, for things that point at it.</summary>
     internal static RectTransform VisibleTab => _tab != null && _tab.activeInHierarchy ? _tab.transform as RectTransform : null;
