@@ -143,6 +143,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<EmptyRequestData>("/companions/road/state",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.StateAsync(sessionId))),
 
+            new RouteAction<RoadPictureRequest>("/companions/road/picture",
+                async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Road.Picture(info.Name ?? "")))),
+
             new RouteAction<RoadSetOutRequest>("/companions/road/setout",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SetOutAsync(sessionId, info.To ?? ""))),
 

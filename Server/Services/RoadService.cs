@@ -25,6 +25,7 @@ public class RoadService(
     ISptLogger<RoadService> logger,
     CompanionStore store,
     CompanionConfig config,
+    CharacterCatalog characters,
     TravelService travel,
     CarryTradeService carry,
     PresenceService presence,
@@ -244,7 +245,7 @@ public class RoadService(
             var output = Output(sessionId, pmc);
             var traders = travel.SwitchTraders(scope, new MongoId(sessionId));
             return View(scope, pmc, Changes(sessionId, pmc, output, traders),
-                arrived: new RoadPlaceView { Key = dest, Name = Name(dest), Home = homecoming });
+                arrived: Place(dest) with { Home = homecoming });
         });
 
     // ---------- the rules ----------
@@ -499,10 +500,11 @@ public class RoadService(
             Reason = state.Road == null ? refusal?.Text : null,
             At = state.At,
             AtName = travel.PlaceName(state.At),
+            Here = Place(state.At),
 
             // Listed when hungry too, so the player sees where they could go once they have eaten
             Destinations = travel.RoadOn && state.Road == null
-                ? Destinations(state.At).Select(k => new RoadPlaceView { Key = k, Name = Name(k), Home = k == Home }).ToList()
+                ? Destinations(state.At).Select(Place).ToList()
                 : [],
             Energy = bars?.Energy?.Current ?? 0,
             EnergyMax = bars?.Energy?.Maximum ?? 0,
@@ -542,6 +544,7 @@ public class RoadService(
             From = Place(road.From),
             To = Place(road.To),
             Kind = encounter?.Kind ?? "quiet",
+            Picture = new[] { encounter?.Id, encounter?.Kind ?? "quiet" }.FirstOrDefault(n => n != null && PictureBytes(n) != null),
             Title = encounter?.Title ?? "The road",
             Text = text,
             Result = road.Result,
@@ -562,6 +565,34 @@ public class RoadService(
     private RoadPlaceView Place(string? place)
     {
         var key = Key(place);
-        return new RoadPlaceView { Key = key, Name = Name(key), Home = key == Home };
+        var places = key == Home ? travel.Rules?.Home ?? [] : [key];
+        return new RoadPlaceView
+        {
+            Key = key,
+            Name = Name(key),
+            Home = key == Home,
+            Maps = places.SelectMany(p => travel.Rules?.Places.GetValueOrDefault(p)?.Maps ?? []).ToList(),
+        };
+    }
+
+    // ---------- pictures ----------
+
+    /// <summary>A card's picture: road/images/&lt;name&gt;.jpg or .png in the card that has the travel rules.</summary>
+    public RoadPictureResponse Picture(string name)
+    {
+        name = name.Trim().ToLowerInvariant();
+        var bytes = PictureBytes(name);
+        return new RoadPictureResponse { Name = name, DataBase64 = bytes == null ? null : Convert.ToBase64String(bytes) };
+    }
+
+    private byte[]? PictureBytes(string name)
+    {
+        if (name.Length == 0 || name.Any(c => !char.IsLetterOrDigit(c) && c != '-' && c != '_'))
+        {
+            return null;
+        }
+
+        var card = characters.All.FirstOrDefault(c => c.Travel != null);
+        return card == null ? null : characters.ReadBytes(card.Id, $"road/images/{name}.jpg") ?? characters.ReadBytes(card.Id, $"road/images/{name}.png");
     }
 }

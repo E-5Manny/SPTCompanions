@@ -571,6 +571,13 @@ def check_road(road, travel, folder, problems):
                             problems.append(f"{at}: item '{tpl}' isn't in the game")
     if post and not has_post:
         problems.append("road.json: there's a post trader but no encounter has a 'post' node")
+    # A card's own picture: road/images/<encounter id or kind>.jpg or .png
+    names = ids | set(ROAD_KINDS) | {"quiet"}
+    for picture in sorted((folder / "road" / "images").glob("*")):
+        if picture.suffix.lower() not in (".jpg", ".png"):
+            problems.append(f"road/images/{picture.name}: a card picture should be .jpg or .png")
+        elif picture.stem not in names:
+            problems.append(f"road/images/{picture.name}: no encounter or kind is called '{picture.stem}'")
 
 
 DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")

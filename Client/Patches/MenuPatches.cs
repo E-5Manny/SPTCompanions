@@ -139,7 +139,7 @@ public static class MenuHooks
             $"trade={(trade != null ? trade.position.ToString() : "none")} exit={(exit != null ? exit.position.ToString() : "none")} movedExit={movedExit}");
     }
 
-    private static void SetLabel(DefaultUIButton button, string text)
+    internal static void SetLabel(DefaultUIButton button, string text)
     {
         var size = FontSizeField?.GetValue(button) is int fontSize ? fontSize : 0;
         if (SetRawTextMethod != null && size > 0)
@@ -157,7 +157,7 @@ public static class MenuHooks
     }
 
     /// <summary>Disables serialized listeners whose target lives outside the cloned button.</summary>
-    private static void Retarget(UnityEventBase unityEvent, GameObject cloneRoot)
+    internal static void Retarget(UnityEventBase unityEvent, GameObject cloneRoot)
     {
         if (unityEvent == null)
         {

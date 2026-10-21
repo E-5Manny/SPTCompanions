@@ -212,6 +212,20 @@ public static class Travel
         }
     }
 
+    /// <summary>Asks the server again and waits for the answer (or for the question already under way).</summary>
+    internal static async System.Threading.Tasks.Task RefreshAsync()
+    {
+        if (!_asking)
+        {
+            Ask();
+        }
+
+        for (var waited = 0; _asking && waited < 100; waited++)
+        {
+            await System.Threading.Tasks.Task.Delay(50);
+        }
+    }
+
     /// <summary>The road can be opened from the taskbar line: a road can be set out on, or one is under way.</summary>
     private static bool RoadOpen => State is { Enabled: true, Road: true } now && (now.CanSetOut || now.OnRoad);
 

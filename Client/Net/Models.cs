@@ -555,6 +555,9 @@ namespace SPTCompanions.Client.Net
 
         [JsonProperty("at")] public string At;
         [JsonProperty("atName")] public string AtName = "";
+
+        // Where the player is, with its maps (the map select draws the roads from there)
+        [JsonProperty("here")] public RoadPlace Here = new RoadPlace();
         [JsonProperty("destinations")] public List<RoadPlace> Destinations = new List<RoadPlace>();
 
         // The road under way; null when on none
@@ -593,6 +596,17 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("key")] public string Key = "";
         [JsonProperty("name")] public string Name = "";
         [JsonProperty("home")] public bool Home;
+
+        // The game's location ids that are this place (every home map for "home")
+        [JsonProperty("maps")] public List<string> Maps = new List<string>();
+    }
+
+    public class RoadPictureResponse : ApiResult
+    {
+        [JsonProperty("name")] public string Name = "";
+
+        // Null when there is no such picture
+        [JsonProperty("dataBase64")] public string DataBase64;
     }
 
     public class RoadCard
@@ -602,6 +616,9 @@ namespace SPTCompanions.Client.Net
 
         // post, btr, pmc, trouble or quiet
         [JsonProperty("kind")] public string Kind = "";
+
+        // The picture shipped for this card (its encounter id or its kind); null when there is none
+        [JsonProperty("picture")] public string Picture;
         [JsonProperty("title")] public string Title = "";
         [JsonProperty("text")] public string Text = "";
 

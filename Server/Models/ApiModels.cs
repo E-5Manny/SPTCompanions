@@ -133,6 +133,12 @@ public record SendHomeRequest : IRequestData
     [JsonPropertyName("items")] public List<string>? Items { get; set; }
 }
 
+public record RoadPictureRequest : IRequestData
+{
+    /// <summary>A card's picture name: an encounter id or a kind.</summary>
+    [JsonPropertyName("name")] public string? Name { get; set; }
+}
+
 public record RoadSetOutRequest : IRequestData
 {
     /// <summary>Where to: a place key from travel.json, or "home".</summary>
@@ -725,6 +731,9 @@ public record RoadStateResponse
     [JsonPropertyName("at")] public string? At { get; init; }
     [JsonPropertyName("atName")] public string AtName { get; init; } = "";
 
+    /// <summary>Where the player is, with its maps (the map select draws the roads from there).</summary>
+    [JsonPropertyName("here")] public RoadPlaceView Here { get; init; } = new();
+
     /// <summary>Where the player can set out for from here.</summary>
     [JsonPropertyName("destinations")] public List<RoadPlaceView> Destinations { get; init; } = [];
 
@@ -757,6 +766,16 @@ public record RoadStateResponse
     [JsonPropertyName("notice")] public string? Notice { get; init; }
 }
 
+/// <summary>A picture for the road's cards, shipped under road/images/.</summary>
+public record RoadPictureResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>Null when there is no such picture.</summary>
+    [JsonPropertyName("dataBase64")] public string? DataBase64 { get; init; }
+}
+
 public record RoadCostView
 {
     [JsonPropertyName("energy")] public double Energy { get; init; }
@@ -769,6 +788,9 @@ public record RoadPlaceView
     [JsonPropertyName("key")] public string Key { get; init; } = "";
     [JsonPropertyName("name")] public string Name { get; init; } = "";
     [JsonPropertyName("home")] public bool Home { get; init; }
+
+    /// <summary>The game's location ids that are this place (every home map for "home"), for the map select.</summary>
+    [JsonPropertyName("maps")] public List<string> Maps { get; init; } = [];
 }
 
 /// <summary>The card of the road under way.</summary>
@@ -779,6 +801,9 @@ public record RoadCardView
 
     /// <summary>post, btr, pmc, trouble, or quiet.</summary>
     [JsonPropertyName("kind")] public string Kind { get; init; } = "";
+
+    /// <summary>The picture shipped for this card (its encounter id or its kind), for /companions/road/picture; null when there is none.</summary>
+    [JsonPropertyName("picture")] public string? Picture { get; init; }
     [JsonPropertyName("title")] public string Title { get; init; } = "";
     [JsonPropertyName("text")] public string Text { get; init; } = "";
 

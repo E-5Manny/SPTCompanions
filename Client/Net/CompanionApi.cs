@@ -36,6 +36,8 @@ public static class CompanionApi
 
     public static Task<RoadStateResponse> RoadState() => Post<RoadStateResponse>("/companions/road/state", new { });
 
+    public static Task<RoadPictureResponse> RoadPicture(string name) => Post<RoadPictureResponse>("/companions/road/picture", new { name });
+
     public static Task<RoadStateResponse> RoadSetOut(string to) => Post<RoadStateResponse>("/companions/road/setout", new { to });
 
     public static Task<RoadStateResponse> RoadChoose(int index, string place) =>

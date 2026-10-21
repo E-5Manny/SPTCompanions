@@ -74,6 +74,8 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new PostTradeClosedPatch(), "the trader screen closing");
         Hook(new NewItemsInBagsPatch(), "items a trade puts in a bag");
         Hook(new MapSelectPatch(), "the map select");
+        Hook(new RoadMapShownPatch(), "the roads on the map select");
+        Hook(new RoadMapSelectedPatch(), "the map select's walk button");
         Hook(new ScavSidePatch(), "the Scav side");
         Hook(new NoStashAwayPatch(), "the character screen");
         Hook(new CarriedAutoFillPatch(), "the trade screen's auto fill");

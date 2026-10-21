@@ -26,7 +26,8 @@ namespace SPTCompanions.Client.UI;
 /// arrive there without raiding it. This screen picks where to, then shows what happens on the way as
 /// a card with choices; at a roadside post it also offers a rest and the post's shop. Everything is
 /// decided by the server; the screen shows its answer and hands the game what changed.
-/// Opened from the taskbar's "AT CUSTOMS" line.
+/// Opened from the taskbar's "AT CUSTOMS" line, or from the map select's WALK button (<see cref="RoadMap"/>),
+/// which sets out at once; closing it then draws the map again for where the player now is.
 /// </summary>
 public class RoadScreen : MonoBehaviour
 {
@@ -47,7 +48,12 @@ public class RoadScreen : MonoBehaviour
     /// <summary>True while open and a frame after, so the Escape that closes it isn't also the game's.</summary>
     public static bool BlocksInput => IsOpen || Time.frameCount - _closedFrame <= 1;
 
-    public static void Open()
+    public static void Open() => Open(null);
+
+    /// <summary>Opens the road and sets out for a place at once (the map select's WALK button).</summary>
+    public static void SetOut(string place) => Open(place);
+
+    private static void Open(string setOut)
     {
         if (IsOpen)
         {
@@ -63,7 +69,25 @@ public class RoadScreen : MonoBehaviour
         }
 
         Instance._canvasRoot.SetActive(true);
-        Instance.Load();
+        if (setOut == null)
+        {
+            Instance.Load();
+            return;
+        }
+
+        UIKit.DestroyChildren(Instance._body);
+        UIKit.Text(Instance._body, "Setting out...", Theme.FontS, Theme.TextDim);
+        _ = Instance.SetOutNow(setOut);
+    }
+
+    private async Task SetOutNow(string place)
+    {
+        await Run(() => CompanionApi.RoadSetOut(place));
+        if (_state?.Road == null)
+        {
+            // Refused (the toast says why): show the where-to page as it stands
+            await Run(CompanionApi.RoadState);
+        }
     }
 
     public static void Close()
@@ -76,6 +100,7 @@ public class RoadScreen : MonoBehaviour
         Instance._canvasRoot.SetActive(false);
         _closedFrame = Time.frameCount;
         Travel.Refresh();
+        RoadMap.AfterRoad();
     }
 
     /// <summary>The trade screen closed: back to the post if it was opened from there.</summary>
@@ -165,6 +190,7 @@ public class RoadScreen : MonoBehaviour
             await RoadGame.Flush();
             var state = await action();
             RoadGame.Apply(state);
+            RoadMap.Took(state);
             _state = state;
             if (!string.IsNullOrEmpty(state.Notice))
             {
@@ -217,6 +243,7 @@ public class RoadScreen : MonoBehaviour
     private void RenderWhere(RoadStateResponse state)
     {
         _route.text = state.At == null ? "from home" : $"from {state.AtName}";
+        Picture(state.At == null ? "Home" : state.AtName, null, state.Here, null);
         if (!state.Enabled || state.Destinations.Count == 0)
         {
             UIKit.Text(_body, state.Reason ?? "The road isn't open.", Theme.FontM, Theme.Text);
@@ -249,51 +276,44 @@ public class RoadScreen : MonoBehaviour
     private void RenderCard(RoadCard card, long money)
     {
         _route.text = $"{card.From.Name} → {card.To.Name}";
-        var row = UIKit.Node("Card", _body);
-        UIKit.HStack(row, 22, expandHeight: false, align: TextAnchor.UpperLeft);
 
-        // Left: the card's face (what is there), as the sketch has a picture
-        var face = UIKit.Box(row, "Face", Theme.PanelRaised);
-        UIKit.Border(face, Theme.Border);
-        UIKit.Layout(face, preferredWidth: 240, preferredHeight: 300, minWidth: 240, minHeight: 300);
-        UIKit.VStack(face, 6, UIKit.Pad(14), align: TextAnchor.MiddleCenter);
-        var kind = UIKit.Text(face.transform, KindLabel(card.Kind), Theme.FontL, Theme.AccentBright, TextAlignmentOptions.Center, FontStyles.UpperCase);
-        kind.characterSpacing = 4f;
+        // On top, what is there: the card's own picture, or where the road goes with the trader met there
+        var trader = card.Kind == "post" ? card.Post?.Trader ?? Travel.State?.PostTrader
+            : card.Kind == "btr" ? RoadPictures.BtrTrader
+            : null;
+        Picture(KindLabel(card.Kind), card.Picture, card.To, trader);
 
-        // Right: what happens, and what to do
-        var side = UIKit.Node("Side", row);
-        UIKit.VStack(side, 12);
-        UIKit.Layout(side, flexibleWidth: 1);
-        var heading = UIKit.Text(side, card.Title, Theme.FontM, Theme.AccentBright, style: FontStyles.UpperCase);
+        var heading = UIKit.Text(_body, card.Title, Theme.FontM, Theme.AccentBright, style: FontStyles.UpperCase);
         heading.characterSpacing = 2f;
         if (!string.IsNullOrEmpty(card.Text))
         {
-            var text = UIKit.Text(side, card.Text, Theme.FontS, Theme.Text);
+            var text = UIKit.Text(_body, card.Text, Theme.FontS, Theme.Text);
             text.lineSpacing = 8f;
         }
 
         if (!string.IsNullOrEmpty(card.Result))
         {
-            UIKit.Text(side, card.Result, Theme.FontS, Theme.Good);
+            UIKit.Text(_body, card.Result, Theme.FontS, Theme.Good);
         }
 
         if (card.Post != null)
         {
-            RenderPost(side, card.Post, money);
+            RenderPost(_body, card.Post, money);
         }
 
         if (card.Over)
         {
             var go = card.TurnedBack ? $"BACK TO {card.From.Name.ToUpperInvariant()}" : card.To.Home ? "GO ON HOME" : $"GO ON TO {card.To.Name.ToUpperInvariant()}";
-            UIKit.Button(side, go, () => _ = Run(CompanionApi.RoadFinish), ButtonStyle.Primary, height: 44);
+            UIKit.Button(_body, go, () => _ = Run(CompanionApi.RoadFinish), ButtonStyle.Primary, height: 46);
             return;
         }
 
-        var choices = UIKit.Node("Choices", side);
+        UIKit.Rule(_body);
+        var choices = UIKit.Node("Choices", _body);
         UIKit.VStack(choices, 8);
         foreach (var choice in card.Choices)
         {
-            var label = choice.Pay > 0 ? $"{choice.Text}  ({choice.Pay:N0} ₽)" : choice.Text;
+            var label = choice.Pay > 0 ? $"›  {choice.Text}   ({choice.Pay:N0} ₽)" : $"›  {choice.Text}";
             var picked = choice;
             var button = UIKit.Button(choices, label, () =>
             {
@@ -305,9 +325,23 @@ public class RoadScreen : MonoBehaviour
                 {
                     _ = Run(() => CompanionApi.RoadChoose(picked.Index, null));
                 }
-            }, ButtonStyle.Secondary, height: 42);
+            }, ButtonStyle.Secondary, height: 44);
             button.interactable = choice.Affordable;
+            if (button.transform.Find("Label")?.GetComponent<TextMeshProUGUI>() is { } text)
+            {
+                text.alignment = TextAlignmentOptions.MidlineLeft;
+                text.fontStyle = FontStyles.Normal;
+                text.characterSpacing = 1f;
+            }
         }
+    }
+
+    /// <summary>The picture strip on top of the page.</summary>
+    private void Picture(string tag, string picture, RoadPlace place, string trader)
+    {
+        var strip = RoadPicture.Create(_body, 300);
+        strip.Tag(tag);
+        strip.Show(picture, place, trader);
     }
 
     /// <summary>A ride: the choices make way for the places it can go to.</summary>
@@ -361,20 +395,21 @@ public class RoadScreen : MonoBehaviour
     private void RenderArrived(RoadStateResponse state)
     {
         _route.text = "";
+        Picture(state.Arrived.Home ? "Home" : "Arrived", null, state.Arrived, null);
         var where = state.Arrived.Home ? "You're home." : $"You've arrived at {state.Arrived.Name}.";
         UIKit.Text(_body, where, Theme.FontL, Theme.AccentBright);
         UIKit.Text(_body, state.Arrived.Home ? "The hideout, the stash and the flea market are yours again."
             : "Its traders are open to you.", Theme.FontS, Theme.TextDim);
-        UIKit.Button(_body, "CLOSE", Close, ButtonStyle.Primary, height: 42);
+        UIKit.Button(_body, RoadMap.Live ? "BACK TO THE MAP" : "CLOSE", Close, ButtonStyle.Primary, height: 46);
     }
 
     private static string KindLabel(string kind) => kind switch
     {
-        "post" => "Fence\npost",
+        "post" => "Fence post",
         "btr" => "BTR",
-        "pmc" => "PMC",
+        "pmc" => "Friendly PMCs",
         "trouble" => "Trouble",
-        _ => "The\nroad",
+        _ => "The road",
     };
 
     private void OpenShop(string trader)
@@ -408,6 +443,9 @@ public static class RoadGame
 
     /// <summary>The player's profile as the menus hold it; null outside the menus.</summary>
     internal static Profile Profile => MenuOperation?.iEftSession?.Profile;
+
+    /// <summary>The menus' session; null outside the menus.</summary>
+    internal static IEftSession Session => MenuOperation?.iEftSession;
 
     /// <summary>The game holds inventory changes for a while before sending them; send them first, so the server sees what the player has.</summary>
     public static async Task Flush()

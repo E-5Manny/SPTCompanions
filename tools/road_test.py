@@ -88,6 +88,9 @@ def set_out(to, kind):
     card = now.get("road") or {}
     check(f"set out for {to}: {kind} on the road", now.get("ok") is not False and card.get("kind") == kind,
           json.dumps(now)[:300])
+    check(f"the card to {to} names its maps", bool(card.get("to", {}).get("maps")), json.dumps(card.get("to"))[:200])
+    if card.get("picture"):
+        check(f"the card's picture '{card['picture']}' is served", bool(road("picture", {"name": card["picture"]}).get("dataBase64")))
     return now
 
 
@@ -114,6 +117,10 @@ def main():
     if not check("the road is on and a road can be set out on", first.get("enabled") and first.get("canSetOut"), json.dumps(first)[:300]):
         return 1
     check("from home the road goes to Interchange", [d["key"] for d in first["destinations"]] == ["interchange"], str(first["destinations"]))
+    check("the road names the maps of each place (for the map select)",
+          [d.get("maps") for d in first["destinations"]] == [["interchange"]]
+          and set(first.get("here", {}).get("maps") or []) == {"sandbox", "sandbox_high", "tarkovstreets"}, json.dumps(first)[:400])
+    check("no picture is shipped under a made-up name", not road("picture", {"name": "nothing-here"}).get("dataBase64"))
     check("the roadside post is shut while the player isn't at one", not post_open())
     check("the travel state names the post trader", t.state().get("postTrader") == POST, json.dumps(t.state())[:200])
 

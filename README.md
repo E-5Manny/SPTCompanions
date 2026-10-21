@@ -295,9 +295,12 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      secure container, pay with the money you carry, and what you buy goes onto you (a purchase you
      have no room for is refused). Task items are handed in from what you carry as well. Therapist's
      paid healing after a raid is only offered at home.
-   - **The road.** Walk on foot from map to map: click the taskbar's **AT CUSTOMS · SET OUT** and
-     pick a neighbouring map (or home, from a map that borders it). You arrive there without raiding
-     it and its trader opens. There's no limit, but **every road costs 25 energy and 25 hydration**,
+   - **The road.** Walk on foot from map to map. On the map select of a PMC raid, the roads from
+     where you are are drawn on the map and your place is marked; pick a neighbouring map and a
+     **WALK TO ...** button shows under NEXT, with what the road costs (or **WALK HOME**, from a map
+     that borders home). The taskbar's **AT CUSTOMS · SET OUT** opens the same road from any menu
+     screen. You arrive there without raiding it and its trader opens, and the map select is drawn
+     again for where you now are. There's no limit, but **every road costs 25 energy and 25 hydration**,
      taken as you set out, and below that you can't walk on until you've eaten and drunk (from what
      you carry, in the character screen, or bought at a trader). Pack food and water before a long
      walk: home to Prapor is three roads. The Lab is never a road's end. On the way something may
