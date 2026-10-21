@@ -160,6 +160,10 @@ public class CharacterCatalog
                 if (resources.TryGetValue(folder + "travel.json", out var travel))
                 {
                     card.Travel = JsonSerializer.Deserialize<TravelRules>(Read(assembly, travel), CompanionConfigRegistration.FileJson);
+                    if (card.Travel != null && resources.TryGetValue(folder + "road.json", out var road))
+                    {
+                        card.Travel.Road = JsonSerializer.Deserialize<RoadRules>(Read(assembly, road), CompanionConfigRegistration.FileJson);
+                    }
                 }
 
                 _cards[card.Id] = card;

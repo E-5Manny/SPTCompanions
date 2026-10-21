@@ -200,8 +200,8 @@ def main():
     check("Customs and its neighbours can be raided", set(m.lower() for m in away["raidMaps"]) == {"bigmap", "interchange", "factory4_day", "factory4_night", "rezervbase"},
           str(away["raidMaps"]))
     locked = locked_maps()
-    check("the map list locks every map but Customs and its neighbours", not ({"bigmap", "interchange", "factory4_day", "rezervbase"} & locked)
-          and {"tarkovstreets", "woods", "sandbox", "lighthouse", "shoreline", "laboratory"} <= locked, f"{len(locked)} locked")
+    check("the server's map list is as at home (the client locks PMC raids from raidMaps, which a road can change between raids)",
+          locked == baseline, f"{sorted(locked)} vs {sorted(baseline)}")
     off = disabled_traders()
     check("Skier is open, Therapist and Rhea are not, Fence still is", SKIER not in off and {THERAPIST, RHEA, PRAPOR} <= off and FENCE not in off,
           str(sorted(off)))
@@ -294,6 +294,40 @@ def main():
                                  "scheme_id": 0, "scheme_items": [{"id": money["_id"], "count": 1}]})
     check("Therapist, who is on Streets, refuses with the game's 'trader disabled'", not ok and any(str(w.get("code")) == "512" for w in warnings), detail[:160])
 
+    print("\n== sending things home from Skier's")
+    check("the travel state says Skier sends things home here, Fence doesn't", SKIER in (state().get("sendHome") or []) and FENCE not in (state().get("sendHome") or []),
+          str(state().get("sendHome")))
+    listed = call("/companions/travel/sendable", {"trader": SKIER})
+    character = pmc()
+    in_stash = {i["_id"] for i in character["Inventory"]["items"] if where(character, i) == "stash"}
+    items = listed.get("items") or []
+    check("Skier lists what the player carries in their bags, nothing from the stash, no money",
+          listed.get("sends") and items and not any(i["id"] in in_stash for i in items) and not any(i["tpl"] == ROUBLES for i in items),
+          json.dumps(listed)[:300])
+    fence = call("/companions/travel/sendable", {"trader": FENCE})
+    check("Fence doesn't send things home", fence.get("sends") is False and not fence.get("items"), json.dumps(fence)[:200])
+    stash_item = next(iter(in_stash))
+    refused = call("/companions/travel/sendhome", {"trader": SKIER, "items": [stash_item]})
+    check("a stash item can't be sent", refused.get("ok") is False and refused.get("code") == "not_sendable", json.dumps(refused)[:200])
+    refused = call("/companions/travel/sendhome", {"trader": FENCE, "items": [items[0]["id"]]})
+    check("Fence refuses to send", refused.get("ok") is False and refused.get("code") == "no_send", json.dumps(refused)[:200])
+    picked = items[:2]
+    price = max(listed["minimum"], sum(i["price"] for i in picked))
+    money_before = sum(stack(i) for i in character["Inventory"]["items"] if i["_tpl"] == ROUBLES and where(character, i) == "carried")
+    sent = call("/companions/travel/sendhome", {"trader": SKIER, "items": [i["id"] for i in picked]})
+    character = pmc()
+    money_after = sum(stack(i) for i in character["Inventory"]["items"] if i["_tpl"] == ROUBLES and where(character, i) == "carried")
+    gone = not any(i["_id"] in {p["id"] for p in picked} for i in character["Inventory"]["items"])
+    deleted = {d["_id"] for d in ((sent.get("changes") or {}).get("items") or {}).get("del") or []}
+    check("sending two items takes the BTR's price from the money carried", sent.get("ok") is not False and sent.get("paid") == price
+          and money_after == money_before - price, f"price {price}, {money_before} -> {money_after} {json.dumps(sent)[:200]}")
+    check("the items leave the player, and the response tells the client so", gone and {p["id"] for p in picked} <= deleted, str(deleted))
+    mail = call("/client/mail/dialog/view", {"dialogId": SKIER, "limit": 50, "type": 2, "time": 0})
+    messages = ((mail.get("data") or {}).get("messages") or [])
+    attached = [m for m in messages if (m.get("items") or {}).get("data")]
+    tpls = {i["_tpl"] for m in attached[-1:] for i in m["items"]["data"]} if attached else set()
+    check("Skier's message carries them home", attached and {p["tpl"] for p in picked} <= tpls, f"{len(messages)} messages, last attached tpls {sorted(tpls)}")
+
     print("\n== no radio without the headsets (\"On the Net\")")
     check("the radio is shut", state().get("radio") is False, json.dumps(state())[:120])
     checkin = call("/companions/radio/checkin", {"companionId": story})
@@ -328,6 +362,9 @@ def main():
     told = call("/companions/presence/debrief", {"companionId": ""})
     lines = ((told.get("message") or {}).get("text") or "").split("\n")
     check("the debrief tells each raid", sum(1 for line in lines if line.endswith("how it went")) == 5, " | ".join(lines))
+
+    home_send = call("/companions/travel/sendable", {"trader": SKIER})
+    check("at home nothing is sent home", home_send.get("sends") is False, json.dumps(home_send)[:200])
 
     print("\n== a death away")
     play("bigmap", "Survived")

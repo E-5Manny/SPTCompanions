@@ -35,6 +35,140 @@ public record TravelRules
 
     /// <summary>Talking to her over the radio while away from home. Null: no radio.</summary>
     [JsonPropertyName("radio")] public TravelRadio? Radio { get; set; }
+
+    /// <summary>The road between places and what can happen on it, from road.json next to travel.json. Null: no road.</summary>
+    [JsonIgnore] public RoadRules? Road { get; set; }
+}
+
+// ---------- The road (road.json) ----------
+
+/// <summary>
+/// The road: after each raid the player may set out once for a neighbouring place (or home) and arrive
+/// there without raiding it. On the way something may happen, rolled by the server from this list.
+/// Authored data; nothing a model says decides any of it.
+/// </summary>
+public record RoadRules
+{
+    /// <summary>The roadside post's trader: open only while the player is at a post.</summary>
+    [JsonPropertyName("postTrader")] public string PostTrader { get; set; } = "";
+
+    /// <summary>How long a road takes on her clock, in minutes.</summary>
+    [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; set; } = 150;
+
+    /// <summary>The chance that nothing happens on a road (0 to 1).</summary>
+    [JsonPropertyName("quietChance")] public double QuietChance { get; set; } = 0.25;
+
+    /// <summary>What walking a road takes out of the player: energy and hydration, paid as they set out.</summary>
+    [JsonPropertyName("cost")] public RoadCost Cost { get; set; } = new();
+
+    /// <summary>Roubles per point of energy and of hydration at a post.</summary>
+    [JsonPropertyName("restPrice")] public RoadRestPrice RestPrice { get; set; } = new();
+
+    /// <summary>What a quiet road reads like; one is picked.</summary>
+    [JsonPropertyName("quiet")] public List<RoadQuiet> Quiet { get; set; } = [];
+
+    [JsonPropertyName("encounters")] public List<RoadEncounter> Encounters { get; set; } = [];
+}
+
+public record RoadCost
+{
+    [JsonPropertyName("energy")] public double Energy { get; set; } = 25;
+    [JsonPropertyName("hydration")] public double Hydration { get; set; } = 25;
+}
+
+public record RoadRestPrice
+{
+    [JsonPropertyName("energy")] public double Energy { get; set; } = 40;
+    [JsonPropertyName("hydration")] public double Hydration { get; set; } = 40;
+}
+
+public record RoadQuiet
+{
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+}
+
+/// <summary>Something that can happen on a road: a short card of nodes with choices, like a scene.</summary>
+public record RoadEncounter
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+
+    /// <summary>post, btr, pmc or trouble: how the card looks.</summary>
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+
+    /// <summary>The card's heading: "A Fence post".</summary>
+    [JsonPropertyName("title")] public string Title { get; set; } = "";
+
+    /// <summary>The debrief line after "On the road to Interchange: ": "a Fence post".</summary>
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+
+    /// <summary>What she is told when the player tells her about it, with {{user}}.</summary>
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+
+    [JsonPropertyName("weight")] public double Weight { get; set; } = 1;
+
+    /// <summary>Only on roads from or to these places (empty: any).</summary>
+    [JsonPropertyName("from")] public List<string> From { get; set; } = [];
+    [JsonPropertyName("to")] public List<string> To { get; set; } = [];
+
+    /// <summary>Only from this player level up.</summary>
+    [JsonPropertyName("minLevel")] public int MinLevel { get; set; }
+
+    [JsonPropertyName("start")] public string Start { get; set; } = "start";
+    [JsonPropertyName("nodes")] public Dictionary<string, RoadNode> Nodes { get; set; } = [];
+}
+
+public record RoadNode
+{
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>The text for a PMC side ("bear", "usec") in place of the one above.</summary>
+    [JsonPropertyName("bySide")] public Dictionary<string, string>? BySide { get; set; }
+
+    /// <summary>The post is open on this node: rest, and the post trader.</summary>
+    [JsonPropertyName("post")] public bool Post { get; set; }
+
+    /// <summary>No choices: the encounter is over and the player goes on.</summary>
+    [JsonPropertyName("choices")] public List<RoadChoice> Choices { get; set; } = [];
+}
+
+public record RoadChoice
+{
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>The node it leads to; none ends the encounter.</summary>
+    [JsonPropertyName("next")] public string? Next { get; set; }
+
+    /// <summary>Roubles from what the player carries; the choice can't be taken without them.</summary>
+    [JsonPropertyName("pay")] public int Pay { get; set; }
+
+    /// <summary>Items given (into what the player carries).</summary>
+    [JsonPropertyName("give")] public RoadGive? Give { get; set; }
+
+    /// <summary>The BTR: a ride to a place up to this many roads away, picked by the player.</summary>
+    [JsonPropertyName("ride")] public int Ride { get; set; }
+
+    /// <summary>Extra minutes on her clock.</summary>
+    [JsonPropertyName("time")] public int Time { get; set; }
+
+    /// <summary>The player doesn't get there: back where they set out from, the road spent.</summary>
+    [JsonPropertyName("turnBack")] public bool TurnBack { get; set; }
+}
+
+/// <summary>Items given: every entry, or <see cref="Pick"/> of them at random.</summary>
+public record RoadGive
+{
+    [JsonPropertyName("pick")] public int Pick { get; set; }
+    [JsonPropertyName("items")] public List<RoadGift> Items { get; set; } = [];
+}
+
+/// <summary>A gift: an item template and a count, or rounds for the gun the player carries.</summary>
+public record RoadGift
+{
+    [JsonPropertyName("tpl")] public string? Tpl { get; set; }
+    [JsonPropertyName("count")] public int Count { get; set; } = 1;
+
+    /// <summary>This many rounds of the player's main gun's own ammunition (a sidearm's without one).</summary>
+    [JsonPropertyName("ammo")] public int Ammo { get; set; }
 }
 
 /// <summary>The radio: open away from home once the story has given them both headsets.</summary>
@@ -101,6 +235,9 @@ public record TravelWakeText
 public static class TravelPlaces
 {
     public const string Home = "home";
+
+    /// <summary>A trader's place meaning the roadside post: open only while the player is at one.</summary>
+    public const string Post = "post";
 }
 
 // ---------- Per save ----------
@@ -119,7 +256,64 @@ public record TravelState
 
     /// <summary>Traders this mod switched off in the save because they aren't where the player is, to switch back on.</summary>
     [JsonPropertyName("disabled")] public List<string> Disabled { get; set; } = [];
+
+    /// <summary>The road the player is on right now; null when on none.</summary>
+    [JsonPropertyName("road")] public RoadTrip? Road { get; set; }
+
+    /// <summary>What happened on the roads of this trip, oldest first. Empty while the player is home.</summary>
+    [JsonPropertyName("roads")] public List<RoadEvent> Roads { get; set; } = [];
+
+    /// <summary>Roads walked on this save, ever.</summary>
+    [JsonPropertyName("roadsWalked")] public int RoadsWalked { get; set; }
 }
 
-/// <summary>What a raid's end did to the player's whereabouts.</summary>
-public record TravelStep(bool Enabled, bool Home, List<string> Legs, long? TripStartedAt);
+/// <summary>A road under way: where from and to, and how far through its encounter the player is.</summary>
+public record RoadTrip
+{
+    /// <summary>Place keys; null is home.</summary>
+    [JsonPropertyName("from")] public string? From { get; set; }
+    [JsonPropertyName("to")] public string? To { get; set; }
+
+    /// <summary>The encounter's id; null on a quiet road.</summary>
+    [JsonPropertyName("encounter")] public string? Encounter { get; set; }
+
+    /// <summary>The node the player is at; null once the encounter is over.</summary>
+    [JsonPropertyName("node")] public string? Node { get; set; }
+
+    /// <summary>The quiet road's text, when it is one.</summary>
+    [JsonPropertyName("quiet")] public string? Quiet { get; set; }
+
+    /// <summary>The seed every roll on this road is made from, so asking again rolls the same.</summary>
+    [JsonPropertyName("seed")] public int Seed { get; set; }
+
+    /// <summary>Extra minutes the encounter cost.</summary>
+    [JsonPropertyName("minutes")] public int Minutes { get; set; }
+
+    /// <summary>The player turned back: the road ends where it started.</summary>
+    [JsonPropertyName("turnedBack")] public bool TurnedBack { get; set; }
+
+    /// <summary>What the last choice did, for the card: "You got 60 rounds of 5.45x39mm PS gs."</summary>
+    [JsonPropertyName("result")] public string? Result { get; set; }
+}
+
+/// <summary>A road walked, for the debrief and for her.</summary>
+public record RoadEvent
+{
+    [JsonPropertyName("from")] public string? From { get; set; }
+    [JsonPropertyName("to")] public string? To { get; set; }
+
+    /// <summary>"On the road to Interchange: a Fence post", for the player.</summary>
+    [JsonPropertyName("shown")] public string Shown { get; set; } = "";
+
+    /// <summary>What she is told, with {{user}}.</summary>
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+
+    [JsonPropertyName("at")] public long At { get; set; }
+}
+
+/// <summary>What a raid's end (or a road's) did to the player's whereabouts.</summary>
+public record TravelStep(bool Enabled, bool Home, List<string> Legs, long? TripStartedAt)
+{
+    /// <summary>At a homecoming: what happened on the trip's roads.</summary>
+    public List<RoadEvent> Roads { get; init; } = [];
+}

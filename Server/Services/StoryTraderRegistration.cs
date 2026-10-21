@@ -71,6 +71,18 @@ public class StoryTraderRegistration(
             }
         }
 
+        foreach (var card in characters.All.Where(c => c.Travel?.Road?.PostTrader is { Length: > 0 }))
+        {
+            try
+            {
+                RegisterPost(card);
+            }
+            catch (Exception ex)
+            {
+                logger.Error($"[Companions] Could not add the roadside post as a trader: {ex}");
+            }
+        }
+
         await AddPlaces();
     }
 
@@ -153,12 +165,62 @@ public class StoryTraderRegistration(
     }
 
     /// <summary>
+    /// The roadside post (travel's road): a trader of its own from road/trader/, open only while the
+    /// player is at a post (travel switches it on and off in the save). Not on the flea market. Its
+    /// photo is road/trader/avatar.png when the card ships one; otherwise the url in its base.json is
+    /// left to whatever serves it already.
+    /// </summary>
+    private void RegisterPost(CharacterCard card)
+    {
+        var traderBase = Read<TraderBase>(card, "road/trader/base.json");
+        var assort = Read<TraderAssort>(card, "road/trader/assort.json");
+        if (traderBase == null || assort == null)
+        {
+            logger.Warning("[Companions] road.json names a roadside post trader but road/trader/ has no trader data; no post trader.");
+            return;
+        }
+
+        if (traderBase.Id.ToString() != card.Travel!.Road!.PostTrader)
+        {
+            logger.Warning("[Companions] road.json's postTrader doesn't match road/trader/base.json; no post trader.");
+            return;
+        }
+
+        var trader = new Trader
+        {
+            Base = traderBase,
+            Assort = assort,
+            QuestAssort = new Dictionary<string, Dictionary<MongoId, MongoId>> { ["started"] = [], ["success"] = [], ["fail"] = [] },
+            Dialogue = [],
+        };
+        if (!tradersTable.TryAdd(traderBase.Id, trader))
+        {
+            logger.Warning("[Companions] A trader with the roadside post's id already exists; not added again.");
+            return;
+        }
+
+        traderConfig.UpdateTime.Add(new UpdateTime
+        {
+            TraderId = traderBase.Id,
+            Seconds = new MinMax<int>(timeUtil.GetHoursAsSeconds(1), timeUtil.GetHoursAsSeconds(2)),
+        });
+
+        if (!string.IsNullOrWhiteSpace(traderBase.Avatar))
+        {
+            avatars.RegisterShipped(card, traderBase.Avatar, "road/trader/avatar.png", "post.shipped-trader.png");
+        }
+
+        AddLocale(card, [], "road/trader/locale.json");
+        logger.Info($"[Companions] The roadside post is trading: {assort.Items?.Count ?? 0} offers.");
+    }
+
+    /// <summary>
     /// Names and quest texts. Locales are loaded lazily, so they are added through a transformer that
     /// runs every time a language is read. Only English is written so far; it is used for every language.
     /// </summary>
-    private void AddLocale(CharacterCard card, Dictionary<string, string> itemTexts)
+    private void AddLocale(CharacterCard card, Dictionary<string, string> itemTexts, string path = "trader/locale.json")
     {
-        var texts = Read<Dictionary<string, string>>(card, "trader/locale.json") ?? [];
+        var texts = Read<Dictionary<string, string>>(card, path) ?? [];
         foreach (var (key, text) in itemTexts)
         {
             texts[key] = text;

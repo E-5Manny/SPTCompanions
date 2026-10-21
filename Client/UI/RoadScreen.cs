@@ -1,0 +1,525 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using EFT;
+using EFT.HealthSystem;
+using EFT.InventoryLogic;
+using EFT.Trading;
+using EFT.UI;
+using EFT.UI.Screens;
+using HarmonyLib;
+using JsonType;
+using Newtonsoft.Json.Linq;
+using SPT.Reflection.Utils;
+using SPTCompanions.Client.Net;
+using SPTCompanions.Client.Patches;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SPTCompanions.Client.UI;
+
+/// <summary>
+/// The road (travel): after a raid the player may set out once for a neighbouring place, or home, and
+/// arrive there without raiding it. This screen picks where to, then shows what happens on the way as
+/// a card with choices; at a roadside post it also offers a rest and the post's shop. Everything is
+/// decided by the server; the screen shows its answer and hands the game what changed.
+/// Opened from the taskbar's "AT CUSTOMS" line.
+/// </summary>
+public class RoadScreen : MonoBehaviour
+{
+    private static RoadScreen Instance;
+    private static int _closedFrame = -100;
+    private static bool _reopenAfterTrade;
+
+    private GameObject _canvasRoot;
+    private RectTransform _body;
+    private TextMeshProUGUI _route;
+    private TextMeshProUGUI _money;
+    private Toast _toast;
+    private RoadStateResponse _state;
+    private bool _busy;
+
+    public static bool IsOpen => Instance != null && Instance._canvasRoot != null && Instance._canvasRoot.activeSelf;
+
+    /// <summary>True while open and a frame after, so the Escape that closes it isn't also the game's.</summary>
+    public static bool BlocksInput => IsOpen || Time.frameCount - _closedFrame <= 1;
+
+    public static void Open()
+    {
+        if (IsOpen)
+        {
+            return;
+        }
+
+        if (Instance == null)
+        {
+            var go = new GameObject("RheaRoadScreen");
+            DontDestroyOnLoad(go);
+            Instance = go.AddComponent<RoadScreen>();
+            Instance.Build();
+        }
+
+        Instance._canvasRoot.SetActive(true);
+        Instance.Load();
+    }
+
+    public static void Close()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        Instance._canvasRoot.SetActive(false);
+        _closedFrame = Time.frameCount;
+        Travel.Refresh();
+    }
+
+    /// <summary>The trade screen closed: back to the post if it was opened from there.</summary>
+    internal static void TradeClosed()
+    {
+        if (_reopenAfterTrade)
+        {
+            _reopenAfterTrade = false;
+            Open();
+        }
+    }
+
+    private void Update()
+    {
+        if (IsOpen && Input.GetKeyDown(KeyCode.Escape))
+        {
+            Close();
+        }
+    }
+
+    // ---------- building ----------
+
+    private void Build()
+    {
+        Theme.EnsureFont();
+        var canvasRt = UIKit.Node("Canvas", transform);
+        _canvasRoot = canvasRt.gameObject;
+        var canvas = _canvasRoot.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 500;
+        var scaler = _canvasRoot.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 1f;
+        _canvasRoot.AddComponent<GraphicRaycaster>();
+
+        var dim = UIKit.Box(canvasRt, "Backdrop", new Color(0, 0, 0, 0.72f), raycast: true);
+        UIKit.Stretch(dim.rectTransform);
+
+        var panel = UIKit.Box(dim.transform, "Panel", Theme.Panel, raycast: true);
+        var panelRt = panel.rectTransform;
+        panelRt.anchorMin = panelRt.anchorMax = panelRt.pivot = new Vector2(0.5f, 0.5f);
+        UIKit.Border(panel, Theme.AccentDim);
+        UIKit.VStack(panel, 14, UIKit.Pad(30, 30, 24, 26));
+        var fitter = panel.gameObject.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        UIKit.Layout(panel, preferredWidth: 980);
+        panelRt.sizeDelta = new Vector2(980, 0);
+
+        var header = UIKit.Node("Header", panel.transform);
+        UIKit.HStack(header, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
+        var title = UIKit.Text(header, "THE ROAD", Theme.FontL, Theme.AccentBright, style: FontStyles.UpperCase, wrap: false);
+        title.characterSpacing = 3f;
+        _route = UIKit.Text(header, "", Theme.FontS, Theme.TextDim, wrap: false);
+        UIKit.Layout(_route, flexibleWidth: 1);
+        _money = UIKit.Text(header, "", Theme.FontS, Theme.TextDim, TextAlignmentOptions.Right, wrap: false);
+        UIKit.Button(header, "CLOSE", Close, ButtonStyle.Ghost, height: 34);
+        UIKit.Rule(panel.transform);
+
+        _body = UIKit.Node("Body", panel.transform);
+        UIKit.VStack(_body, 14);
+
+        _toast = new Toast();
+        _toast.Build(canvasRt, this);
+        _canvasRoot.SetActive(false);
+    }
+
+    // ---------- the server ----------
+
+    private async void Load()
+    {
+        await Run(CompanionApi.RoadState);
+    }
+
+    /// <summary>One action at a time: ask, hand the game what changed, draw the answer.</summary>
+    private async Task Run(Func<Task<RoadStateResponse>> action)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await RoadGame.Flush();
+            var state = await action();
+            RoadGame.Apply(state);
+            _state = state;
+            if (!string.IsNullOrEmpty(state.Notice))
+            {
+                _toast.Show(state.Notice);
+            }
+
+            Render();
+        }
+        catch (ApiException ex)
+        {
+            _toast.Show(ex.Message, error: true);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Road: {ex}");
+            _toast.Show("Something went wrong. See BepInEx/LogOutput.log.", error: true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // ---------- drawing ----------
+
+    private void Render()
+    {
+        UIKit.DestroyChildren(_body);
+        var state = _state;
+        if (state == null)
+        {
+            return;
+        }
+
+        _money.text = $"On you: {state.Money:N0} ₽";
+        if (state.Arrived != null)
+        {
+            RenderArrived(state);
+        }
+        else if (state.Road != null)
+        {
+            RenderCard(state.Road, state.Money);
+        }
+        else
+        {
+            RenderWhere(state);
+        }
+    }
+
+    private void RenderWhere(RoadStateResponse state)
+    {
+        _route.text = state.At == null ? "from home" : $"from {state.AtName}";
+        if (!state.Enabled || state.Destinations.Count == 0)
+        {
+            UIKit.Text(_body, state.Reason ?? "The road isn't open.", Theme.FontM, Theme.Text);
+            return;
+        }
+
+        UIKit.Text(_body, "Where to? It takes a few hours on foot, and anything can be on the road.", Theme.FontS, Theme.TextDim);
+        var bars = UIKit.Node("Bars", _body);
+        UIKit.HStack(bars, 16, expandHeight: false);
+        Bar(bars, "ENERGY", state.Energy, state.EnergyMax);
+        Bar(bars, "HYDRATION", state.Hydration, state.HydrationMax);
+        UIKit.Text(_body, $"Each road costs {Math.Round(state.Cost.Energy)} energy and {Math.Round(state.Cost.Hydration)} hydration. Eat and drink from what you carry, or stop at a trader.",
+            Theme.FontXS, Theme.TextDim);
+        if (!state.CanSetOut && !string.IsNullOrEmpty(state.Reason))
+        {
+            UIKit.Text(_body, state.Reason, Theme.FontS, Theme.Danger);
+        }
+
+        var row = UIKit.Node("Places", _body);
+        UIKit.HStack(row, 10, expandHeight: false, align: TextAnchor.MiddleLeft);
+        foreach (var place in state.Destinations)
+        {
+            var key = place.Key;
+            var button = UIKit.Button(row, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadSetOut(key)),
+                place.Home ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 44);
+            button.interactable = state.CanSetOut;
+        }
+    }
+
+    private void RenderCard(RoadCard card, long money)
+    {
+        _route.text = $"{card.From.Name} → {card.To.Name}";
+        var row = UIKit.Node("Card", _body);
+        UIKit.HStack(row, 22, expandHeight: false, align: TextAnchor.UpperLeft);
+
+        // Left: the card's face (what is there), as the sketch has a picture
+        var face = UIKit.Box(row, "Face", Theme.PanelRaised);
+        UIKit.Border(face, Theme.Border);
+        UIKit.Layout(face, preferredWidth: 240, preferredHeight: 300, minWidth: 240, minHeight: 300);
+        UIKit.VStack(face, 6, UIKit.Pad(14), align: TextAnchor.MiddleCenter);
+        var kind = UIKit.Text(face.transform, KindLabel(card.Kind), Theme.FontL, Theme.AccentBright, TextAlignmentOptions.Center, FontStyles.UpperCase);
+        kind.characterSpacing = 4f;
+
+        // Right: what happens, and what to do
+        var side = UIKit.Node("Side", row);
+        UIKit.VStack(side, 12);
+        UIKit.Layout(side, flexibleWidth: 1);
+        var heading = UIKit.Text(side, card.Title, Theme.FontM, Theme.AccentBright, style: FontStyles.UpperCase);
+        heading.characterSpacing = 2f;
+        if (!string.IsNullOrEmpty(card.Text))
+        {
+            var text = UIKit.Text(side, card.Text, Theme.FontS, Theme.Text);
+            text.lineSpacing = 8f;
+        }
+
+        if (!string.IsNullOrEmpty(card.Result))
+        {
+            UIKit.Text(side, card.Result, Theme.FontS, Theme.Good);
+        }
+
+        if (card.Post != null)
+        {
+            RenderPost(side, card.Post, money);
+        }
+
+        if (card.Over)
+        {
+            var go = card.TurnedBack ? $"BACK TO {card.From.Name.ToUpperInvariant()}" : card.To.Home ? "GO ON HOME" : $"GO ON TO {card.To.Name.ToUpperInvariant()}";
+            UIKit.Button(side, go, () => _ = Run(CompanionApi.RoadFinish), ButtonStyle.Primary, height: 44);
+            return;
+        }
+
+        var choices = UIKit.Node("Choices", side);
+        UIKit.VStack(choices, 8);
+        foreach (var choice in card.Choices)
+        {
+            var label = choice.Pay > 0 ? $"{choice.Text}  ({choice.Pay:N0} ₽)" : choice.Text;
+            var picked = choice;
+            var button = UIKit.Button(choices, label, () =>
+            {
+                if (picked.Ride != null)
+                {
+                    RenderRide(choices, picked);
+                }
+                else
+                {
+                    _ = Run(() => CompanionApi.RoadChoose(picked.Index, null));
+                }
+            }, ButtonStyle.Secondary, height: 42);
+            button.interactable = choice.Affordable;
+        }
+    }
+
+    /// <summary>A ride: the choices make way for the places it can go to.</summary>
+    private void RenderRide(RectTransform choices, RoadChoice ride)
+    {
+        UIKit.DestroyChildren(choices);
+        UIKit.Text(choices, $"Where to? ({ride.Pay:N0} ₽)", Theme.FontS, Theme.TextDim);
+        var row = UIKit.Node("Ride", choices);
+        UIKit.HStack(row, 8, expandHeight: false, align: TextAnchor.MiddleLeft);
+        foreach (var place in ride.Ride)
+        {
+            var key = place.Key;
+            UIKit.Button(row, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadChoose(ride.Index, key)),
+                ButtonStyle.Secondary, height: 40);
+        }
+
+        UIKit.Button(choices, "Not that", Render, ButtonStyle.Ghost, height: 36);
+    }
+
+    /// <summary>The post: energy and hydration as bars, a rest that fills both, and the post's shop.</summary>
+    private void RenderPost(RectTransform side, RoadPost post, long money)
+    {
+        var bars = UIKit.Node("Bars", side);
+        UIKit.HStack(bars, 16, expandHeight: false);
+        Bar(bars, "ENERGY", post.Energy, post.EnergyMax);
+        Bar(bars, "HYDRATION", post.Hydration, post.HydrationMax);
+
+        var actions = UIKit.Node("PostActions", side);
+        UIKit.HStack(actions, 10, expandHeight: false, align: TextAnchor.MiddleLeft);
+        var rest = UIKit.Button(actions, post.RestPrice > 0 ? $"EAT, DRINK AND REST  ({post.RestPrice:N0} ₽)" : "RESTED",
+            () => _ = Run(CompanionApi.RoadRest), ButtonStyle.Primary, height: 42);
+        rest.interactable = post.RestPrice > 0 && money >= post.RestPrice;
+        UIKit.Button(actions, "ITEMS FOR SALE", () => OpenShop(post.Trader), ButtonStyle.Secondary, height: 42);
+    }
+
+    private static void Bar(RectTransform parent, string label, double value, double max)
+    {
+        var cell = UIKit.Node(label, parent);
+        UIKit.VStack(cell, 4);
+        UIKit.Layout(cell, flexibleWidth: 1);
+        UIKit.Text(cell, $"{label}  {Math.Round(value)}/{Math.Round(max)}", Theme.FontXS, Theme.TextDim, wrap: false);
+        var track = UIKit.Box(cell, "Track", Theme.InputBg);
+        UIKit.Layout(track, preferredHeight: 10, minHeight: 10);
+        var fill = UIKit.Box(track.transform, "Fill", value >= max ? Theme.Good : Theme.Accent);
+        var rt = fill.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = new Vector2(max > 0 ? Mathf.Clamp01((float)(value / max)) : 0, 1);
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+    }
+
+    private void RenderArrived(RoadStateResponse state)
+    {
+        _route.text = "";
+        var where = state.Arrived.Home ? "You're home." : $"You've arrived at {state.Arrived.Name}.";
+        UIKit.Text(_body, where, Theme.FontL, Theme.AccentBright);
+        UIKit.Text(_body, state.Arrived.Home ? "The hideout, the stash and the flea market are yours again."
+            : "Its traders are open to you.", Theme.FontS, Theme.TextDim);
+        UIKit.Button(_body, "CLOSE", Close, ButtonStyle.Primary, height: 42);
+    }
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        "post" => "Fence\npost",
+        "btr" => "BTR",
+        "pmc" => "PMC",
+        "trouble" => "Trouble",
+        _ => "The\nroad",
+    };
+
+    private void OpenShop(string trader)
+    {
+        var problem = RoadGame.OpenTrader(trader);
+        if (problem != null)
+        {
+            _toast.Show(problem, error: true);
+            return;
+        }
+
+        _reopenAfterTrade = true;
+        _canvasRoot.SetActive(false);
+        _closedFrame = Time.frameCount;
+    }
+}
+
+/// <summary>
+/// What the road changes in the game's own copy of the profile while in the menus: items (paid,
+/// given), traders switched on and off, energy and hydration after a rest; and the post's shop.
+/// The server sends its changes in the game's item event format, and they are handed to the game's
+/// own profile updater, which is what a trade does.
+/// </summary>
+public static class RoadGame
+{
+    private static readonly FieldInfo UpdatersField = AccessTools.Field(typeof(ClientBackendSession), "_profileUpdaters");
+
+    private static object Menu => AccessTools.Field(ClientAppUtils.GetMainApp().GetType(), "_menuOperation")?.GetValue(ClientAppUtils.GetMainApp());
+
+    private static MainMenuShowOperation MenuOperation => Menu as MainMenuShowOperation;
+
+    /// <summary>The player's profile as the menus hold it; null outside the menus.</summary>
+    internal static Profile Profile => MenuOperation?.iEftSession?.Profile;
+
+    /// <summary>The game holds inventory changes for a while before sending them; send them first, so the server sees what the player has.</summary>
+    public static async Task Flush()
+    {
+        if (MenuOperation?.iEftSession is { } session)
+        {
+            await session.FlushOperationQueue();
+        }
+    }
+
+    public static void Apply(RoadStateResponse state)
+    {
+        if (state.Changes != null)
+        {
+            ApplyChanges(state.Changes);
+
+            // A trader screen drawn before the traders changed would keep its old cards: close it, it opens fresh
+            if (state.Changes["traderRelations"] != null)
+            {
+                CloseTraderScreen();
+            }
+        }
+
+        if (state.Health)
+        {
+            SetBars(state.Energy, state.Hydration);
+        }
+
+        // Where the player is and whether a road is under way: the taskbar line and the trade screen follow it
+        Travel.Refresh();
+    }
+
+    /// <summary>Hands the server's changes (the game's item event format: items, traders) to the game's own profile updater.</summary>
+    internal static void ApplyChanges(JObject changes)
+    {
+        var menu = MenuOperation;
+        var session = menu?.iEftSession as ClientBackendSession;
+        var profile = session?.Profile;
+        if (profile == null || UpdatersField?.GetValue(session) is not Dictionary<string, IProfileUpdatesHandler> updaters
+            || !updaters.TryGetValue(profile.Id, out var updater) || updater is not ProfileUpdatesHandler handler)
+        {
+            CompanionsPlugin.Log.LogWarning("Road: the game's profile updater isn't there; the changes show after the next raid.");
+            return;
+        }
+
+        if (changes["traderRelations"] is JObject traders)
+        {
+            handler.ApplyTradersChanges(traders.ToString().ParseJsonTo<Dictionary<string, TraderData>>());
+        }
+
+        if (changes["items"] is JObject items)
+        {
+            var stash = items.ToString().ParseJsonTo<StashChangesResponse>();
+            var all = profile.Inventory.GetPlayerItems().ToList();
+            handler.ManageDeletedItems(all, stash.del);
+            handler.ManageChangedItems(all, stash.change);
+            handler.ManageNewItems(stash.@new);
+        }
+
+        CompanionsPlugin.Log.LogInfo("Road: changes applied");
+    }
+
+    /// <summary>After a rest the server's energy and hydration are full: the game's bars are filled the way its treatment screen does it.</summary>
+    /// <summary>The game's energy and hydration set to the server's numbers, the way its treatment screen changes them.</summary>
+    private static void SetBars(double energy, double hydration)
+    {
+        if (MenuOperation?._healthController is not OfflineHealthController health)
+        {
+            return;
+        }
+
+        health.ChangeEnergy((float)energy - health.Energy.Current);
+        health.ChangeHydration((float)hydration - health.Hydration.Current);
+    }
+
+    /// <summary>Closes the game's trader screen when it is the one on screen.</summary>
+    private static void CloseTraderScreen()
+    {
+        try
+        {
+            var manager = EftScreenManager.Instance;
+            var current = (object)manager.CurrentScreenController
+                          ?? AccessTools.Property(manager.GetType(), "CurrentBaseScreenController")?.GetValue(manager);
+            if (current is TraderScreensGroup.TraderScreenController trader)
+            {
+                trader.CloseScreen();
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Road: couldn't close the trader screen: {ex.Message}");
+        }
+    }
+
+    /// <summary>Opens the game's trade screen on one trader, as the game does from a trader's dialog. Null when it opened.</summary>
+    public static string OpenTrader(string traderId)
+    {
+        var menu = MenuOperation;
+        var session = menu?.iEftSession;
+        var trader = session?.Traders.FirstOrDefault(t => t.Id == traderId);
+        if (trader == null)
+        {
+            return "The post's trader isn't loaded. Restart the game once.";
+        }
+
+        if (!trader.Info.Available)
+        {
+            return "The post isn't open to you right now.";
+        }
+
+        new TraderScreensGroup.TraderScreenController(trader, new[] { trader }, session.Profile, menu.InventoryController, menu._healthController,
+            menu._questController, menu.achievementsController, session).ShowScreen(EScreenState.Queued);
+        return null;
+    }
+}

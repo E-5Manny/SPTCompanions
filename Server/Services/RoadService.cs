@@ -1,0 +1,567 @@
+using System.Text.Json.Nodes;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Eft.ItemEvent;
+using SPTarkov.Server.Core.Utils;
+using SPTCompanions.Server.Config;
+using SPTCompanions.Server.Models;
+
+namespace SPTCompanions.Server.Services;
+
+/// <summary>
+/// The road between places (travel). After each raid the player may set out once for a neighbouring
+/// place, or home when one borders them, and arrives there without raiding it. On the way something may
+/// happen: a card from road.json (a roadside post, the BTR driver, a friendly group, trouble), played node
+/// by node with choices. The server rolls and resolves all of it; what it changes in the player's profile
+/// (money paid, things given, traders opened) goes back to the client in the game's own format.
+/// </summary>
+[Injectable(InjectionType.Singleton)]
+public class RoadService(
+    ISptLogger<RoadService> logger,
+    CompanionStore store,
+    CompanionConfig config,
+    TravelService travel,
+    CarryTradeService carry,
+    PresenceService presence,
+    ProfileHelper profileHelper,
+    ItemHelper itemHelper,
+    JsonUtil jsonUtil)
+{
+    private const string Home = TravelPlaces.Home;
+
+    private RoadRules? Rules => travel.Rules?.Road;
+
+    // ---------- the routes ----------
+
+    public Task<RoadStateResponse> StateAsync(string sessionId) =>
+        store.WithProfileAsync(sessionId, scope => View(scope, Pmc(sessionId)));
+
+    /// <summary>Sets out for a place (or home): rolls what happens on the way.</summary>
+    public Task<RoadStateResponse> SetOutAsync(string sessionId, string to) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            var state = scope.Data.Travel ??= new TravelState();
+            if (Refusal(state, pmc) is { } why)
+            {
+                throw new ChatException(why.Text, why.Code);
+            }
+
+            var from = state.At;
+            to = to.Trim().ToLowerInvariant();
+            if (!Destinations(from).Contains(to))
+            {
+                throw new ChatException("There's no road there from here.", "road_where");
+            }
+
+            var road = new RoadTrip
+            {
+                From = from,
+                To = to,
+                Seed = Seed(scope.ProfileId, scope.Data.Raids.Count, to),
+            };
+            var random = new Random(road.Seed);
+            var encounter = Roll(random, from, to, pmc, state.RoadsWalked);
+            if (encounter == null)
+            {
+                road.Quiet = Rules!.Quiet.Count > 0 ? Rules.Quiet[random.Next(Rules.Quiet.Count)].Text : "The road is quiet.";
+            }
+            else
+            {
+                road.Encounter = encounter.Id;
+                road.Node = encounter.Start;
+            }
+
+            // Setting out from home is the start of a trip
+            if (from == null && state.TripStartedAt == null)
+            {
+                state.TripStartedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            }
+
+            // The walk costs food and water, paid as the player sets out (a ride costs no more than this)
+            var health = pmc.Health!;
+            health.Energy!.Current = Math.Max(0, (health.Energy.Current ?? 0) - Rules!.Cost.Energy);
+            health.Hydration!.Current = Math.Max(0, (health.Hydration.Current ?? 0) - Rules.Cost.Hydration);
+
+            state.Road = road;
+            scope.MarkDataDirty();
+            logger.Info($"[Companions] Road: {travel.PlaceName(from)} -> {Name(to)}: {encounter?.Id ?? "quiet"}");
+
+            // A post on the very first node opens its trader at once
+            var output = Output(sessionId, pmc);
+            var traders = travel.SwitchTraders(scope, new MongoId(sessionId));
+            return View(scope, pmc, Changes(sessionId, pmc, output, traders), health: true);
+        });
+
+    /// <summary>Takes a choice on the card: pays, gives, rides, turns back, and moves on to the next node.</summary>
+    public Task<RoadStateResponse> ChooseAsync(string sessionId, int index, string? place) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            var road = scope.Data.Travel?.Road ?? throw new ChatException("You're not on a road.", "no_road");
+            var encounter = Encounter(road) ?? throw new ChatException("There's nothing to choose here.", "road_over");
+            var node = road.Node is { } at ? encounter.Nodes.GetValueOrDefault(at) : null;
+            if (node == null || index < 0 || index >= node.Choices.Count)
+            {
+                throw new ChatException("That isn't one of the choices.", "road_choice");
+            }
+
+            var choice = node.Choices[index];
+            string? rideTo = null;
+            if (choice.Ride > 0)
+            {
+                rideTo = place?.Trim().ToLowerInvariant();
+                if (rideTo == null || !Ride(road.From, choice.Ride).Contains(rideTo))
+                {
+                    throw new ChatException("The ride doesn't go there.", "road_ride");
+                }
+            }
+
+            if (choice.Pay > 0 && carry.CarriedRoubles(pmc) < choice.Pay)
+            {
+                throw new ChatException("You don't have that much money on you.", "not_enough_money");
+            }
+
+            var output = Output(sessionId, pmc);
+            var result = new List<string>();
+            if (choice.Pay > 0)
+            {
+                carry.PayCarried(new MongoId(sessionId), pmc, choice.Pay, output);
+                result.Add($"Paid {choice.Pay:N0} roubles.");
+            }
+
+            if (choice.Give != null)
+            {
+                result.AddRange(Give(sessionId, pmc, choice.Give, new Random(road.Seed + index + 1), output));
+            }
+
+            if (rideTo != null)
+            {
+                road.To = rideTo;
+                result.Add($"The ride takes you to {Name(rideTo)}.");
+            }
+
+            road.Minutes += Math.Max(0, choice.Time);
+            road.TurnedBack |= choice.TurnBack;
+            road.Node = choice.Next is { Length: > 0 } next && encounter.Nodes.ContainsKey(next) ? next : null;
+            road.Result = result.Count > 0 ? string.Join(" ", result) : null;
+            scope.MarkDataDirty();
+
+            var traders = travel.SwitchTraders(scope, new MongoId(sessionId));
+            return View(scope, pmc, Changes(sessionId, pmc, output, traders));
+        });
+
+    /// <summary>At a post: energy and hydration filled up, paid from what the player carries.</summary>
+    public Task<RoadStateResponse> RestAsync(string sessionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            if (!travel.AtPost(scope) || scope.Data.Travel?.Road is not { } road)
+            {
+                throw new ChatException("There's nowhere to rest here.", "no_post");
+            }
+
+            var price = RestPrice(pmc);
+            if (price <= 0)
+            {
+                return View(scope, pmc, notice: "You've eaten and drunk your fill already.");
+            }
+
+            var output = Output(sessionId, pmc);
+            if (!carry.PayCarried(new MongoId(sessionId), pmc, price, output))
+            {
+                throw new ChatException("You don't have that much money on you.", "not_enough_money");
+            }
+
+            var health = pmc.Health!;
+            health.Energy!.Current = health.Energy.Maximum;
+            health.Hydration!.Current = health.Hydration.Maximum;
+            road.Minutes += 45;
+            scope.MarkDataDirty();
+            return View(scope, pmc, Changes(sessionId, pmc, output, false), health: true,
+                notice: $"You ate, drank and sat a while. Paid {price:N0} roubles.");
+        });
+
+    /// <summary>The encounter is over: the player arrives where they set out for (or back where they started).</summary>
+    public Task<RoadStateResponse> FinishAsync(string sessionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            var state = scope.Data.Travel;
+            if (state?.Road is not { } road)
+            {
+                throw new ChatException("You're not on a road.", "no_road");
+            }
+
+            var encounter = Encounter(road);
+            if (encounter != null && road.Node is { } at && encounter.Nodes.GetValueOrDefault(at)?.Choices.Count > 0)
+            {
+                throw new ChatException("Something on the road still needs an answer.", "road_busy");
+            }
+
+            var dest = road.TurnedBack ? road.From ?? Home : road.To ?? Home;
+            var place = dest == Home ? null : dest;
+            var fromName = Name(road.From ?? Home);
+            var toName = Name(road.To ?? Home);
+            var line = encounter?.Line is { Length: > 0 } l ? l : "a quiet road";
+            var told = encounter?.Told is { Length: > 0 } t ? t : "The road was quiet: {{user}} walked it without meeting anyone.";
+            state.Roads.Add(new RoadEvent
+            {
+                From = road.From,
+                To = road.To,
+                Shown = $"On the road to {toName}: {line}{(road.TurnedBack ? ", and back" : "")}",
+                Told = told.Replace("{{from}}", fromName).Replace("{{to}}", toName)
+                       + (road.TurnedBack ? $" {{{{user}}}} turned back to {fromName} and never got to {toName}." : ""),
+                At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            });
+            state.Road = null;
+            state.RoadsWalked++;
+            travel.Moved(scope, place);
+
+            // Home is a homecoming as a raid's is: the trip ends, and what happened on it is for the debrief
+            var homecoming = place == null;
+            var step = new TravelStep(true, homecoming, state.Legs.ToList(), state.TripStartedAt) { Roads = state.Roads.ToList() };
+            if (homecoming)
+            {
+                state.Legs.Clear();
+                state.Roads.Clear();
+                state.TripStartedAt = null;
+            }
+
+            if (scope.Find(scope.Data.ActiveCompanionId) is { } companion)
+            {
+                presence.RoadEnded(scope, companion, step, Rules!.WalkMinutes + road.Minutes,
+                    road.TurnedBack ? $"the road to {toName}" : fromName);
+            }
+
+            scope.MarkDataDirty();
+            logger.Info($"[Companions] Road: arrived at {Name(dest)}{(road.TurnedBack ? " (turned back)" : "")}");
+            var output = Output(sessionId, pmc);
+            var traders = travel.SwitchTraders(scope, new MongoId(sessionId));
+            return View(scope, pmc, Changes(sessionId, pmc, output, traders),
+                arrived: new RoadPlaceView { Key = dest, Name = Name(dest), Home = homecoming });
+        });
+
+    // ---------- the rules ----------
+
+    private (string Text, string Code)? Refusal(TravelState state, PmcData? pmc) =>
+        !travel.RoadOn ? ("The road is switched off.", "road_off")
+        : state.Road != null ? ("You're already on the road.", "on_road")
+        : Hunger(pmc) is { } hungry ? (hungry, "too_hungry")
+        : null;
+
+    /// <summary>Why the player can't walk a road for want of food or water; null when they can.</summary>
+    private string? Hunger(PmcData? pmc)
+    {
+        if (pmc?.Health is not { } health || Rules == null)
+        {
+            return null;
+        }
+
+        var hungry = (health.Energy?.Current ?? 0) < Rules.Cost.Energy;
+        var thirsty = (health.Hydration?.Current ?? 0) < Rules.Cost.Hydration;
+        return hungry && thirsty ? "You're too hungry and thirsty to walk on. Eat and drink first."
+            : hungry ? "You're too hungry to walk on. Eat first."
+            : thirsty ? "You're too thirsty to walk on. Drink first."
+            : null;
+    }
+
+    /// <summary>A place key, or "home" for any home place.</summary>
+    private string Key(string? place) => place == null || travel.IsHomePlace(place) ? Home : place;
+
+    private string Name(string key) => key == Home ? "home" : travel.PlaceName(key);
+
+    /// <summary>Places a road can reach: not the Lab or the Labyrinth (out of those is somewhere else).</summary>
+    private bool Walkable(string place) => travel.Rules?.ExtractTo.ContainsKey(place) != true;
+
+    /// <summary>The places that border this one ("home" standing for every home place).</summary>
+    private List<string> Around(string key)
+    {
+        var rules = travel.Rules!;
+        IEnumerable<string> sources = key == Home ? rules.Home : [key];
+        return sources.SelectMany(p => rules.Neighbours.GetValueOrDefault(p) ?? [])
+            .Where(Walkable)
+            .Select(Key)
+            .Where(k => k != key)
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>Where a road goes from here: the bordering places, home among them when it borders.</summary>
+    public List<string> Destinations(string? from) => Around(Key(from));
+
+    /// <summary>Where a ride of up to <paramref name="roads"/> roads can take the player from here.</summary>
+    private List<string> Ride(string? from, int roads)
+    {
+        var start = Key(from);
+        var seen = new HashSet<string> { start };
+        var edge = new List<string> { start };
+        for (var i = 0; i < roads; i++)
+        {
+            edge = edge.SelectMany(Around).Where(seen.Add).ToList();
+        }
+
+        seen.Remove(start);
+        return seen.ToList();
+    }
+
+    /// <summary>What happens on this road: null for a quiet one.</summary>
+    private RoadEncounter? Roll(Random random, string? from, string to, PmcData? pmc, int walked)
+    {
+        var rules = Rules!;
+        var forced = config.DebugRoadEncounter.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (forced.Length > 0)
+        {
+            var debug = forced[walked % forced.Length];
+            return debug.Equals("quiet", StringComparison.OrdinalIgnoreCase) ? null
+                : rules.Encounters.FirstOrDefault(e => e.Id.Equals(debug, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (random.NextDouble() < rules.QuietChance)
+        {
+            return null;
+        }
+
+        var level = pmc?.Info?.Level ?? 1;
+        var fromKey = Key(from);
+        var open = rules.Encounters.Where(e => e.Nodes.ContainsKey(e.Start)
+                                               && level >= e.MinLevel
+                                               && (e.From.Count == 0 || e.From.Contains(fromKey, StringComparer.OrdinalIgnoreCase))
+                                               && (e.To.Count == 0 || e.To.Contains(to, StringComparer.OrdinalIgnoreCase))
+                                               && e.Weight > 0).ToList();
+        var total = open.Sum(e => e.Weight);
+        var roll = random.NextDouble() * total;
+        foreach (var encounter in open)
+        {
+            roll -= encounter.Weight;
+            if (roll < 0)
+            {
+                return encounter;
+            }
+        }
+
+        return open.LastOrDefault();
+    }
+
+    private RoadEncounter? Encounter(RoadTrip road) =>
+        road.Encounter is { } id ? Rules?.Encounters.FirstOrDefault(e => e.Id == id) : null;
+
+    /// <summary>A seed that stays the same for the same save, raid count and road (not string.GetHashCode, which changes per run).</summary>
+    private static int Seed(string profileId, int raids, string to)
+    {
+        unchecked
+        {
+            var hash = 2166136261u;
+            foreach (var c in $"{profileId}:{raids}:{to}")
+            {
+                hash = (hash ^ c) * 16777619u;
+            }
+
+            return (int)(hash & 0x7fffffff);
+        }
+    }
+
+    // ---------- gifts ----------
+
+    /// <summary>Puts the gifts on the player, each on its own (one that doesn't fit doesn't stop the rest). Returns the lines for the card.</summary>
+    private List<string> Give(string sessionId, PmcData pmc, RoadGive give, Random random, ItemEventRouterResponse output)
+    {
+        var gifts = give.Pick > 0 ? give.Items.OrderBy(_ => random.Next()).Take(give.Pick).ToList() : give.Items;
+        var lines = new List<string>();
+        foreach (var gift in gifts)
+        {
+            var (tpl, count) = gift.Ammo > 0 ? (AmmoFor(pmc), gift.Ammo) : (gift.Tpl, gift.Count);
+            if (tpl == null || !MongoId.IsValidMongoId(tpl) || itemHelper.GetItem(new MongoId(tpl)) is not { Key: true, Value: { } template })
+            {
+                continue;
+            }
+
+            var name = itemHelper.GetItemName(template.Id) ?? template.Name ?? "something";
+            var groups = new List<List<Item>>();
+            var max = template.Properties?.StackMaxSize ?? 1;
+            if (max > 1)
+            {
+                groups.AddRange(itemHelper.SplitStackIntoSeparateItems(new Item { Id = new MongoId(), Template = template.Id, Upd = new Upd { StackObjectsCount = count } }));
+            }
+            else
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    groups.Add([new Item { Id = new MongoId(), Template = template.Id, Upd = new Upd { StackObjectsCount = 1 } }]);
+                }
+            }
+
+            var what = count > 1 ? $"{count} × {name}" : name;
+            lines.Add(carry.GiveCarried(new MongoId(sessionId), pmc, groups, output)
+                ? $"Got {what}."
+                : $"No room on you for {what}.");
+        }
+
+        return lines;
+    }
+
+    /// <summary>The ammunition of the gun the player carries: the main gun's, else the sidearm's.</summary>
+    private string? AmmoFor(PmcData pmc)
+    {
+        var items = pmc.Inventory?.Items ?? [];
+        var equipment = pmc.Inventory?.Equipment?.ToString();
+        foreach (var slot in new[] { "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster" })
+        {
+            var gun = items.FirstOrDefault(i => i.ParentId == equipment && i.SlotId == slot);
+            if (gun != null && itemHelper.GetItem(gun.Template).Value?.Properties?.DefAmmo is { } ammo)
+            {
+                return ammo.ToString();
+            }
+        }
+
+        return null;
+    }
+
+    // ---------- what goes back ----------
+
+    private PmcData Pmc(string sessionId) =>
+        profileHelper.GetPmcProfile(new MongoId(sessionId)) ?? throw new ChatException("No character loaded.", "no_profile");
+
+    /// <summary>An empty item event output of our own, for the trade helpers to write into.</summary>
+    private static ItemEventRouterResponse Output(string sessionId, PmcData pmc)
+    {
+        var id = new MongoId(sessionId);
+        return new ItemEventRouterResponse
+        {
+            ProfileChanges = new Dictionary<MongoId, ProfileChange>
+            {
+                [id] = new ProfileChange
+                {
+                    Id = id,
+                    Experience = pmc.Info?.Experience,
+                    Items = new ItemChanges { NewItems = [], ChangedItems = [], DeletedItems = [] },
+                    TraderRelations = new Dictionary<MongoId, TraderData>(),
+                },
+            },
+            Warnings = [],
+        };
+    }
+
+    /// <summary>The items and (when they were switched) the traders, as the game's item event output has them.</summary>
+    private JsonNode? Changes(string sessionId, PmcData pmc, ItemEventRouterResponse output, bool traders)
+    {
+        var changes = new Dictionary<string, object>();
+        var items = output.ProfileChanges[new MongoId(sessionId)].Items;
+        if (items != null && (items.NewItems!.Count > 0 || items.ChangedItems!.Count > 0 || items.DeletedItems!.Count > 0))
+        {
+            changes["items"] = items;
+        }
+
+        if (traders && pmc.TradersInfo != null)
+        {
+            changes["traderRelations"] = pmc.TradersInfo.ToDictionary(t => t.Key.ToString(), t => new TraderData
+            {
+                SalesSum = t.Value.SalesSum,
+                Disabled = t.Value.Disabled,
+                Loyalty = t.Value.LoyaltyLevel,
+                Standing = t.Value.Standing,
+                Unlocked = t.Value.Unlocked,
+            });
+        }
+
+        return changes.Count == 0 ? null : JsonNode.Parse(jsonUtil.Serialize(changes)!);
+    }
+
+    private int RestPrice(PmcData? pmc)
+    {
+        var health = pmc?.Health;
+        if (health?.Energy == null || health.Hydration == null || Rules == null)
+        {
+            return 0;
+        }
+
+        var energy = Math.Max(0, (health.Energy.Maximum ?? 0) - (health.Energy.Current ?? 0));
+        var hydration = Math.Max(0, (health.Hydration.Maximum ?? 0) - (health.Hydration.Current ?? 0));
+        return (int)Math.Ceiling(energy * Rules.RestPrice.Energy + hydration * Rules.RestPrice.Hydration);
+    }
+
+    private RoadStateResponse View(CompanionStore.ProfileScope scope, PmcData? pmc, JsonNode? changes = null, bool health = false,
+        string? notice = null, RoadPlaceView? arrived = null)
+    {
+        var state = scope.Data.Travel ?? new TravelState();
+        var money = pmc == null ? 0 : (long)carry.CarriedRoubles(pmc);
+        var refusal = travel.RoadOn ? Refusal(state, pmc) : ("The road is switched off.", "road_off");
+        var bars = pmc?.Health;
+        return new RoadStateResponse
+        {
+            Enabled = travel.RoadOn,
+            CanSetOut = refusal == null,
+            Reason = state.Road == null ? refusal?.Text : null,
+            At = state.At,
+            AtName = travel.PlaceName(state.At),
+
+            // Listed when hungry too, so the player sees where they could go once they have eaten
+            Destinations = travel.RoadOn && state.Road == null
+                ? Destinations(state.At).Select(k => new RoadPlaceView { Key = k, Name = Name(k), Home = k == Home }).ToList()
+                : [],
+            Energy = bars?.Energy?.Current ?? 0,
+            EnergyMax = bars?.Energy?.Maximum ?? 0,
+            Hydration = bars?.Hydration?.Current ?? 0,
+            HydrationMax = bars?.Hydration?.Maximum ?? 0,
+            Cost = new RoadCostView { Energy = Rules?.Cost.Energy ?? 0, Hydration = Rules?.Cost.Hydration ?? 0 },
+            Road = state.Road is { } road && travel.RoadOn ? Card(scope, road, pmc, money) : null,
+            Money = money,
+            Arrived = arrived,
+            Changes = changes,
+            Health = health,
+            Notice = notice,
+        };
+    }
+
+    private RoadCardView Card(CompanionStore.ProfileScope scope, RoadTrip road, PmcData? pmc, long money)
+    {
+        var encounter = Encounter(road);
+        var node = encounter != null && road.Node is { } at ? encounter.Nodes.GetValueOrDefault(at) : null;
+        var side = pmc?.Info?.Side?.ToLowerInvariant() ?? "";
+        var text = encounter == null ? road.Quiet ?? ""
+            : node == null ? ""
+            : node.BySide?.GetValueOrDefault(side) is { Length: > 0 } bySide ? bySide : node.Text;
+        var post = travel.AtPost(scope) && pmc?.Health is { } health && Rules is { } rules
+            ? new RoadPostView
+            {
+                Trader = rules.PostTrader,
+                Energy = health.Energy?.Current ?? 0,
+                EnergyMax = health.Energy?.Maximum ?? 0,
+                Hydration = health.Hydration?.Current ?? 0,
+                HydrationMax = health.Hydration?.Maximum ?? 0,
+                RestPrice = RestPrice(pmc),
+            }
+            : null;
+        return new RoadCardView
+        {
+            From = Place(road.From),
+            To = Place(road.To),
+            Kind = encounter?.Kind ?? "quiet",
+            Title = encounter?.Title ?? "The road",
+            Text = text,
+            Result = road.Result,
+            Choices = node?.Choices.Select((c, i) => new RoadChoiceView
+            {
+                Index = i,
+                Text = c.Text,
+                Pay = c.Pay,
+                Affordable = money >= c.Pay,
+                Ride = c.Ride > 0 ? Ride(road.From, c.Ride).Select(Place).ToList() : null,
+            }).ToList() ?? [],
+            Over = node == null || node.Choices.Count == 0,
+            TurnedBack = road.TurnedBack,
+            Post = post,
+        };
+    }
+
+    private RoadPlaceView Place(string? place)
+    {
+        var key = Key(place);
+        return new RoadPlaceView { Key = key, Name = Name(key), Home = key == Home };
+    }
+}

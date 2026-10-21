@@ -7,6 +7,7 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.Matchmaker;
 using EFT.UI.Ragfair;
+using EFT.Trading;
 using HarmonyLib;
 using JsonType;
 using SPT.Reflection.Patching;
@@ -130,11 +131,19 @@ public class TraderScreenOpenPatch : ModulePatch
     protected override MethodBase GetTargetMethod() =>
         AccessTools.Method(typeof(TraderScreensGroup), nameof(TraderScreensGroup.Show), new[] { typeof(TraderScreensGroup.TraderScreenController) });
 
+    private static readonly FieldInfo TradersListField = AccessTools.Field(typeof(TraderScreensGroup.TraderScreenController), nameof(TraderScreensGroup.TraderScreenController.TradersList));
+
     [PatchPrefix]
     public static void Prefix(TraderScreensGroup __instance, TraderScreensGroup.TraderScreenController controller)
     {
         try
         {
+            // The roadside post is only listed while the player is at one
+            if (controller.TradersList != null && controller.TradersList.Any(Travel.HiddenPost))
+            {
+                TradersListField.SetValue(controller, controller.TradersList.Where(t => !Travel.HiddenPost(t)).ToArray());
+            }
+
             var wanted = controller.Trader ?? __instance.Trader ?? controller.TradersList?.FirstOrDefault();
             if (wanted == null || wanted.Info.Available)
             {
@@ -178,11 +187,33 @@ public static class Travel
     /// <summary>True when travel is on and the player is away from home.</summary>
     internal static bool Away => State != null && State.Enabled && !State.Home;
 
+    /// <summary>Trades come from what the player carries: away, or on a road (one set out from home too).</summary>
+    internal static bool Carrying => Away || State is { Enabled: true, OnRoad: true };
+
     /// <summary>Away, and the story has given them the headsets: the Companions screen opens as the radio.</summary>
     internal static bool RadioOpen => Away && State.Radio;
 
     /// <summary>What the locked things say.</summary>
     internal static string AwayLine => $"Away from home: you're at {State?.AtName ?? "somewhere else"}.";
+
+    // The roadside post's trader, when the server hasn't said yet (its id in road.json)
+    private const string PostTrader = "50e8c6dd86be5c022e376602";
+
+    /// <summary>The roadside post, while the player isn't at one: left out of the trader lists.</summary>
+    internal static bool HiddenPost(Trader trader) =>
+        trader != null && trader.Id == (State?.PostTrader ?? PostTrader) && !trader.Info.Available;
+
+    /// <summary>Asks the server again (after a road changed where the player is).</summary>
+    internal static void Refresh()
+    {
+        if (!_asking)
+        {
+            Ask();
+        }
+    }
+
+    /// <summary>The road can be opened from the taskbar line: a road can be set out on, or one is under way.</summary>
+    private static bool RoadOpen => State is { Enabled: true, Road: true } now && (now.CanSetOut || now.OnRoad);
 
     internal static void Tick()
     {
@@ -212,6 +243,11 @@ public static class Travel
         }
 
         var text = State is { Enabled: true } now ? now.Home ? "HOME" : $"AT {(now.AtName ?? now.At ?? "?").ToUpperInvariant()}" : string.Empty;
+        if (text.Length > 0 && RoadOpen)
+        {
+            text += State.OnRoad ? "   ·   ON THE ROAD ›" : "   ·   SET OUT ›";
+        }
+
         if (_where.text != text)
         {
             _where.text = text;
@@ -245,8 +281,20 @@ public static class Travel
         _where.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
         _where.enableWordWrapping = false;
         _where.overflowMode = TMPro.TextOverflowModes.Ellipsis;
-        _where.raycastTarget = false;
+        _where.raycastTarget = true;
         _where.text = string.Empty;
+
+        // A click opens the road, when there is one to walk
+        var button = holder.AddComponent<Button>();
+        button.targetGraphic = _where;
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(() =>
+        {
+            if (RoadOpen)
+            {
+                RoadScreen.Open();
+            }
+        });
         return true;
     }
 
@@ -257,6 +305,7 @@ public static class Travel
         {
             State = await CompanionApi.TravelState();
             CompanionsPlugin.Log.LogInfo(State.Enabled ? $"Travel: {(State.Home ? "home" : "at " + State.AtName)}" : "Travel: off");
+            SyncTraders();
         }
         catch (ApiException)
         {
@@ -270,6 +319,45 @@ public static class Travel
         finally
         {
             _asking = false;
+        }
+    }
+
+    /// <summary>
+    /// The game's own copy of which traders are switched off, made to match what the server says. It is
+    /// normally updated by the server's answers, but a trader whose entry in the save came late (one this mod
+    /// adds, on the first start) or an answer that was missed would otherwise stay wrong until the next raid.
+    /// </summary>
+    private static void SyncTraders()
+    {
+        try
+        {
+            var profile = RoadGame.Profile;
+            if (profile == null || State == null)
+            {
+                return;
+            }
+
+            var changed = 0;
+            foreach (var (ids, off) in new[] { (State.ClosedTraders, true), (State.Traders, false) })
+            {
+                foreach (var id in ids ?? new List<string>())
+                {
+                    if (profile.TryGetTraderInfo(id, out var info) && info.Disabled != off)
+                    {
+                        info.SetDisabled(off);
+                        changed++;
+                    }
+                }
+            }
+
+            if (changed > 0)
+            {
+                CompanionsPlugin.Log.LogInfo($"Travel: {changed} trader(s) switched to match the server");
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Travel: couldn't match the traders: {ex.Message}");
         }
     }
 
@@ -492,7 +580,7 @@ public class CarriedAutoFillPatch : ModulePatch
     {
         try
         {
-            if (!Travel.Away || !(ControllerField?.GetValue(__instance) is InventoryController controller))
+            if (!Travel.Carrying || !(ControllerField?.GetValue(__instance) is InventoryController controller))
             {
                 return true;
             }
@@ -519,7 +607,7 @@ public class CarriedMoneyPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(TradingPlayerPanel __instance, Profile profile)
     {
-        if (Travel.Away && MoneyField?.GetValue(__instance) is DisplayMoneyPanelTMPText money)
+        if (Travel.Carrying && MoneyField?.GetValue(__instance) is DisplayMoneyPanelTMPText money)
         {
             money.Show(Travel.Carried(profile.Inventory));
         }
@@ -562,7 +650,7 @@ public class CarriedTradeGridsPatch : ModulePatch
     {
         try
         {
-            if (!Travel.Away)
+            if (!Travel.Carrying)
             {
                 if (_showingCarried)
                 {
@@ -670,8 +758,34 @@ public class CarriedTradeGridsPatch : ModulePatch
         }
 
         Shown.AddRange(carried);
+        SendHomeButton(content, (EFT.Trading.Trader)TraderField.GetValue(screen));
         HookFilter(FilterPanelField?.GetValue(panel) as FilterPanel ?? view.FilterPanel);
         CompanionsPlugin.Log.LogInfo($"Travel trade screen: {string.Join(", ", drawn)}");
+    }
+
+    /// <summary>
+    /// When the trader on screen is the one who lives here, a SEND HOME button above the gear: what is picked
+    /// goes home by the trader's next run (<see cref="SendHomeWindow"/>). Rebuilt with the blocks.
+    /// </summary>
+    private static void SendHomeButton(Transform content, EFT.Trading.Trader trader)
+    {
+        if (trader == null || Travel.State?.SendHome == null || !Travel.State.SendHome.Contains(trader.Id))
+        {
+            return;
+        }
+
+        var block = new GameObject("SendHome", typeof(RectTransform));
+        block.transform.SetParent(content, false);
+        block.transform.SetAsFirstSibling();
+        var layout = block.AddComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(0, 0, 4, 6);
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+        var id = trader.Id;
+        var name = trader.LocalizedName;
+        UIKit.Button(block.transform, "SEND HOME ›", () => SendHomeWindow.Open(id, name), ButtonStyle.Primary, height: 34);
+        Blocks.Add(block);
     }
 
     /// <summary>
@@ -951,4 +1065,35 @@ public class FleaOfferAwayPatch : ModulePatch
 
     [PatchPrefix]
     public static bool Prefix() => Travel.AllowFlea();
+}
+
+/// <summary>The traders' overview screen (the game's "intermediate" trader list) leaves out the roadside post unless the player is at one.</summary>
+public class MerchantsListPostPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(EFT.UI.MerchantsList), nameof(EFT.UI.MerchantsList.Show));
+
+    [PatchPrefix]
+    public static void Prefix(ref IEnumerable<Trader> tradersList)
+    {
+        try
+        {
+            if (tradersList != null && tradersList.Any(Travel.HiddenPost))
+            {
+                tradersList = tradersList.Where(t => !Travel.HiddenPost(t)).ToArray();
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Trader list: {ex}");
+        }
+    }
+}
+
+/// <summary>Leaving the trade screen that was opened at a roadside post goes back to the post's card.</summary>
+public class PostTradeClosedPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(TraderScreensGroup), nameof(TraderScreensGroup.Close));
+
+    [PatchPostfix]
+    public static void Postfix() => RoadScreen.TradeClosed();
 }

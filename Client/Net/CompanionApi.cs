@@ -29,6 +29,22 @@ public static class CompanionApi
 
     public static Task<TravelStateResponse> TravelState() => Post<TravelStateResponse>("/companions/travel/state", new { });
 
+    public static Task<SendableResponse> Sendable(string trader) => Post<SendableResponse>("/companions/travel/sendable", new { trader });
+
+    public static Task<SendHomeResponse> SendHome(string trader, List<string> items) =>
+        Post<SendHomeResponse>("/companions/travel/sendhome", new { trader, items });
+
+    public static Task<RoadStateResponse> RoadState() => Post<RoadStateResponse>("/companions/road/state", new { });
+
+    public static Task<RoadStateResponse> RoadSetOut(string to) => Post<RoadStateResponse>("/companions/road/setout", new { to });
+
+    public static Task<RoadStateResponse> RoadChoose(int index, string place) =>
+        Post<RoadStateResponse>("/companions/road/choose", new { index, place });
+
+    public static Task<RoadStateResponse> RoadRest() => Post<RoadStateResponse>("/companions/road/rest", new { });
+
+    public static Task<RoadStateResponse> RoadFinish() => Post<RoadStateResponse>("/companions/road/finish", new { });
+
     public static Task<RadioCheckInResponse> RadioCheckIn(string companionId) =>
         Post<RadioCheckInResponse>("/companions/radio/checkin", new { companionId });
 

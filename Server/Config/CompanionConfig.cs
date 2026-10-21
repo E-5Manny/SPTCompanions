@@ -107,6 +107,22 @@ public record CompanionConfig
     [JsonPropertyName("debugTravelAt")]
     public string DebugTravelAt { get; set; } = "";
 
+    /// <summary>
+    /// Travel: the road. The player may walk on foot to a neighbouring place (or home), as often as they
+    /// have the energy and hydration for (road.json's cost), and something may happen on the way: a trading
+    /// post, the BTR driver, a friendly group, trouble. The road ends at the place set out for. Nothing
+    /// happens with travel off.
+    /// </summary>
+    [JsonPropertyName("enableRoad")]
+    public bool EnableRoad { get; set; } = true;
+
+    /// <summary>
+    /// Forces what happens on the road (for testing): an encounter id from road.json, or "quiet". A
+    /// comma-separated list is used in turn, one entry per road walked on the save. Empty rolls as usual.
+    /// </summary>
+    [JsonPropertyName("debugRoadEncounter")]
+    public string DebugRoadEncounter { get; set; } = "";
+
     /// <summary>Open the Loot Runs page before the story has unlocked it (for testing).</summary>
     [JsonPropertyName("debugUnlockRuns")]
     public bool DebugUnlockRuns { get; set; } = false;

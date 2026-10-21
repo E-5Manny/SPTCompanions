@@ -36,6 +36,21 @@ public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, Charact
         imageRouter.AddRoute(Route(avatarUrl), path);
     }
 
+    /// <summary>
+    /// Serves another trader's photo shipped with the card (the roadside post's) at its url. False when
+    /// the card ships none, so the url is left to whatever already serves it.
+    /// </summary>
+    public bool RegisterShipped(CharacterCard card, string avatarUrl, string path, string fileName)
+    {
+        if (Shipped(card, path, fileName) is not { } file)
+        {
+            return false;
+        }
+
+        imageRouter.AddRoute(Route(avatarUrl), file);
+        return true;
+    }
+
     /// <summary>Serves each picture the card's quests name that the card ships under trader/images/.</summary>
     public void RegisterQuestImages(CharacterCard card, IEnumerable<Quest> quests)
     {

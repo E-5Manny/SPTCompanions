@@ -149,6 +149,7 @@ public partial class PresenceService(
             Deliver(here.Scope, here.Companion);
             here.Presence.LastRaid = null;
             here.Presence.Trip.Clear();
+            here.Presence.Roads.Clear();
             Changed(here);
             return note;
         });
@@ -166,7 +167,7 @@ public partial class PresenceService(
                 throw new ChatException($"{FirstName(here)} is asleep.", "resting");
             }
 
-            if (presence.Held.Count == 0 && presence.HeldHideout.Count == 0 && presence.Trip.Count < 2)
+            if (presence.Held.Count == 0 && presence.HeldHideout.Count == 0 && presence.Trip.Count < 2 && presence.Roads.Count == 0)
             {
                 throw new ChatException("There is nothing to tell her.", "nothing_to_tell");
             }
@@ -181,6 +182,11 @@ public partial class PresenceService(
             foreach (var leg in legs)
             {
                 shown.Add($"{(leg.Map.Length > 0 ? leg.Map : "The raid")}: how it went");
+            }
+
+            foreach (var road in presence.Roads)
+            {
+                shown.Add(road.Shown);
             }
 
             foreach (var held in presence.Held.OrderBy(n => n.CreatedAt))
@@ -214,6 +220,11 @@ public partial class PresenceService(
                          + string.Join(" ", legs.Select((leg, i) => $"{i + 1}. {PromptBuilder.Seen(leg, told: true)}"));
             }
 
+            if (presence.Roads.Count > 0)
+            {
+                about += " On the road between places: " + string.Join(" ", presence.Roads.Select(r => r.Told));
+            }
+
             if (jobs.Count > 0)
             {
                 about += $" Jobs settled with the traders on the way home: {string.Join(", ", jobs)}.";
@@ -240,6 +251,7 @@ public partial class PresenceService(
             QueueScenes(here.Scope, presence, presence.HeldHideout.ToList());
             presence.LastRaid = null;
             presence.Trip.Clear();
+            presence.Roads.Clear();
             Changed(here);
             return note;
         });
@@ -379,6 +391,57 @@ public partial class PresenceService(
         Deliver(scope, companion, before: trip.TripStartedAt ?? presence.RaidStartedAt);
         presence.LastRaid = report.Id;
         presence.Trip = trip.Legs;
+        presence.Roads = trip.Roads;
+        Refresh(scope, companion);
+    }
+
+    /// <summary>
+    /// A road has ended: the clock moves by the walk. Away, she keeps her own hours meanwhile. Home, it is
+    /// a homecoming as a raid's is (held news from before the trip, the trip kept for a debrief), with a
+    /// note in her chat that the player walked in, which she answers.
+    /// </summary>
+    public void RoadEnded(CompanionStore.ProfileScope scope, Companion companion, TravelStep trip, int minutes, string fromName)
+    {
+        if (companion.BuiltIn == null || characters.Get(companion.BuiltIn) is not { } card)
+        {
+            if (trip.Home)
+            {
+                Deliver(scope, companion);
+            }
+
+            return;
+        }
+
+        var presence = Of(scope, companion.BuiltIn);
+        var home = Clock(presence) + Math.Max(1, minutes);
+        presence.Clock = home;
+        scope.MarkDataDirty();
+        Arrive(card, presence, companion.StoryStage);
+        if (!trip.Home)
+        {
+            Refresh(scope, companion);
+            return;
+        }
+
+        Divider(scope, companion, home, null,
+            $"Later: it is now {StoryClock.Words(StoryClock.Part(home))}, {StoryClock.Time(home)}."
+            + (presence.State == PresenceStates.Resting ? " {{char}} went to bed while {{user}} was out and is asleep." : ""),
+            quiet: true);
+        Deliver(scope, companion, before: trip.TripStartedAt ?? presence.RaidStartedAt);
+        presence.LastRaid = trip.Legs.LastOrDefault();
+        presence.Trip = trip.Legs;
+        presence.Roads = trip.Roads;
+
+        var raids = trip.Legs.Count switch { 0 => "", 1 => ", after one raid away", var n => $", after a trip of {n} raids" };
+        scope.Chat(companion.Id).Messages.Add(new ChatMessage
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Role = ChatRoles.Event,
+            Text = $"You walked home from {fromName}.",
+            About = $"{{{{user}}}} has just walked in through the door, on foot from {fromName}{raids}. Nothing more is known yet: they can tell it in their own time.",
+            CreatedAt = Now(),
+        });
+        scope.MarkChatDirty(companion.Id);
         Refresh(scope, companion);
     }
 
@@ -599,7 +662,7 @@ public partial class PresenceService(
             AreaName = working ? AreaName(presence.Area) : null,
             Line = working ? presence.Line : null,
             Held = presence.Held.Count,
-            Debriefable = presence.State != PresenceStates.Resting && (presence.Held.Count > 0 || presence.HeldHideout.Count > 0 || presence.Trip.Count > 1),
+            Debriefable = presence.State != PresenceStates.Resting && (presence.Held.Count > 0 || presence.HeldHideout.Count > 0 || presence.Trip.Count > 1 || presence.Roads.Count > 0),
             WorkEnabled = config.EnableHerWork && here.Card.Work is { Areas.Count: > 0 },
             Areas = config.EnableHerWork ? Areas(here) : [],
             CraftArea = speed > 1 && area != null ? (int)area.Value : -1,

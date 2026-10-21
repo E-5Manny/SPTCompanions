@@ -124,6 +124,30 @@ public record PresenceWorkRequest : IRequestData
     [JsonPropertyName("area")] public string? Area { get; set; }
 }
 
+public record SendHomeRequest : IRequestData
+{
+    /// <summary>The trader asked to send things home.</summary>
+    [JsonPropertyName("trader")] public string? Trader { get; set; }
+
+    /// <summary>The ids of the items to send (for the send itself).</summary>
+    [JsonPropertyName("items")] public List<string>? Items { get; set; }
+}
+
+public record RoadSetOutRequest : IRequestData
+{
+    /// <summary>Where to: a place key from travel.json, or "home".</summary>
+    [JsonPropertyName("to")] public string? To { get; set; }
+}
+
+public record RoadChooseRequest : IRequestData
+{
+    /// <summary>The choice's index on the node the player is at.</summary>
+    [JsonPropertyName("index")] public int Index { get; set; }
+
+    /// <summary>For a ride: where to (a place key, or "home").</summary>
+    [JsonPropertyName("place")] public string? Place { get; set; }
+}
+
 public record PresenceSkipRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -605,6 +629,60 @@ public record TravelStateResponse
 
     /// <summary>Away, with the headsets from her story: her chat opens as the radio.</summary>
     [JsonPropertyName("radio")] public bool Radio { get; init; }
+
+    /// <summary>The road is on (travel on, enableRoad on).</summary>
+    [JsonPropertyName("road")] public bool Road { get; init; }
+
+    /// <summary>A road can be set out on now (none under way; whether they have the food for it the road screen says).</summary>
+    [JsonPropertyName("canSetOut")] public bool CanSetOut { get; init; }
+
+    /// <summary>A road is under way: its card is waiting.</summary>
+    [JsonPropertyName("onRoad")] public bool OnRoad { get; init; }
+
+    /// <summary>The roadside post's trader id, which the trader list hides unless the player is at a post.</summary>
+    [JsonPropertyName("postTrader")] public string? PostTrader { get; init; }
+
+    /// <summary>The traders here who can send things home (the map's own trader, away from home).</summary>
+    [JsonPropertyName("sendHome")] public List<string> SendHome { get; init; } = [];
+}
+
+/// <summary>What can be sent home with a trader, and what it costs.</summary>
+public record SendableResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("sends")] public bool Sends { get; init; }
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
+
+    /// <summary>The least a delivery costs, in roubles.</summary>
+    [JsonPropertyName("minimum")] public int Minimum { get; init; }
+
+    /// <summary>The roubles the player carries.</summary>
+    [JsonPropertyName("money")] public long Money { get; init; }
+
+    [JsonPropertyName("items")] public List<SendableItemView> Items { get; init; } = [];
+}
+
+public record SendableItemView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("count")] public int Count { get; init; } = 1;
+    [JsonPropertyName("cells")] public int Cells { get; init; }
+
+    /// <summary>Its share of the price (cells times the price of a cell); a delivery costs at least the minimum.</summary>
+    [JsonPropertyName("price")] public int Price { get; init; }
+}
+
+public record SendHomeResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("paid")] public int Paid { get; init; }
+    [JsonPropertyName("money")] public long Money { get; init; }
+    [JsonPropertyName("notice")] public string? Notice { get; init; }
+
+    /// <summary>What left the player's bags (and the money paid), in the game's item event format, for the client to apply.</summary>
+    [JsonPropertyName("changes")] public System.Text.Json.Nodes.JsonNode? Changes { get; init; }
 }
 
 public record RadioCheckInResponse
@@ -628,4 +706,120 @@ public record WorkAreaView
 
     /// <summary>Why not, when it isn't open: "Not built yet".</summary>
     [JsonPropertyName("reason")] public string? Reason { get; init; }
+}
+
+/// <summary>The road: where the player can set out for, or the card of the road they are on.</summary>
+public record RoadStateResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>Travel and the road are on.</summary>
+    [JsonPropertyName("enabled")] public bool Enabled { get; init; }
+
+    /// <summary>A road can be set out on now.</summary>
+    [JsonPropertyName("canSetOut")] public bool CanSetOut { get; init; }
+
+    /// <summary>Why not, when it can't (and no road is under way).</summary>
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
+
+    [JsonPropertyName("at")] public string? At { get; init; }
+    [JsonPropertyName("atName")] public string AtName { get; init; } = "";
+
+    /// <summary>Where the player can set out for from here.</summary>
+    [JsonPropertyName("destinations")] public List<RoadPlaceView> Destinations { get; init; } = [];
+
+    /// <summary>The road under way; null when on none.</summary>
+    [JsonPropertyName("road")] public RoadCardView? Road { get; init; }
+
+    /// <summary>The roubles the player carries.</summary>
+    [JsonPropertyName("money")] public long Money { get; init; }
+
+    /// <summary>After a road ends: where the player is now.</summary>
+    [JsonPropertyName("arrived")] public RoadPlaceView? Arrived { get; init; }
+
+    /// <summary>
+    /// What the action changed in the player's profile, in the game's own format (the "items" and
+    /// "traderRelations" of an item event's profile changes), for the client to apply. Null when nothing.
+    /// </summary>
+    [JsonPropertyName("changes")] public System.Text.Json.Nodes.JsonNode? Changes { get; init; }
+
+    /// <summary>The player's energy and hydration as they now stand, and what a road takes.</summary>
+    [JsonPropertyName("energy")] public double Energy { get; init; }
+    [JsonPropertyName("energyMax")] public double EnergyMax { get; init; }
+    [JsonPropertyName("hydration")] public double Hydration { get; init; }
+    [JsonPropertyName("hydrationMax")] public double HydrationMax { get; init; }
+    [JsonPropertyName("cost")] public RoadCostView Cost { get; init; } = new();
+
+    /// <summary>This action changed energy and hydration (setting out, a rest): the client sets its own bars to the numbers above.</summary>
+    [JsonPropertyName("health")] public bool Health { get; init; }
+
+    /// <summary>What the action did, for a message on screen.</summary>
+    [JsonPropertyName("notice")] public string? Notice { get; init; }
+}
+
+public record RoadCostView
+{
+    [JsonPropertyName("energy")] public double Energy { get; init; }
+    [JsonPropertyName("hydration")] public double Hydration { get; init; }
+}
+
+public record RoadPlaceView
+{
+    /// <summary>A place key, or "home".</summary>
+    [JsonPropertyName("key")] public string Key { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("home")] public bool Home { get; init; }
+}
+
+/// <summary>The card of the road under way.</summary>
+public record RoadCardView
+{
+    [JsonPropertyName("from")] public RoadPlaceView From { get; init; } = new();
+    [JsonPropertyName("to")] public RoadPlaceView To { get; init; } = new();
+
+    /// <summary>post, btr, pmc, trouble, or quiet.</summary>
+    [JsonPropertyName("kind")] public string Kind { get; init; } = "";
+    [JsonPropertyName("title")] public string Title { get; init; } = "";
+    [JsonPropertyName("text")] public string Text { get; init; } = "";
+
+    /// <summary>What the last choice did ("Paid 5,000 roubles. Got 60 rounds of ...").</summary>
+    [JsonPropertyName("result")] public string? Result { get; init; }
+
+    [JsonPropertyName("choices")] public List<RoadChoiceView> Choices { get; init; } = [];
+
+    /// <summary>The encounter is over: the player can go on (or back, when they turned back).</summary>
+    [JsonPropertyName("over")] public bool Over { get; init; }
+    [JsonPropertyName("turnedBack")] public bool TurnedBack { get; init; }
+
+    /// <summary>At a post: rest and trade are open.</summary>
+    [JsonPropertyName("post")] public RoadPostView? Post { get; init; }
+}
+
+public record RoadChoiceView
+{
+    [JsonPropertyName("index")] public int Index { get; init; }
+    [JsonPropertyName("text")] public string Text { get; init; } = "";
+
+    /// <summary>Roubles it costs; 0 when free.</summary>
+    [JsonPropertyName("pay")] public int Pay { get; init; }
+
+    /// <summary>False when the player doesn't carry enough money for it.</summary>
+    [JsonPropertyName("affordable")] public bool Affordable { get; init; } = true;
+
+    /// <summary>A ride: the places it can go to, one of which the player picks.</summary>
+    [JsonPropertyName("ride")] public List<RoadPlaceView>? Ride { get; init; }
+}
+
+public record RoadPostView
+{
+    /// <summary>The post's trader, to open the trade screen on.</summary>
+    [JsonPropertyName("trader")] public string Trader { get; init; } = "";
+
+    [JsonPropertyName("energy")] public double Energy { get; init; }
+    [JsonPropertyName("energyMax")] public double EnergyMax { get; init; }
+    [JsonPropertyName("hydration")] public double Hydration { get; init; }
+    [JsonPropertyName("hydrationMax")] public double HydrationMax { get; init; }
+
+    /// <summary>What filling both up costs, in roubles; 0 when there is nothing to fill.</summary>
+    [JsonPropertyName("restPrice")] public int RestPrice { get; init; }
 }

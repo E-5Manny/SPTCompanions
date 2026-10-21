@@ -32,6 +32,15 @@ public class TravelService(
 
     public bool Enabled => config.EnableTravel && Rules != null;
 
+    /// <summary>Travel on, the road on, and road.json there.</summary>
+    public bool RoadOn => Enabled && config.EnableRoad && Rules?.Road != null;
+
+    // Profile id -> the player is at a roadside post right now, for the trade patches (as _at)
+    private readonly ConcurrentDictionary<string, bool> _post = new();
+
+    // Profile id -> a road is under way (the player has left where they were), for the trade patches
+    private readonly ConcurrentDictionary<string, bool> _onRoad = new();
+
     // ---------- where the player is ----------
 
     /// <summary>The place the player is at, null at home (or with travel off).</summary>
@@ -135,18 +144,64 @@ public class TravelService(
             .ToList();
     }
 
-    /// <summary>Whether a trader can be traded with from here. A trader travel.json doesn't name is everywhere.</summary>
-    public bool TraderHere(string traderId, string? at)
+    /// <summary>
+    /// Whether a trader can be traded with from here. A trader travel.json doesn't name is everywhere;
+    /// the roadside post's only while the player is at a post.
+    /// </summary>
+    public bool TraderHere(string traderId, string? at, bool atPost = false)
     {
         if (Rules?.Traders.TryGetValue(traderId, out var place) != true || place == null)
         {
             return true;
         }
 
+        if (string.Equals(place, TravelPlaces.Post, StringComparison.OrdinalIgnoreCase))
+        {
+            return atPost && RoadOn;
+        }
+
         return at == null
             ? string.Equals(place, TravelPlaces.Home, StringComparison.OrdinalIgnoreCase) || IsHome(place)
             : string.Equals(place, at, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>The trader travel.json puts at the roadside post.</summary>
+    public bool IsPostTrader(string traderId) =>
+        Rules?.Traders.TryGetValue(traderId, out var place) == true && string.Equals(place, TravelPlaces.Post, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>For the trade patches: whether the player is at a roadside post right now.</summary>
+    public bool AtPost(string profileId) => RoadOn && _post.TryGetValue(CompanionStore.SafeId(profileId), out var post) && post;
+
+    /// <summary>For the trade patches: a road is under way, so the player trades from what they carry even if they set out from home.</summary>
+    public bool OnRoad(string profileId) => RoadOn && _onRoad.TryGetValue(CompanionStore.SafeId(profileId), out var on) && on;
+
+    /// <summary>The same, from the save (inside a store scope); keeps the patches' copy up to date.</summary>
+    public bool AtPost(CompanionStore.ProfileScope scope)
+    {
+        var road = scope.Data.Travel?.Road;
+        var post = RoadOn && road?.Encounter is { } id && road.Node is { } node
+                   && Rules?.Road?.Encounters.FirstOrDefault(e => e.Id == id)?.Nodes.GetValueOrDefault(node)?.Post == true;
+        _post[CompanionStore.SafeId(scope.ProfileId)] = post;
+        _onRoad[CompanionStore.SafeId(scope.ProfileId)] = RoadOn && road != null;
+        return post;
+    }
+
+    /// <summary>Where the player is, for code inside a store scope (keeps the patches' copy up to date).</summary>
+    public void Moved(CompanionStore.ProfileScope scope, string? to)
+    {
+        var state = scope.Data.Travel ??= new TravelState();
+        if (state.At != to)
+        {
+            logger.Info($"[Companions] Travel: {PlaceName(state.At)} -> {PlaceName(to)}{(to == null ? " (home)" : "")}");
+        }
+
+        state.At = to;
+        _at[CompanionStore.SafeId(scope.ProfileId)] = to;
+        scope.MarkDataDirty();
+    }
+
+    /// <summary>The places that are home.</summary>
+    public bool IsHomePlace(string? place) => IsHome(place);
 
     // ---------- what raids do ----------
 
@@ -163,7 +218,7 @@ public class TravelService(
             store.WithProfileAsync(sessionId.ToString(), scope =>
             {
                 var state = scope.Data.Travel ??= new TravelState();
-                if (state.Legs.Count == 0)
+                if (state.Legs.Count == 0 && state.TripStartedAt == null)
                 {
                     state.TripStartedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     scope.MarkDataDirty();
@@ -189,6 +244,12 @@ public class TravelService(
 
         var state = scope.Data.Travel ??= new TravelState();
         var location = (request.ServerId ?? "").Split('.')[0];
+
+        // A raid ends any road under way (the raid started where the road did)
+        state.Road = null;
+        _post[CompanionStore.SafeId(scope.ProfileId)] = false;
+        _onRoad[CompanionStore.SafeId(scope.ProfileId)] = false;
+
         var to = report.AsScav ? state.At
             : report.Ending switch
             {
@@ -205,7 +266,7 @@ public class TravelService(
         var home = to == null && report.Ending != RaidEndings.Transit;
 
         // A death away from home (or on the way back) wakes the player up somewhere, by her story stage
-        var wasAway = state.At != null || state.Legs.Count > 0;
+        var wasAway = state.At != null || state.Legs.Count > 0 || state.Roads.Count > 0;
         if (wasAway && !report.AsScav && report.Ending is RaidEndings.Killed or RaidEndings.Missing
             && WakeAt(rules, scope.Find(scope.Data.ActiveCompanionId)?.StoryStage ?? 0) is { } wake)
         {
@@ -222,9 +283,12 @@ public class TravelService(
         state.Legs.Add(report.Id);
         var legs = state.Legs.ToList();
         var started = state.TripStartedAt;
+        var roads = new List<RoadEvent>();
         if (home)
         {
+            roads = state.Roads.ToList();
             state.Legs.Clear();
+            state.Roads.Clear();
             state.TripStartedAt = null;
             if (legs.Count > 1)
             {
@@ -239,15 +303,8 @@ public class TravelService(
             report.Away = true;
         }
 
-        if (state.At != to)
-        {
-            logger.Info($"[Companions] Travel: {PlaceName(state.At)} -> {PlaceName(to)}{(home ? " (home)" : "")}");
-        }
-
-        state.At = to;
-        _at[CompanionStore.SafeId(scope.ProfileId)] = to;
-        scope.MarkDataDirty();
-        return new TravelStep(true, home, legs, started);
+        Moved(scope, to);
+        return new TravelStep(true, home, legs, started) { Roads = roads };
     }
 
     /// <summary>The wake-up for this story stage: the entry with the highest stage at or below it.</summary>
@@ -275,12 +332,15 @@ public class TravelService(
                     var state = scope.Data.Travel ??= new TravelState();
                     state.At = IsHome(debug) || debug == TravelPlaces.Home ? null : debug;
                     state.Legs.Clear();
+                    state.Roads.Clear();
+                    state.Road = null;
                     state.TripStartedAt = null;
                     scope.MarkDataDirty();
                     logger.Info($"[Companions] Travel (debugTravelAt): the player is at {PlaceName(state.At)}");
                 }
 
                 _at[CompanionStore.SafeId(scope.ProfileId)] = scope.Data.Travel?.At;
+                AtPost(scope);
                 SwitchTraders(scope, sessionId);
             }).GetAwaiter().GetResult();
         }
@@ -292,34 +352,36 @@ public class TravelService(
 
     /// <summary>After a raid has been worked through: the traders switched to match where the player now is.</summary>
     public Task ApplyAsync(MongoId sessionId) =>
-        store.WithProfileAsync(sessionId.ToString(), scope => SwitchTraders(scope, sessionId));
+        store.WithProfileAsync(sessionId.ToString(), scope => { SwitchTraders(scope, sessionId); });
 
     /// <summary>
     /// Switches each trader on or off in the save (the game's own <c>disabled</c>, which hides a trader
     /// everywhere: list, insurance, repairs, treatment). Only traders this mod switched off are ever
     /// switched back on, so one another mod disabled stays as it was.
     /// </summary>
-    private void SwitchTraders(CompanionStore.ProfileScope scope, MongoId sessionId)
+    public bool SwitchTraders(CompanionStore.ProfileScope scope, MongoId sessionId)
     {
         var traders = profileHelper.GetPmcProfile(sessionId)?.TradersInfo;
         if (traders == null)
         {
-            return;
+            return false;
         }
 
+        // With travel off only the roadside post stays shut (it has no place to be)
         var state = scope.Data.Travel;
-        if (state == null && !Enabled)
+        if (state == null && !Enabled && !traders.Keys.Any(id => IsPostTrader(id.ToString())))
         {
-            return;
+            return false;
         }
 
         state ??= scope.Data.Travel = new TravelState();
         var at = Enabled ? state.At : null;
+        var post = AtPost(scope);
         var changed = false;
         foreach (var (id, info) in traders)
         {
             var trader = id.ToString();
-            var off = Enabled && !TraderHere(trader, at);
+            var off = Enabled ? !TraderHere(trader, at, post) : IsPostTrader(trader);
             if (off && info.Disabled != true)
             {
                 info.Disabled = true;
@@ -338,6 +400,8 @@ public class TravelService(
         {
             scope.MarkDataDirty();
         }
+
+        return changed;
     }
 
     // ---------- for the client ----------
@@ -347,6 +411,10 @@ public class TravelService(
         {
             var at = Enabled ? scope.Data.Travel?.At : null;
             _at[CompanionStore.SafeId(scope.ProfileId)] = at;
+
+            // Keeps the save's trader switches right whenever the client asks (a trader SPT added after game start too)
+            SwitchTraders(scope, new MongoId(sessionId));
+            var post = AtPost(scope);
             var listed = Rules?.Traders.Keys.ToList() ?? [];
             return new TravelStateResponse
             {
@@ -355,14 +423,21 @@ public class TravelService(
                 At = at,
                 AtName = PlaceName(at),
                 RaidMaps = Enabled ? RaidMaps(at) : [],
-                Traders = Enabled ? listed.Where(t => TraderHere(t, at)).ToList() : listed,
-                ClosedTraders = Enabled ? listed.Where(t => !TraderHere(t, at)).ToList() : [],
+                Traders = Enabled ? listed.Where(t => TraderHere(t, at, post)).ToList() : listed.Where(t => !IsPostTrader(t)).ToList(),
+                ClosedTraders = Enabled ? listed.Where(t => !TraderHere(t, at, post)).ToList() : listed.Where(IsPostTrader).ToList(),
                 Stash = at == null,
                 Flea = at == null,
                 Hideout = at == null,
                 Scav = at == null,
                 Legs = scope.Data.Travel?.Legs.Count ?? 0,
                 Radio = RadioOpen(scope),
+                Road = RoadOn,
+                CanSetOut = RoadOn && scope.Data.Travel?.Road == null,
+                OnRoad = RoadOn && scope.Data.Travel?.Road != null,
+                PostTrader = Rules?.Road?.PostTrader,
+                SendHome = Enabled && at != null
+                    ? listed.Where(t => string.Equals(Rules!.Traders[t], at, StringComparison.OrdinalIgnoreCase)).ToList()
+                    : [],
             };
         });
 }

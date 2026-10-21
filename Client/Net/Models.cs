@@ -503,6 +503,140 @@ namespace SPTCompanions.Client.Net
 
         // Away, with the headsets from her story: her chat opens as the radio
         [JsonProperty("radio")] public bool Radio;
+
+        // The road: on at all, a road can be set out on now, one is under way
+        [JsonProperty("road")] public bool Road;
+        [JsonProperty("canSetOut")] public bool CanSetOut;
+        [JsonProperty("onRoad")] public bool OnRoad;
+
+        // The roadside post's trader, hidden from the trader list unless the player is at a post
+        [JsonProperty("postTrader")] public string PostTrader;
+
+        // The traders here who send things home (the map's own trader, away from home)
+        [JsonProperty("sendHome")] public List<string> SendHome = new List<string>();
+    }
+
+    public class SendableResponse : ApiResult
+    {
+        [JsonProperty("sends")] public bool Sends;
+        [JsonProperty("reason")] public string Reason;
+        [JsonProperty("minimum")] public int Minimum;
+        [JsonProperty("money")] public long Money;
+        [JsonProperty("items")] public List<SendableItem> Items = new List<SendableItem>();
+    }
+
+    public class SendableItem
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("tpl")] public string Tpl = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("count")] public int Count = 1;
+        [JsonProperty("cells")] public int Cells;
+        [JsonProperty("price")] public int Price;
+    }
+
+    public class SendHomeResponse : ApiResult
+    {
+        [JsonProperty("paid")] public int Paid;
+        [JsonProperty("money")] public long Money;
+        [JsonProperty("notice")] public string Notice;
+
+        // What left the bags and the money paid, in the game's own format
+        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+    }
+
+    public class RoadStateResponse : ApiResult
+    {
+        [JsonProperty("enabled")] public bool Enabled;
+        [JsonProperty("canSetOut")] public bool CanSetOut;
+
+        // Why not, when it can't and no road is under way
+        [JsonProperty("reason")] public string Reason;
+
+        [JsonProperty("at")] public string At;
+        [JsonProperty("atName")] public string AtName = "";
+        [JsonProperty("destinations")] public List<RoadPlace> Destinations = new List<RoadPlace>();
+
+        // The road under way; null when on none
+        [JsonProperty("road")] public RoadCard Road;
+
+        // Roubles the player carries
+        [JsonProperty("money")] public long Money;
+
+        // After a road ends: where the player is now
+        [JsonProperty("arrived")] public RoadPlace Arrived;
+
+        // What the action changed in the profile, in the game's own format ("items", "traderRelations")
+        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+
+        // Energy and hydration as they now stand, and what a road takes
+        [JsonProperty("energy")] public double Energy;
+        [JsonProperty("energyMax")] public double EnergyMax;
+        [JsonProperty("hydration")] public double Hydration;
+        [JsonProperty("hydrationMax")] public double HydrationMax;
+        [JsonProperty("cost")] public RoadCost Cost = new RoadCost();
+
+        // This action changed energy and hydration (setting out, a rest): the game's bars are set to the numbers above
+        [JsonProperty("health")] public bool Health;
+
+        [JsonProperty("notice")] public string Notice;
+    }
+
+    public class RoadCost
+    {
+        [JsonProperty("energy")] public double Energy;
+        [JsonProperty("hydration")] public double Hydration;
+    }
+
+    public class RoadPlace
+    {
+        [JsonProperty("key")] public string Key = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("home")] public bool Home;
+    }
+
+    public class RoadCard
+    {
+        [JsonProperty("from")] public RoadPlace From = new RoadPlace();
+        [JsonProperty("to")] public RoadPlace To = new RoadPlace();
+
+        // post, btr, pmc, trouble or quiet
+        [JsonProperty("kind")] public string Kind = "";
+        [JsonProperty("title")] public string Title = "";
+        [JsonProperty("text")] public string Text = "";
+
+        // What the last choice did
+        [JsonProperty("result")] public string Result;
+
+        [JsonProperty("choices")] public List<RoadChoice> Choices = new List<RoadChoice>();
+
+        // The encounter is over: the player goes on (or back)
+        [JsonProperty("over")] public bool Over;
+        [JsonProperty("turnedBack")] public bool TurnedBack;
+
+        // At a post: rest and trade
+        [JsonProperty("post")] public RoadPost Post;
+    }
+
+    public class RoadChoice
+    {
+        [JsonProperty("index")] public int Index;
+        [JsonProperty("text")] public string Text = "";
+        [JsonProperty("pay")] public int Pay;
+        [JsonProperty("affordable")] public bool Affordable = true;
+
+        // A ride: where it can go
+        [JsonProperty("ride")] public List<RoadPlace> Ride;
+    }
+
+    public class RoadPost
+    {
+        [JsonProperty("trader")] public string Trader = "";
+        [JsonProperty("energy")] public double Energy;
+        [JsonProperty("energyMax")] public double EnergyMax;
+        [JsonProperty("hydration")] public double Hydration;
+        [JsonProperty("hydrationMax")] public double HydrationMax;
+        [JsonProperty("restPrice")] public int RestPrice;
     }
 
     public class RadioCheckInResponse : ApiResult

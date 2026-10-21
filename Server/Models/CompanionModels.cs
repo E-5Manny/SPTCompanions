@@ -158,6 +158,9 @@ public record Presence
     /// debrief yet. With travel off it is the one raid; empty on saves from before it was kept.
     /// </summary>
     [JsonPropertyName("trip")] public List<string> Trip { get; set; } = [];
+
+    /// <summary>What happened on the roads of that trip, oldest first, not told about in a debrief yet.</summary>
+    [JsonPropertyName("roads")] public List<RoadEvent> Roads { get; set; } = [];
 }
 
 public record HeldUpgrade

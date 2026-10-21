@@ -1,0 +1,207 @@
+{
+  "postTrader": "50e8c6dd86be5c022e376602",
+  "walkMinutes": 150,
+  "cost": { "energy": 25, "hydration": 25 },
+  "quietChance": 0.25,
+  "restPrice": { "energy": 40, "hydration": 40 },
+  "quiet": [
+    { "text": "The road is empty. Crows on the wires, a bus on its side, wind through the broken windows. Nobody stops you." },
+    { "text": "Rain most of the way. You keep to the ditches and the tree lines, see nobody, and nobody sees you." },
+    { "text": "Gunfire somewhere off to the north, short bursts, never any closer. The road itself stays quiet." },
+    { "text": "A long walk past dead checkpoints and empty houses. Once a dog follows you for a while, then thinks better of it." }
+  ],
+  "encounters": [
+    {
+      "id": "post-crossroads",
+      "kind": "post",
+      "title": "A Fence post",
+      "line": "a Fence post",
+      "told": "On the way to {{to}}, {{user}} stopped at one of Fence's roadside posts: a fire, food, water, and ammunition for sale.",
+      "weight": 3,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Halfway there, smoke from a barrel fire. Three of Fence's men keep a post at the crossroads: a tarp, a folding table, a cooler of drinks and crates of rounds sorted by calibre. One of them waves you in without lowering his rifle.\n\n\"Rest, eat, buy. Don't touch what isn't yours.\"",
+          "post": true,
+          "choices": [
+            { "text": "Move on." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "post-garage",
+      "kind": "post",
+      "title": "A Fence post",
+      "line": "a Fence post",
+      "told": "On the way to {{to}}, {{user}} stopped at a garage by the road where Fence's men sell food, water and ammunition.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A burnt-out garage by the road with a sign painted on the door: FENCE. Inside there is a stove, a kettle and a man counting rounds into boxes. He doesn't look up.\n\n\"Sit. Kettle's hot. Prices are prices.\"",
+          "post": true,
+          "choices": [
+            { "text": "Move on." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "btr-driver",
+      "kind": "btr",
+      "title": "The BTR driver",
+      "line": "the BTR driver",
+      "told": "On the road out of {{from}}, the BTR driver pulled up beside {{user}} and offered a ride for money. {{user}} ended up at {{to}}.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Engine noise behind you. A BTR grinds up and stops, the driver's head out of the hatch.\n\n\"Walking? Long way on foot. For money I go further than your feet do. Where to?\"",
+          "choices": [
+            { "text": "Ride with him.", "pay": 12000, "ride": 2, "next": "ride" },
+            { "text": "Walk on.", "next": "walk" }
+          ]
+        },
+        "ride": {
+          "text": "You ride on the back, past checkpoints nobody stops a BTR at. He drops you off at the edge of the place and is gone before you can thank him."
+        },
+        "walk": {
+          "text": "\"Suit yourself.\" He drops back into the hatch, and the BTR grinds away and leaves you the road."
+        }
+      }
+    },
+    {
+      "id": "pmc-friendly",
+      "kind": "pmc",
+      "title": "Friendly faces",
+      "line": "friendly PMCs",
+      "told": "On the road to {{to}}, {{user}} met a group of PMCs from their own side, who shared what they had.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Three PMCs by a ditch, weapons down, eating out of cans. One of them raises a hand: same side.\n\n\"Long road? Here, we've got more than we can carry.\"",
+          "bySide": {
+            "bear": "Three men in BEAR kit by a ditch, weapons down, eating out of cans. One of them raises a hand: same side.\n\n\"Long road, brother? Here. We've got more than we can carry.\"",
+            "usec": "Three operators in USEC kit by a ditch, weapons down, eating out of cans. One of them raises a hand: same side.\n\n\"Friendly. Long road? Here, we've got more than we can carry.\""
+          },
+          "choices": [
+            { "text": "Take the rounds and thank them.", "give": { "items": [ { "ammo": 60 } ] }, "next": "rounds" },
+            { "text": "Sit with them a while.", "give": { "items": [ { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }, { "tpl": "5448ff904bdc2d6f028b456e", "count": 1 } ] }, "time": 30, "next": "sat" },
+            { "text": "Wave and keep going.", "next": "wave" }
+          ]
+        },
+        "rounds": {
+          "text": "He hands over a box for the gun you're carrying. \"Don't waste them on crows.\""
+        },
+        "sat": {
+          "text": "Half an hour by the ditch, a bottle of water and a packet of crackers each, and some talk about who holds which road this week. Then they're up and gone the way you came."
+        },
+        "wave": {
+          "text": "They wave back and go on eating. Nobody minds."
+        }
+      }
+    },
+    {
+      "id": "pmc-seller",
+      "kind": "pmc",
+      "title": "A tired operator",
+      "line": "a PMC selling a first aid kit",
+      "told": "On the road to {{to}}, {{user}} met a tired PMC sitting on a crate, selling a first aid kit for cash.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A lone operator sits on an ammo crate at the side of the road, rifle across his knees. He holds up a first aid kit.\n\n\"Six thousand. I need money more than I need this. Don't ask.\"",
+          "choices": [
+            { "text": "Buy the kit.", "pay": 6000, "give": { "items": [ { "tpl": "590c661e86f7741e566b646a", "count": 1 } ] }, "next": "bought" },
+            { "text": "Not today.", "next": "no" }
+          ]
+        },
+        "bought": {
+          "text": "He counts the notes, nods once and goes back to watching the road."
+        },
+        "no": {
+          "text": "He shrugs and puts the kit away."
+        }
+      }
+    },
+    {
+      "id": "trouble-toll",
+      "kind": "trouble",
+      "title": "A toll",
+      "line": "a toll",
+      "told": "Scavs had roped off the road to {{to}} and wanted a toll to let anyone through.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A rope across the road between two cars, and two Scavs behind it with a cardboard sign: TOLL.\n\n\"Five thousand and you walk through. Or go round by the fields. Your legs.\"",
+          "choices": [
+            { "text": "Pay the toll.", "pay": 5000, "next": "paid" },
+            { "text": "Go round by the fields.", "time": 90, "next": "round" },
+            { "text": "Turn back.", "turnBack": true, "next": "back" }
+          ]
+        },
+        "paid": {
+          "text": "They lift the rope. One of them counts the money twice while the other one watches your hands."
+        },
+        "round": {
+          "text": "The fields are mud to the ankle, and the long way round costs you an hour and a half. Nobody shoots."
+        },
+        "back": {
+          "text": "You turn around and walk back the way you came. There will be another road after the next raid."
+        }
+      }
+    },
+    {
+      "id": "trouble-roadblock",
+      "kind": "trouble",
+      "title": "A roadblock",
+      "line": "a roadblock",
+      "told": "The road to {{to}} was blocked by wrecked cars, with someone with a rifle covering it.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Wrecked cars pushed across the road and fresh brass on the asphalt. A glint from a window up the street. Someone is still up there.",
+          "choices": [
+            { "text": "Wait for dark and slip past.", "time": 180, "next": "past" },
+            { "text": "Turn back.", "turnBack": true, "next": "back" }
+          ]
+        },
+        "past": {
+          "text": "Three hours in a drainage ditch. At dusk you go through the wrecks one at a time, and nobody fires."
+        },
+        "back": {
+          "text": "Not worth it. You go back the way you came. There will be another road after the next raid."
+        }
+      }
+    },
+    {
+      "id": "trouble-wounded",
+      "kind": "trouble",
+      "title": "A wounded man",
+      "line": "a wounded man",
+      "told": "On the road to {{to}}, {{user}} came across a wounded Scav, unarmed and bleeding from the leg, begging for help.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man sits against a fence post holding his thigh, blood through his fingers. Scav jacket, no gun anywhere near him.\n\n\"Please. I just need it to stop.\"",
+          "choices": [
+            { "text": "Stop the bleeding and give him water.", "time": 30, "give": { "items": [ { "tpl": "5449016a4bdc2d6f028b456f", "count": 8000 } ] }, "next": "helped" },
+            { "text": "Walk on.", "next": "left" }
+          ]
+        },
+        "helped": {
+          "text": "A tight bandage, a drink, a while sitting with him until the shaking stops. He presses a fold of notes into your hand. \"For the bandage. Don't argue.\""
+        },
+        "left": {
+          "text": "You keep walking. He doesn't call after you."
+        }
+      }
+    }
+  ]
+}

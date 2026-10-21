@@ -51,7 +51,7 @@ public class CarryTradeService(
     {
         _trading = null;
         _moneyMayGoHome = false;
-        if (Id(pmc) is not { } id || !travel.IsAway(id))
+        if (Id(pmc) is not { } id || (!travel.IsAway(id) && !travel.OnRoad(id)))
         {
             return false;
         }
@@ -70,7 +70,7 @@ public class CarryTradeService(
 
     /// <summary>Whether a trader can be traded with from where this player is.</summary>
     public bool TraderHere(MongoId sessionId, string? traderId) =>
-        traderId == null || travel.TraderHere(traderId, travel.At(sessionId.ToString()));
+        traderId == null || travel.TraderHere(traderId, travel.At(sessionId.ToString()), travel.AtPost(sessionId.ToString()));
 
     // ---------- what the patches ask ----------
 
@@ -278,6 +278,94 @@ public class CarryTradeService(
         var info = pmc.TradersInfo![traderId];
         info.SalesSum += amount;
         traderHelper.LevelUp(traderId, pmc);
+        return true;
+    }
+
+    // ---------- the road ----------
+
+    /// <summary>The roubles the player carries (under their equipment).</summary>
+    public double CarriedRoubles(PmcData pmc)
+    {
+        var parents = Parents(pmc);
+        return (pmc.Inventory?.Items ?? []).Where(i => i.Template == Money.ROUBLES && IsCarried(pmc, parents, i)).Sum(i => i.Upd?.StackObjectsCount ?? 1);
+    }
+
+    /// <summary>
+    /// Takes roubles from the stacks the player carries, smallest first, as the game's own treatment
+    /// screen does; the stacks changed or emptied go into the output for the client. False, with
+    /// nothing taken, when they don't carry that much.
+    /// </summary>
+    public bool PayCarried(MongoId sessionId, PmcData pmc, int amount, ItemEventRouterResponse output)
+    {
+        if (amount <= 0)
+        {
+            return true;
+        }
+
+        if (CarriedRoubles(pmc) < amount)
+        {
+            return false;
+        }
+
+        var parents = Parents(pmc);
+        var changes = output.ProfileChanges[sessionId].Items!;
+        double left = amount;
+        foreach (var stack in pmc.Inventory!.Items!.Where(i => i.Template == Money.ROUBLES && IsCarried(pmc, parents, i))
+                     .OrderBy(i => i.Upd?.StackObjectsCount ?? 1).ToList())
+        {
+            if (left <= 0)
+            {
+                break;
+            }
+
+            var count = stack.Upd?.StackObjectsCount ?? 1;
+            if (count <= left)
+            {
+                left -= count;
+                pmc.Inventory!.Items!.Remove(stack);
+                changes.DeletedItems!.Add(new DeletedItem { Id = stack.Id });
+            }
+            else
+            {
+                stack.Upd!.StackObjectsCount = count - left;
+                left = 0;
+                changes.ChangedItems!.Add(stack);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Puts items onto the player (backpack, rig, pockets, secure container), all or nothing, wherever
+    /// the player is. False when there's no room; nothing is placed then.
+    /// </summary>
+    public bool GiveCarried(MongoId sessionId, PmcData pmc, List<List<Item>> groups, ItemEventRouterResponse output)
+    {
+        var warnings = output.Warnings?.Count ?? 0;
+        _trading = pmc;
+        _moneyMayGoHome = false;
+        try
+        {
+            inventoryHelper.AddItemsToStash(sessionId, new AddItemsDirectRequest
+            {
+                ItemsWithModsToAdd = groups,
+                FoundInRaid = false,
+                Callback = null,
+                UseSortingTable = false,
+            }, pmc, output);
+        }
+        finally
+        {
+            End();
+        }
+
+        if ((output.Warnings?.Count ?? 0) > warnings)
+        {
+            output.Warnings!.RemoveRange(warnings, output.Warnings.Count - warnings);
+            return false;
+        }
+
         return true;
     }
 

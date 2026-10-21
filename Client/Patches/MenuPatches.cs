@@ -249,7 +249,7 @@ public class InputBlockPatch : ModulePatch
     [PatchPrefix]
     public static void Prefix(object __instance, List<ECommand> commands)
     {
-        if (CompanionScreen.BlocksInput && commands != null && IsInputTree(__instance))
+        if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput) && commands != null && IsInputTree(__instance))
         {
             commands.Clear();
         }

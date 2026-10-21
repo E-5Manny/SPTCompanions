@@ -70,6 +70,8 @@ public class CompanionsPlugin : BaseUnityPlugin
 
         // Travel: each hook on its own, so one the game has changed doesn't take the others with it
         Hook(new TraderScreenOpenPatch(), "the trader screen");
+        Hook(new MerchantsListPostPatch(), "the traders' overview");
+        Hook(new PostTradeClosedPatch(), "the trader screen closing");
         Hook(new NewItemsInBagsPatch(), "items a trade puts in a bag");
         Hook(new MapSelectPatch(), "the map select");
         Hook(new ScavSidePatch(), "the Scav side");

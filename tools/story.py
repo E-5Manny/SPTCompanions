@@ -382,6 +382,9 @@ def check(character):
     travel = load(folder / "travel.json")
     if travel is not None:
         check_travel(travel, folder, problems)
+        road = load(folder / "road.json")
+        if road is not None:
+            check_road(road, travel, folder, problems)
     return problems, notes
 
 
@@ -428,7 +431,7 @@ def check_travel(travel, folder, problems):
     for trader, place in traders.items():
         if len(trader) != 24 or any(c not in "0123456789abcdef" for c in trader):
             problems.append(f"travel.json traders: '{trader}' isn't a trader id")
-        if place != "home" and place not in places:
+        if place not in ("home", "post") and place not in places:
             problems.append(f"travel.json traders: '{trader}' is at '{place}', which isn't a place")
     base = load(folder / "trader" / "base.json")
     if base is not None and traders.get(base.get("_id")) != "home":
@@ -469,6 +472,105 @@ def check_travel(travel, folder, problems):
             for key in ("note", "told"):
                 if not str((texts or {}).get(key) or "").strip():
                     problems.append(f"travel.json wake (stage {entry.get('stage')}) bySide {side}: no '{key}'")
+
+
+DEFAULT_GAME = "/home/manny/Games/SPT"
+ROAD_KINDS = ("post", "btr", "pmc", "trouble")
+ROAD_CHOICE_KEYS = {"text", "next", "pay", "give", "ride", "time", "turnBack"}
+
+
+def check_road(road, travel, folder, problems):
+    """road.json: what can happen on the road between places. Nodes must connect, effects must be known."""
+    places = travel.get("places") or {}
+    post = road.get("postTrader") or ""
+    if post:
+        if (travel.get("traders") or {}).get(post) != "post":
+            problems.append(f"road.json postTrader '{post}': travel.json traders should put it at 'post'")
+        base = load(folder / "road" / "trader" / "base.json")
+        if base is None or base.get("_id") != post:
+            problems.append("road.json postTrader: road/trader/base.json is missing or has another _id")
+        assort = load(folder / "road" / "trader" / "assort.json") or {}
+        offers = {i.get("_id") for i in assort.get("items") or []}
+        if not offers:
+            problems.append("road/trader/assort.json: no offers")
+        for key in ("barter_scheme", "loyal_level_items"):
+            if set(assort.get(key) or {}) != offers:
+                problems.append(f"road/trader/assort.json: {key} doesn't match the offers")
+    if not 0 <= float(road.get("quietChance", 0)) <= 1:
+        problems.append("road.json quietChance: should be between 0 and 1")
+    if not road.get("quiet"):
+        problems.append("road.json: no quiet road texts")
+    cost = road.get("cost") or {}
+    for key in ("energy", "hydration"):
+        if not isinstance(cost.get(key), (int, float)) or not 0 <= cost[key] <= 100:
+            problems.append(f"road.json cost: '{key}' should be a number from 0 to 100")
+    game_items = load(pathlib.Path(DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "items.json")
+    ids = set()
+    has_post = False
+    for encounter in road.get("encounters") or []:
+        eid = encounter.get("id") or "?"
+        label = f"road.json encounter '{eid}'"
+        if eid in ids:
+            problems.append(f"{label}: the id is used twice")
+        ids.add(eid)
+        if encounter.get("kind") not in ROAD_KINDS:
+            problems.append(f"{label}: kind should be one of {', '.join(ROAD_KINDS)}")
+        for key in ("title", "line", "told"):
+            if not str(encounter.get(key) or "").strip():
+                problems.append(f"{label}: no '{key}'")
+        if "{{char}}" in json.dumps(encounter):
+            problems.append(f"{label}: road texts don't have {{{{char}}}} in them")
+        for key in ("from", "to"):
+            for place in encounter.get(key) or []:
+                if place != "home" and place not in places:
+                    problems.append(f"{label}: {key} '{place}' isn't a place")
+        nodes = encounter.get("nodes") or {}
+        start = encounter.get("start") or "start"
+        if start not in nodes:
+            problems.append(f"{label}: start node '{start}' doesn't exist")
+            continue
+        reached, todo = set(), [start]
+        while todo:
+            name = todo.pop()
+            if name in reached or name not in nodes:
+                continue
+            reached.add(name)
+            todo += [c.get("next") for c in nodes[name].get("choices") or [] if c.get("next")]
+        for name in sorted(set(nodes) - reached):
+            problems.append(f"{label}: node '{name}' can't be reached")
+        for name, node in nodes.items():
+            where = f"{label} node '{name}'"
+            if not str(node.get("text") or "").strip():
+                problems.append(f"{where}: no text")
+            for side in node.get("bySide") or {}:
+                if side not in ("bear", "usec"):
+                    problems.append(f"{where}: bySide '{side}' isn't bear or usec")
+            has_post |= bool(node.get("post"))
+            for i, choice in enumerate(node.get("choices") or []):
+                at = f"{where} choice {i}"
+                for key in sorted(set(choice) - ROAD_CHOICE_KEYS):
+                    problems.append(f"{at}: unknown key '{key}'")
+                if not str(choice.get("text") or "").strip():
+                    problems.append(f"{at}: no text")
+                if choice.get("next") and choice["next"] not in nodes:
+                    problems.append(f"{at}: next '{choice['next']}' doesn't exist")
+                if choice.get("ride") and not choice.get("pay"):
+                    problems.append(f"{at}: a ride should cost something ('pay')")
+                give = choice.get("give")
+                if give is not None:
+                    gifts = give.get("items") or []
+                    if not gifts:
+                        problems.append(f"{at}: give has no items")
+                    if give.get("pick", 0) > len(gifts):
+                        problems.append(f"{at}: give picks more than it lists")
+                    for gift in gifts:
+                        tpl = gift.get("tpl")
+                        if bool(tpl) == bool(gift.get("ammo")):
+                            problems.append(f"{at}: a gift is either 'tpl' (with 'count') or 'ammo'")
+                        elif tpl and game_items is not None and tpl not in game_items:
+                            problems.append(f"{at}: item '{tpl}' isn't in the game")
+    if post and not has_post:
+        problems.append("road.json: there's a post trader but no encounter has a 'post' node")
 
 
 DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")
@@ -950,7 +1052,7 @@ def main():
     parser.add_argument("command", choices=["check", "chain", "hideout", "id", "item", "scaffold"])
     parser.add_argument("value", nargs="*")
     parser.add_argument("--character", default="rhea")
-    parser.add_argument("--game", default="/home/manny/Games/SPT")
+    parser.add_argument("--game", default=DEFAULT_GAME)
     scaffolding = parser.add_argument_group("scaffold")
     scaffolding.add_argument("--name")
     scaffolding.add_argument("--level", type=int, default=1)

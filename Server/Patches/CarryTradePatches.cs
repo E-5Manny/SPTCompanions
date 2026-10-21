@@ -227,7 +227,6 @@ public class CarryHandoverPatch : AbstractPatch
 /// <summary>All of travel's server patches, switched on together at load.</summary>
 [Injectable]
 public class TravelPatches(
-    TravelLocationsPatch locations,
     CarryBuyPatch buy,
     CarrySellPatch sell,
     CarryAddItemsPatch addItems,
@@ -240,7 +239,7 @@ public class TravelPatches(
     public List<string> Enable()
     {
         var failed = new List<string>();
-        foreach (var patch in new AbstractPatch[] { locations, buy, sell, addItems, money, saleMoney, refuse, handover })
+        foreach (var patch in new AbstractPatch[] { buy, sell, addItems, money, saleMoney, refuse, handover })
         {
             try
             {

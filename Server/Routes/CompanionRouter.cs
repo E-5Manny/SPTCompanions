@@ -134,6 +134,27 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<EmptyRequestData>("/companions/travel/state",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Travel.StateAsync(sessionId))),
 
+            new RouteAction<SendHomeRequest>("/companions/travel/sendable",
+                async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.SendHome.Sendable(sessionId, info.Trader ?? "")))),
+
+            new RouteAction<SendHomeRequest>("/companions/travel/sendhome",
+                async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.SendHome.Send(sessionId, info.Trader ?? "", info.Items ?? [])))),
+
+            new RouteAction<EmptyRequestData>("/companions/road/state",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.StateAsync(sessionId))),
+
+            new RouteAction<RoadSetOutRequest>("/companions/road/setout",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SetOutAsync(sessionId, info.To ?? ""))),
+
+            new RouteAction<RoadChooseRequest>("/companions/road/choose",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.ChooseAsync(sessionId, info.Index, info.Place))),
+
+            new RouteAction<EmptyRequestData>("/companions/road/rest",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.RestAsync(sessionId))),
+
+            new RouteAction<EmptyRequestData>("/companions/road/finish",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.FinishAsync(sessionId))),
+
             new RouteAction<ChatResetRequest>("/companions/chat/reset",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                 {
@@ -144,13 +165,15 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel)
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel, RoadService road, SendHomeService sendHome)
 {
     public CompanionService Companions => companions;
     public ChatService Chat => chat;
     public RunService Runs => runs;
     public PresenceService Presence => presence;
     public TravelService Travel => travel;
+    public RoadService Road => road;
+    public SendHomeService SendHome => sendHome;
 
     /// <summary>Runs a handler and serializes its result, turning exceptions into a JSON error.</summary>
     public async ValueTask<string> Run<T>(Func<Task<T>> handler)
