@@ -36,6 +36,7 @@ public static class RoadMap
 
     private static MatchMakerSelectionLocationScreen _screen;
     private static DefaultUIButton _button;
+    private static DefaultUIButton _taxiButton;
     private static TextMeshProUGUI _line;
     private static RectTransform _conditions;
     private static float _conditionsY;
@@ -155,8 +156,10 @@ public static class RoadMap
             var location = screen.SelectedLocation;
             var road = State?.Road;
             var to = road == null ? Destination(location) : null;
-            var show = Pmc(screen) && On && (road != null || to != null);
-            _button.gameObject.SetActive(show);
+            var taxi = road == null ? TaxiTo(location) : null;
+            var show = Pmc(screen) && On && (road != null || to != null || taxi != null);
+            _button.gameObject.SetActive(show && (road != null || to != null));
+            _taxiButton.gameObject.SetActive(show && taxi != null);
             _line.gameObject.SetActive(show);
             if (show)
             {
@@ -167,6 +170,11 @@ public static class RoadMap
                     _line.text = $"You're on the road to {road.To.Name}.";
                     _line.color = Theme.AccentBright;
                 }
+                else if (to == null)
+                {
+                    _line.text = "";
+                    _line.color = Theme.TextDim;
+                }
                 else
                 {
                     MenuHooks.SetLabel(_button, to.Home ? "WALK HOME ›" : $"WALK TO {to.Name.ToUpperInvariant()} ›");
@@ -176,7 +184,24 @@ public static class RoadMap
                         ? $"A few hours on foot: −{Math.Round(cost.Energy)} energy, −{Math.Round(cost.Hydration)} hydration "
                           + $"(you have {Math.Round(State.Energy)} / {Math.Round(State.Hydration)})"
                         : State.Reason;
+                    if (State.CanSetOut && RoadScreen.ScoutLine(to.Scouted) is { } scouted)
+                    {
+                        _line.text += $"\n{scouted}";
+                    }
+
                     _line.color = State.CanSetOut ? Theme.TextDim : Theme.Danger;
+                }
+
+                if (taxi != null)
+                {
+                    var ok = taxi.Affordable && string.IsNullOrEmpty(State.TaxiReason);
+                    MenuHooks.SetLabel(_taxiButton, taxi.Place.Home ? $"TAXI HOME · {taxi.Price:N0} ₽ ›" : $"TAXI TO {taxi.Place.Name.ToUpperInvariant()} · {taxi.Price:N0} ₽ ›");
+                    _taxiButton.Interactable = ok;
+                    var cost = State.TaxiCost;
+                    var why = !string.IsNullOrEmpty(State.TaxiReason) ? State.TaxiReason
+                        : !taxi.Affordable ? $"You don't have {taxi.Price:N0} roubles{(State.At == null ? "" : " on you")}."
+                        : $"By car: −{Math.Round(cost.Energy)} energy, −{Math.Round(cost.Hydration)} hydration, nothing on the way";
+                    _line.text = string.IsNullOrEmpty(_line.text) ? why : $"{_line.text}\n{why}";
                 }
             }
 
@@ -199,10 +224,21 @@ public static class RoadMap
         return State.Destinations.FirstOrDefault(d => d.Maps.Any(m => string.Equals(m, location.Id, StringComparison.OrdinalIgnoreCase)));
     }
 
-    /// <summary>A copy of the game's NEXT button under it, and a line under that, in NEXT's column.</summary>
+    /// <summary>The taxi to the place this map is part of; null when none goes there.</summary>
+    private static RoadTaxi TaxiTo(LocationSettings.Location location)
+    {
+        if (location == null || State?.Taxis == null)
+        {
+            return null;
+        }
+
+        return State.Taxis.FirstOrDefault(t => t.Place.Maps.Any(m => string.Equals(m, location.Id, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Copies of the game's NEXT button under it (walk, taxi), and a line under them, in NEXT's column.</summary>
     private static bool MakeButton(MatchMakerSelectionLocationScreen screen)
     {
-        if (_button != null && _button.transform.parent != null && _line != null)
+        if (_button != null && _button.transform.parent != null && _taxiButton != null && _line != null)
         {
             return true;
         }
@@ -212,17 +248,9 @@ public static class RoadMap
             return false;
         }
 
-        var clone = UnityEngine.Object.Instantiate(accept.gameObject, accept.transform.parent, false);
-        clone.name = "RheaWalkButton";
-        clone.transform.SetSiblingIndex(accept.transform.GetSiblingIndex() + 1);
-        var button = clone.GetComponent<DefaultUIButton>();
-        MenuHooks.Retarget(button.OnClick, clone);
-        button.OnClick.AddListener(Click);
-        foreach (var unityButton in clone.GetComponentsInChildren<Button>(true))
-        {
-            MenuHooks.Retarget(unityButton.onClick, clone);
-            unityButton.onClick.AddListener(Click);
-        }
+        var button = MenuHooks.CloneButton(accept, "RheaWalkButton", accept.transform.GetSiblingIndex() + 1, Click);
+        var taxi = MenuHooks.CloneButton(accept, "RheaTaxiButton", button.transform.GetSiblingIndex() + 1, TaxiClick);
+        var clone = taxi.gameObject;
 
         var font = (HeaderLabelField?.GetValue(accept) as TextMeshProUGUI)?.font;
         var lineGo = new GameObject("RheaWalkLine", typeof(RectTransform));
@@ -240,6 +268,7 @@ public static class RoadMap
         layout.minWidth = 640;
 
         _button = button;
+        _taxiButton = taxi;
         _line = line;
         _conditions = (ConditionsField?.GetValue(screen) as Component)?.transform as RectTransform;
         if (_conditions != null)
@@ -275,6 +304,20 @@ public static class RoadMap
         if (overlap > 0 && _conditions.lossyScale.y > 0)
         {
             _conditions.anchoredPosition += new Vector2(0, overlap / _conditions.lossyScale.y);
+        }
+    }
+
+    private static void TaxiClick()
+    {
+        if (_clickedFrame == Time.frameCount || !Live)
+        {
+            return;
+        }
+
+        _clickedFrame = Time.frameCount;
+        if (State?.Road == null && TaxiTo(_screen.SelectedLocation) is { } taxi && taxi.Affordable && string.IsNullOrEmpty(State.TaxiReason))
+        {
+            RoadScreen.SetOut(taxi.Place.Key, taxi: true);
         }
     }
 

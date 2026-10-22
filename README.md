@@ -30,7 +30,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, and at different points of her story: on the cot with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
-| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food and water for, and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, trouble. A map's own trader can send what you carry home for you | client + server |
+| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food and water for, and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, trouble. A map's own trader can send what you carry home for you. As you build up the hideout and earn Fence's trust the road gets easier: cheaper walks, roads scouted before you set out, a taxi, and orders from traders away delivered home | client + server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | On Woods, the bunker where her squad lies shows the map's own two-body tarp from the car crash in place of its single-body one | client |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
@@ -203,6 +203,8 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `enableTravel` | true | Travel: where you extract is where you are, each trader on their own map, the stash, hideout, Rhea and the flea market at home. Off gives back free map choice and every trader (traders switched off by travel are switched back on at the next game start) |
 | `enableRoad` | true | The road: walking from map to map, 25 energy and 25 hydration a road, and what happens on the way. Nothing happens with travel off |
 | `debugRoadEncounter` | empty | For testing: what every road brings, an encounter id from `road.json` or `quiet`; a comma-separated list is used in turn, one per road walked |
+| `debugRoadPerks` | empty | For testing: road perks counted as earned whatever your save has, perk ids from `road.json` (comma-separated) or `all` |
+| `debugOrderSeconds` | 0 | For testing: an order from a trader away comes in after this many seconds instead of the perk's minutes |
 | `debugTravelAt` | empty | Put you somewhere at every game start, for testing: a place (`groundzero`, `streets`, `customs`, `factory`, `woods`, `interchange`, `reserve`, `shoreline`, `lighthouse`, `labs`) or `home`. Empty leaves you where you are |
 | `enableHerWork` | true | Putting her to work at a hideout area, which makes crafts there faster. Off hides the choice and leaves every craft at its own speed |
 | `enableLootRuns` | true | Rhea's loot runs and the kit she keeps in your save. Off hides the page and removes her kit from the save at the next game start, if it is empty |
@@ -321,6 +323,22 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      screen lists what's in your bags. Pick what to send, pay the BTR driver's own price (500 roubles
      a cell, at least 1,000; USEC pay half again) from the money you carry, and it goes home as a
      message from the trader: take it into your stash from the messenger when you're home.
+   - **On your side.** The road gets easier as your save grows. **ON YOUR SIDE** on the road's
+     where-to page lists what you've earned and what the rest needs:
+     - **Gym**, **Nutrition unit** (1 to 3) and **Water collector** (1 to 3): each road costs less
+       energy or hydration, down to 12 and 17 with all of them.
+     - **Fence standing 2**: his posts turn up more often and a rest there costs a quarter less.
+     - Rhea's side quest **"On the Net"**: she calls trouble early on the radio, so you meet less of it.
+     - **Intelligence center 2: scouting.** Each place on the where-to page (and the map select's
+       WALK line) says what is on the road there: quiet, a Fence post, the BTR, friendly PMCs, trouble.
+     - **Scav case, or Fence standing 2: a taxi** from home to any place in one go (8,000 roubles and
+       4,000 a road, from your stash; 8 energy and 8 hydration; nothing on the way). **Fence standing
+       4** adds a taxi home from anywhere, paid from what you carry. On the where-to page under the
+       roads, and as **TAXI TO ...** under WALK on the map select.
+     - **Intelligence center: orders.** At home, **ORDER** in the taskbar opens the traders who live
+       away: pick an offer and how many, pay from your stash (a fifth on top at level 1, a tenth at 2,
+       nothing at 3), and it comes by that trader's messenger in about an hour (50 minutes at 2, 40 at
+       3, in real time). Their stock, limits and your loyalty count as if you were there.
    - Rhea hears about a trip when you get home: the raids away are quiet in her chat, and **Debrief
      her** tells her about every leg of it at once, the roads included.
    - **The radio.** Once her side quest "On the Net" has given you both headsets, COMPANIONS opens
@@ -400,9 +418,14 @@ python3 tools/scene_test.py --session <profileId> --transcript
 # (needs enableTravel on; every other test wants "enableTravel": false in the test server's config)
 python3 tools/travel_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
-# The road: every kind of encounter, one road per raid, the road home (needs travel on and
+# The road: every kind of encounter, roads back to back, the road home (needs travel on and
 # "debugRoadEncounter": "post-crossroads,btr-driver,pmc-friendly,trouble-toll,trouble-wounded,quiet,trouble-roadblock")
 python3 tools/road_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# Road perks, scouting, the taxi and orders (needs travel on and, in the config,
+# "debugRoadPerks": "gym,rations-3,canteens-3,fence-friend,rook-on-the-net,scouting,taxi,taxi-home,orders-1"
+# and "debugOrderSeconds": 3); with --none and no debug keys, a fresh save earns nothing
+python3 tools/perk_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # Rhea as a trader: stock, buying, and her first quest from accept to completion
 python3 tools/trader_test.py --session <profileId>

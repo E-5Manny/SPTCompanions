@@ -132,7 +132,19 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.CheckInAsync(sessionId, info.CompanionId ?? ""))),
 
             new RouteAction<EmptyRequestData>("/companions/travel/state",
-                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Travel.StateAsync(sessionId))),
+                async (_, _, sessionId, _, _) => await cb.Run(async () =>
+                {
+                    // Orders that are due come in whenever the taskbar asks where the player is
+                    await cb.Orders.DeliverAsync(sessionId);
+                    var state = await cb.Travel.StateAsync(sessionId);
+                    return state with { Orders = await cb.Orders.OpenAsync(sessionId) };
+                })),
+
+            new RouteAction<OrderRequest>("/companions/order/catalogue",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Orders.CatalogueAsync(sessionId, info.Trader))),
+
+            new RouteAction<OrderRequest>("/companions/order/place",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Orders.PlaceAsync(sessionId, info.Trader ?? "", info.Offer ?? "", info.Count))),
 
             new RouteAction<SendHomeRequest>("/companions/travel/sendable",
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.SendHome.Sendable(sessionId, info.Trader ?? "")))),
@@ -147,7 +159,7 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Road.Picture(info.Name ?? "")))),
 
             new RouteAction<RoadSetOutRequest>("/companions/road/setout",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SetOutAsync(sessionId, info.To ?? ""))),
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SetOutAsync(sessionId, info.To ?? "", info.Taxi))),
 
             new RouteAction<RoadChooseRequest>("/companions/road/choose",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.ChooseAsync(sessionId, info.Index, info.Place))),
@@ -168,7 +180,7 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel, RoadService road, SendHomeService sendHome)
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel, RoadService road, SendHomeService sendHome, OrderService orders)
 {
     public CompanionService Companions => companions;
     public ChatService Chat => chat;
@@ -177,6 +189,7 @@ public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, Companion
     public TravelService Travel => travel;
     public RoadService Road => road;
     public SendHomeService SendHome => sendHome;
+    public OrderService Orders => orders;
 
     /// <summary>Runs a handler and serializes its result, turning exceptions into a JSON error.</summary>
     public async ValueTask<string> Run<T>(Func<Task<T>> handler)

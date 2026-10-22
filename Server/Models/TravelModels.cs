@@ -68,6 +68,103 @@ public record RoadRules
     [JsonPropertyName("quiet")] public List<RoadQuiet> Quiet { get; set; } = [];
 
     [JsonPropertyName("encounters")] public List<RoadEncounter> Encounters { get; set; } = [];
+
+    /// <summary>The least a road can cost in energy and in hydration, whatever the perks take off.</summary>
+    [JsonPropertyName("minCost")] public double MinCost { get; set; } = 10;
+
+    /// <summary>What makes the road easier as the player builds up the hideout, Fence's trust and her story.</summary>
+    [JsonPropertyName("perks")] public List<RoadPerk> Perks { get; set; } = [];
+
+    /// <summary>The taxi a perk opens: a paid ride in one go, past every road between. Null: no taxi.</summary>
+    [JsonPropertyName("taxi")] public RoadTaxi? Taxi { get; set; }
+}
+
+/// <summary>The taxi: what it costs and how long it takes, by the roads it saves walking.</summary>
+public record RoadTaxi
+{
+    /// <summary>Roubles: <see cref="Price"/> plus <see cref="PricePerRoad"/> for each road.</summary>
+    [JsonPropertyName("price")] public int Price { get; set; } = 8000;
+    [JsonPropertyName("pricePerRoad")] public int PricePerRoad { get; set; } = 4000;
+
+    /// <summary>Energy and hydration a ride takes, however far.</summary>
+    [JsonPropertyName("cost")] public RoadCost Cost { get; set; } = new() { Energy = 8, Hydration = 8 };
+
+    /// <summary>Minutes on her clock: <see cref="Minutes"/> plus <see cref="MinutesPerRoad"/> for each road.</summary>
+    [JsonPropertyName("minutes")] public int Minutes { get; set; } = 45;
+    [JsonPropertyName("minutesPerRoad")] public int MinutesPerRoad { get; set; } = 20;
+
+    /// <summary>The card's heading and texts (one is picked).</summary>
+    [JsonPropertyName("title")] public string Title { get; set; } = "";
+    [JsonPropertyName("texts")] public List<RoadQuiet> Texts { get; set; } = [];
+
+    /// <summary>The debrief line, and what she is told, with {{user}}, {{from}} and {{to}}.</summary>
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+}
+
+/// <summary>
+/// Something that helps on the road once the save has earned it: a hideout area built, Fence's
+/// standing, a story unlock. Perks of one <see cref="Group"/> are levels of the same thing: only the
+/// last one earned (in list order) counts.
+/// </summary>
+public record RoadPerk
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; set; } = "";
+
+    /// <summary>Levels of one thing share a group; empty: a perk of its own.</summary>
+    [JsonPropertyName("group")] public string Group { get; set; } = "";
+
+    [JsonPropertyName("needs")] public RoadNeeds Needs { get; set; } = new();
+
+    /// <summary>What the player is told it needs, in place of the words made from <see cref="Needs"/>.</summary>
+    [JsonPropertyName("needsText")] public string NeedsText { get; set; } = "";
+
+    /// <summary>Points off a road's energy and hydration cost.</summary>
+    [JsonPropertyName("energy")] public double Energy { get; set; }
+    [JsonPropertyName("hydration")] public double Hydration { get; set; }
+
+    /// <summary>Encounter weights multiplied by kind: {"post": 1.5, "trouble": 0.6}.</summary>
+    [JsonPropertyName("kindWeight")] public Dictionary<string, double> KindWeight { get; set; } = [];
+
+    /// <summary>The post's rest price multiplied by this.</summary>
+    [JsonPropertyName("restPrice")] public double RestPrice { get; set; } = 1;
+
+    /// <summary>The player sees what is on each road before setting out.</summary>
+    [JsonPropertyName("scout")] public bool Scout { get; set; }
+
+    /// <summary>A taxi: "out" from home to any place, "home" from any place back home.</summary>
+    [JsonPropertyName("taxi")] public string? Taxi { get; set; }
+
+    /// <summary>Orders from traders away, placed from home: how long they take and what they cost on top.</summary>
+    [JsonPropertyName("orders")] public RoadOrderPerk? Orders { get; set; }
+}
+
+public record RoadOrderPerk
+{
+    /// <summary>Real minutes from the order to the trader's message.</summary>
+    [JsonPropertyName("minutes")] public int Minutes { get; set; } = 60;
+
+    /// <summary>On top of the trader's price: 0.2 is a fifth more.</summary>
+    [JsonPropertyName("markup")] public double Markup { get; set; }
+}
+
+/// <summary>What a perk waits for. Everything given must hold, or any one of <see cref="AnyOf"/>.</summary>
+public record RoadNeeds
+{
+    /// <summary>A hideout area by the server's HideoutAreas name ("Gym", "IntelligenceCenter"), built to <see cref="Level"/>.</summary>
+    [JsonPropertyName("area")] public string? Area { get; set; }
+    [JsonPropertyName("level")] public int Level { get; set; } = 1;
+
+    /// <summary>Fence's standing with the player, at least this.</summary>
+    [JsonPropertyName("fence")] public double? Fence { get; set; }
+
+    /// <summary>A story unlock ("perk-comms").</summary>
+    [JsonPropertyName("unlock")] public string? Unlock { get; set; }
+
+    /// <summary>Any one of these will do (in place of the keys above).</summary>
+    [JsonPropertyName("anyOf")] public List<RoadNeeds>? AnyOf { get; set; }
 }
 
 public record RoadCost
@@ -265,6 +362,24 @@ public record TravelState
 
     /// <summary>Roads walked on this save, ever.</summary>
     [JsonPropertyName("roadsWalked")] public int RoadsWalked { get; set; }
+
+    /// <summary>Orders from traders away, paid and on their way home.</summary>
+    [JsonPropertyName("orders")] public List<TravelOrder> Orders { get; set; } = [];
+}
+
+/// <summary>An order from a trader away: paid, and sent home by their messenger once it is due.</summary>
+public record TravelOrder
+{
+    [JsonPropertyName("trader")] public string Trader { get; set; } = "";
+
+    /// <summary>"Bandage ×3", for the list of what is on its way.</summary>
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+
+    /// <summary>Real time (unix seconds) it comes in.</summary>
+    [JsonPropertyName("due")] public long Due { get; set; }
+
+    /// <summary>The items, in the game's own item format (serialised by the server's own JSON).</summary>
+    [JsonPropertyName("items")] public string Items { get; set; } = "[]";
 }
 
 /// <summary>A road under way: where from and to, and how far through its encounter the player is.</summary>
@@ -294,6 +409,10 @@ public record RoadTrip
 
     /// <summary>What the last choice did, for the card: "You got 60 rounds of 5.45x39mm PS gs."</summary>
     [JsonPropertyName("result")] public string? Result { get; set; }
+
+    /// <summary>A taxi ride rather than a walk, and how many roads it covers.</summary>
+    [JsonPropertyName("taxi")] public bool Taxi { get; set; }
+    [JsonPropertyName("roads")] public int Roads { get; set; }
 }
 
 /// <summary>A road walked, for the debrief and for her.</summary>

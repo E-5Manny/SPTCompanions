@@ -180,6 +180,9 @@ public static class Travel
     private static bool _asking;
     private static bool _locked;
     private static TMPro.TextMeshProUGUI _where;
+    private static GameObject _setOut;
+    private static TMPro.TextMeshProUGUI _setOutLabel;
+    private static GameObject _order;
 
     /// <summary>The last answer from the server; null until there is one (nothing is locked then).</summary>
     internal static TravelStateResponse State;
@@ -257,15 +260,32 @@ public static class Travel
         }
 
         var text = State is { Enabled: true } now ? now.Home ? "HOME" : $"AT {(now.AtName ?? now.At ?? "?").ToUpperInvariant()}" : string.Empty;
-        if (text.Length > 0 && RoadOpen)
-        {
-            text += State.OnRoad ? "   ·   ON THE ROAD ›" : "   ·   SET OUT ›";
-        }
-
         if (_where.text != text)
         {
             _where.text = text;
             _where.color = Away ? Theme.AccentBright : Theme.TextDim;
+        }
+
+        // The road (when there is one to walk, or one under way), and orders from traders away at home (a road perk)
+        var road = text.Length > 0 && RoadOpen;
+        if (_setOut != null)
+        {
+            if (_setOut.activeSelf != road)
+            {
+                _setOut.SetActive(road);
+            }
+
+            var label = State?.OnRoad == true ? "ON THE ROAD" : "SET OUT";
+            if (road && _setOutLabel != null && _setOutLabel.text != label)
+            {
+                _setOutLabel.text = label;
+            }
+        }
+
+        var order = State is { Enabled: true, Home: true, Orders: true };
+        if (_order != null && _order.activeSelf != order)
+        {
+            _order.SetActive(order);
         }
     }
 
@@ -285,30 +305,54 @@ public static class Travel
         rect.anchorMax = Vector2.one;
         rect.offsetMin = new Vector2(14, 0);
         rect.offsetMax = new Vector2(-14, 0);
+        var row = holder.AddComponent<HorizontalLayoutGroup>();
+        row.childAlignment = TextAnchor.MiddleLeft;
+        row.childControlWidth = row.childControlHeight = true;
+        row.childForceExpandWidth = false;
+        row.childForceExpandHeight = true;
+        row.spacing = 12;
 
+        // Where the player is: a plain label in the HIDEOUT tab's font
+        var whereGo = new GameObject("Where", typeof(RectTransform));
+        whereGo.transform.SetParent(holder.transform, false);
         var template = TaskBarHooks.VisibleHideoutTab?.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
         Theme.EnsureFont();
-        _where = holder.AddComponent<TMPro.TextMeshProUGUI>();
+        _where = whereGo.AddComponent<TMPro.TextMeshProUGUI>();
         _where.font = template != null ? template.font : Theme.Font;
         _where.fontSize = template != null ? template.fontSize : 14;
         _where.characterSpacing = 4;
         _where.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
         _where.enableWordWrapping = false;
-        _where.overflowMode = TMPro.TextOverflowModes.Ellipsis;
-        _where.raycastTarget = true;
+        _where.overflowMode = TMPro.TextOverflowModes.Overflow;
+        _where.raycastTarget = false;
         _where.text = string.Empty;
 
-        // A click opens the road, when there is one to walk
-        var button = holder.AddComponent<Button>();
-        button.targetGraphic = _where;
-        button.transition = Selectable.Transition.None;
-        button.onClick.AddListener(() =>
-        {
-            if (RoadOpen)
+        // The road and orders: copies of the game's own taskbar tabs (box, icon, hover)
+        if (TaskBarHooks.CloneTab(holder.transform, -1, "TravelSetOut", "SET OUT", TaskBarHooks.SetOutIcon, () =>
             {
-                RoadScreen.Open();
-            }
-        });
+                if (RoadOpen)
+                {
+                    RoadScreen.Open();
+                }
+            }) is { } setOut)
+        {
+            _setOut = setOut.Tab;
+            _setOutLabel = setOut.Label;
+            _setOut.SetActive(false);
+        }
+
+        if (TaskBarHooks.CloneTab(holder.transform, -1, "TravelOrder", "ORDER", TaskBarHooks.OrderIcon, () =>
+            {
+                if (State is { Home: true, Orders: true })
+                {
+                    OrderWindow.Open();
+                }
+            }) is { } order)
+        {
+            _order = order.Tab;
+            _order.SetActive(false);
+        }
+
         return true;
     }
 

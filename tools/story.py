@@ -385,6 +385,7 @@ def check(character):
         road = load(folder / "road.json")
         if road is not None:
             check_road(road, travel, folder, problems)
+            check_road_perks(road, card, problems)
     return problems, notes
 
 
@@ -572,12 +573,109 @@ def check_road(road, travel, folder, problems):
     if post and not has_post:
         problems.append("road.json: there's a post trader but no encounter has a 'post' node")
     # A card's own picture: road/images/<encounter id or kind>.jpg or .png
-    names = ids | set(ROAD_KINDS) | {"quiet"}
+    names = ids | set(ROAD_KINDS) | {"quiet", "taxi"}
     for picture in sorted((folder / "road" / "images").glob("*")):
         if picture.suffix.lower() not in (".jpg", ".png"):
             problems.append(f"road/images/{picture.name}: a card picture should be .jpg or .png")
         elif picture.stem not in names:
             problems.append(f"road/images/{picture.name}: no encounter or kind is called '{picture.stem}'")
+
+
+ROAD_PERK_KEYS = {"id", "name", "blurb", "group", "needs", "needsText", "energy", "hydration", "kindWeight", "restPrice", "scout", "taxi", "orders"}
+ROAD_NEEDS_KEYS = {"area", "level", "fence", "unlock", "anyOf"}
+
+
+def area_levels(area):
+    """How many levels the game gives a hideout area (0 when the game data isn't there)."""
+    names = load(pathlib.Path(DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "locales" / "global" / "en.json") or {}
+    number, level = HIDEOUT_AREAS.get(area), 0
+    while names.get(f"hideout_area_{number}_stage_{level + 1}_description"):
+        level += 1
+    return level
+
+
+def check_road_needs(label, needs, card, problems):
+    for key in sorted(set(needs) - ROAD_NEEDS_KEYS):
+        problems.append(f"{label}: needs has an unknown key '{key}'")
+    if "anyOf" in needs:
+        if set(needs) != {"anyOf"} or not needs["anyOf"]:
+            problems.append(f"{label}: 'anyOf' is a list of needs, on its own")
+        for other in needs.get("anyOf") or []:
+            check_road_needs(label, other, card, problems)
+        return
+    if not set(needs) & {"area", "fence", "unlock"}:
+        problems.append(f"{label}: needs nothing (give 'area', 'fence' or 'unlock')")
+    area = needs.get("area")
+    if area is not None:
+        if area not in HIDEOUT_AREAS:
+            problems.append(f"{label}: '{area}' isn't a hideout area ({', '.join(HIDEOUT_AREAS)})")
+        else:
+            most = area_levels(area)
+            if most and not 1 <= needs.get("level", 1) <= most:
+                problems.append(f"{label}: {area} has levels 1 to {most}")
+    elif "level" in needs:
+        problems.append(f"{label}: 'level' without an 'area'")
+    unlock = needs.get("unlock")
+    if unlock is not None and unlock not in card.get("unlocks", {}):
+        problems.append(f"{label}: unlock '{unlock}' isn't declared under \"unlocks\" in card.json")
+
+
+def check_road_perks(road, card, problems):
+    """road.json "perks": what makes the road easier as the save grows. Needs must be real, effects known."""
+    ids = set()
+    for perk in road.get("perks") or []:
+        pid = perk.get("id") or "?"
+        label = f"road.json perk '{pid}'"
+        if pid in ids:
+            problems.append(f"{label}: the id is used twice")
+        ids.add(pid)
+        for key in sorted(set(perk) - ROAD_PERK_KEYS):
+            problems.append(f"{label}: unknown key '{key}'")
+        for key in ("name", "blurb"):
+            if not str(perk.get(key) or "").strip():
+                problems.append(f"{label}: no '{key}'")
+        if "{{" in json.dumps(perk):
+            problems.append(f"{label}: perk texts have no placeholders")
+        check_road_needs(label, perk.get("needs") or {}, card, problems)
+        for key in ("energy", "hydration"):
+            if not 0 <= perk.get(key, 0) <= 25:
+                problems.append(f"{label}: '{key}' is points off a road's cost, 0 to 25")
+        for kind, factor in (perk.get("kindWeight") or {}).items():
+            if kind not in ROAD_KINDS:
+                problems.append(f"{label}: kindWeight '{kind}' isn't one of {', '.join(ROAD_KINDS)}")
+            if not 0 <= factor <= 5:
+                problems.append(f"{label}: kindWeight '{kind}' should be a factor from 0 to 5")
+        if not 0 < perk.get("restPrice", 1) <= 2:
+            problems.append(f"{label}: restPrice is a factor above 0")
+        if perk.get("taxi") not in (None, "out", "home"):
+            problems.append(f"{label}: taxi is \"out\" (from home) or \"home\" (back home)")
+        if perk.get("taxi") and not road.get("taxi"):
+            problems.append(f"{label}: opens a taxi, but road.json has no \"taxi\"")
+        orders = perk.get("orders")
+        if orders is not None:
+            if set(orders) - {"minutes", "markup"}:
+                problems.append(f"{label}: orders has 'minutes' and 'markup' only")
+            if not isinstance(orders.get("minutes", 60), int) or not 1 <= orders.get("minutes", 60) <= 1440:
+                problems.append(f"{label}: orders minutes should be a whole number from 1 to 1440")
+            if not 0 <= orders.get("markup", 0) <= 2:
+                problems.append(f"{label}: orders markup is a share of the price, 0 to 2")
+    if not 0 <= road.get("minCost", 10) <= 25:
+        problems.append("road.json minCost: should be from 0 to 25")
+    taxi = road.get("taxi")
+    if taxi is not None:
+        for key in ("title", "line", "told"):
+            if not str(taxi.get(key) or "").strip():
+                problems.append(f"road.json taxi: no '{key}'")
+        if not taxi.get("texts"):
+            problems.append("road.json taxi: no texts")
+        if "{{char}}" in json.dumps(taxi):
+            problems.append("road.json taxi: road texts don't have {{char}} in them")
+        for key in ("price", "pricePerRoad", "minutes", "minutesPerRoad"):
+            if not isinstance(taxi.get(key, 0), int) or taxi.get(key, 0) < 0:
+                problems.append(f"road.json taxi: '{key}' should be a whole number, 0 or more")
+        for key in ("energy", "hydration"):
+            if not 0 <= (taxi.get("cost") or {}).get(key, 8) <= 100:
+                problems.append(f"road.json taxi cost: '{key}' should be from 0 to 100")
 
 
 DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")

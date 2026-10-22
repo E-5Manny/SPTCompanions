@@ -50,10 +50,10 @@ public class RoadScreen : MonoBehaviour
 
     public static void Open() => Open(null);
 
-    /// <summary>Opens the road and sets out for a place at once (the map select's WALK button).</summary>
-    public static void SetOut(string place) => Open(place);
+    /// <summary>Opens the road and sets out for a place at once (the map select's WALK and TAXI buttons).</summary>
+    public static void SetOut(string place, bool taxi = false) => Open(place, taxi);
 
-    private static void Open(string setOut)
+    private static void Open(string setOut, bool taxi = false)
     {
         if (IsOpen)
         {
@@ -77,12 +77,12 @@ public class RoadScreen : MonoBehaviour
 
         UIKit.DestroyChildren(Instance._body);
         UIKit.Text(Instance._body, "Setting out...", Theme.FontS, Theme.TextDim);
-        _ = Instance.SetOutNow(setOut);
+        _ = Instance.SetOutNow(setOut, taxi);
     }
 
-    private async Task SetOutNow(string place)
+    private async Task SetOutNow(string place, bool taxi)
     {
-        await Run(() => CompanionApi.RoadSetOut(place));
+        await Run(() => CompanionApi.RoadSetOut(place, taxi));
         if (_state?.Road == null)
         {
             // Refused (the toast says why): show the where-to page as it stands
@@ -263,14 +263,103 @@ public class RoadScreen : MonoBehaviour
         }
 
         var row = UIKit.Node("Places", _body);
-        UIKit.HStack(row, 10, expandHeight: false, align: TextAnchor.MiddleLeft);
+        UIKit.HStack(row, 10, expandHeight: false, align: TextAnchor.UpperLeft);
         foreach (var place in state.Destinations)
         {
             var key = place.Key;
-            var button = UIKit.Button(row, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadSetOut(key)),
+            var cell = UIKit.Node(place.Key, row);
+            UIKit.VStack(cell, 4);
+            var button = UIKit.Button(cell, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadSetOut(key)),
                 place.Home ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 44);
             button.interactable = state.CanSetOut;
+            if (ScoutLine(place.Scouted) is { } scouted)
+            {
+                UIKit.Text(cell, scouted, Theme.FontXS, place.Scouted == "trouble" ? Theme.Danger : Theme.TextDim);
+            }
         }
+
+        RenderTaxis(state);
+        RenderPerksButton(state);
+    }
+
+    /// <summary>The taxi: every place it goes from here, with the fare.</summary>
+    private void RenderTaxis(RoadStateResponse state)
+    {
+        if (state.Taxis == null || state.Taxis.Count == 0)
+        {
+            return;
+        }
+
+        UIKit.Rule(_body);
+        var paid = state.At == null ? "from your stash" : "from what you carry";
+        UIKit.Text(_body, $"Or by car, in one go: {Math.Round(state.TaxiCost.Energy)} energy and {Math.Round(state.TaxiCost.Hydration)} hydration, "
+                          + $"nothing on the way, paid {paid} (you have {state.TaxiMoney:N0} ₽).", Theme.FontXS, Theme.TextDim);
+        if (!string.IsNullOrEmpty(state.TaxiReason))
+        {
+            UIKit.Text(_body, state.TaxiReason, Theme.FontS, Theme.Danger);
+        }
+
+        var row = UIKit.Node("Taxis", _body);
+        var grid = row.gameObject.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(300, 40);
+        grid.spacing = new Vector2(8, 8);
+        UIKit.Layout(row, preferredHeight: 48 * ((state.Taxis.Count + 2) / 3));
+        foreach (var taxi in state.Taxis)
+        {
+            var key = taxi.Place.Key;
+            var label = $"{(taxi.Place.Home ? "HOME" : taxi.Place.Name.ToUpperInvariant())} · {taxi.Price:N0} ₽";
+            var button = UIKit.Button(row, label, () => _ = Run(() => CompanionApi.RoadSetOut(key, true)), ButtonStyle.Secondary, height: 40);
+            button.interactable = taxi.Affordable && string.IsNullOrEmpty(state.TaxiReason);
+        }
+    }
+
+    /// <summary>With scouting, what is on a road, in a few words; null without.</summary>
+    public static string ScoutLine(string scouted) => scouted switch
+    {
+        null => null,
+        "quiet" => "Scouted: quiet",
+        "post" => "Scouted: a Fence post",
+        "btr" => "Scouted: the BTR",
+        "pmc" => "Scouted: friendly PMCs",
+        "trouble" => "Scouted: trouble",
+        _ => "Scouted: something",
+    };
+
+    /// <summary>A way to the page of what helps on the road, with how much of it is earned.</summary>
+    private void RenderPerksButton(RoadStateResponse state)
+    {
+        if (state.Perks == null || state.Perks.Count == 0)
+        {
+            return;
+        }
+
+        var earned = state.Perks.Count(p => p.Earned);
+        UIKit.Button(_body, $"ON YOUR SIDE  ({earned})  ›", RenderPerks, ButtonStyle.Ghost, height: 36);
+    }
+
+    /// <summary>What helps on the road: earned perks first, then what the hideout, Fence and the story could still give.</summary>
+    private void RenderPerks()
+    {
+        UIKit.DestroyChildren(_body);
+        var heading = UIKit.Text(_body, "ON YOUR SIDE", Theme.FontM, Theme.AccentBright, style: FontStyles.UpperCase);
+        heading.characterSpacing = 2f;
+        UIKit.Text(_body, "What makes the road easier. Build up the hideout, earn Fence's trust, and see Rhea's story through.",
+            Theme.FontXS, Theme.TextDim);
+        UIKit.Rule(_body);
+        var list = UIKit.Node("Perks", _body);
+        UIKit.VStack(list, 10);
+        foreach (var perk in _state.Perks.OrderBy(p => p.Earned ? 0 : 1))
+        {
+            var block = UIKit.Node(perk.Id, list);
+            UIKit.VStack(block, 2);
+            var tag = perk.Earned
+                ? $"<color=#{Theme.ToHex(Theme.Good)}>ON YOUR SIDE</color>"
+                : $"<color=#{Theme.ToHex(Theme.TextDim)}>needs {perk.Needs}</color>";
+            UIKit.Text(block, $"{perk.Name.ToUpperInvariant()}   {tag}", Theme.FontXS, perk.Earned ? Theme.AccentBright : Theme.Text);
+            UIKit.Text(block, perk.Blurb, Theme.FontXS, Theme.TextDim);
+        }
+
+        UIKit.Button(_body, "BACK", Render, ButtonStyle.Secondary, height: 40);
     }
 
     private void RenderCard(RoadCard card, long money)
@@ -280,6 +369,7 @@ public class RoadScreen : MonoBehaviour
         // On top, what is there: the card's own picture, or where the road goes with the trader met there
         var trader = card.Kind == "post" ? card.Post?.Trader ?? Travel.State?.PostTrader
             : card.Kind == "btr" ? RoadPictures.BtrTrader
+            : card.Kind == "taxi" ? RoadPictures.FenceTrader
             : null;
         Picture(KindLabel(card.Kind), card.Picture, card.To, trader);
 
@@ -409,6 +499,7 @@ public class RoadScreen : MonoBehaviour
         "btr" => "BTR",
         "pmc" => "Friendly PMCs",
         "trouble" => "Trouble",
+        "taxi" => "Taxi",
         _ => "The road",
     };
 

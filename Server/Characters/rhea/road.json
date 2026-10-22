@@ -4,6 +4,39 @@
   "cost": { "energy": 25, "hydration": 25 },
   "quietChance": 0.25,
   "restPrice": { "energy": 40, "hydration": 40 },
+  "minCost": 10,
+  "perks": [
+    { "id": "gym", "name": "Strong legs", "blurb": "The gym shows on the road. Each road costs 5 less energy.", "needs": { "area": "Gym" }, "energy": 5 },
+    { "id": "rations-1", "group": "rations", "name": "Rations", "blurb": "You pack food from the nutrition unit before you set out. Each road costs 3 less energy.", "needs": { "area": "Kitchen", "level": 1 }, "energy": 3 },
+    { "id": "rations-2", "group": "rations", "name": "Rations", "blurb": "Better food from the nutrition unit for the road. Each road costs 5 less energy.", "needs": { "area": "Kitchen", "level": 2 }, "energy": 5 },
+    { "id": "rations-3", "group": "rations", "name": "Rations", "blurb": "Proper field rations from the nutrition unit. Each road costs 8 less energy.", "needs": { "area": "Kitchen", "level": 3 }, "energy": 8 },
+    { "id": "canteens-1", "group": "canteens", "name": "Canteens", "blurb": "You fill up at the water collector before you go. Each road costs 3 less hydration.", "needs": { "area": "WaterCollector", "level": 1 }, "hydration": 3 },
+    { "id": "canteens-2", "group": "canteens", "name": "Canteens", "blurb": "More water, better filtered, for the road. Each road costs 5 less hydration.", "needs": { "area": "WaterCollector", "level": 2 }, "hydration": 5 },
+    { "id": "canteens-3", "group": "canteens", "name": "Canteens", "blurb": "Clean water and enough of it for a long walk. Each road costs 8 less hydration.", "needs": { "area": "WaterCollector", "level": 3 }, "hydration": 8 },
+    { "id": "fence-friend", "name": "Fence's friend", "blurb": "Fence's men know your face. His posts turn up more often on the road, and a rest there costs a quarter less.", "needs": { "fence": 2 }, "kindWeight": { "post": 1.5 }, "restPrice": 0.75 },
+    { "id": "rook-on-the-net", "name": "Rook on the net", "blurb": "Rhea keeps an ear on the radio while you walk and calls trouble early. You run into less of it.", "needs": { "unlock": "perk-comms" }, "needsText": "Rhea's side quest \"On the Net\"", "kindWeight": { "trouble": 0.6 } },
+    { "id": "orders-1", "group": "orders", "name": "Orders", "blurb": "From the intelligence center's table you can order from traders away while you're home. Paid from the stash with a fifth on top, it comes by their messenger in about an hour.", "needs": { "area": "IntelligenceCenter", "level": 1 }, "orders": { "minutes": 60, "markup": 0.2 } },
+    { "id": "orders-2", "group": "orders", "name": "Orders", "blurb": "Order from traders away while you're home: a tenth on top of the price, and it comes in about fifty minutes.", "needs": { "area": "IntelligenceCenter", "level": 2 }, "orders": { "minutes": 50, "markup": 0.1 } },
+    { "id": "orders-3", "group": "orders", "name": "Orders", "blurb": "Order from traders away while you're home, at their own prices. It comes in about forty minutes.", "needs": { "area": "IntelligenceCenter", "level": 3 }, "orders": { "minutes": 40, "markup": 0 } },
+    { "id": "scouting", "name": "Scouting", "blurb": "The intelligence center pieces together what's on the roads. You see what is on a road before you set out.", "needs": { "area": "IntelligenceCenter", "level": 2 }, "scout": true },
+    { "id": "taxi", "name": "A driver", "blurb": "A Scav with a car will drive you from home to any place for money. Faster than walking, less food and water, and nobody stops a car on the road.", "needs": { "anyOf": [ { "area": "ScavCase" }, { "fence": 2 } ] }, "taxi": "out" },
+    { "id": "taxi-home", "name": "A driver who comes for you", "blurb": "Fence's drivers know you well enough to come and get you: a ride home from any place.", "needs": { "fence": 4 }, "taxi": "home" }
+  ],
+  "taxi": {
+    "price": 8000,
+    "pricePerRoad": 4000,
+    "cost": { "energy": 8, "hydration": 8 },
+    "minutes": 45,
+    "minutesPerRoad": 20,
+    "title": "A ride",
+    "texts": [
+      { "text": "The car is a Lada with one door a different colour from the rest. The Scav driving it smokes the whole way, takes the back roads, and talks about nothing but the price of fuel. He drops you off at the edge of {{to}} and is gone before you've turned around." },
+      { "text": "A van with the seats torn out. You sit on a crate in the back while the driver takes the potholes at speed and swears at every one. Twice he stops, kills the engine and listens. Then {{to}}, and the door slides open." },
+      { "text": "The driver doesn't talk and doesn't look at you. The radio plays the same cassette twice through. He knows every checkpoint and every way around one, and he puts you out at {{to}} without a word." }
+    ],
+    "line": "a ride with a Scav driver",
+    "told": "{{user}} paid a Scav with a car to drive them from {{from}} to {{to}}, all in one go."
+  },
   "quiet": [
     { "text": "The road is empty. Crows on the wires, a bus on its side, wind through the broken windows. Nobody stops you." },
     { "text": "Rain most of the way. You keep to the ditches and the tree lines, see nobody, and nobody sees you." },

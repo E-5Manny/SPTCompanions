@@ -156,6 +156,27 @@ public static class MenuHooks
         }
     }
 
+    /// <summary>
+    /// A copy of one of the game's buttons next to it (at <paramref name="index"/> among its siblings), with
+    /// only our click on it: the copy's own serialized listeners that point outside it are switched off.
+    /// </summary>
+    internal static DefaultUIButton CloneButton(DefaultUIButton template, string name, int index, UnityAction click)
+    {
+        var clone = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent, false);
+        clone.name = name;
+        clone.transform.SetSiblingIndex(index);
+        var button = clone.GetComponent<DefaultUIButton>();
+        Retarget(button.OnClick, clone);
+        button.OnClick.AddListener(click);
+        foreach (var unityButton in clone.GetComponentsInChildren<Button>(true))
+        {
+            Retarget(unityButton.onClick, clone);
+            unityButton.onClick.AddListener(click);
+        }
+
+        return button;
+    }
+
     /// <summary>Disables serialized listeners whose target lives outside the cloned button.</summary>
     internal static void Retarget(UnityEventBase unityEvent, GameObject cloneRoot)
     {
@@ -249,7 +270,7 @@ public class InputBlockPatch : ModulePatch
     [PatchPrefix]
     public static void Prefix(object __instance, List<ECommand> commands)
     {
-        if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput) && commands != null && IsInputTree(__instance))
+        if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput || OrderWindow.BlocksInput) && commands != null && IsInputTree(__instance))
         {
             commands.Clear();
         }

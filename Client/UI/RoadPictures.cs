@@ -176,6 +176,9 @@ public static class RoadPictures
     /// <summary>The BTR driver's trader id (the game's).</summary>
     public const string BtrTrader = "656f0f98d80a697f855d34b1";
 
+    /// <summary>Fence: his portrait goes on the taxi card (his drivers are hired Scavs).</summary>
+    public const string FenceTrader = "579dc571d53a0658a154fbec";
+
     private static readonly Dictionary<string, Texture2D> Ours = new Dictionary<string, Texture2D>();
     private static readonly Dictionary<string, Sprite> Banners = new Dictionary<string, Sprite>();
     private static readonly Dictionary<string, Sprite> Faces = new Dictionary<string, Sprite>();

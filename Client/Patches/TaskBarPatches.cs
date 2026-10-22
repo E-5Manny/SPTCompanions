@@ -58,96 +58,15 @@ public static class TaskBarHooks
             return;
         }
 
-        // Copy it into an inactive holder first, so nothing in the copy wakes up while it still is a
-        // hideout tab (a live toggle would join the taskbar's toggle group and could switch screens).
-        var holder = new GameObject("CompanionsTabHolder");
-        holder.SetActive(false);
-        var tab = UnityEngine.Object.Instantiate(template.gameObject, holder.transform, false);
-        tab.name = "Companions";
-
-        var toggle = tab.GetComponentInChildren<AnimatedToggle>(true);
-        if (toggle == null)
+        var made = CloneTab(template.parent, template.GetSiblingIndex() + 1, "Companions", "COMPANIONS", _icon ??= BuildIcon(), CompanionScreen.Open);
+        if (made == null)
         {
-            UnityEngine.Object.Destroy(holder);
             CompanionsPlugin.Log.LogWarning("Taskbar tab has an unexpected structure; no Companions tab added.");
             return;
         }
 
-        // Drop what belongs to the hideout: its craft counters, its tooltip and its localized label
-        foreach (var child in tab.transform.Cast<Transform>().Where(c => c != toggle.transform).ToList())
-        {
-            UnityEngine.Object.DestroyImmediate(child.gameObject);
-        }
-
-        foreach (var tooltip in tab.GetComponentsInChildren<HoverTooltipArea>(true))
-        {
-            UnityEngine.Object.DestroyImmediate(tooltip);
-        }
-
-        foreach (var localized in tab.GetComponentsInChildren<LocalizedText>(true))
-        {
-            UnityEngine.Object.DestroyImmediate(localized);
-        }
-
-        // Swap the toggle for a plain button that keeps the same hover/press look
-        var buttonObject = toggle.gameObject;
-        var offTrigger = toggle.OffTrigger;
-        var graphic = toggle.targetGraphic;
-        var transition = toggle.transition;
-        var triggers = toggle.animationTriggers;
-        var colors = toggle.colors;
-        var sprites = toggle.spriteState;
-        UnityEngine.Object.DestroyImmediate(toggle);
-
-        var button = buttonObject.AddComponent<Button>();
-        button.targetGraphic = graphic;
-        button.transition = transition;
-        button.animationTriggers = triggers;
-        button.colors = colors;
-        button.spriteState = sprites;
-        button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() =>
-        {
-            // Don't leave the tab looking pressed after the screen closes
-            EventSystem.current?.SetSelectedGameObject(null);
-            CompanionScreen.Open();
-        });
-
-        var label = buttonObject.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (label != null)
-        {
-            label.text = "COMPANIONS";
-        }
-
-        var icon = buttonObject.transform.Find("Icon")?.GetComponent<Image>();
-        if (icon != null)
-        {
-            icon.sprite = _icon ??= BuildIcon();
-            icon.preserveAspect = true;
-        }
-
-        // In case the hideout tab's width was pinned to its own label
-        var size = buttonObject.GetComponent<LayoutElement>();
-        if (size != null)
-        {
-            size.minWidth = -1;
-            size.preferredWidth = -1;
-        }
-
-        tab.transform.SetParent(template.parent, false);
-        tab.transform.SetSiblingIndex(template.GetSiblingIndex() + 1);
-        tab.SetActive(true);
-        UnityEngine.Object.Destroy(holder);
-
-        // Without a toggle nothing tells the animator to start in the unselected look
-        var animator = buttonObject.GetComponent<Animator>();
-        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null && !string.IsNullOrEmpty(offTrigger))
-        {
-            animator.SetTrigger(offTrigger);
-        }
-
-        _tab = tab;
-        _tabGroup = tab.GetComponent<CanvasGroup>();
+        _tab = made.Value.Tab;
+        _tabGroup = _tab.GetComponent<CanvasGroup>();
         CompanionsPlugin.Log.LogInfo($"Taskbar tab added after '{template.name}' in '{template.parent.name}'.");
     }
 
@@ -197,6 +116,167 @@ public static class TaskBarHooks
     /// <summary>The HIDEOUT tab while it is on screen: where the taskbar is, when our own tab is turned off.</summary>
     internal static RectTransform VisibleHideoutTab =>
         _hideoutTab != null && _hideoutTab.activeInHierarchy ? _hideoutTab.transform as RectTransform : null;
+
+    /// <summary>
+    /// A copy of the HIDEOUT tab with our label, icon and click, put into <paramref name="parent"/> at
+    /// <paramref name="index"/> (-1: last). It looks and reacts like the game's own tabs. Null when HIDEOUT
+    /// isn't known yet or isn't built as expected.
+    /// </summary>
+    internal static (GameObject Tab, TextMeshProUGUI Label)? CloneTab(Transform parent, int index, string name, string label, Sprite icon, Action click)
+    {
+        if (_hideoutTab == null)
+        {
+            return null;
+        }
+
+        // Copy it into an inactive holder first, so nothing in the copy wakes up while it still is a
+        // hideout tab (a live toggle would join the taskbar's toggle group and could switch screens).
+        var holder = new GameObject(name + "TabHolder");
+        holder.SetActive(false);
+        var tab = UnityEngine.Object.Instantiate(_hideoutTab, holder.transform, false);
+        tab.name = name;
+
+        var toggle = tab.GetComponentInChildren<AnimatedToggle>(true);
+        if (toggle == null)
+        {
+            UnityEngine.Object.Destroy(holder);
+            return null;
+        }
+
+        // Drop what belongs to the hideout: its craft counters, its tooltip and its localized label
+        foreach (var child in tab.transform.Cast<Transform>().Where(c => c != toggle.transform).ToList())
+        {
+            UnityEngine.Object.DestroyImmediate(child.gameObject);
+        }
+
+        foreach (var tooltip in tab.GetComponentsInChildren<HoverTooltipArea>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(tooltip);
+        }
+
+        foreach (var localized in tab.GetComponentsInChildren<LocalizedText>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(localized);
+        }
+
+        // Swap the toggle for a plain button that keeps the same hover/press look
+        var buttonObject = toggle.gameObject;
+        var offTrigger = toggle.OffTrigger;
+        var graphic = toggle.targetGraphic;
+        var transition = toggle.transition;
+        var triggers = toggle.animationTriggers;
+        var colors = toggle.colors;
+        var sprites = toggle.spriteState;
+        UnityEngine.Object.DestroyImmediate(toggle);
+
+        var button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = graphic;
+        button.transition = transition;
+        button.animationTriggers = triggers;
+        button.colors = colors;
+        button.spriteState = sprites;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(() =>
+        {
+            // Don't leave the tab looking pressed after the screen closes
+            EventSystem.current?.SetSelectedGameObject(null);
+            click();
+        });
+
+        var text = buttonObject.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (text != null)
+        {
+            text.text = label;
+        }
+
+        var image = buttonObject.transform.Find("Icon")?.GetComponent<Image>();
+        if (image != null)
+        {
+            image.sprite = icon;
+            image.preserveAspect = true;
+        }
+
+        // In case the hideout tab's width was pinned to its own label
+        var size = buttonObject.GetComponent<LayoutElement>();
+        if (size != null)
+        {
+            size.minWidth = -1;
+            size.preferredWidth = -1;
+        }
+
+        // HIDEOUT may have been dimmed (away from home) when it was copied
+        if (tab.GetComponent<CanvasGroup>() is { } group)
+        {
+            group.alpha = 1f;
+            group.interactable = true;
+            group.blocksRaycasts = true;
+        }
+
+        tab.transform.SetParent(parent, false);
+        if (index >= 0)
+        {
+            tab.transform.SetSiblingIndex(index);
+        }
+
+        tab.SetActive(true);
+        UnityEngine.Object.Destroy(holder);
+
+        // Without a toggle nothing tells the animator to start in the unselected look
+        var animator = buttonObject.GetComponent<Animator>();
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null && !string.IsNullOrEmpty(offTrigger))
+        {
+            animator.SetTrigger(offTrigger);
+        }
+
+        return (tab, text);
+    }
+
+    /// <summary>An arrow pointing right, for SET OUT.</summary>
+    internal static Sprite SetOutIcon => _setOutIcon ??= Glyph("SetOutTabIcon", (x, y) =>
+    {
+        var shaft = Mathf.Clamp01(Mathf.Min(Mathf.Min(x - 8f, 27f - x), Mathf.Min(y - 20.5f, 27.5f - y)) + 0.5f);
+        var head = Mathf.Clamp01(Mathf.Min(x - 25f, ((41f - x) * 13f / 16f - Mathf.Abs(y - 24f)) * 0.78f) + 0.5f);
+        return Mathf.Max(shaft, head);
+    });
+
+    /// <summary>A crate with a strap, for ORDER.</summary>
+    internal static Sprite OrderIcon => _orderIcon ??= Glyph("OrderTabIcon", (x, y) =>
+    {
+        var outer = Mathf.Clamp01(Mathf.Min(Mathf.Min(x - 9f, 39f - x), Mathf.Min(y - 10f, 38f - y)) + 0.5f);
+        var inner = Mathf.Clamp01(Mathf.Min(Mathf.Min(x - 12.5f, 35.5f - x), Mathf.Min(y - 13.5f, 34.5f - y)) + 0.5f);
+        var strap = Mathf.Clamp01(1.75f - Mathf.Abs(y - 24f) + 0.5f) * outer;
+        var lid = Mathf.Clamp01(1.75f - Mathf.Abs(x - 24f) + 0.5f) * (y > 24f ? outer : 0f);
+        return Mathf.Max(outer * (1f - inner), Mathf.Max(strap, lid));
+    });
+
+    private static Sprite _setOutIcon;
+    private static Sprite _orderIcon;
+
+    /// <summary>A white 48 px glyph from a coverage function (0 to 1 per pixel centre), tinted by the tab like the other icons.</summary>
+    private static Sprite Glyph(string name, Func<float, float, float> coverage)
+    {
+        const int size = 48;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = name,
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave,
+        };
+
+        var pixels = new Color32[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(coverage(x + 0.5f, y + 0.5f)) * 255f));
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 200f);
+    }
 
     /// <summary>A small white "person" glyph (head and shoulders), tinted by the tab like the other icons.</summary>
     private static Sprite BuildIcon()

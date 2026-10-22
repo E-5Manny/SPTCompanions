@@ -124,6 +124,16 @@ public record PresenceWorkRequest : IRequestData
     [JsonPropertyName("area")] public string? Area { get; set; }
 }
 
+public record OrderRequest : IRequestData
+{
+    /// <summary>The trader to order from (the catalogue: empty for the first one).</summary>
+    [JsonPropertyName("trader")] public string? Trader { get; set; }
+
+    /// <summary>The offer's id in the trader's assort, and how many (placing an order).</summary>
+    [JsonPropertyName("offer")] public string? Offer { get; set; }
+    [JsonPropertyName("count")] public int Count { get; set; } = 1;
+}
+
 public record SendHomeRequest : IRequestData
 {
     /// <summary>The trader asked to send things home.</summary>
@@ -143,6 +153,9 @@ public record RoadSetOutRequest : IRequestData
 {
     /// <summary>Where to: a place key from travel.json, or "home".</summary>
     [JsonPropertyName("to")] public string? To { get; set; }
+
+    /// <summary>By taxi rather than on foot (a road perk).</summary>
+    [JsonPropertyName("taxi")] public bool Taxi { get; set; }
 }
 
 public record RoadChooseRequest : IRequestData
@@ -650,6 +663,9 @@ public record TravelStateResponse
 
     /// <summary>The traders here who can send things home (the map's own trader, away from home).</summary>
     [JsonPropertyName("sendHome")] public List<string> SendHome { get; init; } = [];
+
+    /// <summary>Orders from traders away can be placed now (the perk is earned and the player is home, off the road).</summary>
+    [JsonPropertyName("orders")] public bool Orders { get; init; }
 }
 
 /// <summary>What can be sent home with a trader, and what it costs.</summary>
@@ -764,6 +780,111 @@ public record RoadStateResponse
 
     /// <summary>What the action did, for a message on screen.</summary>
     [JsonPropertyName("notice")] public string? Notice { get; init; }
+
+    /// <summary>What helps on the road: the perks the save has earned, and the ones still to earn.</summary>
+    [JsonPropertyName("perks")] public List<RoadPerkView> Perks { get; init; } = [];
+
+    /// <summary>Where a taxi goes from here and for how much; empty without the perk, or on a road.</summary>
+    [JsonPropertyName("taxis")] public List<RoadTaxiView> Taxis { get; init; } = [];
+
+    /// <summary>What a taxi ride takes in energy and hydration.</summary>
+    [JsonPropertyName("taxiCost")] public RoadCostView TaxiCost { get; init; } = new();
+
+    /// <summary>Why no taxi can be taken now (too hungry for even a ride); null when one can.</summary>
+    [JsonPropertyName("taxiReason")] public string? TaxiReason { get; init; }
+
+    /// <summary>The roubles a taxi can be paid with: at home the stash's too, away only what is carried.</summary>
+    [JsonPropertyName("taxiMoney")] public long TaxiMoney { get; init; }
+}
+
+/// <summary>A place a taxi goes to from here.</summary>
+public record RoadTaxiView
+{
+    [JsonPropertyName("place")] public RoadPlaceView Place { get; init; } = new();
+    [JsonPropertyName("price")] public int Price { get; init; }
+
+    /// <summary>How many roads it saves walking.</summary>
+    [JsonPropertyName("roads")] public int Roads { get; init; }
+    [JsonPropertyName("affordable")] public bool Affordable { get; init; }
+}
+
+/// <summary>Ordering from a trader away, from home: who can be ordered from, one trader's offers, what is on its way.</summary>
+public record OrderCatalogueResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>Orders can be placed now; when not, <see cref="Reason"/> says why.</summary>
+    [JsonPropertyName("open")] public bool Open { get; init; }
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
+
+    [JsonPropertyName("traders")] public List<OrderTraderView> Traders { get; init; } = [];
+
+    /// <summary>The trader shown, and their offers (money only, as the player could buy them in person).</summary>
+    [JsonPropertyName("trader")] public string? Trader { get; init; }
+    [JsonPropertyName("offers")] public List<OrderOfferView> Offers { get; init; } = [];
+
+    /// <summary>How long an order takes, in real minutes, and the markup on top of the price, in percent.</summary>
+    [JsonPropertyName("minutes")] public int Minutes { get; init; }
+    [JsonPropertyName("markup")] public int Markup { get; init; }
+
+    /// <summary>What the player has of each currency ("RUB", "USD", "EUR"), stash and all.</summary>
+    [JsonPropertyName("money")] public Dictionary<string, long> Money { get; init; } = [];
+
+    /// <summary>Orders on their way, soonest first.</summary>
+    [JsonPropertyName("pending")] public List<OrderPendingView> Pending { get; init; } = [];
+
+    /// <summary>What the last action did, for a message on screen.</summary>
+    [JsonPropertyName("notice")] public string? Notice { get; init; }
+
+    /// <summary>What the last order took out of the stash, in the game's own format ("items").</summary>
+    [JsonPropertyName("changes")] public System.Text.Json.Nodes.JsonNode? Changes { get; init; }
+}
+
+public record OrderTraderView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>Where they trade from: "Customs".</summary>
+    [JsonPropertyName("place")] public string Place { get; init; } = "";
+}
+
+public record OrderOfferView
+{
+    [JsonPropertyName("offer")] public string Offer { get; init; } = "";
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>The price of one, with the markup, and its currency ("RUB", "USD", "EUR").</summary>
+    [JsonPropertyName("price")] public long Price { get; init; }
+    [JsonPropertyName("currency")] public string Currency { get; init; } = "RUB";
+
+    /// <summary>How many can be ordered now (stock and the trader's limit); null when there's no limit.</summary>
+    [JsonPropertyName("left")] public int? Left { get; init; }
+
+    /// <summary>The handbook's top category, for the window's filters: "Weapons", "Ammo", "Medication"...</summary>
+    [JsonPropertyName("category")] public string Category { get; init; } = "";
+}
+
+public record OrderPendingView
+{
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("trader")] public string Trader { get; init; } = "";
+
+    /// <summary>Real minutes until it comes in (0: any moment).</summary>
+    [JsonPropertyName("minutesLeft")] public int MinutesLeft { get; init; }
+}
+
+/// <summary>A road perk on the page: earned, or what it still needs.</summary>
+public record RoadPerkView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
+    [JsonPropertyName("earned")] public bool Earned { get; init; }
+
+    /// <summary>What it needs, in words: "Intelligence center level 2".</summary>
+    [JsonPropertyName("needs")] public string Needs { get; init; } = "";
 }
 
 /// <summary>A picture for the road's cards, shipped under road/images/.</summary>
@@ -791,6 +912,12 @@ public record RoadPlaceView
 
     /// <summary>The game's location ids that are this place (every home map for "home"), for the map select.</summary>
     [JsonPropertyName("maps")] public List<string> Maps { get; init; } = [];
+
+    /// <summary>
+    /// With scouting, what is on the road there: "quiet", or an encounter's kind ("post", "btr", "pmc",
+    /// "trouble"). Null without scouting, and on places that aren't a destination.
+    /// </summary>
+    [JsonPropertyName("scouted")] public string? Scouted { get; init; }
 }
 
 /// <summary>The card of the road under way.</summary>

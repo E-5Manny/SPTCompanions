@@ -22,13 +22,15 @@ public class GameStartPatch : AbstractPatch
     private static QuestReportService? _quests;
     private static PresenceService? _presence;
     private static TravelService? _travel;
+    private static OrderService? _orders;
 
-    public GameStartPatch(RunKitService kits, QuestReportService quests, PresenceService presence, TravelService travel)
+    public GameStartPatch(RunKitService kits, QuestReportService quests, PresenceService presence, TravelService travel, OrderService orders)
     {
         _kits = kits;
         _quests = quests;
         _presence = presence;
         _travel = travel;
+        _orders = orders;
     }
 
     protected override MethodBase? GetTargetMethod() =>
@@ -43,5 +45,6 @@ public class GameStartPatch : AbstractPatch
         // Before the game catches up the hideout's timers for the time the player was away
         _presence?.Load(sessionId);
         _travel?.Load(sessionId);
+        _orders?.DeliverNow(sessionId);
     }
 }

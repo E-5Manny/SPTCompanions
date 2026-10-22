@@ -514,6 +514,9 @@ namespace SPTCompanions.Client.Net
 
         // The traders here who send things home (the map's own trader, away from home)
         [JsonProperty("sendHome")] public List<string> SendHome = new List<string>();
+
+        // Orders from traders away can be placed now (the perk, at home, off the road)
+        [JsonProperty("orders")] public bool Orders;
     }
 
     public class SendableResponse : ApiResult
@@ -583,6 +586,97 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("health")] public bool Health;
 
         [JsonProperty("notice")] public string Notice;
+
+        // What helps on the road: the perks earned, and the ones still to earn
+        [JsonProperty("perks")] public List<RoadPerk> Perks = new List<RoadPerk>();
+
+        // Where a taxi goes from here and for how much; empty without the perk, or on a road
+        [JsonProperty("taxis")] public List<RoadTaxi> Taxis = new List<RoadTaxi>();
+        [JsonProperty("taxiCost")] public RoadCost TaxiCost = new RoadCost();
+
+        // Why no taxi can be taken now; null when one can
+        [JsonProperty("taxiReason")] public string TaxiReason;
+
+        // Roubles a taxi can be paid with: at home the stash's too, away only what is carried
+        [JsonProperty("taxiMoney")] public long TaxiMoney;
+    }
+
+    public class RoadTaxi
+    {
+        [JsonProperty("place")] public RoadPlace Place = new RoadPlace();
+        [JsonProperty("price")] public int Price;
+
+        // How many roads it saves walking
+        [JsonProperty("roads")] public int Roads;
+        [JsonProperty("affordable")] public bool Affordable;
+    }
+
+    public class OrderCatalogueResponse : ApiResult
+    {
+        // Orders can be placed now; when not, Reason says why
+        [JsonProperty("open")] public bool Open;
+        [JsonProperty("reason")] public string Reason;
+
+        [JsonProperty("traders")] public List<OrderTrader> Traders = new List<OrderTrader>();
+
+        // The trader shown and their offers
+        [JsonProperty("trader")] public string Trader;
+        [JsonProperty("offers")] public List<OrderOffer> Offers = new List<OrderOffer>();
+
+        // How long an order takes (real minutes) and the markup on top (percent)
+        [JsonProperty("minutes")] public int Minutes;
+        [JsonProperty("markup")] public int Markup;
+
+        // What the player has of each currency ("RUB", "USD", "EUR"), stash and all
+        [JsonProperty("money")] public Dictionary<string, long> Money = new Dictionary<string, long>();
+
+        [JsonProperty("pending")] public List<OrderPending> Pending = new List<OrderPending>();
+        [JsonProperty("notice")] public string Notice;
+
+        // What the order took out of the stash, in the game's own format ("items")
+        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+    }
+
+    public class OrderTrader
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("place")] public string Place = "";
+    }
+
+    public class OrderOffer
+    {
+        [JsonProperty("offer")] public string Offer = "";
+        [JsonProperty("tpl")] public string Tpl = "";
+        [JsonProperty("name")] public string Name = "";
+
+        // The price of one with the markup, and its currency
+        [JsonProperty("price")] public long Price;
+        [JsonProperty("currency")] public string Currency = "RUB";
+
+        // How many can be ordered now; null when there's no limit
+        [JsonProperty("left")] public int? Left;
+
+        // The handbook's top category, for the window's filters: "Weapons", "Ammo", "Medication"...
+        [JsonProperty("category")] public string Category = "";
+    }
+
+    public class OrderPending
+    {
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("trader")] public string Trader = "";
+        [JsonProperty("minutesLeft")] public int MinutesLeft;
+    }
+
+    public class RoadPerk
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("blurb")] public string Blurb = "";
+        [JsonProperty("earned")] public bool Earned;
+
+        // What it needs, in words: "Intelligence center level 2"
+        [JsonProperty("needs")] public string Needs = "";
     }
 
     public class RoadCost
@@ -599,6 +693,9 @@ namespace SPTCompanions.Client.Net
 
         // The game's location ids that are this place (every home map for "home")
         [JsonProperty("maps")] public List<string> Maps = new List<string>();
+
+        // With scouting, what is on the road there: "quiet", "post", "btr", "pmc" or "trouble"; null without
+        [JsonProperty("scouted")] public string Scouted;
     }
 
     public class RoadPictureResponse : ApiResult

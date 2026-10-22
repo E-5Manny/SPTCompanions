@@ -123,6 +123,17 @@ public record CompanionConfig
     [JsonPropertyName("debugRoadEncounter")]
     public string DebugRoadEncounter { get; set; } = "";
 
+    /// <summary>
+    /// Road perks counted as earned whatever the save has built (for testing): a comma-separated list of
+    /// perk ids from road.json, or "all". Empty: only what the save has earned.
+    /// </summary>
+    [JsonPropertyName("debugRoadPerks")]
+    public string DebugRoadPerks { get; set; } = "";
+
+    /// <summary>An order from a trader away comes in after this many seconds, not the perk's minutes (for testing). 0: as the perk says.</summary>
+    [JsonPropertyName("debugOrderSeconds")]
+    public int DebugOrderSeconds { get; set; } = 0;
+
     /// <summary>Open the Loot Runs page before the story has unlocked it (for testing).</summary>
     [JsonPropertyName("debugUnlockRuns")]
     public bool DebugUnlockRuns { get; set; } = false;

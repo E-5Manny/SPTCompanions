@@ -44,6 +44,10 @@ public class CarryTradeService(
     [ThreadStatic] private static PmcData? _trading;
     [ThreadStatic] private static bool _moneyMayGoHome;
 
+    // An order from a trader away (OrderService): what the purchase adds is kept here for the trader's
+    // messenger instead of going into the stash
+    [ThreadStatic] private static List<List<Item>>? _ordered;
+
     // ---------- the trade ----------
 
     /// <summary>A trade starts: true (and the trade is carried) when the player is away.</summary>
@@ -68,6 +72,17 @@ public class CarryTradeService(
 
     private static bool Carrying(PmcData? pmc) => pmc != null && ReferenceEquals(_trading, pmc);
 
+    /// <summary>An order starts: the purchase's items are kept back (see <see cref="EndOrder"/>), not placed.</summary>
+    public void BeginOrder() => _ordered = [];
+
+    /// <summary>The order is over: the items the purchase made, each with its parts, as the trade helper split them.</summary>
+    public List<List<Item>> EndOrder()
+    {
+        var items = _ordered ?? [];
+        _ordered = null;
+        return items;
+    }
+
     /// <summary>Whether a trader can be traded with from where this player is.</summary>
     public bool TraderHere(MongoId sessionId, string? traderId) =>
         traderId == null || travel.TraderHere(traderId, travel.At(sessionId.ToString()), travel.AtPost(sessionId.ToString()));
@@ -81,6 +96,12 @@ public class CarryTradeService(
     /// </summary>
     public bool AddToCarried(MongoId sessionId, AddItemsDirectRequest request, PmcData pmc, ItemEventRouterResponse output)
     {
+        if (_ordered != null)
+        {
+            Keep(request, output);
+            return true;
+        }
+
         if (!Carrying(pmc))
         {
             return false;
@@ -144,6 +165,35 @@ public class CarryTradeService(
         }
 
         return true;
+    }
+
+    /// <summary>An order's purchase: the trader's stock and limits are counted as for any purchase, and the items kept back.</summary>
+    private void Keep(AddItemsDirectRequest request, ItemEventRouterResponse output)
+    {
+        foreach (var group in request.ItemsWithModsToAdd?.ToList() ?? [])
+        {
+            var root = group[0];
+            foreach (var item in group)
+            {
+                item.Upd ??= new Upd();
+                item.Upd.SpawnedInSession = itemHelper.IsOfBaseclass(item.Template, BaseClasses.AMMO) ? null : false;
+            }
+
+            root.Upd!.UnlimitedCount = null;
+            root.Upd.BuyRestrictionCurrent = null;
+            root.Upd.BuyRestrictionMax = null;
+            try
+            {
+                request.Callback?.Invoke((int)(root.Upd.StackObjectsCount ?? 1));
+            }
+            catch (Exception ex)
+            {
+                httpResponseUtil.AppendErrorToOutput(output, ex.Message);
+                return;
+            }
+
+            _ordered!.Add(group);
+        }
     }
 
     /// <summary>During a carried trade, money in the stash (or anywhere but on the player) can't pay.</summary>

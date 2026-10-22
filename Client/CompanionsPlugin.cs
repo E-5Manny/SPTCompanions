@@ -87,6 +87,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new QuestHandoverMoneyButtonPatch(), "a task's money hand-in button");
         Hook(new FleaSearchAwayPatch(), "the flea market's searches");
         Hook(new FleaOfferAwayPatch(), "an item's flea market offer");
+        Hook(new HideoutAreaShownPatch(), "the Intelligence center's order button");
 
         Log.LogInfo($"Companions {Version} loaded");
     }

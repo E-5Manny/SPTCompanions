@@ -29,6 +29,12 @@ public static class CompanionApi
 
     public static Task<TravelStateResponse> TravelState() => Post<TravelStateResponse>("/companions/travel/state", new { });
 
+    public static Task<OrderCatalogueResponse> OrderCatalogue(string trader) =>
+        Post<OrderCatalogueResponse>("/companions/order/catalogue", new { trader });
+
+    public static Task<OrderCatalogueResponse> OrderPlace(string trader, string offer, int count) =>
+        Post<OrderCatalogueResponse>("/companions/order/place", new { trader, offer, count });
+
     public static Task<SendableResponse> Sendable(string trader) => Post<SendableResponse>("/companions/travel/sendable", new { trader });
 
     public static Task<SendHomeResponse> SendHome(string trader, List<string> items) =>
@@ -38,7 +44,7 @@ public static class CompanionApi
 
     public static Task<RoadPictureResponse> RoadPicture(string name) => Post<RoadPictureResponse>("/companions/road/picture", new { name });
 
-    public static Task<RoadStateResponse> RoadSetOut(string to) => Post<RoadStateResponse>("/companions/road/setout", new { to });
+    public static Task<RoadStateResponse> RoadSetOut(string to, bool taxi = false) => Post<RoadStateResponse>("/companions/road/setout", new { to, taxi });
 
     public static Task<RoadStateResponse> RoadChoose(int index, string place) =>
         Post<RoadStateResponse>("/companions/road/choose", new { index, place });
