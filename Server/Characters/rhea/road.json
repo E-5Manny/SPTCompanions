@@ -184,7 +184,7 @@
           "text": "The fields are mud to the ankle, and the long way round costs you an hour and a half. Nobody shoots."
         },
         "back": {
-          "text": "You turn around and walk back the way you came. There will be another road after the next raid."
+          "text": "You turn around and walk back the way you came. The toll will still be there tomorrow, and so will they."
         }
       }
     },
@@ -194,7 +194,7 @@
       "title": "A roadblock",
       "line": "a roadblock",
       "told": "The road to {{to}} was blocked by wrecked cars, with someone with a rifle covering it.",
-      "weight": 1,
+      "weight": 1.5,
       "start": "start",
       "nodes": {
         "start": {
@@ -208,13 +208,13 @@
           "text": "Three hours in a drainage ditch. At dusk you go through the wrecks one at a time, and nobody fires."
         },
         "back": {
-          "text": "Not worth it. You go back the way you came. There will be another road after the next raid."
+          "text": "Not worth it. You go back the way you came and leave the rifle in the window to somebody else."
         }
       }
     },
     {
       "id": "trouble-wounded",
-      "kind": "trouble",
+      "kind": "local",
       "title": "A wounded man",
       "line": "a wounded man",
       "told": "On the road to {{to}}, {{user}} came across a wounded Scav, unarmed and bleeding from the leg, begging for help.",
@@ -224,15 +224,731 @@
         "start": {
           "text": "A man sits against a fence post holding his thigh, blood through his fingers. Scav jacket, no gun anywhere near him.\n\n\"Please. I just need it to stop.\"",
           "choices": [
-            { "text": "Stop the bleeding and give him water.", "time": 30, "give": { "items": [ { "tpl": "5449016a4bdc2d6f028b456f", "count": 8000 } ] }, "next": "helped" },
+            { "text": "Stop the bleeding with one of your bandages.", "take": { "tpl": [ "544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472" ], "count": 1, "what": "bandage" }, "time": 30, "give": { "items": [ { "tpl": "5449016a4bdc2d6f028b456f", "count": 8000 } ] }, "next": "helped", "told": "{{user}} used one of their own bandages on him." },
             { "text": "Walk on.", "next": "left" }
           ]
         },
         "helped": {
-          "text": "A tight bandage, a drink, a while sitting with him until the shaking stops. He presses a fold of notes into your hand. \"For the bandage. Don't argue.\""
+          "text": "A bandage wound tight, a drink of water, a while sitting with him until the shaking stops. He presses a fold of notes into your hand. \"For the bandage. Don't argue.\""
         },
         "left": {
           "text": "You keep walking. He doesn't call after you."
+        }
+      }
+    },
+    {
+      "id": "trouble-ambush",
+      "kind": "trouble",
+      "title": "Ambush",
+      "line": "an ambush",
+      "told": "On the road to {{to}}, someone opened fire on {{user}} from a tree line.",
+      "weight": 2.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A crack, and the asphalt jumps a metre to your left. Then a burst from the tree line, high and wild. You're in the ditch before you've thought about it. Two of them, maybe three, and none of them can shoot.",
+          "choices": [
+            { "text": "Push through along the ditch and get past them.", "chance": 0.6, "next": "through", "fail": "hit" },
+            { "text": "Crawl back out of sight and go the long way round.", "time": 90, "bars": { "energy": -10, "hydration": -10 }, "next": "crawl" },
+            { "text": "Turn back.", "turnBack": true, "next": "back" }
+          ]
+        },
+        "through": {
+          "text": "You go fast and low, and the shooting goes on behind you at the place you were. By the time they work it out you're round the bend and gone."
+        },
+        "hit": {
+          "text": "Halfway along, something hits you like a thrown brick. You keep going because stopping is worse, and only when the shooting is far behind do you look at how bad it is.",
+          "hurt": { "damage": 20, "max": 35, "fracture": 0.2 },
+          "told": "{{user}} tried to push through and was hit."
+        },
+        "crawl": {
+          "text": "An hour and a half of mud, nettles and keeping your head down. The shooting stops long before you dare stand up."
+        },
+        "back": {
+          "text": "You crawl out of range and go back the way you came. Whoever they were, they can have the road."
+        }
+      }
+    },
+    {
+      "id": "trouble-robbers",
+      "kind": "trouble",
+      "title": "Hands up",
+      "line": "robbers",
+      "told": "On the road to {{to}}, three armed Scavs stepped out and robbed {{user}} at gunpoint.",
+      "weight": 2.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Round a bend, three Scavs step out from behind a bus with their rifles already up. The one in the middle grins.\n\n\"Hands where I see them. You pay the road, the road lets you go. Money, or we look in your bag. Your choice. We're polite.\"",
+          "choices": [
+            { "text": "Hand over the money.", "next": "money" },
+            { "text": "Let them pick through your bag.", "next": "bag" },
+            { "text": "Run for the trees.", "chance": 0.5, "next": "away", "fail": "caught" }
+          ]
+        },
+        "money": {
+          "text": "You count it out onto the bonnet of the bus. The one in the middle takes it without looking and waves you on.",
+          "rob": { "money": 0.5, "moneyMax": 40000 },
+          "told": "{{user}} paid them off with money."
+        },
+        "bag": {
+          "text": "One of them goes through your bag like a man shopping, takes what he fancies and shoves the rest back at you.",
+          "rob": { "items": 1 },
+          "told": "They took something out of {{user}}'s bag."
+        },
+        "away": {
+          "text": "You're in the trees before the first shot, and the second goes nowhere near. They don't follow. Running isn't polite.",
+          "bars": { "energy": -10, "hydration": -10 },
+          "told": "{{user}} ran for it and got away."
+        },
+        "caught": {
+          "text": "You don't make the trees. A rifle butt to the side puts you on the ground, and they take their time going through your pockets.",
+          "hurt": {
+            "damage": 15,
+            "max": 30,
+            "parts": [ "Stomach", "LeftArm", "RightArm" ]
+          },
+          "rob": { "money": 0.5, "moneyMax": 40000 },
+          "told": "{{user}} ran, was caught, beaten and robbed."
+        }
+      }
+    },
+    {
+      "id": "trouble-minefield",
+      "kind": "trouble",
+      "title": "Mines",
+      "line": "a minefield",
+      "told": "The short way to {{to}} went across a field with a hand-painted MINES sign.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "The road bends a long way round a field. Across the field it's a quarter of the distance, and there's a path trodden through the grass. There's also a board nailed to a fence post with one word painted on it: MINES. The paint is old. The path isn't.",
+          "choices": [
+            { "text": "Go the long way round.", "time": 120, "bars": { "energy": -5, "hydration": -5 }, "next": "round" },
+            { "text": "Follow the path, one step at a time.", "chance": 0.75, "next": "across", "fail": "mine" }
+          ]
+        },
+        "round": {
+          "text": "Two more hours of road. The field sits there the whole way, flat and green and quiet."
+        },
+        "across": {
+          "text": "You put your feet where other feet have been and don't think about anything else. On the far side your legs are shaking. You're well ahead of where the road would have put you.",
+          "time": -40
+        },
+        "mine": {
+          "text": "A click under your boot, then the world goes white. Somebody's old mine, half rotten, and half a charge. Half is plenty.",
+          "hurt": {
+            "damage": 35,
+            "max": 50,
+            "parts": [ "LeftLeg", "RightLeg" ],
+            "fracture": 0.6
+          },
+          "told": "{{user}} stepped on an old mine in it and came away with a badly hurt leg."
+        }
+      }
+    },
+    {
+      "id": "trouble-sniper",
+      "kind": "trouble",
+      "title": "Pinned down",
+      "line": "a sniper",
+      "minLevel": 15,
+      "told": "On the road to {{to}}, a sniper pinned {{user}} down in a ditch.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "One shot, from very far away, and the man walking ahead of you on the road just sits down and doesn't get up. You're in the ditch. Every time you move, a round snaps into the bank above you. Patient. Good. Somewhere up on the high ground.",
+          "choices": [
+            { "text": "Stay down and wait for dark.", "time": 240, "bars": { "energy": -10, "hydration": -15 }, "next": "dark" },
+            { "text": "Sprint for the culvert when he reloads.", "chance": 0.65, "next": "made", "fail": "hit" },
+            { "text": "Crawl back the way you came.", "turnBack": true, "time": 60, "next": "back" }
+          ]
+        },
+        "dark": {
+          "text": "Four hours with your face in the mud and no water you dare reach for. At dusk you slip away along the ditch, and nobody fires."
+        },
+        "made": {
+          "text": "You count his shots, and on the last one you run. The next round goes where you were a second ago. Then concrete over your head, and the culvert takes you out of his sight."
+        },
+        "hit": {
+          "text": "You go a heartbeat too early. The round takes you as you dive, and you drag yourself the last few metres into the culvert.",
+          "hurt": { "damage": 25, "max": 40, "fracture": 0.2 },
+          "told": "{{user}} made a run for it and was hit."
+        },
+        "back": {
+          "text": "Backwards, an elbow at a time, until the ditch takes you round a corner he can't see. You get up a long way back down the road."
+        }
+      }
+    },
+    {
+      "id": "trouble-dogs",
+      "kind": "trouble",
+      "title": "Dogs",
+      "line": "a pack of dogs",
+      "told": "On the road to {{to}}, a pack of feral dogs went for {{user}}.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Seven or eight of them come out of an empty yard, low and quiet, the way dogs do when they've stopped being anyone's. They spread out across the road ahead of you.",
+          "choices": [
+            { "text": "Get up on a car roof and wait for them to lose interest.", "time": 60, "next": "roof" },
+            { "text": "Fire a shot over them.", "chance": 0.8, "next": "scattered", "fail": "bitten" }
+          ]
+        },
+        "roof": {
+          "text": "An hour on the roof of a rusted Lada while they lie in the road and watch you. Then something else catches their interest, and they're gone."
+        },
+        "scattered": {
+          "text": "The shot bangs off the houses and the pack breaks and runs, every dog its own way. You walk on quickly while they're still deciding to be brave again."
+        },
+        "bitten": {
+          "text": "The shot scatters all but one. That one doesn't scare, and it gets its teeth into you before you kick it off.",
+          "hurt": {
+            "damage": 10,
+            "max": 20,
+            "parts": [ "LeftArm", "RightArm", "LeftLeg", "RightLeg" ]
+          },
+          "told": "One of the dogs bit {{user}}."
+        }
+      }
+    },
+    {
+      "id": "trouble-weather",
+      "kind": "trouble",
+      "title": "Weather",
+      "line": "bad weather",
+      "told": "Cold rain came in hard on the road to {{to}}.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "The sky goes the colour of a bruise and the rain comes in sideways, cold enough to sting. Within a minute you're soaked through. There's a roofless house off the road with one corner still dry.",
+          "choices": [
+            { "text": "Sit it out in the corner of the house.", "time": 240, "bars": { "energy": -10 }, "next": "shelter" },
+            { "text": "Put your head down and push on.", "bars": { "energy": -15, "hydration": -5 }, "chance": 0.8, "next": "push", "fail": "fell" }
+          ]
+        },
+        "shelter": {
+          "text": "Four hours of watching the water come off the broken roof. It stops all at once, the way it started, and the road steams in the sun."
+        },
+        "push": {
+          "text": "Cold, wet and miserable the whole way, but walking keeps you warm enough, and the rain keeps everyone else indoors."
+        },
+        "fell": {
+          "text": "The embankment gives under you in the mud and you go down it on your side, all the way to the bottom.",
+          "hurt": {
+            "damage": 10,
+            "max": 20,
+            "parts": [ "LeftLeg", "RightLeg", "LeftArm", "RightArm" ],
+            "fracture": 0.25
+          },
+          "told": "{{user}} pushed on through it and took a bad fall."
+        }
+      }
+    },
+    {
+      "id": "find-car",
+      "kind": "find",
+      "title": "An abandoned car",
+      "line": "an abandoned car",
+      "told": "On the road to {{to}}, {{user}} came across an abandoned car with a bag on the back seat.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A car in the ditch, nose down, driver's door open. Nobody in it. A bag on the back seat, zipped up. The back door is shut, and the rear window is the only one not broken. Somebody left in a hurry. Or wanted it to look that way.",
+          "choices": [
+            { "text": "Open the back door and take the bag.", "chance": 0.8, "next": "found", "fail": "wired" },
+            { "text": "Leave it.", "next": "left" }
+          ]
+        },
+        "found": {
+          "text": "Nothing but a bag, and somebody's road supplies in it.",
+          "give": {
+            "pick": 2,
+            "items": [
+              { "tpl": "544fb45d4bdc2dee738b4568", "count": 1 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 },
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "5751a25924597722c463c472", "count": 2 },
+              { "tpl": "544fb37f4bdc2dee738b4567", "count": 1 },
+              { "ammo": 40 }
+            ]
+          },
+          "told": "{{user}} took the bag."
+        },
+        "wired": {
+          "text": "A thin wire across the inside of the door, and a grenade on the end of it. You hear the spoon go and throw yourself flat. Most of it goes into the car.",
+          "hurt": {
+            "damage": 20,
+            "max": 30,
+            "parts": [ "LeftArm", "RightArm", "Stomach" ]
+          },
+          "told": "The door was wired with a grenade, and {{user}} was hurt."
+        },
+        "left": {
+          "text": "You give it a wide berth and walk on. Somebody else can find out what it's for."
+        }
+      }
+    },
+    {
+      "id": "find-dead-man",
+      "kind": "find",
+      "title": "In the ditch",
+      "line": "a dead man in a ditch",
+      "told": "On the road to {{to}}, {{user}} found a dead man in a ditch, already picked over.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man face down in the ditch, a few days gone. Somebody's already been through his pockets: the lining is turned out and his boots are missing. They didn't look very hard.",
+          "choices": [
+            { "text": "Go through what's left.", "next": "searched" },
+            { "text": "Cover him with his coat and go on.", "time": 20, "next": "covered", "told": "{{user}} stopped to cover him with his coat." }
+          ]
+        },
+        "searched": {
+          "text": "Whoever robbed him missed the inside pocket.",
+          "give": {
+            "pick": 1,
+            "items": [
+              { "tpl": "544fb25a4bdc2dfb738b4567", "count": 2 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 },
+              { "tpl": "5e2af2bc86f7746d3f3c33fc", "count": 1 },
+              { "tpl": "573476d324597737da2adc13", "count": 1 },
+              { "ammo": 30 }
+            ]
+          }
+        },
+        "covered": {
+          "text": "It doesn't take long. It doesn't make much difference to him, either. You do it anyway."
+        }
+      }
+    },
+    {
+      "id": "find-cache",
+      "kind": "find",
+      "title": "A cache",
+      "line": "a cache",
+      "minLevel": 10,
+      "told": "On the road to {{to}}, {{user}} found someone's hidden cache.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Three stones stacked by a culvert, the top one painted with a small white mark. Under them, a plastic drum buried to the lid. Somebody put real care into this. Somebody might be keeping an eye on it.",
+          "choices": [
+            { "text": "Open it and take what's useful.", "chance": 0.85, "next": "opened", "fail": "watched" },
+            { "text": "Put the stones back and leave it to whoever made it.", "next": "left", "told": "{{user}} left it alone for whoever made it." }
+          ]
+        },
+        "opened": {
+          "text": "Wrapped in plastic, packed tight: somebody's rainy day.",
+          "give": {
+            "pick": 2,
+            "items": [
+              { "tpl": "544fb45d4bdc2dee738b4568", "count": 1 },
+              { "tpl": "544fb3f34bdc2d03748b456a", "count": 1 },
+              { "tpl": "590c5d4b86f774784e1b9c45", "count": 1 },
+              { "tpl": "5c0fa877d174af02a012e1cf", "count": 1 },
+              { "tpl": "590c5a7286f7747884343aea", "count": 1 },
+              { "tpl": "57347c5b245977448d35f6e1", "count": 1 }
+            ]
+          },
+          "told": "{{user}} took what was in it."
+        },
+        "watched": {
+          "text": "You've got the lid half off when the first round comes in from the hill. You grab what's on top and run.",
+          "hurt": { "damage": 15, "max": 25 },
+          "give": {
+            "pick": 1,
+            "items": [
+              { "tpl": "590c5d4b86f774784e1b9c45", "count": 1 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          },
+          "told": "Its owner was watching it, and {{user}} was shot getting away."
+        },
+        "left": {
+          "text": "You stack the stones the way they were, white mark on top, and walk on."
+        }
+      }
+    },
+    {
+      "id": "find-spring",
+      "kind": "find",
+      "title": "A spring",
+      "line": "a spring",
+      "told": "On the road to {{to}}, {{user}} found clean water at a spring.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A pipe in a stone wall by the road, with water running out of it clear and cold into a trough. Somebody has wired a tin cup to the pipe. There are fresh boot prints in the mud, so people drink here and live.",
+          "choices": [
+            { "text": "Drink your fill.", "time": 20, "bars": { "hydration": 35 }, "next": "drank" },
+            { "text": "Don't trust it. Walk on.", "next": "on" }
+          ]
+        },
+        "drank": {
+          "text": "It tastes of iron and stone and nothing else. You drink until it hurts your teeth."
+        },
+        "on": {
+          "text": "You leave it to the people who trust it."
+        }
+      }
+    },
+    {
+      "id": "trader-runner",
+      "kind": "trader",
+      "trader": "to",
+      "title": "A runner",
+      "line": "a trader's runner",
+      "told": "On the road to {{to}}, {{user}} met one of {{trader}}'s runners, out of water.",
+      "weight": 1.5,
+      "to": [ "customs", "interchange", "factory", "reserve", "woods", "shoreline" ],
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A kid with a parcel strapped to his chest sits in the shade of a bus stop, red in the face. He shows you a scrap of paper with {{trader}}'s mark on it before you can ask.\n\n\"Running for {{trader}}. Ran out of water an hour ago. Got any?\"",
+          "choices": [
+            { "text": "Give him water.", "take": { "tpl": [ "5448fee04bdc2dbc018b4567", "5c0fa877d174af02a012e1cf" ], "count": 1, "what": "water" }, "standing": 0.02, "next": "water", "told": "{{user}} gave him their water." },
+            { "text": "Walk with him as far as {{to}}.", "time": 45, "standing": 0.01, "next": "walked", "told": "{{user}} walked the rest of the way with him." },
+            { "text": "Wish him luck and go on.", "next": "on" }
+          ]
+        },
+        "water": {
+          "text": "He drinks half of it in one go and puts the rest inside his jacket like money. \"I'll tell him. He remembers.\""
+        },
+        "walked": {
+          "text": "He talks the whole way, about prices and who owes {{trader}} what. At the edge of {{to}} he's off at a run, and you know a little more than you did."
+        },
+        "on": {
+          "text": "He nods and goes back to sitting in the shade."
+        }
+      }
+    },
+    {
+      "id": "trader-caravan",
+      "kind": "trader",
+      "trader": "to",
+      "title": "A cart of crates",
+      "line": "a trader's cart",
+      "told": "On the road to {{to}}, {{user}} met {{trader}}'s men moving goods and bought something off the books.",
+      "weight": 1.5,
+      "to": [ "customs", "interchange", "factory", "reserve", "woods", "shoreline" ],
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Two men pushing a handcart stacked with crates under a tarp, a third walking behind with a rifle. {{trader}}'s people, by the way they look at you and don't stop.\n\n\"Going to {{to}}? We've got one crate that isn't on anybody's list. Seven thousand, you take what's in it.\"",
+          "choices": [
+            { "text": "Pay for the crate.", "pay": 7000, "standing": 0.01, "next": "bought" },
+            { "text": "Let them pass.", "next": "on" }
+          ]
+        },
+        "bought": {
+          "text": "He knocks the lid off and hands you what's inside without looking at it.",
+          "give": {
+            "pick": 1,
+            "items": [
+              { "tpl": "544fb45d4bdc2dee738b4568", "count": 1 },
+              { "tpl": "590c5a7286f7747884343aea", "count": 1 },
+              { "tpl": "590c5d4b86f774784e1b9c45", "count": 1 },
+              { "tpl": "544fb3f34bdc2d03748b456a", "count": 1 },
+              { "tpl": "57347c5b245977448d35f6e1", "count": 1 }
+            ]
+          }
+        },
+        "on": {
+          "text": "They push on without a word, and the cart's wheel squeaks all the way out of sight."
+        }
+      }
+    },
+    {
+      "id": "local-shortcut",
+      "kind": "local",
+      "title": "A short way",
+      "line": "an old man who knew a short way",
+      "told": "On the road to {{to}}, an old man showed {{user}} a shorter way.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "An old man in a flat cap is splitting kindling outside a house that still has its windows. He watches you come up the road and points his axe at the hill.\n\n\"The road goes round. Over the top there's a path. My legs used it for fifty years.\"",
+          "choices": [
+            { "text": "Take his path.", "time": -60, "bars": { "energy": 5, "hydration": 5 }, "next": "short" },
+            { "text": "Thank him and keep to the road.", "next": "road" }
+          ]
+        },
+        "short": {
+          "text": "A goat track over the hill and down through an orchard gone wild. It cuts an hour off the walk, and the apples are sour but they're apples."
+        },
+        "road": {
+          "text": "He shrugs and goes back to his kindling. \"Young people.\""
+        }
+      }
+    },
+    {
+      "id": "local-meal",
+      "kind": "local",
+      "title": "Soup",
+      "line": "a family cooking by the road",
+      "told": "On the road to {{to}}, {{user}} stopped at a family's cook fire.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A woman and two half-grown boys stirring a pot over a fire behind a garden wall. It smells like actual food. The older boy keeps a shotgun across his knees and an eye on you.\n\n\"Bowl's fifteen hundred,\" the woman says. \"Or bring something for the pot.\"",
+          "choices": [
+            { "text": "Pay for a bowl.", "pay": 1500, "time": 30, "bars": { "energy": 25, "hydration": 15 }, "next": "ate" },
+            { "text": "Put a can of your own in the pot and eat with them.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "food" }, "time": 40, "bars": { "energy": 30, "hydration": 15 }, "next": "shared", "told": "{{user}} added food of their own to the pot and ate with them." },
+            { "text": "Thank them and go on.", "next": "on" }
+          ]
+        },
+        "ate": {
+          "text": "Potatoes and something that was a bird this morning. Hot. You eat it standing up and it's the best thing you've had all week."
+        },
+        "shared": {
+          "text": "What you brought goes in the pot and comes out as more than it was. The younger boy asks you questions about where you've been, and his mother doesn't stop him."
+        },
+        "on": {
+          "text": "The older boy watches you all the way down the road."
+        }
+      }
+    },
+    {
+      "id": "local-barter",
+      "kind": "local",
+      "title": "A trade",
+      "line": "a man who wanted bandages",
+      "told": "On the road to {{to}}, {{user}} met a man looking to trade for bandages for his daughter.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man stands at his gate as if he's been waiting for anybody at all to walk past.\n\n\"Bandages. My daughter cut her hand on a tin and it won't close. I'll trade. I have food. Good food, not rubbish.\"",
+          "choices": [
+            { "text": "Trade him a bandage.", "take": { "tpl": [ "544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472" ], "count": 1, "what": "bandage" }, "next": "traded", "told": "{{user}} traded him a bandage." },
+            { "text": "Tell him you can't spare any.", "next": "no" }
+          ]
+        },
+        "traded": {
+          "text": "He goes inside and comes back with something wrapped in newspaper, and presses it into your hands as if you might change your mind.",
+          "give": {
+            "pick": 1,
+            "items": [
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "57505f6224597709a92585a9", "count": 1 },
+              { "tpl": "59e3577886f774176a362503", "count": 1 },
+              { "tpl": "57347d5f245977448b40fa81", "count": 1 }
+            ]
+          }
+        },
+        "no": {
+          "text": "He nods as if he expected it, and goes on waiting at the gate."
+        }
+      }
+    },
+    {
+      "id": "local-cart",
+      "kind": "local",
+      "title": "A lift",
+      "line": "a lift on a cart",
+      "told": "On the road to {{to}}, {{user}} paid a farmer for a lift on his cart.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A horse and cart, the first horse you've seen in months, with a farmer on the box and sacks of something in the back. He pulls up without being asked.\n\n\"Two thousand and you sit on the sacks. Going your way.\"",
+          "choices": [
+            { "text": "Climb on.", "pay": 2000, "time": -60, "bars": { "energy": 10, "hydration": 5 }, "next": "ride" },
+            { "text": "Walk.", "next": "walk" }
+          ]
+        },
+        "ride": {
+          "text": "The sacks are potatoes, the horse is called Boris, and the farmer doesn't say another word the whole way. It's the best two thousand you've spent in a while."
+        },
+        "walk": {
+          "text": "He clicks his tongue and the cart creaks away ahead of you, slowly, and stays in sight for an annoyingly long time."
+        }
+      }
+    },
+    {
+      "id": "pmc-medic",
+      "kind": "pmc",
+      "title": "A medic",
+      "line": "a friendly medic",
+      "told": "On the road to {{to}}, {{user}} met a PMC team of their own side, whose medic offered to look them over.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A PMC team taking a break by a wrecked checkpoint, your side. Their medic has a bag open on the bonnet of a car and is restocking it. She looks you up and down.\n\n\"You walk like it hurts. Sit. Five minutes, no charge.\"",
+          "bySide": {
+            "bear": "A BEAR team taking a break by a wrecked checkpoint. Their medic has a bag open on the bonnet of a car and is restocking it. She looks you up and down.\n\n\"You walk like it hurts, brother. Sit. Five minutes, no charge.\"",
+            "usec": "A USEC team taking a break by a wrecked checkpoint. Their medic has a bag open on the bonnet of a car and is restocking it. She looks you up and down.\n\n\"You walk like it hurts. Sit. Five minutes, on the house.\""
+          },
+          "choices": [
+            { "text": "Let her look you over.", "time": 20, "heal": { "hp": 0, "fractures": true }, "next": "patched", "told": "Their medic patched {{user}} up." },
+            { "text": "\"I'm fine.\"", "next": "fine" }
+          ]
+        },
+        "patched": {
+          "text": "Ten minutes on a crate while she goes over you with quick, hard hands: cleans what needs cleaning, tapes what needs taping, and slaps you on the shoulder when she's done. \"Next.\""
+        },
+        "fine": {
+          "text": "\"Sure you are.\" She goes back to her bag."
+        }
+      }
+    },
+    {
+      "id": "radio-rook",
+      "kind": "radio",
+      "title": "On the net",
+      "line": "a call from Rook",
+      "told": "On the road to {{to}}, {{char}} called {{user}} on the radio to warn them about movement on the road ahead.",
+      "weight": 1.5,
+      "needs": { "unlock": "perk-comms", "awake": true },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "The headset clicks.\n\n\"Bunker, Rook.\" Her voice, low and flat. \"Net's talking about a group on your road, ahead of you. Could be nothing. Your call.\"",
+          "choices": [
+            { "text": "\"Copy. Taking the long way.\"", "time": 60, "next": "long", "told": "{{user}} took her advice and went the long way." },
+            { "text": "\"Copy. Going through.\"", "chance": 0.8, "next": "through", "fail": "hit" }
+          ]
+        },
+        "long": {
+          "text": "\"Copy.\" The click of her going off the net. The long way is an hour of back gardens and nothing happens in any of them.",
+          "bars": { "energy": -5, "hydration": -5 }
+        },
+        "through": {
+          "text": "\"Copy. Rook out.\" You go through with your rifle up. Whoever they were, they've moved on, and the road's empty.",
+          "told": "{{user}} went through anyway, and it was fine."
+        },
+        "hit": {
+          "text": "\"Copy. Rook out.\" They're still there. One burst before you're in cover and away, and one round of it finds you.",
+          "hurt": { "damage": 15, "max": 25 },
+          "told": "{{user}} went through anyway, and was hit."
+        }
+      }
+    },
+    {
+      "id": "friend-usec-contact",
+      "kind": "friend",
+      "title": "One of her contacts",
+      "line": "one of Rhea's old contacts",
+      "told": "On the road to {{to}}, {{user}} met one of {{char}}'s old USEC contacts, the kind she trades through, who knew who {{user}} was and asked after her.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man in faded USEC kit with a cardboard box under his arm falls in beside you and walks a while before he says anything.\n\n\"You're the one Rook's staying with. The landlord.\" He doesn't wait for an answer. \"She still drinking it cold? Tell her the gauze she wanted is coming. And take this. She'd skin me if I let you walk about with nothing.\"",
+          "choices": [
+            { "text": "\"She's doing all right.\"", "next": "fine", "told": "{{user}} told him she's doing all right." },
+            { "text": "\"Ask her yourself.\"", "next": "ask" },
+            { "text": "Take it and say nothing.", "next": "quiet" }
+          ]
+        },
+        "fine": {
+          "text": "\"Good. Good.\" He hands you a tourniquet out of the box, still sealed, and peels off down a side street.",
+          "give": {
+            "items": [
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 }
+            ]
+          }
+        },
+        "ask": {
+          "text": "He laughs once. \"I'd rather keep my teeth.\" He hands you a tourniquet out of the box, still sealed, and peels off down a side street.",
+          "give": {
+            "items": [
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 }
+            ]
+          }
+        },
+        "quiet": {
+          "text": "He hands you a tourniquet out of the box, still sealed, looks at you a moment longer, and peels off down a side street.",
+          "give": {
+            "items": [
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "friend-lantern",
+      "kind": "friend",
+      "title": "Lantern's man",
+      "line": "one of Hale's men",
+      "told": "On the road to {{to}}, one of Hale's men found {{user}} and showed them a safer way.",
+      "weight": 1.5,
+      "needs": { "unlock": "runs-lighthouse" },
+      "to": [ "reserve", "lighthouse", "woods" ],
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man in a Rogue's jacket with every patch cut off steps out of a bus shelter with his hands open and empty.\n\n\"Easy. Lantern sends his regards. You're the one who lives with the medic.\" He hands you a bottle of water. \"The road ahead is watched today. I can take you a way round.\"",
+          "choices": [
+            { "text": "Go with him.", "time": -30, "next": "with", "told": "{{user}} went with him." },
+            { "text": "Thank him, and keep to the road.", "next": "road" }
+          ]
+        },
+        "with": {
+          "text": "He takes you through a railway cutting and three back yards, and talks only to say where to put your feet. At the end he's gone before you can thank him.",
+          "give": {
+            "items": [
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          }
+        },
+        "road": {
+          "text": "\"Your road.\" He gives you the water anyway and goes back into the shelter.",
+          "give": {
+            "items": [
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "friend-patient",
+      "kind": "friend",
+      "title": "A patient",
+      "line": "one of her clinic's patients",
+      "told": "On the road to {{to}}, {{user}} met a man who had been stitched up at {{char}}'s Tuesday clinic. He sent his thanks to her.",
+      "weight": 1,
+      "needs": { "quest": "bec98986197d5ade7f11dc53" },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man resting on a wall holds up a forearm as you pass. Neat black stitches, a row of them, the kind somebody took their time over.\n\n\"Tuesday,\" he says. \"The medic's place. You're hers, aren't you? People say.\" He holds out a can. \"Tell her it closed clean.\"",
+          "choices": [
+            { "text": "\"I'll tell her.\"", "next": "tell" },
+            { "text": "\"Tell her yourself. Tuesdays.\"", "next": "tuesday" }
+          ]
+        },
+        "tell": {
+          "text": "He grins and goes back to sitting on his wall.",
+          "give": {
+            "items": [
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          }
+        },
+        "tuesday": {
+          "text": "\"No weapons past the sign,\" he says, as if it were a joke he likes. \"I know.\"",
+          "give": {
+            "items": [
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          }
         }
       }
     }

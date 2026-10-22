@@ -521,6 +521,7 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         var takes = new[]
         {
             "This time {{char}} looks {{user}} over before saying a word about it.",
+            "This time {{char}} is plainly glad to have {{user}} back, and lets it show for a moment before anything else.",
             "This time {{char}} says little about it and leaves it to {{user}} to tell it or not.",
             "This time {{char}} asks about the one thing that stood out, and nothing else.",
             "This time {{char}} makes one dry remark and goes back to what {{char}} was doing.",

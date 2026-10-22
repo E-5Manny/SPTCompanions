@@ -585,6 +585,9 @@ namespace SPTCompanions.Client.Net
         // This action changed energy and hydration (setting out, a rest): the game's bars are set to the numbers above
         [JsonProperty("health")] public bool Health;
 
+        // With health: every body part as the server now has it (after a wound or a patch-up)
+        [JsonProperty("limbs")] public List<RoadLimb> Limbs;
+
         [JsonProperty("notice")] public string Notice;
 
         // What helps on the road: the perks earned, and the ones still to earn
@@ -694,7 +697,7 @@ namespace SPTCompanions.Client.Net
         // The game's location ids that are this place (every home map for "home")
         [JsonProperty("maps")] public List<string> Maps = new List<string>();
 
-        // With scouting, what is on the road there: "quiet", "post", "btr", "pmc" or "trouble"; null without
+        // With scouting, what is on the road there: "quiet" or an encounter's kind ("post", "trouble", ...); null without
         [JsonProperty("scouted")] public string Scouted;
     }
 
@@ -711,7 +714,7 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("from")] public RoadPlace From = new RoadPlace();
         [JsonProperty("to")] public RoadPlace To = new RoadPlace();
 
-        // post, btr, pmc, trouble or quiet
+        // post, btr, pmc, trouble, find, trader, local, friend, radio, taxi or quiet
         [JsonProperty("kind")] public string Kind = "";
 
         // The picture shipped for this card (its encounter id or its kind); null when there is none
@@ -719,8 +722,11 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("title")] public string Title = "";
         [JsonProperty("text")] public string Text = "";
 
-        // What the last choice did
-        [JsonProperty("result")] public string Result;
+        // What the last choice did, a line each, losses marked
+        [JsonProperty("results")] public List<RoadResult> Results = new List<RoadResult>();
+
+        // The trader the encounter is about, for the portrait; null when none
+        [JsonProperty("trader")] public string Trader;
 
         [JsonProperty("choices")] public List<RoadChoice> Choices = new List<RoadChoice>();
 
@@ -739,8 +745,26 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("pay")] public int Pay;
         [JsonProperty("affordable")] public bool Affordable = true;
 
+        // What it asks the player to hand over ("a bandage"); null when nothing
+        [JsonProperty("wants")] public string Wants;
+
         // A ride: where it can go
         [JsonProperty("ride")] public List<RoadPlace> Ride;
+    }
+
+    public class RoadResult
+    {
+        [JsonProperty("text")] public string Text = "";
+        [JsonProperty("bad")] public bool Bad;
+    }
+
+    public class RoadLimb
+    {
+        // The game's body part name (EBodyPart): Head, Chest, Stomach, LeftArm, RightArm, LeftLeg, RightLeg
+        [JsonProperty("part")] public string Part = "";
+        [JsonProperty("current")] public double Current;
+        [JsonProperty("max")] public double Max;
+        [JsonProperty("fracture")] public bool Fracture;
     }
 
     public class RoadPost

@@ -147,7 +147,7 @@ public class OrderWindow : MonoBehaviour
 
         _filters = UIKit.Node("Filters", panel.transform);
         var filterGrid = _filters.gameObject.AddComponent<GridLayoutGroup>();
-        filterGrid.cellSize = new Vector2(116, 30);
+        filterGrid.cellSize = new Vector2(130, 30);
         filterGrid.spacing = new Vector2(6, 6);
 
         var scroll = UIKit.Scroll(panel.transform, out _list);
@@ -342,7 +342,7 @@ public class OrderWindow : MonoBehaviour
 
         var chips = new List<(string Label, string Category)> { ($"ALL ({state.Offers.Count})", null) };
         chips.AddRange(present.Select(g => ($"{Short(g.Key)} ({g.Count()})", g.Key)));
-        var rows = (chips.Count + 6) / 7;
+        var rows = (chips.Count + 5) / 6;
         UIKit.Layout(_filters, preferredHeight: rows * 36 - 6, minHeight: rows * 36 - 6);
         foreach (var (label, category) in chips)
         {

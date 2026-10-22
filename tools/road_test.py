@@ -12,7 +12,8 @@ What it plays: a raid that leaves the player too hungry to walk (refused); a rai
 a road from home to Interchange with a Fence post on it (its trader open only there, a purchase onto the
 player, a rest that fills energy and hydration, paid from the pockets); roads one after another with no
 raid between them, each taking 25 energy and 25 hydration; the BTR driver's ride two roads on to Reserve
-(paid once); friendly PMCs' gifts; a toll turned back from; a wounded man's thanks; a road from 0 refused;
+(paid once); friendly PMCs' gifts; a toll turned back from; a wounded man, helped only with a bandage the player carries, and his
+thanks; a road from 0 refused;
 a quiet road; a roadblock; the road home, which is a homecoming with every road kept for the debrief.
 """
 import argparse
@@ -26,6 +27,7 @@ POST = "50e8c6dd86be5c022e376602"
 RAGMAN = "5ac3b934156ae10c4430e83c"
 WATER = "5448fee04bdc2dbc018b4567"
 CRACKERS = "5448ff904bdc2d6f028b456e"
+BANDAGES = ("544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472")
 ORDER = "post-crossroads,btr-driver,pmc-friendly,trouble-toll,trouble-wounded,quiet,trouble-roadblock"
 
 check = t.check
@@ -92,6 +94,11 @@ def set_out(to, kind):
     if card.get("picture"):
         check(f"the card's picture '{card['picture']}' is served", bool(road("picture", {"name": card["picture"]}).get("dataBase64")))
     return now
+
+
+def results(answer):
+    """The card's result lines as one string, losses marked."""
+    return " | ".join(f"{r['text']}{' (bad)' if r.get('bad') else ''}" for r in ((answer.get("road") or {}).get("results") or []))
 
 
 def finish(expect_at):
@@ -221,8 +228,8 @@ def main():
     new = ((sat.get("changes") or {}).get("items") or {}).get("new") or []
     check("sitting with them gives water and crackers, onto the player",
           count(after, WATER) == count(before, WATER) + 1 and count(after, CRACKERS) == count(before, CRACKERS) + 1 and len(new) >= 2,
-          f"{(sat.get('road') or {}).get('result')} new={len(new)}")
-    check("the card says what was given", "Got" in ((sat.get("road") or {}).get("result") or ""), str((sat.get("road") or {}).get("result")))
+          f"{results(sat)} new={len(new)}")
+    check("the card says what was given", "Got" in results(sat) and "bad" not in results(sat), results(sat))
     finish("woods")
 
     print("\n== a toll, turned back from")
@@ -233,10 +240,25 @@ def main():
     check("turning back still cost the walk", bars() == (25, 25), str(bars()))
 
     print("\n== a wounded man")
-    set_out("factory", "trouble")
+    character = t.pmc()
+    for item in [i for i in character["Inventory"]["items"] if i["_tpl"] in BANDAGES and t.where(character, i) == "carried"]:
+        ok, _, detail = t.move({"Action": "Remove", "item": item["_id"]})
+        check("threw away a bandage the new character carries", ok, detail)
+    now = set_out("factory", "local")
+    help_him = now["road"]["choices"][0]
+    check("without a bandage on the player, helping him is greyed and says what it needs",
+          help_him.get("affordable") is False and help_him.get("wants") == "bandage", json.dumps(help_him))
+    refused = road("choose", {"index": 0})
+    check("and is refused", refused.get("ok") is False and refused.get("code") == "road_take", json.dumps(refused)[:160])
+    character = t.pmc()
+    bandage = next(i for i in character["Inventory"]["items"] if i["_tpl"] == t.ASEPTIC and t.where(character, i) == "stash")
+    ok, _, detail = t.move({"Action": "Move", "item": bandage["_id"], "to": {"id": pockets["_id"], "container": "pocket2", "location": {"x": 0, "y": 0, "r": "Horizontal"}}})
+    check("moved a bandage into the pockets", ok, detail)
     before = carried_money()
     helped = road("choose", {"index": 0})
-    check("helping him is thanked in roubles, into the pockets", carried_money() == before + 8000, f"{before} -> {carried_money()} {(helped.get('road') or {}).get('result')}")
+    check("helping him is thanked in roubles, into the pockets", carried_money() == before + 8000, f"{before} -> {carried_money()} {results(helped)}")
+    check("and used the bandage", not any(i["_id"] == bandage["_id"] for i in t.pmc()["Inventory"]["items"])
+          and bandage["_id"] in [d["_id"] for d in ((helped.get("changes") or {}).get("items") or {}).get("del") or []], results(helped))
     finish("factory")
     check("down to nothing", bars() == (0, 0), str(bars()))
     refused = road("setout", {"to": "customs"})

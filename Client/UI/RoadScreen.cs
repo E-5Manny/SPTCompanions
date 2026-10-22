@@ -322,6 +322,11 @@ public class RoadScreen : MonoBehaviour
         "btr" => "Scouted: the BTR",
         "pmc" => "Scouted: friendly PMCs",
         "trouble" => "Scouted: trouble",
+        "find" => "Scouted: something left behind",
+        "trader" => "Scouted: a trader's people",
+        "local" => "Scouted: locals",
+        "friend" => "Scouted: a friend",
+        "radio" => "Scouted: Rhea on the net",
         _ => "Scouted: something",
     };
 
@@ -370,7 +375,7 @@ public class RoadScreen : MonoBehaviour
         var trader = card.Kind == "post" ? card.Post?.Trader ?? Travel.State?.PostTrader
             : card.Kind == "btr" ? RoadPictures.BtrTrader
             : card.Kind == "taxi" ? RoadPictures.FenceTrader
-            : null;
+            : card.Trader;
         Picture(KindLabel(card.Kind), card.Picture, card.To, trader);
 
         var heading = UIKit.Text(_body, card.Title, Theme.FontM, Theme.AccentBright, style: FontStyles.UpperCase);
@@ -381,9 +386,9 @@ public class RoadScreen : MonoBehaviour
             text.lineSpacing = 8f;
         }
 
-        if (!string.IsNullOrEmpty(card.Result))
+        foreach (var result in card.Results ?? new List<RoadResult>())
         {
-            UIKit.Text(_body, card.Result, Theme.FontS, Theme.Good);
+            UIKit.Text(_body, result.Text, Theme.FontS, result.Bad ? Theme.Danger : Theme.Good);
         }
 
         if (card.Post != null)
@@ -404,6 +409,10 @@ public class RoadScreen : MonoBehaviour
         foreach (var choice in card.Choices)
         {
             var label = choice.Pay > 0 ? $"›  {choice.Text}   ({choice.Pay:N0} ₽)" : $"›  {choice.Text}";
+            if (!choice.Affordable && !string.IsNullOrEmpty(choice.Wants) && choice.Pay <= 0)
+            {
+                label += $"   (you have no {choice.Wants})";
+            }
             var picked = choice;
             var button = UIKit.Button(choices, label, () =>
             {
@@ -500,6 +509,11 @@ public class RoadScreen : MonoBehaviour
         "pmc" => "Friendly PMCs",
         "trouble" => "Trouble",
         "taxi" => "Taxi",
+        "find" => "Something left behind",
+        "trader" => "A trader's people",
+        "local" => "Locals",
+        "friend" => "A friend",
+        "radio" => "On the net",
         _ => "The road",
     };
 
@@ -563,6 +577,7 @@ public static class RoadGame
         if (state.Health)
         {
             SetBars(state.Energy, state.Hydration);
+            SetLimbs(state.Limbs);
         }
 
         // Where the player is and whether a road is under way: the taskbar line and the trade screen follow it
@@ -610,6 +625,42 @@ public static class RoadGame
 
         health.ChangeEnergy((float)energy - health.Energy.Current);
         health.ChangeHydration((float)hydration - health.Hydration.Current);
+    }
+
+    /// <summary>
+    /// The game's body parts set to the server's numbers after a wound or a patch-up on the road, and a
+    /// fracture added or set the way the game itself does it in the menus.
+    /// </summary>
+    private static void SetLimbs(List<RoadLimb> limbs)
+    {
+        if (limbs == null || MenuOperation?._healthController is not OfflineHealthController health)
+        {
+            return;
+        }
+
+        foreach (var limb in limbs)
+        {
+            if (!Enum.TryParse<EBodyPart>(limb.Part, out var part) || !health.BodyState.ContainsKey(part))
+            {
+                continue;
+            }
+
+            var now = health.GetBodyPartHealth(part).Current;
+            if (Math.Abs(limb.Current - now) >= 0.5f)
+            {
+                health.ChangeHealth(part, (float)limb.Current - now, default);
+            }
+
+            var broken = health.FindActiveEffect<OfflineHealthController.Fracture>(part);
+            if (limb.Fracture && broken == null)
+            {
+                health.DoFracture(part);
+            }
+            else if (!limb.Fracture && broken != null)
+            {
+                broken.Remove();
+            }
+        }
     }
 
     /// <summary>Closes the game's trader screen when it is the one on screen.</summary>

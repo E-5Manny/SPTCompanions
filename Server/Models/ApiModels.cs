@@ -778,6 +778,9 @@ public record RoadStateResponse
     /// <summary>This action changed energy and hydration (setting out, a rest): the client sets its own bars to the numbers above.</summary>
     [JsonPropertyName("health")] public bool Health { get; init; }
 
+    /// <summary>With <see cref="Health"/>: every body part as it now stands (after a wound or a patch-up).</summary>
+    [JsonPropertyName("limbs")] public List<RoadLimbView>? Limbs { get; init; }
+
     /// <summary>What the action did, for a message on screen.</summary>
     [JsonPropertyName("notice")] public string? Notice { get; init; }
 
@@ -926,7 +929,7 @@ public record RoadCardView
     [JsonPropertyName("from")] public RoadPlaceView From { get; init; } = new();
     [JsonPropertyName("to")] public RoadPlaceView To { get; init; } = new();
 
-    /// <summary>post, btr, pmc, trouble, or quiet.</summary>
+    /// <summary>post, btr, pmc, trouble, find, trader, local, friend, radio, taxi or quiet.</summary>
     [JsonPropertyName("kind")] public string Kind { get; init; } = "";
 
     /// <summary>The picture shipped for this card (its encounter id or its kind), for /companions/road/picture; null when there is none.</summary>
@@ -934,8 +937,11 @@ public record RoadCardView
     [JsonPropertyName("title")] public string Title { get; init; } = "";
     [JsonPropertyName("text")] public string Text { get; init; } = "";
 
-    /// <summary>What the last choice did ("Paid 5,000 roubles. Got 60 rounds of ...").</summary>
-    [JsonPropertyName("result")] public string? Result { get; init; }
+    /// <summary>What the last choice did, a line each ("Paid 5,000 roubles.", "Hurt: left leg, 25 HP."), losses marked.</summary>
+    [JsonPropertyName("results")] public List<RoadResultView> Results { get; init; } = [];
+
+    /// <summary>The trader the encounter is about, for the portrait on the card; null when none.</summary>
+    [JsonPropertyName("trader")] public string? Trader { get; init; }
 
     [JsonPropertyName("choices")] public List<RoadChoiceView> Choices { get; init; } = [];
 
@@ -955,11 +961,30 @@ public record RoadChoiceView
     /// <summary>Roubles it costs; 0 when free.</summary>
     [JsonPropertyName("pay")] public int Pay { get; init; }
 
-    /// <summary>False when the player doesn't carry enough money for it.</summary>
+    /// <summary>False when the player doesn't carry enough money for it, or what it asks for.</summary>
     [JsonPropertyName("affordable")] public bool Affordable { get; init; } = true;
+
+    /// <summary>What it asks the player to hand over ("a bandage"); null when nothing.</summary>
+    [JsonPropertyName("wants")] public string? Wants { get; init; }
 
     /// <summary>A ride: the places it can go to, one of which the player picks.</summary>
     [JsonPropertyName("ride")] public List<RoadPlaceView>? Ride { get; init; }
+}
+
+public record RoadResultView
+{
+    [JsonPropertyName("text")] public string Text { get; init; } = "";
+    [JsonPropertyName("bad")] public bool Bad { get; init; }
+}
+
+/// <summary>A body part's health as the server now has it, for the client to set its own to.</summary>
+public record RoadLimbView
+{
+    /// <summary>The game's body part name: Head, Chest, Stomach, LeftArm, RightArm, LeftLeg, RightLeg.</summary>
+    [JsonPropertyName("part")] public string Part { get; init; } = "";
+    [JsonPropertyName("current")] public double Current { get; init; }
+    [JsonPropertyName("max")] public double Max { get; init; }
+    [JsonPropertyName("fracture")] public bool Fracture { get; init; }
 }
 
 public record RoadPostView

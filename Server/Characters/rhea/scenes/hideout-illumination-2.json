@@ -28,11 +28,11 @@
       ]
     },
     "clean": {
-      "text": "\"We. Listen to that.\" *She clicks the flashlight off and pockets it.* \"Yes. We can. You're doing the floor.\"",
+      "text": "\"We. Listen to that.\" *She clicks the flashlight off and pockets it.* \"Yes. We can. I'll take the shelves. Fair warning, I'll do them twice.\"",
       "next": "switch"
     },
     "dark": {
-      "text": "\"You would. You haven't seen yourself in this light either.\" *She looks {{user}} over, clinically.* \"You need to eat more.\"",
+      "text": "\"You would. You haven't seen yourself in this light either.\" *She looks {{user}} over, clinically, and her voice drops a little.* \"You've been running on empty. I can see it now.\"",
       "next": "switch"
     },
     "long": {
@@ -40,7 +40,7 @@
       "next": "switch"
     },
     "switch": {
-      "text": "*She walks the room once, slowly, looking at what the candles never showed her.* \"They only burn while the generator does. Tank runs dry and we're back to candles, so they go off when nobody's using them.\" *She pinches out the candle on the crate and keeps the stub.* \"Last one out of a room kills the light. That's a rule.\""
+      "text": "*She walks the room once, slowly, looking at what the candles never showed her.* \"They only burn while the generator does. Tank runs dry and we're back to candles, so they go off when nobody's using them.\" *She pinches out the candle on the crate and keeps the stub.* \"Last one out of a room kills the light.\" *She looks up at the bulbs a moment longer.* \"Not yet, though.\""
     }
   }
 }

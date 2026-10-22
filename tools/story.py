@@ -384,7 +384,7 @@ def check(character):
         check_travel(travel, folder, problems)
         road = load(folder / "road.json")
         if road is not None:
-            check_road(road, travel, folder, problems)
+            check_road(road, travel, folder, problems, card)
             check_road_perks(road, card, problems)
     return problems, notes
 
@@ -476,11 +476,14 @@ def check_travel(travel, folder, problems):
 
 
 DEFAULT_GAME = "/home/manny/Games/SPT"
-ROAD_KINDS = ("post", "btr", "pmc", "trouble")
-ROAD_CHOICE_KEYS = {"text", "next", "pay", "give", "ride", "time", "turnBack"}
+ROAD_KINDS = ("post", "btr", "pmc", "trouble", "find", "trader", "local", "friend", "radio")
+ROAD_OUTCOME_KEYS = {"give", "time", "turnBack", "hurt", "rob", "bars", "heal", "standing", "told"}
+ROAD_CHOICE_KEYS = {"text", "next", "pay", "take", "ride", "chance", "fail"} | ROAD_OUTCOME_KEYS
+ROAD_NODE_KEYS = {"text", "bySide", "post", "choices"} | ROAD_OUTCOME_KEYS
+ROAD_WOUNDABLE = ("LeftArm", "RightArm", "LeftLeg", "RightLeg", "Stomach")
 
 
-def check_road(road, travel, folder, problems):
+def check_road(road, travel, folder, problems, card):
     """road.json: what can happen on the road between places. Nodes must connect, effects must be known."""
     places = travel.get("places") or {}
     post = road.get("postTrader") or ""
@@ -519,8 +522,22 @@ def check_road(road, travel, folder, problems):
         for key in ("title", "line", "told"):
             if not str(encounter.get(key) or "").strip():
                 problems.append(f"{label}: no '{key}'")
-        if "{{char}}" in json.dumps(encounter):
-            problems.append(f"{label}: road texts don't have {{{{char}}}} in them")
+        shown = {k: v for k, v in encounter.items() if k != "told"}
+        shown["nodes"] = {n: {k: v for k, v in (node or {}).items() if k != "told"} for n, node in (encounter.get("nodes") or {}).items()}
+        for node in shown["nodes"].values():
+            node["choices"] = [{k: v for k, v in c.items() if k != "told"} for c in node.get("choices") or []]
+        if "{{char}}" in json.dumps(shown):
+            problems.append(f"{label}: only 'told' texts have {{{{char}}}} in them (the card is the player's)")
+        trader = encounter.get("trader")
+        if trader is not None and trader not in ("to", "from") and trader not in (travel.get("traders") or {}):
+            problems.append(f"{label}: trader '{trader}' should be \"to\", \"from\" or a trader in travel.json")
+        if "{{trader}}" in json.dumps(encounter) and not trader:
+            problems.append(f"{label}: {{{{trader}}}} in its texts but no 'trader'")
+        uses_standing = '"standing"' in json.dumps(encounter.get("nodes") or {})
+        if uses_standing and not trader:
+            problems.append(f"{label}: gives standing but has no 'trader'")
+        if encounter.get("needs") is not None:
+            check_road_needs(label, encounter["needs"], card, problems)
         for key in ("from", "to"):
             for place in encounter.get(key) or []:
                 if place != "home" and place not in places:
@@ -536,7 +553,7 @@ def check_road(road, travel, folder, problems):
             if name in reached or name not in nodes:
                 continue
             reached.add(name)
-            todo += [c.get("next") for c in nodes[name].get("choices") or [] if c.get("next")]
+            todo += [c.get(k) for c in nodes[name].get("choices") or [] for k in ("next", "fail") if c.get(k)]
         for name in sorted(set(nodes) - reached):
             problems.append(f"{label}: node '{name}' can't be reached")
         for name, node in nodes.items():
@@ -546,6 +563,9 @@ def check_road(road, travel, folder, problems):
             for side in node.get("bySide") or {}:
                 if side not in ("bear", "usec"):
                     problems.append(f"{where}: bySide '{side}' isn't bear or usec")
+            for key in sorted(set(node) - ROAD_NODE_KEYS):
+                problems.append(f"{where}: unknown key '{key}'")
+            check_road_outcome(where, node, game_items, problems)
             has_post |= bool(node.get("post"))
             for i, choice in enumerate(node.get("choices") or []):
                 at = f"{where} choice {i}"
@@ -557,19 +577,25 @@ def check_road(road, travel, folder, problems):
                     problems.append(f"{at}: next '{choice['next']}' doesn't exist")
                 if choice.get("ride") and not choice.get("pay"):
                     problems.append(f"{at}: a ride should cost something ('pay')")
-                give = choice.get("give")
-                if give is not None:
-                    gifts = give.get("items") or []
-                    if not gifts:
-                        problems.append(f"{at}: give has no items")
-                    if give.get("pick", 0) > len(gifts):
-                        problems.append(f"{at}: give picks more than it lists")
-                    for gift in gifts:
-                        tpl = gift.get("tpl")
-                        if bool(tpl) == bool(gift.get("ammo")):
-                            problems.append(f"{at}: a gift is either 'tpl' (with 'count') or 'ammo'")
-                        elif tpl and game_items is not None and tpl not in game_items:
-                            problems.append(f"{at}: item '{tpl}' isn't in the game")
+                if choice.get("fail") and choice["fail"] not in nodes:
+                    problems.append(f"{at}: fail '{choice['fail']}' doesn't exist")
+                if "chance" in choice:
+                    if not 0 < choice["chance"] < 1:
+                        problems.append(f"{at}: chance should be between 0 and 1")
+                    if not choice.get("fail"):
+                        problems.append(f"{at}: a gamble needs a 'fail' node")
+                elif choice.get("fail"):
+                    problems.append(f"{at}: 'fail' without a 'chance'")
+                take = choice.get("take")
+                if take is not None:
+                    if not take.get("tpl") and not take.get("parent"):
+                        problems.append(f"{at}: take needs 'tpl' (a list) or 'parent'")
+                    if not str(take.get("what") or "").strip():
+                        problems.append(f"{at}: take has no 'what' (\"a bandage\")")
+                    for tpl in (take.get("tpl") or []) + ([take["parent"]] if take.get("parent") else []):
+                        if game_items is not None and tpl not in game_items:
+                            problems.append(f"{at}: take item '{tpl}' isn't in the game")
+                check_road_outcome(at, choice, game_items, problems)
     if post and not has_post:
         problems.append("road.json: there's a post trader but no encounter has a 'post' node")
     # A card's own picture: road/images/<encounter id or kind>.jpg or .png
@@ -582,7 +608,7 @@ def check_road(road, travel, folder, problems):
 
 
 ROAD_PERK_KEYS = {"id", "name", "blurb", "group", "needs", "needsText", "energy", "hydration", "kindWeight", "restPrice", "scout", "taxi", "orders"}
-ROAD_NEEDS_KEYS = {"area", "level", "fence", "unlock", "anyOf"}
+ROAD_NEEDS_KEYS = {"area", "level", "fence", "unlock", "stage", "quest", "awake", "anyOf"}
 
 
 def area_levels(area):
@@ -594,6 +620,47 @@ def area_levels(area):
     return level
 
 
+def check_road_outcome(at, outcome, game_items, problems):
+    """What a road choice or node does: gifts, wounds, robbery, bars, a patch-up, standing."""
+    give = outcome.get("give")
+    if give is not None:
+        gifts = give.get("items") or []
+        if not gifts:
+            problems.append(f"{at}: give has no items")
+        if give.get("pick", 0) > len(gifts):
+            problems.append(f"{at}: give picks more than it lists")
+        for gift in gifts:
+            tpl = gift.get("tpl")
+            if bool(tpl) == bool(gift.get("ammo")):
+                problems.append(f"{at}: a gift is either 'tpl' (with 'count') or 'ammo'")
+            elif tpl and game_items is not None and tpl not in game_items:
+                problems.append(f"{at}: item '{tpl}' isn't in the game")
+    hurt = outcome.get("hurt")
+    if hurt is not None:
+        if not 0 < hurt.get("damage", 20) <= 60:
+            problems.append(f"{at}: hurt damage should be 1 to 60")
+        if hurt.get("max", 0) and hurt["max"] < hurt.get("damage", 20):
+            problems.append(f"{at}: hurt max is less than its damage")
+        for part in hurt.get("parts") or []:
+            if part not in ROAD_WOUNDABLE:
+                problems.append(f"{at}: hurt part '{part}' should be one of {', '.join(ROAD_WOUNDABLE)}")
+        if not 0 <= hurt.get("fracture", 0) <= 1:
+            problems.append(f"{at}: hurt fracture is a chance from 0 to 1")
+    rob = outcome.get("rob")
+    if rob is not None:
+        if not 0 <= rob.get("money", 0) <= 1:
+            problems.append(f"{at}: rob money is a share from 0 to 1")
+        if not rob.get("money") and not rob.get("items"):
+            problems.append(f"{at}: rob takes nothing")
+    for key in ("energy", "hydration"):
+        if not -50 <= (outcome.get("bars") or {}).get(key, 0) <= 100:
+            problems.append(f"{at}: bars '{key}' should be -50 to 100")
+    if not -0.1 <= outcome.get("standing", 0) <= 0.1:
+        problems.append(f"{at}: standing should be small, -0.1 to 0.1")
+    if not -180 <= outcome.get("time", 0) <= 600:
+        problems.append(f"{at}: time should be -180 to 600 minutes")
+
+
 def check_road_needs(label, needs, card, problems):
     for key in sorted(set(needs) - ROAD_NEEDS_KEYS):
         problems.append(f"{label}: needs has an unknown key '{key}'")
@@ -603,8 +670,15 @@ def check_road_needs(label, needs, card, problems):
         for other in needs.get("anyOf") or []:
             check_road_needs(label, other, card, problems)
         return
-    if not set(needs) & {"area", "fence", "unlock"}:
-        problems.append(f"{label}: needs nothing (give 'area', 'fence' or 'unlock')")
+    if not set(needs) & {"area", "fence", "unlock", "stage", "quest", "awake"}:
+        problems.append(f"{label}: needs nothing (give 'area', 'fence', 'unlock', 'stage', 'quest' or 'awake')")
+    if "stage" in needs and not 0 <= needs["stage"] < len(card.get("stages") or []):
+        problems.append(f"{label}: stage {needs['stage']} isn't one of the card's stages")
+    quest = needs.get("quest")
+    if quest is not None:
+        quests = load(pathlib.Path(__file__).resolve().parent.parent / "Server" / "Characters" / "rhea" / "trader" / "quests.json") or {}
+        if quest not in quests:
+            problems.append(f"{label}: quest '{quest}' isn't one of her quests")
     area = needs.get("area")
     if area is not None:
         if area not in HIDEOUT_AREAS:

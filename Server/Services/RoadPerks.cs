@@ -1,6 +1,7 @@
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Enums.Hideout;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
@@ -34,7 +35,7 @@ public record RoadEffects
 /// Read from the save every time they are asked for, so building an area counts at once.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
-public class RoadPerks(CompanionConfig config, TravelService travel, SceneService scenes)
+public class RoadPerks(CompanionConfig config, TravelService travel, SceneService scenes, PresenceService presence)
 {
     public const string FenceTrader = "579dc571d53a0658a154fbec";
 
@@ -123,7 +124,8 @@ public class RoadPerks(CompanionConfig config, TravelService travel, SceneServic
                || Holds(scope, pmc, perk.Needs);
     }
 
-    private bool Holds(CompanionStore.ProfileScope scope, PmcData? pmc, RoadNeeds needs)
+    /// <summary>Whether the save has what <paramref name="needs"/> asks for (perks and encounters both ask).</summary>
+    public bool Holds(CompanionStore.ProfileScope scope, PmcData? pmc, RoadNeeds needs)
     {
         if (needs.AnyOf is { Count: > 0 } any)
         {
@@ -146,8 +148,24 @@ public class RoadPerks(CompanionConfig config, TravelService travel, SceneServic
             return false;
         }
 
-        if (needs.Unlock is { Length: > 0 } unlock
-            && (scope.Find(scope.Data.ActiveCompanionId) is not { } companion || !scenes.IsUnlocked(scope, companion, unlock)))
+        var companion = scope.Find(scope.Data.ActiveCompanionId);
+        if (needs.Unlock is { Length: > 0 } unlock && (companion == null || !scenes.IsUnlocked(scope, companion, unlock)))
+        {
+            return false;
+        }
+
+        if (needs.Stage is { } stage && (companion?.StoryStage ?? 0) < stage)
+        {
+            return false;
+        }
+
+        if (needs.Quest is { Length: > 0 } quest
+            && pmc?.Quests?.FirstOrDefault(q => q.QId.ToString() == quest)?.Status != QuestStatusEnum.Success)
+        {
+            return false;
+        }
+
+        if (needs.Awake && (companion == null || presence.IsResting(scope, companion)))
         {
             return false;
         }

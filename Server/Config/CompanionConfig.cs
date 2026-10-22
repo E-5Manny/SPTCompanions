@@ -119,6 +119,7 @@ public record CompanionConfig
     /// <summary>
     /// Forces what happens on the road (for testing): an encounter id from road.json, or "quiet". A
     /// comma-separated list is used in turn, one entry per road walked on the save. Empty rolls as usual.
+    /// An entry may end in ":pass" or ":fail" to decide every gamble on that road.
     /// </summary>
     [JsonPropertyName("debugRoadEncounter")]
     public string DebugRoadEncounter { get; set; } = "";

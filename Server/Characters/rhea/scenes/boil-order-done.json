@@ -31,11 +31,11 @@
       "next": "question"
     },
     "counted": {
-      "text": "\"I count everything. It's how you know when something's missing.\" *She taps the rim of the lighter tin, hers.* \"And that count is correct. Eat.\"",
+      "text": "\"I count everything. It's how you know when something's missing.\" *She taps the rim of the lighter tin, hers.* \"And that count is correct.\" *She nudges the tin toward {{user}}.*",
       "next": "question"
     },
     "eat": {
-      "text": "*She watches the first bite go down the way she'd check a patient's swallow.* \"Good. No argument. You're learning.\"",
+      "text": "*She watches the first bite go down the way she'd check a patient's swallow.* \"Good. No argument.\" *Something in her face eases.* \"I was ready for one.\"",
       "next": "question"
     },
     "question": {
@@ -74,7 +74,7 @@
       "next": "rule"
     },
     "rule": {
-      "text": "*She caps the second bottle and writes the date on it with a marker.* \"Water's handled for three days. After that it's handled again, by you.\" *She pushes an MRE across the crate without looking at it.* \"That one's yours. It has the good crackers.\" *She is already writing on the inside of a bandage wrapper.* \"I'm making a list. The next thing on it is harder to find. Check with me.\""
+      "text": "*She caps the second bottle and writes the date on it with a marker.* \"Water's handled for three days. After that it's handled again, by you.\" *She pushes an MRE across the crate without looking at it.* \"That one's yours. It has the good crackers.\" *She is already writing on the inside of a bandage wrapper.* \"I'm making a list. The next thing on it is harder to find. I'll tell you when I've worked out where.\""
     }
   }
 }

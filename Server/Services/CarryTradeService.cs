@@ -419,6 +419,39 @@ public class CarryTradeService(
         return true;
     }
 
+    /// <summary>
+    /// The loose things the player carries: the top-level items in the grids of the backpack, rig, pockets
+    /// and (with <paramref name="secure"/>) the secure container, not what is worn. Never money or quest items.
+    /// </summary>
+    public List<Item> LooseCarried(PmcData pmc, bool secure = true)
+    {
+        var items = pmc.Inventory?.Items ?? [];
+        var equipment = pmc.Inventory?.Equipment?.ToString();
+        var loose = new List<Item>();
+        foreach (var container in items.Where(i => i.ParentId == equipment && Carried.Contains(i.SlotId)
+                                                   && (secure || i.SlotId != "SecuredContainer")).ToList())
+        {
+            var grids = itemHelper.GetItem(container.Template).Value?.Properties?.Grids?.Select(g => g.Name).ToHashSet() ?? [];
+            loose.AddRange(items.Where(i => i.ParentId == container.Id.ToString() && grids.Contains(i.SlotId)
+                                            && !paymentHelper.IsMoneyTpl(i.Template)
+                                            && itemHelper.GetItem(i.Template).Value is { Properties.QuestItem: not true }));
+        }
+
+        return loose;
+    }
+
+    /// <summary>Takes an item off the player with everything in or on it, into the output's deleted items.</summary>
+    public void Remove(MongoId sessionId, PmcData pmc, Item item, ItemEventRouterResponse output)
+    {
+        var items = pmc.Inventory!.Items!;
+        foreach (var part in items.GetItemWithChildren(item.Id))
+        {
+            items.Remove(part);
+        }
+
+        output.ProfileChanges[sessionId].Items!.DeletedItems!.Add(new DeletedItem { Id = item.Id });
+    }
+
     // ---------- the containers ----------
 
     private sealed record CarriedGrid(Item Container, Grid Grid, int[,] Map);

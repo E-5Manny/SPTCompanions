@@ -163,6 +163,15 @@ public record RoadNeeds
     /// <summary>A story unlock ("perk-comms").</summary>
     [JsonPropertyName("unlock")] public string? Unlock { get; set; }
 
+    /// <summary>The story at least at this relationship stage.</summary>
+    [JsonPropertyName("stage")] public int? Stage { get; set; }
+
+    /// <summary>A quest (by id) handed in.</summary>
+    [JsonPropertyName("quest")] public string? Quest { get; set; }
+
+    /// <summary>She is awake (not resting or asleep at the hideout).</summary>
+    [JsonPropertyName("awake")] public bool Awake { get; set; }
+
     /// <summary>Any one of these will do (in place of the keys above).</summary>
     [JsonPropertyName("anyOf")] public List<RoadNeeds>? AnyOf { get; set; }
 }
@@ -210,11 +219,55 @@ public record RoadEncounter
     /// <summary>Only from this player level up.</summary>
     [JsonPropertyName("minLevel")] public int MinLevel { get; set; }
 
+    /// <summary>
+    /// The trader the encounter is about: "to" (the one who lives where the road goes), "from", or a trader
+    /// id. Names {{trader}} in the texts, takes <see cref="RoadOutcome.Standing"/>, and shows on the card.
+    /// With "to" or "from" and no trader there, the encounter isn't rolled.
+    /// </summary>
+    [JsonPropertyName("trader")] public string? Trader { get; set; }
+
+    /// <summary>Only once the save has these (a hideout area, Fence's standing, a story unlock or stage, a quest done).</summary>
+    [JsonPropertyName("needs")] public RoadNeeds? Needs { get; set; }
+
     [JsonPropertyName("start")] public string Start { get; set; } = "start";
     [JsonPropertyName("nodes")] public Dictionary<string, RoadNode> Nodes { get; set; } = [];
 }
 
-public record RoadNode
+/// <summary>
+/// What a choice or a node does to the player. A choice's apply when it is taken; a node's when the road
+/// reaches it (so the failure of a gamble can hurt).
+/// </summary>
+public record RoadOutcome
+{
+    /// <summary>Items given (into what the player carries).</summary>
+    [JsonPropertyName("give")] public RoadGive? Give { get; set; }
+
+    /// <summary>Minutes on her clock, more or (a shortcut) fewer; a road never takes under half an hour.</summary>
+    [JsonPropertyName("time")] public int Time { get; set; }
+
+    /// <summary>The player doesn't get there: back where they set out from, the road spent.</summary>
+    [JsonPropertyName("turnBack")] public bool TurnBack { get; set; }
+
+    /// <summary>A wound on one body part; never below 1 HP, never the head or chest.</summary>
+    [JsonPropertyName("hurt")] public RoadHurt? Hurt { get; set; }
+
+    /// <summary>Money or loose items taken from what the player carries.</summary>
+    [JsonPropertyName("rob")] public RoadRob? Rob { get; set; }
+
+    /// <summary>Energy and hydration, given (plus) or taken (minus).</summary>
+    [JsonPropertyName("bars")] public RoadBars? Bars { get; set; }
+
+    /// <summary>Someone patches the player up.</summary>
+    [JsonPropertyName("heal")] public RoadHeal? Heal { get; set; }
+
+    /// <summary>Standing with the encounter's trader.</summary>
+    [JsonPropertyName("standing")] public double Standing { get; set; }
+
+    /// <summary>Added to what she is told at the debrief, with {{user}} and {{char}}.</summary>
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+}
+
+public record RoadNode : RoadOutcome
 {
     [JsonPropertyName("text")] public string Text { get; set; } = "";
 
@@ -228,7 +281,7 @@ public record RoadNode
     [JsonPropertyName("choices")] public List<RoadChoice> Choices { get; set; } = [];
 }
 
-public record RoadChoice
+public record RoadChoice : RoadOutcome
 {
     [JsonPropertyName("text")] public string Text { get; set; } = "";
 
@@ -238,17 +291,70 @@ public record RoadChoice
     /// <summary>Roubles from what the player carries; the choice can't be taken without them.</summary>
     [JsonPropertyName("pay")] public int Pay { get; set; }
 
-    /// <summary>Items given (into what the player carries).</summary>
-    [JsonPropertyName("give")] public RoadGive? Give { get; set; }
+    /// <summary>An item the player carries that they hand over; the choice can't be taken without it.</summary>
+    [JsonPropertyName("take")] public RoadTake? Take { get; set; }
 
     /// <summary>The BTR: a ride to a place up to this many roads away, picked by the player.</summary>
     [JsonPropertyName("ride")] public int Ride { get; set; }
 
-    /// <summary>Extra minutes on her clock.</summary>
-    [JsonPropertyName("time")] public int Time { get; set; }
+    /// <summary>A gamble: the chance (0 to 1) it goes to <see cref="Next"/>; otherwise it goes to <see cref="Fail"/>. 0: no gamble.</summary>
+    [JsonPropertyName("chance")] public double Chance { get; set; }
+    [JsonPropertyName("fail")] public string? Fail { get; set; }
+}
 
-    /// <summary>The player doesn't get there: back where they set out from, the road spent.</summary>
-    [JsonPropertyName("turnBack")] public bool TurnBack { get; set; }
+/// <summary>A wound: <see cref="Damage"/> to <see cref="Max"/> HP off one of <see cref="Parts"/>, and maybe a fracture.</summary>
+public record RoadHurt
+{
+    [JsonPropertyName("damage")] public int Damage { get; set; } = 20;
+
+    /// <summary>The most it can be; 0 or less than <see cref="Damage"/>: exactly <see cref="Damage"/>.</summary>
+    [JsonPropertyName("max")] public int Max { get; set; }
+
+    /// <summary>Body part names (LeftArm, RightArm, LeftLeg, RightLeg, Stomach); empty: any of them.</summary>
+    [JsonPropertyName("parts")] public List<string> Parts { get; set; } = [];
+
+    /// <summary>The chance an arm or leg is broken too.</summary>
+    [JsonPropertyName("fracture")] public double Fracture { get; set; }
+}
+
+/// <summary>What robbers take: a share of the roubles carried (at most <see cref="MoneyMax"/>), and loose items.</summary>
+public record RoadRob
+{
+    [JsonPropertyName("money")] public double Money { get; set; }
+    [JsonPropertyName("moneyMax")] public int MoneyMax { get; set; }
+
+    /// <summary>How many loose items from the bags and pockets (never what is worn, never the secure container).</summary>
+    [JsonPropertyName("items")] public int Items { get; set; }
+}
+
+public record RoadBars
+{
+    [JsonPropertyName("energy")] public double Energy { get; set; }
+    [JsonPropertyName("hydration")] public double Hydration { get; set; }
+}
+
+public record RoadHeal
+{
+    /// <summary>HP back on every body part; 0: all of it.</summary>
+    [JsonPropertyName("hp")] public double Hp { get; set; }
+
+    /// <summary>Fractures set too.</summary>
+    [JsonPropertyName("fractures")] public bool Fractures { get; set; } = true;
+}
+
+/// <summary>What a choice wants from the player: a loose item they carry, one of <see cref="Tpl"/> or of the kind <see cref="Parent"/>.</summary>
+public record RoadTake
+{
+    [JsonPropertyName("tpl")] public List<string> Tpl { get; set; } = [];
+
+    /// <summary>A base class id from the game's items ("bandage" is 5e8488fa988a8701445df1e4).</summary>
+    [JsonPropertyName("parent")] public string? Parent { get; set; }
+
+    /// <summary>How many (of a stack, or separate items).</summary>
+    [JsonPropertyName("count")] public int Count { get; set; } = 1;
+
+    /// <summary>"a bandage", for the button when the player has none.</summary>
+    [JsonPropertyName("what")] public string What { get; set; } = "";
 }
 
 /// <summary>Items given: every entry, or <see cref="Pick"/> of them at random.</summary>
@@ -407,12 +513,26 @@ public record RoadTrip
     /// <summary>The player turned back: the road ends where it started.</summary>
     [JsonPropertyName("turnedBack")] public bool TurnedBack { get; set; }
 
-    /// <summary>What the last choice did, for the card: "You got 60 rounds of 5.45x39mm PS gs."</summary>
-    [JsonPropertyName("result")] public string? Result { get; set; }
+    /// <summary>What the last choice did, for the card: "Got 60 × 5.45x39mm PS gs.", each line marked when it was a loss.</summary>
+    [JsonPropertyName("results")] public List<RoadResultLine> Results { get; set; } = [];
+
+    /// <summary>What she is told on top of the encounter's own text: the outcomes' "told", in order.</summary>
+    [JsonPropertyName("told")] public List<string> Told { get; set; } = [];
+
+    /// <summary>Testing (debugRoadEncounter "id:pass" or "id:fail"): how every gamble on this road comes out.</summary>
+    [JsonPropertyName("forced")] public string? Forced { get; set; }
 
     /// <summary>A taxi ride rather than a walk, and how many roads it covers.</summary>
     [JsonPropertyName("taxi")] public bool Taxi { get; set; }
     [JsonPropertyName("roads")] public int Roads { get; set; }
+}
+
+public record RoadResultLine
+{
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>A loss: hurt, robbed, hungrier.</summary>
+    [JsonPropertyName("bad")] public bool Bad { get; set; }
 }
 
 /// <summary>A road walked, for the debrief and for her.</summary>

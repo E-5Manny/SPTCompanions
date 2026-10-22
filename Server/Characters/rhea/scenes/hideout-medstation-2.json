@@ -36,11 +36,11 @@
       "next": "first"
     },
     "fill": {
-      "text": "\"Everything. I'll write it down. You'll complain.\" *She looks along the table like someone measuring a room for furniture.* \"Then you'll go and get it.\"",
+      "text": "\"Everything. I'll write it down. I'll keep it short.\" *She looks along the table like someone measuring a room for furniture.* \"Shorter than I want it, anyway.\"",
       "next": "first"
     },
     "first": {
-      "text": "*She pats the back of the chair twice, the way someone else would pat a horse.* \"Sit. You're the first patient, I want to know what it's like to work standing up.\" *She is already pulling on gloves.* \"Sleeve up. I never liked how that one healed.\""
+      "text": "*She pats the back of the chair twice, the way someone else would pat a horse.* \"Sit. You're the first patient, I want to know what it's like to work standing up.\" *She is already pulling on gloves.* \"Humour me. Sleeve up. I never liked how that one healed.\""
     }
   }
 }

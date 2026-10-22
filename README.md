@@ -30,7 +30,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, and at different points of her story: on the cot with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
-| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food and water for, and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, trouble. A map's own trader can send what you carry home for you. As you build up the hideout and earn Fence's trust the road gets easier: cheaper walks, roads scouted before you set out, a taxi, and orders from traders away delivered home | client + server |
+| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food and water for, and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, finds, traders' people, locals to trade with, and trouble that can hurt or rob you. A map's own trader can send what you carry home for you. As you build up the hideout and earn Fence's trust the road gets easier: cheaper walks, roads scouted before you set out, a taxi, and orders from traders away delivered home | client + server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | On Woods, the bunker where her squad lies shows the map's own two-body tarp from the car crash in place of its single-body one | client |
 | Her whole **questline**, four acts: twenty story quests from level 1 to 40 (hand-overs, things found in raid, places on Ground Zero, Customs, Woods, Shoreline, Reserve and Lighthouse, things of hers to leave where they belong, and in the last act two that ask for kills) and five optional ones, with written text and real rewards. Each act ends by moving the two of you to the next stage of the relationship; some quests put new items on her shelves, and three open new places for her loot runs. No AI key needed | server |
@@ -202,7 +202,7 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `reactToEvents` | true | Let the companion comment on new raid, hideout and task notes when you open their chat. Costs one AI reply each time there are new notes |
 | `enableTravel` | true | Travel: where you extract is where you are, each trader on their own map, the stash, hideout, Rhea and the flea market at home. Off gives back free map choice and every trader (traders switched off by travel are switched back on at the next game start) |
 | `enableRoad` | true | The road: walking from map to map, 25 energy and 25 hydration a road, and what happens on the way. Nothing happens with travel off |
-| `debugRoadEncounter` | empty | For testing: what every road brings, an encounter id from `road.json` or `quiet`; a comma-separated list is used in turn, one per road walked |
+| `debugRoadEncounter` | empty | For testing: what every road brings, an encounter id from `road.json` or `quiet`; a comma-separated list is used in turn, one per road walked; an id ending in `:pass` or `:fail` decides that road's gambles |
 | `debugRoadPerks` | empty | For testing: road perks counted as earned whatever your save has, perk ids from `road.json` (comma-separated) or `all` |
 | `debugOrderSeconds` | 0 | For testing: an order from a trader away comes in after this many seconds instead of the perk's minutes |
 | `debugTravelAt` | empty | Put you somewhere at every game start, for testing: a place (`groundzero`, `streets`, `customs`, `factory`, `woods`, `interchange`, `reserve`, `shoreline`, `lighthouse`, `labs`) or `home`. Empty leaves you where you are |
@@ -312,12 +312,26 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
        bandages. The Roadside Post only shows in the trader list while you're at one.
      - **The BTR driver**: a ride for money to a place up to two roads away, for the food and water of
        one road.
-     - **Friendly PMCs** of your side, who share rounds for your gun, or water and food.
-     - **Trouble**: a toll, a roadblock, a wounded man. Pay, go round (it takes longer), help, or
-       turn back (you stay where you were, and the walk is still paid).
+     - **Friendly PMCs** of your side, who share rounds for your gun, or water and food, and a medic
+       who patches you up.
+     - **Finds**: an abandoned car, a dead man in a ditch, someone's cache, a spring.
+     - **Traders' people**: a runner of the trader where you're going, who remembers a favour
+       (standing with that trader), or their men selling a crate off the books.
+     - **Locals**: a shortcut, a hot meal, a lift on a cart, a man who trades food for a bandage.
+     - **Trouble**: a toll, a roadblock, an ambush, robbers, a minefield, a sniper, dogs, bad weather.
+       Pay, go round (it takes longer and more food and water), or turn back (you stay where you were,
+       and the walk is still paid).
+     - **People Rhea knows**, as her story goes on: one of her old contacts, Hale's men, a patient of
+       her clinic, and, once you both have headsets, her voice on the radio warning you.
      - Or a quiet road.
-     What you're given goes onto you, what you pay comes from what you carry. Nothing on the road
-     kills you or takes your gear. A road home is a homecoming, like an extract at home.
+     Some choices are a gamble: the card doesn't say the odds, only what you can see. Trouble can
+     **hurt** you (a wound on an arm, leg or stomach, sometimes a break, never below 1 HP and never
+     the head or chest), **rob** you (money you carry, or one loose thing from your pockets, rig or
+     backpack, never what you wear or the secure container) or leave you hungrier and thirstier. Heal
+     with what you carry, as after a raid. A choice that asks for something you carry (water, a
+     bandage, food) is greyed when you have none. What you're given goes onto you, what you pay comes
+     from what you carry. Nothing on the road kills you. A road home is a homecoming, like an extract
+     at home.
    - **Send it home.** At the trader who lives where you are (Skier at Customs, Ragman at
      Interchange...; not Fence or the Roadside Post), **SEND HOME** above your gear on the trade
      screen lists what's in your bags. Pick what to send, pay the BTR driver's own price (500 roubles
@@ -421,6 +435,11 @@ python3 tools/travel_test.py --session <profileId> --server-dir <game>/SPT_Runti
 # The road: every kind of encounter, roads back to back, the road home (needs travel on and
 # "debugRoadEncounter": "post-crossroads,btr-driver,pmc-friendly,trouble-toll,trouble-wounded,quiet,trouble-roadblock")
 python3 tools/road_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# What encounters do to the player: wounds, a medic, robbery, barter, standing, bars, a shortcut, gambles
+# (needs travel on and "debugRoadEncounter": "trouble-minefield:fail,trader-runner,local-barter,find-spring,
+# pmc-medic,local-shortcut,trouble-ambush:pass,trouble-robbers,trouble-robbers,quiet")
+python3 tools/encounter_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # Road perks, scouting, the taxi and orders (needs travel on and, in the config,
 # "debugRoadPerks": "gym,rations-3,canteens-3,fence-friend,rook-on-the-net,scouting,taxi,taxi-home,orders-1"

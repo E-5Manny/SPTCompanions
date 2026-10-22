@@ -33,15 +33,11 @@ public class SendHomeService(
     ProfileHelper profileHelper,
     ItemHelper itemHelper,
     InventoryHelper inventoryHelper,
-    PaymentHelper paymentHelper,
     MailSendService mail,
     GlobalTable globals,
     ICloner cloner,
     JsonUtil jsonUtil)
 {
-    /// <summary>The containers a player carries; their grids hold what can be sent.</summary>
-    private static readonly string[] Carried = ["Backpack", "TacticalVest", "Pockets", "SecuredContainer"];
-
     /// <summary>How long the message keeps its items: long enough for any trip home.</summary>
     private const long MailKeptSeconds = 60L * 24 * 3600;
 
@@ -177,34 +173,23 @@ public class SendHomeService(
     private List<Candidate> Items(PmcData pmc)
     {
         var items = pmc.Inventory?.Items ?? [];
-        var equipment = pmc.Inventory?.Equipment?.ToString();
-        var containers = items.Where(i => i.ParentId == equipment && Carried.Contains(i.SlotId)).ToList();
         var prices = Prices(pmc);
         var list = new List<Candidate>();
-        foreach (var container in containers)
+        foreach (var item in carry.LooseCarried(pmc))
         {
-            var grids = itemHelper.GetItem(container.Template).Value?.Properties?.Grids?.Select(g => g.Name).ToHashSet() ?? [];
-            foreach (var item in items.Where(i => i.ParentId == container.Id.ToString() && grids.Contains(i.SlotId)))
+            var template = itemHelper.GetItem(item.Template).Value!;
+            var family = items.GetItemWithChildren(item.Id);
+            var (width, height) = inventoryHelper.GetItemSize(item.Template, item.Id, family);
+            var cells = Math.Max(1, width * height);
+            list.Add(new Candidate(item, new SendableItemView
             {
-                var template = itemHelper.GetItem(item.Template).Value;
-                if (template == null || paymentHelper.IsMoneyTpl(item.Template) || template.Properties?.QuestItem == true)
-                {
-                    continue;
-                }
-
-                var family = items.GetItemWithChildren(item.Id);
-                var (width, height) = inventoryHelper.GetItemSize(item.Template, item.Id, family);
-                var cells = Math.Max(1, width * height);
-                list.Add(new Candidate(item, new SendableItemView
-                {
-                    Id = item.Id.ToString(),
-                    Tpl = item.Template.ToString(),
-                    Name = itemHelper.GetItemName(item.Template) ?? template.Name ?? "?",
-                    Count = (int)(item.Upd?.StackObjectsCount ?? 1),
-                    Cells = cells,
-                    Price = (int)Math.Ceiling(cells * prices.PerCell),
-                }));
-            }
+                Id = item.Id.ToString(),
+                Tpl = item.Template.ToString(),
+                Name = itemHelper.GetItemName(item.Template) ?? template.Name ?? "?",
+                Count = (int)(item.Upd?.StackObjectsCount ?? 1),
+                Cells = cells,
+                Price = (int)Math.Ceiling(cells * prices.PerCell),
+            }));
         }
 
         return list;
