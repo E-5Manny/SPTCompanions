@@ -404,6 +404,9 @@ public record TravelCheckin
 
     /// <summary>Only once the trip is at least this many raids long.</summary>
     [JsonPropertyName("minLegs")] public int MinLegs { get; set; }
+
+    /// <summary>Only while the hideout cat is there and she has met it (see <see cref="CatRules"/>).</summary>
+    [JsonPropertyName("cat")] public bool Cat { get; set; }
 }
 
 public record TravelPlace

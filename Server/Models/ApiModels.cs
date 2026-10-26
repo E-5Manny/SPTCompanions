@@ -10,6 +10,13 @@ public record CompanionIdRequest : IRequestData
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
 }
 
+/// <summary>The game client says whether Tarkin's Hideout Cat is loaded, and the cat's coat in its settings.</summary>
+public record CatReportRequest : IRequestData
+{
+    [JsonPropertyName("present")] public bool Present { get; set; }
+    [JsonPropertyName("coat")] public string? Coat { get; set; }
+}
+
 public record SaveCompanionRequest : IRequestData
 {
     [JsonPropertyName("companion")] public Companion? Companion { get; set; }
@@ -578,6 +585,9 @@ public record PresenceResponse
 
     /// <summary>What she is doing while she isn't working and isn't asleep: "making coffee she'll let go cold".</summary>
     [JsonPropertyName("idleLine")] public string? IdleLine { get; init; }
+
+    /// <summary>What the hideout cat is up to, a whole sentence ("Herring is asleep on the kitchen table."). Null when nothing.</summary>
+    [JsonPropertyName("catLine")] public string? CatLine { get; init; }
 
     /// <summary>One of <see cref="PresenceStates"/>.</summary>
     [JsonPropertyName("state")] public string State { get; init; } = PresenceStates.Awake;

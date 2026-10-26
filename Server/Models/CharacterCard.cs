@@ -60,6 +60,12 @@ public record CharacterCard
     /// <summary>Where in the hideout the character can be put to work, and how much faster crafts run there. Null when nowhere.</summary>
     [JsonPropertyName("work")] public WorkRules? Work { get; set; }
 
+    /// <summary>
+    /// The cat from Tarkin's Hideout Cat, when that mod is in the game: what the character is told
+    /// about it and the lines it gets beside hers. Null when the character never mentions a cat.
+    /// </summary>
+    [JsonPropertyName("cat")] public CatRules? Cat { get; set; }
+
     /// <summary>The rules of the character's loot runs, from runs.json next to the card. Null when they have none.</summary>
     [JsonIgnore] public RunRules? Runs { get; set; }
 
@@ -137,6 +143,28 @@ public record WorkArea
 
     /// <summary>Lines for one part of the day only (DayParts names), used before <see cref="Lines"/> at that time.</summary>
     [JsonPropertyName("at")] public Dictionary<string, List<string>> At { get; set; } = [];
+}
+
+/// <summary>
+/// The hideout cat (another mod's). It is only ever mentioned while the game says that mod is loaded
+/// and the cat is in the hideout, and only after the scene in which she meets it.
+/// </summary>
+public record CatRules
+{
+    /// <summary>What the model is told about the cat, with {{coat}} for its coat ("a grey cat").</summary>
+    [JsonPropertyName("about")] public string About { get; set; } = "";
+
+    /// <summary>Added to <see cref="About"/> once the scene about the player petting it has played.</summary>
+    [JsonPropertyName("petted")] public string Petted { get; set; } = "";
+
+    /// <summary>What the cat is up to while she is awake: whole sentences, shown beside her own line.</summary>
+    [JsonPropertyName("lines")] public List<string> Lines { get; set; } = [];
+
+    /// <summary>The same while she is asleep.</summary>
+    [JsonPropertyName("asleep")] public List<string> Asleep { get; set; } = [];
+
+    /// <summary>How often a new part of the day has a line about the cat at all (0 to 1).</summary>
+    [JsonPropertyName("chance")] public double Chance { get; set; } = 0.6;
 }
 
 public record WorkBoost

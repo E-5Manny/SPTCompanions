@@ -55,7 +55,9 @@
       { "player": "\"Rook, Bunker. Checking in, over.\"", "reply": "\"Bunker, Rook. Copy. It's getting dark up top. Find somewhere with a wall at your back. Out.\"", "parts": ["evening"] },
       { "player": "\"Rook, Bunker. Checking in, over.\"", "reply": "*A long hiss before she keys.* \"Bunker, Rook. Copy.\" *Quieter.* \"Get some sleep somewhere safe. Out.\"", "parts": ["late-evening", "night"] },
       { "player": "\"Rook, Bunker. Still out here, over.\"", "reply": "\"Bunker, Rook. Copy. That's a long one.\" *A pause on the net.* \"I'm still counting. Out.\"", "minLegs": 3 },
-      { "player": "\"Rook, Bunker. Still out here, over.\"", "reply": "\"Bunker, Rook. Copy. Your bed's where you left it. Come home to it. Out.\"", "minLegs": 3 }
+      { "player": "\"Rook, Bunker. Still out here, over.\"", "reply": "\"Bunker, Rook. Copy. Your bed's where you left it. Come home to it. Out.\"", "minLegs": 3 },
+      { "player": "\"Rook, Bunker. How's Herring, over.\"", "reply": "\"Bunker, Rook. Herring ate, slept, took a swipe at me. Normal day. Out.\"", "cat": true },
+      { "player": "\"Rook, Bunker. How's Herring, over.\"", "reply": "*A pause on the net.* \"Bunker, Rook. Asleep in your spot. I'm not moving it. You can, when you're home. Out.\"", "cat": true }
     ]
   },
   "wake": [

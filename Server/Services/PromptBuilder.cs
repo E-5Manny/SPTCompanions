@@ -19,7 +19,8 @@ public record WorldState(
     string Runs = "",
     string Presence = "",
     long? Clock = null,
-    string Radio = "");
+    string Radio = "",
+    string Cat = "");
 
 /// <summary>
 /// Turns a companion's character card + memory + what they saw of the player's raids + chat history
@@ -238,6 +239,10 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                 : "## The hideout right now ({{char}} is here; {{user}} is away and on the radio)");
             sb.AppendLine("Each area is exactly as its line says at its current level, and no better equipped. Never give an area furniture, tools or comforts its line doesn't mention.");
             sb.AppendLine(hideoutSection);
+            if (!string.IsNullOrWhiteSpace(world.Cat))
+            {
+                sb.AppendLine(world.Cat);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(world.Presence))

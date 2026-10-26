@@ -49,6 +49,12 @@ public static class SceneTriggers
 
     /// <summary>The player built or upgraded the hideout area named by <see cref="SceneTrigger.Area"/>.</summary>
     public const string HideoutArea = "hideoutArea";
+
+    /// <summary>The hideout cat (Tarkin's Hideout Cat) is in the hideout, which the game client reports: she meets it.</summary>
+    public const string Cat = "cat";
+
+    /// <summary>The player petted the hideout cat for the first time, after she met it.</summary>
+    public const string CatPetted = "catPetted";
 }
 
 public record SceneTrigger

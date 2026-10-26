@@ -443,6 +443,9 @@ namespace SPTCompanions.Client.Net
 
         // What she is doing while awake and not working
         [JsonProperty("idleLine")] public string IdleLine;
+
+        // What the hideout cat is up to, a whole sentence; null when nothing
+        [JsonProperty("catLine")] public string CatLine;
         [JsonProperty("state")] public string State = PresenceStates.Awake;
         [JsonProperty("area")] public string Area;
         [JsonProperty("areaName")] public string AreaName;

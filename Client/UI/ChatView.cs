@@ -478,11 +478,12 @@ public class ChatView
             var working = presence.State == PresenceStates.Working && !string.IsNullOrEmpty(presence.AreaName);
             var percent = working ? presence.Areas.Find(a => a.Area == presence.Area)?.Percent ?? 0 : 0;
             var clock = presence.Day > 0 ? $"<color=#{Theme.ToHex(Theme.Accent)}>DAY {presence.Day} · {Escape(presence.Time)}</color>   " : "";
-            _presenceText.text = clock + (resting ? $"<b>{name} is asleep.</b>{held}"
+            var cat = !string.IsNullOrEmpty(presence.CatLine) ? $"  <color=#{faint}>{Escape(presence.CatLine)}</color>" : "";
+            _presenceText.text = clock + (resting ? $"<b>{name} is asleep.</b>{cat}{held}"
                 : working ? $"<b>{name} is at the {Escape(presence.AreaName)}:</b> {Escape(presence.Line)}." +
-                            (percent > 0 ? $"  <color=#{faint}>Crafts there take {percent}% less time.</color>" : "") + held
-                : !string.IsNullOrEmpty(presence.IdleLine) ? $"<b>{name}</b> is {Escape(presence.IdleLine)}.{held}"
-                : $"<b>{name} is up and about.</b>{held}");
+                            (percent > 0 ? $"  <color=#{faint}>Crafts there take {percent}% less time.</color>" : "") + cat + held
+                : !string.IsNullOrEmpty(presence.IdleLine) ? $"<b>{name}</b> is {Escape(presence.IdleLine)}.{cat}{held}"
+                : $"<b>{name} is up and about.</b>{cat}{held}");
 
             UIKit.SetLabel(_debriefButton, presence.Held > 0 ? $"Debrief her ({presence.Held})" : "Debrief her");
             _debriefButton.gameObject.SetActive(presence.Debriefable);

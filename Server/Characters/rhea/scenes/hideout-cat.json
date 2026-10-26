@@ -1,0 +1,72 @@
+{
+  "id": "hideout-cat",
+  "trigger": {
+    "on": "cat"
+  },
+  "start": "boarded",
+  "nodes": {
+    "boarded": {
+      "text": "*{{char}} is sitting at the kitchen table with a tin of herring open in front of her and a fork in her hand, when something lands on the table beside it with a soft thump. A cat. It looks at her once, puts its face in the tin and starts eating.*\n\n*She doesn't move. The fork stays where it is, halfway.* \"{{user}}.\" *Very level.* \"No sudden moves. We've been boarded.\"",
+      "choices": [
+        {
+          "text": "\"Where did it come from?\"",
+          "next": "where"
+        },
+        {
+          "text": "\"Let it eat.\"",
+          "next": "eat",
+          "flags": ["let_the_cat_eat"]
+        },
+        {
+          "text": "*Hold out a hand to it.*",
+          "next": "hand"
+        }
+      ]
+    },
+    "where": {
+      "text": "\"Vents. The stairs. A crack you could post a letter through.\" *She watches it eat.* \"Cats don't need doors. They need a reason.\" *She points the fork at the tin.* \"That's the reason.\"",
+      "next": "checked"
+    },
+    "eat": {
+      "text": "*She looks at {{user}}, then at the fork, then puts it down on the table.* \"It was going to anyway.\" *A beat.* \"I'm just making it official.\"",
+      "next": "checked"
+    },
+    "hand": {
+      "text": "*The cat lifts its head, smells the hand, takes its time about it, and goes back to the herring. {{char}} watches all of it.* \"Smart. Check the stranger, then eat.\" *Drily:* \"Its priorities are better than most people's.\"",
+      "next": "checked"
+    },
+    "checked": {
+      "text": "*When the tin is empty it sits down on the table and washes its face, and she leans in and looks it over the way she looks over anybody who comes through that door: eyes, ears, gums when it yawns, a hand along the ribs, which it allows for exactly two seconds.* \"Thin, not starving. Ears clean. No limp. Somebody's been feeding it, or it's been good at stealing.\"\n\n*It takes a swipe at her wrist, claws in. She takes the hand back.* \"...And it bites. Fine. So do I.\"\n\n*She sits back and looks at it.* \"Walked in, ate somebody else's food, and now it's going to act like it lives here.\" *A pause.* \"I know the type.\"",
+      "choices": [
+        {
+          "text": "\"It needs a name.\"",
+          "next": "name"
+        },
+        {
+          "text": "\"Sounds like someone I know.\"",
+          "next": "someone",
+          "flags": ["said_she_was_the_stray"]
+        },
+        {
+          "text": "\"Can we keep it?\"",
+          "next": "keep"
+        }
+      ]
+    },
+    "name": {
+      "text": "\"Herring,\" *she says, without having to think about it.* \"After what it stole.\"",
+      "next": "callsign"
+    },
+    "someone": {
+      "text": "*Her eyes narrow.* \"Careful.\" *But she doesn't argue it.* \"I asked first. It just ate.\" *She looks at the empty tin.* \"Herring. That's its name now. After what it stole.\"",
+      "next": "callsign"
+    },
+    "keep": {
+      "text": "\"It's a cat. It's keeping us.\" *She considers it, and it considers her back.* \"Herring. After what it stole.\"",
+      "next": "callsign"
+    },
+    "callsign": {
+      "text": "\"You don't pick your own callsign. You get it for the first stupid thing you do in front of witnesses.\" *She nods at the tin.* \"Witnessed.\"\n\n*She gets up, pours boiled water from her own bottle into the lid of a tin and sets it on the floor by the table leg.* \"Boiled. Nobody gets sick in here on my watch. Cat or not.\"\n\n*Herring ignores it. She leaves it there anyway, and moves the open tin to the middle of the table, out of the way of her elbow, where it can be reached.*"
+    }
+  }
+}

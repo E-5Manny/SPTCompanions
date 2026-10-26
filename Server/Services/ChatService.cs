@@ -26,6 +26,7 @@ public partial class ChatService(
     RunService runs,
     PresenceService presence,
     TravelService travel,
+    CatService cat,
     CharacterCatalog characters,
     ProfileHelper profileHelper)
 {
@@ -104,6 +105,7 @@ public partial class ChatService(
             // radio) nothing starts either: scenes, the greeting and her comments wait for home.
             var away = travel.IsAway(scope);
             var resting = presence.IsResting(scope, companion) || away;
+            cat.Check(scope);
             if (!resting && scenes.Waiting(scope, companion, chat, questStates) is { } due
                 && characters.Get(companion.BuiltIn)?.Scenes.GetValueOrDefault(due) is { } dueScene
                 && scenes.Current(scope, companion) == null)
@@ -451,7 +453,7 @@ public partial class ChatService(
             var part = StoryClock.Part(presence.ClockOf(scope, companion));
             var legs = scope.Data.Travel?.Legs.Count ?? 0;
             var fitting = radio.Checkins
-                .Where(c => (c.Parts.Count == 0 || c.Parts.Contains(part)) && legs >= c.MinLegs)
+                .Where(c => (c.Parts.Count == 0 || c.Parts.Contains(part)) && legs >= c.MinLegs && (!c.Cat || cat.Around(scope, companion)))
                 .ToList();
             if (fitting.Count == 0)
             {
@@ -554,6 +556,7 @@ public partial class ChatService(
                     Presence = presence.Describe(scope, companion, onRadio),
                     Clock = presence.ClockOf(scope, companion),
                     Radio = travel.RadioPrompt(scope),
+                    Cat = cat.Describe(scope, companion),
                 };
                 messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scenes.FlagNotes(scope, companion),
                     scope.Chat(job.CompanionId).Messages);

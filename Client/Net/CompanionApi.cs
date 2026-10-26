@@ -115,6 +115,13 @@ public static class CompanionApi
     public static Task<RunItemSearchResponse> RunsItems(string companionId, string query) =>
         Post<RunItemSearchResponse>("/companions/runs/items", new { companionId, query });
 
+    // Whether Tarkin's Hideout Cat is loaded, and its coat; and when the player pets the cat
+    public static Task<ApiResult> CatReport(bool present, string coat) =>
+        Post<ApiResult>("/companions/cat/report", new { present, coat });
+
+    public static Task<ApiResult> CatPetted() =>
+        Post<ApiResult>("/companions/cat/pet", new { });
+
     // An empty companion id means the story character
     public static Task<PresenceResponse> PresenceState(string companionId) =>
         Post<PresenceResponse>("/companions/presence/state", new { companionId });

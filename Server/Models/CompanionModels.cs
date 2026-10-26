@@ -161,6 +161,13 @@ public record Presence
 
     /// <summary>What happened on the roads of that trip, oldest first, not told about in a debrief yet.</summary>
     [JsonPropertyName("roads")] public List<RoadEvent> Roads { get; set; } = [];
+
+    /// <summary>What the hideout cat is up to beside her line ("" for nothing), and the part of the day and state it was picked for.</summary>
+    [JsonPropertyName("catLine")] public string CatLine { get; set; } = "";
+    [JsonPropertyName("catLinePart")] public string? CatLinePart { get; set; }
+
+    /// <summary>How many times the player has petted the hideout cat.</summary>
+    [JsonPropertyName("catPets")] public int CatPets { get; set; }
 }
 
 public record HeldUpgrade

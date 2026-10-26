@@ -128,6 +128,12 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<PresenceSkipRequest>("/companions/presence/skip",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.SkipAsync(sessionId, info.CompanionId ?? "", info.Kind ?? ""))),
 
+            new RouteAction<CatReportRequest>("/companions/cat/report",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Cat.ReportAsync(sessionId, info))),
+
+            new RouteAction<EmptyRequestData>("/companions/cat/pet",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Cat.PettedAsync(sessionId))),
+
             new RouteAction<CompanionIdRequest>("/companions/radio/checkin",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.CheckInAsync(sessionId, info.CompanionId ?? ""))),
 
@@ -180,8 +186,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel, RoadService road, SendHomeService sendHome, OrderService orders)
+public class CompanionCallbacks(ISptLogger<CompanionCallbacks> logger, CompanionService companions, ChatService chat, RunService runs, PresenceService presence, TravelService travel, RoadService road, SendHomeService sendHome, OrderService orders, CatService cat)
 {
+    public CatService Cat => cat;
     public CompanionService Companions => companions;
     public ChatService Chat => chat;
     public RunService Runs => runs;

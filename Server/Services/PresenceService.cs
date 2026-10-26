@@ -33,6 +33,7 @@ public partial class PresenceService(
     CompanionConfig config,
     CharacterCatalog characters,
     SceneService scenes,
+    CatService cat,
     ProfileHelper profileHelper,
     WeatherHelper weather)
 {
@@ -657,6 +658,7 @@ public partial class PresenceService(
             SleepFrom = StoryClock.TimeOfDay(window.From),
             SleepUntil = StoryClock.TimeOfDay(window.Until),
             IdleLine = presence.State == PresenceStates.Awake && presence.Line.Length > 0 ? presence.Line : null,
+            CatLine = cat.Line(here.Scope, here.Companion, presence),
             State = presence.State,
             Area = working ? presence.Area : null,
             AreaName = working ? AreaName(presence.Area) : null,

@@ -1,0 +1,41 @@
+{
+  "id": "hideout-cat-petted",
+  "trigger": {
+    "on": "catPetted"
+  },
+  "start": "saw",
+  "nodes": {
+    "saw": {
+      "text": "*{{char}} saw it. She doesn't say anything for a while: she is rolling a bandage that is already rolled.* \"It let you do that.\"\n\n*She puts the bandage down.* \"I tried. Twice. It took a swipe at me both times.\"",
+      "choices": [
+        {
+          "text": "\"It just needs time.\"",
+          "next": "time"
+        },
+        {
+          "text": "\"Maybe it's you.\"",
+          "next": "you"
+        },
+        {
+          "text": "*Scratch Herring behind the ears again.*",
+          "next": "again"
+        }
+      ]
+    },
+    "time": {
+      "text": "\"Everything in here needs time.\" *She puts the bandage away in its box, lid on.* \"Fine. I've got time.\"",
+      "next": "waits"
+    },
+    "you": {
+      "text": "*A flat look.* \"It's me. I checked its gums.\" *A pause.* \"I'd take a swipe at me too.\"",
+      "next": "waits"
+    },
+    "again": {
+      "text": "*Herring leans into it, eyes half shut, making a noise like a small generator. {{char}} watches with professional interest.* \"Traitor.\"",
+      "next": "waits"
+    },
+    "waits": {
+      "text": "*Later, when she thinks nobody is looking, she sits on the floor by the kitchen table with one hand out, palm up, not moving, and waits. Herring looks at the hand for a long time.*\n\n*It doesn't come. She stays there anyway.*"
+    }
+  }
+}

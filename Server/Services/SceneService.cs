@@ -176,6 +176,23 @@ public class SceneService(CharacterCatalog characters)
         }
     }
 
+    /// <summary>Something with no details of its own happened (the hideout cat turned up): line up the scenes that answer it.</summary>
+    public void QueueFor(CompanionStore.ProfileScope scope, CharacterCard card, string trigger) =>
+        Queue(scope, card, s => s.Trigger.On == trigger);
+
+    /// <summary>True when a scene with that trigger has been played to its end, or is under way or lined up.</summary>
+    public bool Reached(CompanionStore.ProfileScope scope, CharacterCard card, string trigger, bool finished = true)
+    {
+        if (!scope.Data.Story.TryGetValue(card.Id, out var progress))
+        {
+            return false;
+        }
+
+        return card.Scenes.Values.Any(s => s.Trigger.On == trigger
+                                           && (progress.Done.Contains(s.Id)
+                                               || (!finished && (progress.Queued.Contains(s.Id) || progress.ActiveScene == s.Id))));
+    }
+
     private static void Queue(CompanionStore.ProfileScope scope, CharacterCard card, Func<StoryScene, bool> due)
     {
         foreach (var scene in card.Scenes.Values.Where(due))

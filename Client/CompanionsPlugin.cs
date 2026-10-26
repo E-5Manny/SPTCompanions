@@ -13,6 +13,7 @@ namespace SPTCompanions.Client;
 
 [BepInPlugin(Guid, "Rhea Companion", Version)]
 [BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
+[BepInDependency(HideoutCatHooks.CatGuid, BepInDependency.DependencyFlags.SoftDependency)]
 public class CompanionsPlugin : BaseUnityPlugin
 {
     public const string Guid = "com.e4manny.rheacompanion";
@@ -93,6 +94,8 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new SkipInsuranceWithNoInsurersPatch(), "the insurance screen with nobody to insure with");
         Hook(new RepairersTasksOnlyPatch(), "the repairers list");
 
+        HideoutCatHooks.Init();
+
         Log.LogInfo($"Companions {Version} loaded");
     }
 
@@ -116,6 +119,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         CraftSpeed.Tick();
         Travel.Tick();
         KitScreen.Tick();
+        HideoutCatHooks.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)
         {
