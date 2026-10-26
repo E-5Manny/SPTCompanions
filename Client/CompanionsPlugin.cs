@@ -87,6 +87,11 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new QuestHandoverMoneyButtonPatch(), "a task's money hand-in button");
         Hook(new FleaSearchAwayPatch(), "the flea market's searches");
         Hook(new FleaOfferAwayPatch(), "an item's flea market offer");
+        Hook(new TraderTasksOnlyPatch(), "a trader open for tasks only");
+        Hook(new QuestHandoverElsewherePatch(), "hand-ins with a trader who isn't here");
+        Hook(new InsurersTasksOnlyPatch(), "the insurers list");
+        Hook(new SkipInsuranceWithNoInsurersPatch(), "the insurance screen with nobody to insure with");
+        Hook(new RepairersTasksOnlyPatch(), "the repairers list");
 
         Log.LogInfo($"Companions {Version} loaded");
     }

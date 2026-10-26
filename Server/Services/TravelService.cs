@@ -23,6 +23,7 @@ public class TravelService(
     CompanionStore store,
     CompanionConfig config,
     CharacterCatalog characters,
+    RoadPerks perks,
     ProfileHelper profileHelper)
 {
     // Profile id -> the place the player is at (null at home), for the patches, which must not wait on the store
@@ -377,11 +378,12 @@ public class TravelService(
         state ??= scope.Data.Travel = new TravelState();
         var at = Enabled ? state.At : null;
         var post = AtPost(scope);
+        var tasks = TasksOnly(scope, profileHelper.GetPmcProfile(sessionId));
         var changed = false;
         foreach (var (id, info) in traders)
         {
             var trader = id.ToString();
-            var off = Enabled ? !TraderHere(trader, at, post) : IsPostTrader(trader);
+            var off = Enabled ? !TraderHere(trader, at, post) && !tasks.Contains(trader) : IsPostTrader(trader);
             if (off && info.Disabled != true)
             {
                 info.Disabled = true;
@@ -404,6 +406,24 @@ public class TravelService(
         return changed;
     }
 
+    /// <summary>
+    /// The traders away who are open at home for their tasks only (the "tasks" road perk, from the
+    /// intelligence center): every trader travel.json puts on a place away from home. Switched on in the
+    /// save so the game lists them, but buying, selling, services and hand-ins still need the player to be
+    /// where they are (<see cref="TraderHere"/> stays false for them). Empty away, on a road, or without it.
+    /// </summary>
+    public List<string> TasksOnly(CompanionStore.ProfileScope scope, PmcData? pmc)
+    {
+        var state = scope.Data.Travel;
+        var rules = Rules;
+        if (!Enabled || rules == null || state?.At != null || state?.Road != null || !perks.Effects(scope, pmc).Tasks)
+        {
+            return [];
+        }
+
+        return rules.Traders.Where(t => rules.Places.ContainsKey(t.Value) && !IsHome(t.Value)).Select(t => t.Key).ToList();
+    }
+
     // ---------- for the client ----------
 
     public Task<TravelStateResponse> StateAsync(string sessionId) =>
@@ -416,6 +436,7 @@ public class TravelService(
             SwitchTraders(scope, new MongoId(sessionId));
             var post = AtPost(scope);
             var listed = Rules?.Traders.Keys.ToList() ?? [];
+            var tasks = TasksOnly(scope, profileHelper.GetPmcProfile(new MongoId(sessionId)));
             return new TravelStateResponse
             {
                 Enabled = Enabled,
@@ -423,8 +444,9 @@ public class TravelService(
                 At = at,
                 AtName = PlaceName(at),
                 RaidMaps = Enabled ? RaidMaps(at) : [],
-                Traders = Enabled ? listed.Where(t => TraderHere(t, at, post)).ToList() : listed.Where(t => !IsPostTrader(t)).ToList(),
-                ClosedTraders = Enabled ? listed.Where(t => !TraderHere(t, at, post)).ToList() : listed.Where(IsPostTrader).ToList(),
+                Traders = Enabled ? listed.Where(t => TraderHere(t, at, post) || tasks.Contains(t)).ToList() : listed.Where(t => !IsPostTrader(t)).ToList(),
+                ClosedTraders = Enabled ? listed.Where(t => !TraderHere(t, at, post) && !tasks.Contains(t)).ToList() : listed.Where(IsPostTrader).ToList(),
+                TasksOnly = tasks,
                 Stash = at == null,
                 Flea = at == null,
                 Hideout = at == null,

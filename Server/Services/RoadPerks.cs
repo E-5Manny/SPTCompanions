@@ -27,6 +27,9 @@ public record RoadEffects
     /// <summary>Orders from traders away; null without the perk.</summary>
     public RoadOrderPerk? Orders { get; init; }
 
+    /// <summary>At home, the traders away open for their tasks (no buying, selling, services or hand-ins).</summary>
+    public bool Tasks { get; init; }
+
     public double Weight(string kind) => KindWeight.GetValueOrDefault(kind, 1);
 }
 
@@ -35,11 +38,12 @@ public record RoadEffects
 /// Read from the save every time they are asked for, so building an area counts at once.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
-public class RoadPerks(CompanionConfig config, TravelService travel, SceneService scenes, PresenceService presence)
+public class RoadPerks(CompanionConfig config, CharacterCatalog characters, SceneService scenes, PresenceService presence)
 {
     public const string FenceTrader = "579dc571d53a0658a154fbec";
 
-    private RoadRules? Rules => travel.Rules?.Road;
+    // Read from the card, not through TravelService, which asks these perks which traders to open
+    private RoadRules? Rules => characters.All.FirstOrDefault(c => c.Travel != null)?.Travel?.Road;
 
     /// <summary>The perks that count for this save: every earned one, but only the last earned of a group.</summary>
     public List<RoadPerk> Earned(CompanionStore.ProfileScope scope, PmcData? pmc)
@@ -76,6 +80,7 @@ public class RoadPerks(CompanionConfig config, TravelService travel, SceneServic
             TaxiOut = earned.Any(p => p.Taxi == "out"),
             TaxiHome = earned.Any(p => p.Taxi == "home"),
             Orders = earned.LastOrDefault(p => p.Orders != null)?.Orders,
+            Tasks = earned.Any(p => p.Tasks),
         };
     }
 

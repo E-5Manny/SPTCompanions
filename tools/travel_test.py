@@ -210,14 +210,14 @@ def main():
     check("the raid's note is quiet: she hears about it at home", bool(notes) and notes[-1].get("quiet") is True,
           json.dumps(notes[-1] if notes else None)[:200])
 
-    print("\n== a task hand-in away: from what the player carries, never the stash")
+    print("\n== a task hand-in away: only where the trader is (Rhea's at home), whatever the player carries")
     character = pmc()
     bandages = [i for i in character["Inventory"]["items"] if i["_tpl"] == ASEPTIC and where(character, i) == "stash"]
     if check("the new profile has aseptic bandages in its stash", len(bandages) >= 2, str(len(bandages))):
         ok, _, detail = move({"Action": "QuestHandover", "qid": FIELD_DRESSING, "conditionId": BANDAGE_CONDITION,
                               "items": [{"id": bandages[0]["_id"], "count": 1}]})
         character = pmc()
-        check("a bandage in the stash can't be handed in away", not ok and "stash is at home" in detail
+        check("a bandage in the stash can't be handed in to Rhea away", not ok and "handed in at home" in detail
               and any(i["_id"] == bandages[0]["_id"] for i in character["Inventory"]["items"]), detail[:160])
         pockets = next(i for i in character["Inventory"]["items"] if i.get("slotId") == "Pockets" and i.get("parentId") == character["Inventory"]["equipment"])
         ok, _, detail = move({"Action": "Move", "item": bandages[1]["_id"], "to": {"id": pockets["_id"], "container": "pocket2", "location": {"x": 0, "y": 0, "r": "Horizontal"}}})
@@ -226,8 +226,8 @@ def main():
                               "items": [{"id": bandages[1]["_id"], "count": 1}]})
         character = pmc()
         counter = (character.get("TaskConditionCounters") or {}).get(BANDAGE_CONDITION, {}).get("value")
-        check("a bandage the player carries is handed in", ok and counter == 1
-              and not any(i["_id"] == bandages[1]["_id"] for i in character["Inventory"]["items"]), f"counter={counter} {detail[:120]}")
+        check("nor one the player carries: she's at home", not ok and "handed in at home" in detail and not counter
+              and any(i["_id"] == bandages[1]["_id"] for i in character["Inventory"]["items"]), f"counter={counter} {detail[:120]}")
 
     print("\n== trading at Skier's from what the player carries")
     offers, assort = offers_1x1(SKIER)

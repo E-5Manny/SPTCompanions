@@ -666,6 +666,12 @@ public record TravelStateResponse
 
     /// <summary>Orders from traders away can be placed now (the perk is earned and the player is home, off the road).</summary>
     [JsonPropertyName("orders")] public bool Orders { get; init; }
+
+    /// <summary>
+    /// Traders away who are open at home for their tasks only (the "tasks" road perk): read, accept and
+    /// turn in; no buying, selling, services or hand-ins. They are in <see cref="Traders"/> too.
+    /// </summary>
+    [JsonPropertyName("tasksOnly")] public List<string> TasksOnly { get; init; } = [];
 }
 
 /// <summary>What can be sent home with a trader, and what it costs.</summary>

@@ -5,13 +5,14 @@
 
 Two ways to run it, each on a fresh profile from tools/new_profile.py:
 - with, in the test server's config.json (and no debugRoadEncounter),
-      "debugRoadPerks": "gym,rations-3,canteens-3,fence-friend,rook-on-the-net,scouting,taxi,taxi-home,orders-1",
+      "debugRoadPerks": "gym,rations-3,canteens-3,fence-friend,rook-on-the-net,scouting,taxi,taxi-home,orders-1,tasks",
       "debugOrderSeconds": 3
   every perk counts but the higher order levels. Checks the cheaper road, scouting (what it shows is what
   the road then holds), the taxi from home paid from the stash (her clock moved by the ride's minutes, the
   debrief line), the taxi home from away paid from what is carried, and an order from Prapor while home
   (paid from the stash with the fifth on top, nothing at once, his message with it once it is due,
-  refused away).
+  refused away), and the traders away open at home for tasks only (Prapor switched on, his task taken,
+  buying, a hand-in and insurance with him refused; nothing tasks-only away).
 - with --none and no debugRoadPerks: a fresh save has earned nothing, so the road costs the full price,
   nothing is scouted, no taxi goes anywhere and no order can be placed.
 """
@@ -65,9 +66,39 @@ def none(rules):
           and t.state().get("orders") is False, json.dumps(shut)[:200])
     placed = order("place", {"trader": PRAPOR, "offer": "x", "count": 1})
     check("an order is refused", placed.get("code") == "no_orders", json.dumps(placed)[:200])
+    tasks_at_home(False)
 
 
 PRAPOR = "54cb50c76803fa8b248b4571"
+DEBUT = "5936d90786f7742b1420ba5b"
+
+
+def tasks_at_home(expect):
+    """The "tasks" perk: at home the traders away are switched on for their tasks only."""
+    state = t.state()
+    prapor = t.pmc()["TradersInfo"][PRAPOR]
+    if not expect:
+        check("without the perk no trader is open for tasks only", not state.get("tasksOnly"), str(state.get("tasksOnly")))
+        check("and Prapor stays switched off at home", prapor.get("disabled") is True and PRAPOR in state.get("closedTraders", []), str(prapor.get("disabled")))
+        return
+    check("at home the traders away are open for tasks only", {PRAPOR, t.SKIER} <= set(state.get("tasksOnly") or [])
+          and not {t.FENCE, t.RHEA, t.THERAPIST} & set(state.get("tasksOnly") or []), str(state.get("tasksOnly")))
+    check("so Prapor is switched on in the save and listed open", prapor.get("disabled") is False and PRAPOR in state.get("traders", [])
+          and PRAPOR not in state.get("closedTraders", []), f"disabled={prapor.get('disabled')}")
+    ok, _, detail = t.move({"Action": "QuestAccept", "qid": DEBUT, "type": "PickUp"})
+    check("one of Prapor's tasks can be taken from home", ok, detail)
+    character = t.pmc()
+    money = next(i for i in character["Inventory"]["items"] if i["_tpl"] == t.ROUBLES and t.where(character, i) == "stash")
+    thing = next(i for i in character["Inventory"]["items"] if i["_tpl"] != t.ROUBLES and t.where(character, i) == "stash"
+                 and i.get("parentId") == character["Inventory"]["stash"])
+    offer = next(o for o in order("catalogue", {"trader": PRAPOR})["offers"] if o["currency"] == "RUB")
+    ok, _, detail = t.move({"Action": "TradingConfirm", "type": "buy_from_trader", "tid": PRAPOR, "item_id": offer["offer"], "count": 1,
+                            "scheme_id": 0, "scheme_items": [{"id": money["_id"], "count": offer["price"]}]})
+    check("buying from him at home is refused", not ok and "isn't here" in detail, detail)
+    ok, _, detail = t.move({"Action": "QuestHandover", "qid": DEBUT, "conditionId": "5936d90786f7742b1420ba5c", "items": [{"id": thing["_id"], "count": 1}]})
+    check("a hand-in for him at home is refused, naming where he is", not ok and "Reserve" in detail, detail)
+    ok, _, detail = t.move({"Action": "Insure", "tid": PRAPOR, "items": [thing["_id"]]})
+    check("insuring with him at home is refused", not ok and "isn't here" in detail, detail)
 
 
 def order(path, body=None):
@@ -115,6 +146,7 @@ def orders_at_home():
 
 
 def all_perks(rules):
+    tasks_at_home(True)
     orders_at_home()
     first = road()
     perks = {p["id"]: p for p in first.get("perks") or []}
@@ -154,6 +186,8 @@ def all_perks(rules):
     arrived = road("finish")
     check("arrived at Customs", (arrived.get("arrived") or {}).get("key") == "customs" and t.state().get("at") == "customs", json.dumps(arrived)[:300])
     check_clock(start, taxi["minutes"] + 2 * taxi["minutesPerRoad"], "the ride")
+    away = t.state()
+    check("away nothing is open for tasks only, and Prapor is shut", not away.get("tasksOnly") and PRAPOR in away.get("closedTraders", []), str(away.get("tasksOnly")))
 
     # Scouting: what it shows is what the road holds
     here = road()

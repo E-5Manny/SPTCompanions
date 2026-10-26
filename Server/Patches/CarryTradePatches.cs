@@ -10,6 +10,8 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.Inventory;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
 using SPTarkov.Server.Core.Models.Eft.Quests;
+using SPTarkov.Server.Core.Models.Eft.Repair;
+using SPTarkov.Server.Core.Models.Eft.Insurance;
 using SPTarkov.Server.Core.Models.Eft.Trade;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Routers;
@@ -189,6 +191,72 @@ public class TravelTradeRefusePatch : AbstractPatch
     }
 }
 
+/// <summary>
+/// Insuring with a trader who isn't where the player is: refused. At home a trader away can be open for
+/// tasks only (the "tasks" road perk), and the game would list them among the insurers; the client
+/// leaves them out, this is for anything that gets around it.
+/// </summary>
+[Injectable]
+public class TravelInsureRefusePatch : AbstractPatch
+{
+    private static CarryTradeService? _carry;
+    private static EventOutputHolder? _outputs;
+    private static HttpResponseUtil? _http;
+
+    public TravelInsureRefusePatch(CarryTradeService carry, EventOutputHolder outputs, HttpResponseUtil http)
+    {
+        _carry = carry;
+        _outputs = outputs;
+        _http = http;
+    }
+
+    protected override MethodBase? GetTargetMethod() =>
+        typeof(InsuranceController).GetMethod(nameof(InsuranceController.Insure));
+
+    [PatchPrefix]
+    public static bool Prefix(InsureRequestData request, MongoId sessionId, ref ItemEventRouterResponse __result)
+    {
+        if (_carry == null || _outputs == null || _http == null || _carry.TraderHere(sessionId, request?.TransactionId.ToString()))
+        {
+            return true;
+        }
+
+        __result = _http.AppendErrorToOutput(_outputs.GetOutput(sessionId), "That trader isn't here.", BackendErrorCodes.TraderDisabled);
+        return false;
+    }
+}
+
+/// <summary>Repairs with a trader who isn't where the player is: refused, as insurance is.</summary>
+[Injectable]
+public class TravelRepairRefusePatch : AbstractPatch
+{
+    private static CarryTradeService? _carry;
+    private static EventOutputHolder? _outputs;
+    private static HttpResponseUtil? _http;
+
+    public TravelRepairRefusePatch(CarryTradeService carry, EventOutputHolder outputs, HttpResponseUtil http)
+    {
+        _carry = carry;
+        _outputs = outputs;
+        _http = http;
+    }
+
+    protected override MethodBase? GetTargetMethod() =>
+        typeof(RepairController).GetMethod(nameof(RepairController.TraderRepair));
+
+    [PatchPrefix]
+    public static bool Prefix(MongoId sessionID, TraderRepairActionDataRequest request, ref ItemEventRouterResponse __result)
+    {
+        if (_carry == null || _outputs == null || _http == null || _carry.TraderHere(sessionID, request?.TraderId.ToString()))
+        {
+            return true;
+        }
+
+        __result = _http.AppendErrorToOutput(_outputs.GetOutput(sessionID), "That trader isn't here.", BackendErrorCodes.TraderDisabled);
+        return false;
+    }
+}
+
 /// <summary>Away from home a task's items are handed in from what the player carries, never from the stash.</summary>
 [Injectable]
 public class CarryHandoverPatch : AbstractPatch
@@ -233,13 +301,15 @@ public class TravelPatches(
     CarryMoneyPatch money,
     CarrySaleMoneyPatch saleMoney,
     TravelTradeRefusePatch refuse,
+    TravelInsureRefusePatch insure,
+    TravelRepairRefusePatch repair,
     CarryHandoverPatch handover)
 {
     /// <summary>Enables each; returns what couldn't be hooked, for one warning.</summary>
     public List<string> Enable()
     {
         var failed = new List<string>();
-        foreach (var patch in new AbstractPatch[] { buy, sell, addItems, money, saleMoney, refuse, handover })
+        foreach (var patch in new AbstractPatch[] { buy, sell, addItems, money, saleMoney, refuse, insure, repair, handover })
         {
             try
             {

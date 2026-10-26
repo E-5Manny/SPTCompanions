@@ -607,7 +607,7 @@ def check_road(road, travel, folder, problems, card):
             problems.append(f"road/images/{picture.name}: no encounter or kind is called '{picture.stem}'")
 
 
-ROAD_PERK_KEYS = {"id", "name", "blurb", "group", "needs", "needsText", "energy", "hydration", "kindWeight", "restPrice", "scout", "taxi", "orders"}
+ROAD_PERK_KEYS = {"id", "name", "blurb", "group", "needs", "needsText", "energy", "hydration", "kindWeight", "restPrice", "scout", "taxi", "orders", "tasks"}
 ROAD_NEEDS_KEYS = {"area", "level", "fence", "unlock", "stage", "quest", "awake", "anyOf"}
 
 

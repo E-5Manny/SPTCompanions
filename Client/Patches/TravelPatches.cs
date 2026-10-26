@@ -190,6 +190,14 @@ public static class Travel
     /// <summary>True when travel is on and the player is away from home.</summary>
     internal static bool Away => State != null && State.Enabled && !State.Home;
 
+    /// <summary>A trader away who is open at home for their tasks only: no trading, services or hand-ins here.</summary>
+    internal static bool IsTasksOnly(string traderId) =>
+        traderId != null && State is { Enabled: true } now && now.TasksOnly != null && now.TasksOnly.Contains(traderId);
+
+    /// <summary>A trader who isn't where the player is (shut by travel, or open for tasks only): their task items are handed in where they are.</summary>
+    internal static bool TraderElsewhere(string traderId) =>
+        traderId != null && State is { Enabled: true } now && (IsTasksOnly(traderId) || (now.ClosedTraders?.Contains(traderId) ?? false));
+
     /// <summary>Trades come from what the player carries: away, or on a road (one set out from home too).</summary>
     internal static bool Carrying => Away || State is { Enabled: true, OnRoad: true };
 
@@ -1154,4 +1162,181 @@ public class PostTradeClosedPatch : ModulePatch
 
     [PatchPostfix]
     public static void Postfix() => RoadScreen.TradeClosed();
+}
+
+/// <summary>
+/// A trader away open at home for their tasks only (the "tasks" road perk): their screen opens on TASKS,
+/// with TRADE and SERVICES greyed out, the way the game greys SERVICES for a trader without any. The
+/// server refuses trades, services and hand-ins with them anyway.
+/// </summary>
+public class TraderTasksOnlyPatch : ModulePatch
+{
+    private static readonly FieldInfo TradingTabField = AccessTools.Field(typeof(TraderScreensGroup), "_tradingTab");
+    private static readonly FieldInfo ServicesTabField = AccessTools.Field(typeof(TraderScreensGroup), "_servicesTab");
+
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(TraderScreensGroup), nameof(TraderScreensGroup.SelectTrader));
+
+    [PatchPostfix]
+    public static void Postfix(TraderScreensGroup __instance)
+    {
+        try
+        {
+            var only = Travel.IsTasksOnly(__instance.Trader?.Id);
+            SetTab(TradingTabField?.GetValue(__instance) as Tab, !only);
+            if (!only)
+            {
+                return;
+            }
+
+            SetTab(ServicesTabField?.GetValue(__instance) as Tab, false);
+            if (__instance.TraderMode != TraderScreensGroup.ETraderMode.Tasks)
+            {
+                __instance.TraderMode = TraderScreensGroup.ETraderMode.Tasks;
+                __instance.SetMode(TraderScreensGroup.ETraderMode.Tasks);
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"Travel tasks-only trader: {ex}");
+        }
+    }
+
+    private static void SetTab(Tab tab, bool on)
+    {
+        if (tab == null)
+        {
+            return;
+        }
+
+        var group = tab.GetComponent<CanvasGroup>() ?? tab.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = on ? 1f : 0.3f;
+        group.interactable = on;
+        group.blocksRaycasts = on;
+        tab.Interactable = on;
+    }
+}
+
+/// <summary>
+/// A task of a trader who isn't where the player is (shut by travel, or open at home for tasks only):
+/// no HAND OVER button, on their trader screen or the character screen's TASKS tab. Items are handed in
+/// where the trader is; the server refuses the rest.
+/// </summary>
+public class QuestHandoverElsewherePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.OnConditionChanged));
+
+    [PatchPostfix]
+    public static void Postfix(DefaultUIButton ____handoverButton, EFT.Quests.Quest ____quest)
+    {
+        if (____handoverButton != null && Travel.TraderElsewhere(____quest?.Template?.TraderId))
+        {
+            ____handoverButton.gameObject.SetActive(false);
+        }
+    }
+}
+
+/// <summary>The game's list of traders who insure: not those open for tasks only.</summary>
+public class InsurersTasksOnlyPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.PropertyGetter(typeof(ClientBackendSession), nameof(ClientBackendSession.Insurers));
+
+    [PatchPostfix]
+    public static void Postfix(ref IEnumerable<Trader> __result)
+    {
+        if (__result != null && Travel.State?.TasksOnly is { Count: > 0 })
+        {
+            __result = __result.Where(t => !Travel.IsTasksOnly(t.Id)).ToList();
+        }
+    }
+}
+
+/// <summary>
+/// Before a PMC raid the game always opens the insurance screen. Away from home the insurers are
+/// usually elsewhere (Prapor on Reserve, Therapist on the Streets), and with no insurer at all the
+/// screen shows its placeholder trader and locks up on the first click. With nobody here to insure
+/// with, the screen is skipped: the menu goes on to the step the screen's NEXT leads to.
+/// The step is found by what it does (the one method of the menu flow that makes the insurance
+/// screen's controller, and what it hands that controller's OnShowNextScreen), not by generated names.
+/// </summary>
+public class SkipInsuranceWithNoInsurersPatch : ModulePatch
+{
+    private static readonly FieldInfo SessionField = AccessTools.Field(typeof(MainMenuShowOperation), "iEftSession");
+    private static MethodInfo _next;
+
+    protected override MethodBase GetTargetMethod()
+    {
+        foreach (var method in AccessTools.GetDeclaredMethods(typeof(MainMenuShowOperation)))
+        {
+            if (method.IsStatic || method.ReturnType != typeof(void) || method.GetParameters().Length != 0)
+            {
+                continue;
+            }
+            List<KeyValuePair<System.Reflection.Emit.OpCode, object>> body;
+            try
+            {
+                body = PatchProcessor.ReadMethodBody(method).ToList();
+            }
+            catch
+            {
+                continue;
+            }
+            if (!body.Any(i => i.Key == System.Reflection.Emit.OpCodes.Newobj
+                    && i.Value is ConstructorInfo c && c.DeclaringType == typeof(MatchmakerInsuranceScreen.InsuranceScreenController)))
+            {
+                continue;
+            }
+            // controller.OnShowNextScreen += step: the method loaded just before the event's add
+            MethodInfo step = null;
+            foreach (var i in body)
+            {
+                if (i.Key == System.Reflection.Emit.OpCodes.Ldftn)
+                {
+                    step = i.Value as MethodInfo;
+                }
+                else if (i.Value is MethodInfo { Name: "add_OnShowNextScreen" } && step is { IsStatic: false }
+                    && step.DeclaringType == typeof(MainMenuShowOperation) && step.GetParameters().Length == 0)
+                {
+                    _next = step;
+                    return method;
+                }
+            }
+        }
+        return null;
+    }
+
+    [PatchPrefix]
+    public static bool Prefix(MainMenuShowOperation __instance)
+    {
+        try
+        {
+            if (Travel.State is not { Enabled: true } || _next == null
+                || SessionField?.GetValue(__instance) is not ITradingSession session || session.Insurers.Any())
+            {
+                return true;
+            }
+            EFT.Communications.NotificationManager.DisplayWarningNotification("Nobody here insures: you go in uninsured.");
+            _next.Invoke(__instance, null);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Travel: couldn't skip the insurance screen: {ex.Message}");
+            return true;
+        }
+    }
+}
+
+/// <summary>The game's list of traders who repair: not those open for tasks only.</summary>
+public class RepairersTasksOnlyPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.PropertyGetter(typeof(ClientBackendSession), nameof(ClientBackendSession.Repairers));
+
+    [PatchPostfix]
+    public static void Postfix(ref IEnumerable<Trader> __result)
+    {
+        if (__result != null && Travel.State?.TasksOnly is { Count: > 0 })
+        {
+            __result = __result.Where(t => !Travel.IsTasksOnly(t.Id)).ToList();
+        }
+    }
 }

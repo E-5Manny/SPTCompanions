@@ -139,6 +139,9 @@ public record RoadPerk
 
     /// <summary>Orders from traders away, placed from home: how long they take and what they cost on top.</summary>
     [JsonPropertyName("orders")] public RoadOrderPerk? Orders { get; set; }
+
+    /// <summary>At home, the traders away open for their tasks only: read, accept, turn in; no trading, services or hand-ins.</summary>
+    [JsonPropertyName("tasks")] public bool Tasks { get; set; }
 }
 
 public record RoadOrderPerk

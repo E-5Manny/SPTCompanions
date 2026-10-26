@@ -517,6 +517,9 @@ namespace SPTCompanions.Client.Net
 
         // Orders from traders away can be placed now (the perk, at home, off the road)
         [JsonProperty("orders")] public bool Orders;
+
+        // Traders away open at home for their tasks only (the "tasks" road perk); they are in Traders too
+        [JsonProperty("tasksOnly")] public List<string> TasksOnly = new List<string>();
     }
 
     public class SendableResponse : ApiResult

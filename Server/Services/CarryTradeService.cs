@@ -14,7 +14,9 @@ using SPTarkov.Server.Core.Models.Eft.Quests;
 using SPTarkov.Server.Core.Models.Eft.Trade;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Inventory;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Utils;
+using SPTCompanions.Server.Models;
 
 namespace SPTCompanions.Server.Services;
 
@@ -34,6 +36,7 @@ public class CarryTradeService(
     HandbookHelper handbookHelper,
     TraderHelper traderHelper,
     PaymentHelper paymentHelper,
+    TemplateTable templates,
     HttpResponseUtil httpResponseUtil)
 {
     /// <summary>The containers a player carries, in the order things are put into them.</summary>
@@ -83,9 +86,9 @@ public class CarryTradeService(
         return items;
     }
 
-    /// <summary>Whether a trader can be traded with from where this player is.</summary>
+    /// <summary>Whether a trader can be traded with from where this player is (always, with travel off).</summary>
     public bool TraderHere(MongoId sessionId, string? traderId) =>
-        traderId == null || travel.TraderHere(traderId, travel.At(sessionId.ToString()), travel.AtPost(sessionId.ToString()));
+        !travel.Enabled || traderId == null || travel.TraderHere(traderId, travel.At(sessionId.ToString()), travel.AtPost(sessionId.ToString()));
 
     // ---------- what the patches ask ----------
 
@@ -252,13 +255,27 @@ public class CarryTradeService(
     }
 
     /// <summary>
-    /// A task hand-in while the player is away: what is handed in has to be on them (or be a quest
-    /// item), not in the stash at home. False, with the error written, when something isn't. The game
-    /// client doesn't offer stash items away; this is for anything that gets around it.
+    /// A task hand-in: only at the trader's own place (a trader away opened at home for their tasks takes
+    /// no hand-ins there), and while away, what is handed in has to be on the player (or be a quest item),
+    /// not in the stash at home. False, with the error written, when not. The game client doesn't offer
+    /// what can't be handed in; this is for anything that gets around it.
     /// </summary>
     public bool CanHandOver(PmcData pmc, HandoverQuestRequestData request, ItemEventRouterResponse output)
     {
-        if (Id(pmc) is not { } id || !travel.IsAway(id))
+        if (Id(pmc) is not { } id)
+        {
+            return true;
+        }
+
+        if (QuestTrader(pmc, request.QuestId.ToString()) is { } trader && !TraderHere(new MongoId(id), trader))
+        {
+            var place = travel.Rules?.Traders.GetValueOrDefault(trader);
+            var where = place == null || place == TravelPlaces.Home || travel.IsHomePlace(place) ? "at home" : $"where the trader is: {travel.PlaceName(place)}";
+            httpResponseUtil.AppendErrorToOutput(output, $"That's handed in {where}.", BackendErrorCodes.UnknownError);
+            return false;
+        }
+
+        if (!travel.IsAway(id))
         {
             return true;
         }
@@ -276,6 +293,17 @@ public class CarryTradeService(
         }
 
         return true;
+    }
+
+    /// <summary>The trader a task belongs to: from the quest templates, or the save's daily and weekly tasks.</summary>
+    private string? QuestTrader(PmcData pmc, string questId)
+    {
+        if (templates.Quests.TryGetValue(new MongoId(questId), out var quest))
+        {
+            return quest.TraderId.ToString();
+        }
+
+        return pmc.RepeatableQuests?.SelectMany(r => r.ActiveQuests ?? []).FirstOrDefault(q => q.Id.ToString() == questId)?.TraderId.ToString();
     }
 
     /// <summary>
