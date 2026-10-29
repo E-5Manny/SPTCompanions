@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Items;
@@ -86,7 +87,54 @@ public class RunKitService(
         {
             var gone = Tree(item);
             inventory.RemoveAll(gone.Contains);
+
+            if (item.SlotId == "cartridges" && item.ParentId != null)
+            {
+                Renumber(item.ParentId);
+            }
         }
+
+        /// <summary>
+        /// Numbers the rounds in each of her magazines 0, 1, 2... again where rounds were used up from
+        /// the middle. A gap makes the game refuse to load the whole profile. How many were mended.
+        /// </summary>
+        public int MendMagazines() =>
+            All.Where(i => i.SlotId == "cartridges" && i.ParentId != null && Position(i.Location) != null)
+               .Select(i => i.ParentId!).Distinct().ToList().Count(Renumber);
+
+        private bool Renumber(string magazine)
+        {
+            var rounds = inventory.Where(i => i.ParentId == magazine && i.SlotId == "cartridges").ToList();
+            if (rounds.Any(i => Position(i.Location) == null))
+            {
+                return false; // an ammo box: its rounds have no places
+            }
+
+            var mended = false;
+            var n = 0;
+            foreach (var stack in rounds.OrderBy(i => Position(i.Location)))
+            {
+                if (Position(stack.Location) != n)
+                {
+                    stack.Location = n;
+                    mended = true;
+                }
+
+                n++;
+            }
+
+            return mended;
+        }
+
+        /// <summary>A round stack's place in its magazine, or null for anything else.</summary>
+        private static int? Position(object? location) => location switch
+        {
+            int n => n,
+            long n => (int)n,
+            double n => (int)n,
+            JsonElement { ValueKind: JsonValueKind.Number } n => n.GetInt32(),
+            _ => null
+        };
     }
 
     /// <summary>The character whose kit this is, or null when no shipped character goes on runs.</summary>
@@ -110,6 +158,10 @@ public class RunKitService(
             if (config.EnableLootRuns)
             {
                 Add(inventory, items, card);
+                if (Equipment(items, card) is { } equipment && new Kit(items, equipment).MendMagazines() is > 0 and var mended)
+                {
+                    logger.Info($"[Companions] Mended {mended} magazine(s) in {card.Name}'s kit.");
+                }
             }
             else
             {
