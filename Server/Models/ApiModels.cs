@@ -902,7 +902,7 @@ public record RoadStateResponse
     [JsonPropertyName("tired")] public double Tired { get; init; }
     [JsonPropertyName("exhausted")] public double Exhausted { get; init; }
 
-    /// <summary>A road walked now: how long it takes on foot (minutes), and the night gear worn.</summary>
+    /// <summary>A road walked now: how long the first destination's takes on foot (minutes; each place has its own), and the night gear worn.</summary>
     [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; init; }
     [JsonPropertyName("nightGear")] public RoadNightGearView? NightGear { get; init; }
 
@@ -1040,7 +1040,8 @@ public record RoadPlaceView
     /// </summary>
     [JsonPropertyName("scouted")] public string? Scouted { get; init; }
 
-    /// <summary>A destination: when a walk there set out now arrives ("00:40"), and whether it is a night road.</summary>
+    /// <summary>A destination: how long the walk there takes from now (minutes), when it arrives ("00:40"), and whether it is a night road.</summary>
+    [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; init; }
     [JsonPropertyName("arrive")] public string? Arrive { get; init; }
     [JsonPropertyName("night")] public bool Night { get; init; }
 }

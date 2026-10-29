@@ -339,8 +339,10 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      at home.
    - **Time on the road.** The story clock ("DAY 3 · 22:10") shows beside where you are in the
      taskbar, on the road's pages and under WALK on the map select, with when you'd arrive. A road
-     takes about two and a half hours; arriving, the clock runs on from when you set out.
-     **Tiredness** fills as you walk (15 a road) and raid (20 a raid), whatever the hour. Past 60
+     takes about an hour (half an hour between Customs and Factory, which are next door); arriving,
+     the clock runs on from when you set out. A raid away from home starts when you're ready and only
+     its length passes; from home it starts at the raid's own time of day, as before.
+     **Tiredness** fills as you walk (10 a road) and raid (20 a raid), whatever the hour. Past 60
      you're tired: roads take a quarter longer and trouble finds you more. At 85 you can't walk on
      until you've slept (a taxi still takes you). Sleep away from home in three ways: **make camp**
      anywhere (free, seven hours, and something may come by in the night: dogs, a thief, rain, a

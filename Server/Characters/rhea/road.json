@@ -1,6 +1,7 @@
 {
   "postTrader": "50e8c6dd86be5c022e376602",
-  "walkMinutes": 150,
+  "walkMinutes": 60,
+  "roadMinutes": [ { "between": ["customs", "factory"], "minutes": 30 } ],
   "cost": { "energy": 25, "hydration": 25 },
   "quietChance": 0.25,
   "restPrice": { "energy": 40, "hydration": 40 },
@@ -27,8 +28,8 @@
     "price": 8000,
     "pricePerRoad": 4000,
     "cost": { "energy": 8, "hydration": 8 },
-    "minutes": 45,
-    "minutesPerRoad": 20,
+    "minutes": 15,
+    "minutesPerRoad": 15,
     "title": "A ride",
     "texts": [
       { "text": "The car is a Lada with one door a different colour from the rest. The Scav driving it smokes the whole way, takes the back roads, and talks about nothing but the price of fuel. He drops you off at the edge of {{to}} and is gone before you've turned around." },
@@ -38,7 +39,7 @@
     "line": "a ride with a Scav driver",
     "told": "{{user}} paid a Scav with a car to drive them from {{from}} to {{to}}, all in one go."
   },
-  "fatigue": { "max": 100, "road": 15, "taxi": 5, "raid": 20, "tired": 60, "exhausted": 85, "tiredMinutes": 1.25, "tiredKindWeight": { "trouble": 1.3 } },
+  "fatigue": { "max": 100, "road": 10, "taxi": 5, "raid": 20, "tired": 60, "exhausted": 85, "tiredMinutes": 1.25, "tiredKindWeight": { "trouble": 1.3 } },
   "night": {
     "from": "21:00",
     "until": "05:00",
@@ -153,7 +154,7 @@
           },
           "choices": [
             { "text": "Take the rounds and thank them.", "give": { "items": [ { "ammo": 60 } ] }, "next": "rounds" },
-            { "text": "Sit with them a while.", "give": { "items": [ { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }, { "tpl": "5448ff904bdc2d6f028b456e", "count": 1 } ] }, "time": 30, "next": "sat" },
+            { "text": "Sit with them a while.", "give": { "items": [ { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }, { "tpl": "5448ff904bdc2d6f028b456e", "count": 1 } ] }, "time": 15, "next": "sat" },
             { "text": "Wave and keep going.", "next": "wave" }
           ]
         },
@@ -205,7 +206,7 @@
           "text": "A rope across the road between two cars, and two Scavs behind it with a cardboard sign: TOLL.\n\n\"Five thousand and you walk through. Or go round by the fields. Your legs.\"",
           "choices": [
             { "text": "Pay the toll.", "pay": 5000, "next": "paid" },
-            { "text": "Go round by the fields.", "time": 90, "next": "round" },
+            { "text": "Go round by the fields.", "time": 45, "next": "round" },
             { "text": "Turn back.", "turnBack": true, "next": "back" }
           ]
         },
@@ -232,7 +233,7 @@
         "start": {
           "text": "Wrecked cars pushed across the road and fresh brass on the asphalt. A glint from a window up the street. Someone is still up there.",
           "choices": [
-            { "text": "Wait for dark and slip past.", "time": 180, "next": "past" },
+            { "text": "Wait for dark and slip past.", "time": 90, "next": "past" },
             { "text": "Turn back.", "turnBack": true, "next": "back" }
           ]
         },
@@ -256,7 +257,7 @@
         "start": {
           "text": "A man sits against a fence post holding his thigh, blood through his fingers. Scav jacket, no gun anywhere near him.\n\n\"Please. I just need it to stop.\"",
           "choices": [
-            { "text": "Stop the bleeding with one of your bandages.", "take": { "tpl": [ "544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472" ], "count": 1, "what": "bandage" }, "time": 30, "give": { "items": [ { "tpl": "5449016a4bdc2d6f028b456f", "count": 8000 } ] }, "next": "helped", "told": "{{user}} used one of their own bandages on him." },
+            { "text": "Stop the bleeding with one of your bandages.", "take": { "tpl": [ "544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472" ], "count": 1, "what": "bandage" }, "time": 15, "give": { "items": [ { "tpl": "5449016a4bdc2d6f028b456f", "count": 8000 } ] }, "next": "helped", "told": "{{user}} used one of their own bandages on him." },
             { "text": "Walk on.", "next": "left" }
           ]
         },
@@ -281,7 +282,7 @@
           "text": "A crack, and the asphalt jumps a metre to your left. Then a burst from the tree line, high and wild. You're in the ditch before you've thought about it. Two of them, maybe three, and none of them can shoot.",
           "choices": [
             { "text": "Push through along the ditch and get past them.", "chance": 0.6, "next": "through", "fail": "hit" },
-            { "text": "Crawl back out of sight and go the long way round.", "time": 90, "bars": { "energy": -10, "hydration": -10 }, "next": "crawl" },
+            { "text": "Crawl back out of sight and go the long way round.", "time": 45, "bars": { "energy": -10, "hydration": -10 }, "next": "crawl" },
             { "text": "Turn back.", "turnBack": true, "next": "back" }
           ]
         },
@@ -357,7 +358,7 @@
         "start": {
           "text": "The road bends a long way round a field. Across the field it's a quarter of the distance, and there's a path trodden through the grass. There's also a board nailed to a fence post with one word painted on it: MINES. The paint is old. The path isn't.",
           "choices": [
-            { "text": "Go the long way round.", "time": 120, "bars": { "energy": -5, "hydration": -5 }, "next": "round" },
+            { "text": "Go the long way round.", "time": 60, "bars": { "energy": -5, "hydration": -5 }, "next": "round" },
             { "text": "Follow the path, one step at a time.", "chance": 0.75, "next": "across", "fail": "mine" }
           ]
         },
@@ -366,7 +367,7 @@
         },
         "across": {
           "text": "You put your feet where other feet have been and don't think about anything else. On the far side your legs are shaking. You're well ahead of where the road would have put you.",
-          "time": -40
+          "time": -20
         },
         "mine": {
           "text": "A click under your boot, then the world goes white. Somebody's old mine, half rotten, and half a charge. Half is plenty.",
@@ -393,9 +394,9 @@
         "start": {
           "text": "One shot, from very far away, and the man walking ahead of you on the road just sits down and doesn't get up. You're in the ditch. Every time you move, a round snaps into the bank above you. Patient. Good. Somewhere up on the high ground.",
           "choices": [
-            { "text": "Stay down and wait for dark.", "time": 240, "bars": { "energy": -10, "hydration": -15 }, "next": "dark" },
+            { "text": "Stay down and wait for dark.", "time": 120, "bars": { "energy": -10, "hydration": -15 }, "next": "dark" },
             { "text": "Sprint for the culvert when he reloads.", "chance": 0.65, "next": "made", "fail": "hit" },
-            { "text": "Crawl back the way you came.", "turnBack": true, "time": 60, "next": "back" }
+            { "text": "Crawl back the way you came.", "turnBack": true, "time": 30, "next": "back" }
           ]
         },
         "dark": {
@@ -426,7 +427,7 @@
         "start": {
           "text": "Seven or eight of them come out of an empty yard, low and quiet, the way dogs do when they've stopped being anyone's. They spread out across the road ahead of you.",
           "choices": [
-            { "text": "Get up on a car roof and wait for them to lose interest.", "time": 60, "next": "roof" },
+            { "text": "Get up on a car roof and wait for them to lose interest.", "time": 30, "next": "roof" },
             { "text": "Fire a shot over them.", "chance": 0.8, "next": "scattered", "fail": "bitten" }
           ]
         },
@@ -459,7 +460,7 @@
         "start": {
           "text": "The sky goes the colour of a bruise and the rain comes in sideways, cold enough to sting. Within a minute you're soaked through. There's a roofless house off the road with one corner still dry.",
           "choices": [
-            { "text": "Sit it out in the corner of the house.", "time": 240, "bars": { "energy": -10 }, "next": "shelter" },
+            { "text": "Sit it out in the corner of the house.", "time": 120, "bars": { "energy": -10 }, "next": "shelter" },
             { "text": "Put your head down and push on.", "bars": { "energy": -15, "hydration": -5 }, "chance": 0.8, "next": "push", "fail": "fell" }
           ]
         },
@@ -539,7 +540,7 @@
           "text": "A man face down in the ditch, a few days gone. Somebody's already been through his pockets: the lining is turned out and his boots are missing. They didn't look very hard.",
           "choices": [
             { "text": "Go through what's left.", "next": "searched" },
-            { "text": "Cover him with his coat and go on.", "time": 20, "next": "covered", "told": "{{user}} stopped to cover him with his coat." }
+            { "text": "Cover him with his coat and go on.", "time": 10, "next": "covered", "told": "{{user}} stopped to cover him with his coat." }
           ]
         },
         "searched": {
@@ -621,7 +622,7 @@
         "start": {
           "text": "A pipe in a stone wall by the road, with water running out of it clear and cold into a trough. Somebody has wired a tin cup to the pipe. There are fresh boot prints in the mud, so people drink here and live.",
           "choices": [
-            { "text": "Drink your fill.", "time": 20, "bars": { "hydration": 35 }, "next": "drank" },
+            { "text": "Drink your fill.", "time": 10, "bars": { "hydration": 35 }, "next": "drank" },
             { "text": "Don't trust it. Walk on.", "next": "on" }
           ]
         },
@@ -648,7 +649,7 @@
           "text": "A kid with a parcel strapped to his chest sits in the shade of a bus stop, red in the face. He shows you a scrap of paper with {{trader}}'s mark on it before you can ask.\n\n\"Running for {{trader}}. Ran out of water an hour ago. Got any?\"",
           "choices": [
             { "text": "Give him water.", "take": { "tpl": [ "5448fee04bdc2dbc018b4567", "5c0fa877d174af02a012e1cf" ], "count": 1, "what": "water" }, "standing": 0.02, "next": "water", "told": "{{user}} gave him their water." },
-            { "text": "Walk with him as far as {{to}}.", "time": 45, "standing": 0.01, "next": "walked", "told": "{{user}} walked the rest of the way with him." },
+            { "text": "Walk with him as far as {{to}}.", "time": 20, "standing": 0.01, "next": "walked", "told": "{{user}} walked the rest of the way with him." },
             { "text": "Wish him luck and go on.", "next": "on" }
           ]
         },
@@ -711,12 +712,12 @@
         "start": {
           "text": "An old man in a flat cap is splitting kindling outside a house that still has its windows. He watches you come up the road and points his axe at the hill.\n\n\"The road goes round. Over the top there's a path. My legs used it for fifty years.\"",
           "choices": [
-            { "text": "Take his path.", "time": -60, "bars": { "energy": 5, "hydration": 5 }, "next": "short" },
+            { "text": "Take his path.", "time": -30, "bars": { "energy": 5, "hydration": 5 }, "next": "short" },
             { "text": "Thank him and keep to the road.", "next": "road" }
           ]
         },
         "short": {
-          "text": "A goat track over the hill and down through an orchard gone wild. It cuts an hour off the walk, and the apples are sour but they're apples."
+          "text": "A goat track over the hill and down through an orchard gone wild. It cuts half an hour off the walk, and the apples are sour but they're apples."
         },
         "road": {
           "text": "He shrugs and goes back to his kindling. \"Young people.\""
@@ -735,8 +736,8 @@
         "start": {
           "text": "A woman and two half-grown boys stirring a pot over a fire behind a garden wall. It smells like actual food. The older boy keeps a shotgun across his knees and an eye on you.\n\n\"Bowl's fifteen hundred,\" the woman says. \"Or bring something for the pot.\"",
           "choices": [
-            { "text": "Pay for a bowl.", "pay": 1500, "time": 30, "bars": { "energy": 25, "hydration": 15 }, "next": "ate" },
-            { "text": "Put a can of your own in the pot and eat with them.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "food" }, "time": 40, "bars": { "energy": 30, "hydration": 15 }, "next": "shared", "told": "{{user}} added food of their own to the pot and ate with them." },
+            { "text": "Pay for a bowl.", "pay": 1500, "time": 15, "bars": { "energy": 25, "hydration": 15 }, "next": "ate" },
+            { "text": "Put a can of your own in the pot and eat with them.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "food" }, "time": 20, "bars": { "energy": 30, "hydration": 15 }, "next": "shared", "told": "{{user}} added food of their own to the pot and ate with them." },
             { "text": "Thank them and go on.", "next": "on" }
           ]
         },
@@ -796,7 +797,7 @@
         "start": {
           "text": "A horse and cart, the first horse you've seen in months, with a farmer on the box and sacks of something in the back. He pulls up without being asked.\n\n\"Two thousand and you sit on the sacks. Going your way.\"",
           "choices": [
-            { "text": "Climb on.", "pay": 2000, "time": -60, "bars": { "energy": 10, "hydration": 5 }, "next": "ride" },
+            { "text": "Climb on.", "pay": 2000, "time": -30, "bars": { "energy": 10, "hydration": 5 }, "next": "ride" },
             { "text": "Walk.", "next": "walk" }
           ]
         },
@@ -824,7 +825,7 @@
             "usec": "A USEC team taking a break by a wrecked checkpoint. Their medic has a bag open on the bonnet of a car and is restocking it. She looks you up and down.\n\n\"You walk like it hurts. Sit. Five minutes, on the house.\""
           },
           "choices": [
-            { "text": "Let her look you over.", "time": 20, "heal": { "hp": 0, "fractures": true }, "next": "patched", "told": "Their medic patched {{user}} up." },
+            { "text": "Let her look you over.", "time": 10, "heal": { "hp": 0, "fractures": true }, "next": "patched", "told": "Their medic patched {{user}} up." },
             { "text": "\"I'm fine.\"", "next": "fine" }
           ]
         },
@@ -849,12 +850,12 @@
         "start": {
           "text": "The headset clicks.\n\n\"Bunker, Rook.\" Her voice, low and flat. \"Net's talking about a group on your road, ahead of you. Could be nothing. Your call.\"",
           "choices": [
-            { "text": "\"Copy. Taking the long way.\"", "time": 60, "next": "long", "told": "{{user}} took her advice and went the long way." },
+            { "text": "\"Copy. Taking the long way.\"", "time": 30, "next": "long", "told": "{{user}} took her advice and went the long way." },
             { "text": "\"Copy. Going through.\"", "chance": 0.8, "next": "through", "fail": "hit" }
           ]
         },
         "long": {
-          "text": "\"Copy.\" The click of her going off the net. The long way is an hour of back gardens and nothing happens in any of them.",
+          "text": "\"Copy.\" The click of her going off the net. The long way is half an hour of back gardens and nothing happens in any of them.",
           "bars": { "energy": -5, "hydration": -5 }
         },
         "through": {
@@ -925,7 +926,7 @@
         "start": {
           "text": "A man in a Rogue's jacket with every patch cut off steps out of a bus shelter with his hands open and empty.\n\n\"Easy. Lantern sends his regards. You're the one who lives with the medic.\" He hands you a bottle of water. \"The road ahead is watched today. I can take you a way round.\"",
           "choices": [
-            { "text": "Go with him.", "time": -30, "next": "with", "told": "{{user}} went with him." },
+            { "text": "Go with him.", "time": -15, "next": "with", "told": "{{user}} went with him." },
             { "text": "Thank him, and keep to the road.", "next": "road" }
           ]
         },

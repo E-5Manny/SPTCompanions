@@ -765,7 +765,8 @@ namespace SPTCompanions.Client.Net
         // With scouting, what is on the road there: "quiet" or an encounter's kind ("post", "trouble", ...); null without
         [JsonProperty("scouted")] public string Scouted;
 
-        // A destination: when a walk set out now arrives ("00:40"), and whether it is a night road
+        // A destination: how long the walk takes from now (minutes), when it arrives ("00:40"), and whether it is a night road
+        [JsonProperty("walkMinutes")] public int WalkMinutes;
         [JsonProperty("arrive")] public string Arrive;
         [JsonProperty("night")] public bool Night;
     }

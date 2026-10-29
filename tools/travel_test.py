@@ -135,6 +135,13 @@ def play(location, result, transit_to=None, side="Pmc", minutes=20):
                  f"err={ended.get('err')} {ended.get('errmsg') or ''}")
 
 
+def story_clock():
+    """Her story clock in minutes, from the presence bar's day and time."""
+    now = call("/companions/presence/state", {"companionId": ""})
+    hours, minutes = (int(x) for x in now["time"].split(":"))
+    return now["day"] * 1440 + hours * 60 + minutes
+
+
 def expect_at(place, legs, title):
     now = state()
     check(f"{title}: at {place or 'home'}, {legs} raid(s) into the trip",
@@ -337,8 +344,11 @@ def main():
           json.dumps(sent)[:160])
 
     print("\n== on to Interchange and home through Streets")
+    started = story_clock()
     play("bigmap", "Transit", transit_to="Interchange")
     expect_at("interchange", 2, "after the transit")
+    check("a raid started away doesn't wait for its time of day: 30 minutes and its 20", story_clock() - started == 50,
+          f"moved {story_clock() - started} minutes")
     play("Interchange", "Survived")
     expect_at("interchange", 3, "after an extract at Interchange")
     play("Interchange", "Transit", transit_to="TarkovStreets")

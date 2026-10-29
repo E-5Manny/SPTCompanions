@@ -135,6 +135,9 @@ public record Presence
     /// <summary>The game's time of day (minutes after midnight) in the raid the player is in, null when none.</summary>
     [JsonPropertyName("raidAt")] public int? RaidAt { get; set; }
 
+    /// <summary>True when that raid started away from home (travel): it starts when the player is ready, not at its time of day.</summary>
+    [JsonPropertyName("raidAway")] public bool RaidAway { get; set; }
+
     /// <summary>Where she was working before she went to sleep on her own; she goes back to it when she wakes.</summary>
     [JsonPropertyName("resumeArea")] public string? ResumeArea { get; set; }
 

@@ -31,7 +31,7 @@ public class RaidStartPatch : AbstractPatch
     [PatchPrefix]
     public static void Prefix(MongoId sessionId, StartLocalRaidRequestData request)
     {
-        _presence?.RaidStarted(sessionId, request?.Location, request?.TimeVariant);
+        _presence?.RaidStarted(sessionId, request?.Location, request?.TimeVariant, _travel?.IsAway(sessionId.ToString()) == true);
         _travel?.RaidStarted(sessionId);
     }
 }

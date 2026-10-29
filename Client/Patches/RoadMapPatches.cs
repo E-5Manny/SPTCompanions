@@ -199,7 +199,7 @@ public static class RoadMap
                     var night = !to.Night || State.NightGear == null ? ""
                         : State.NightGear.Tier == "none" ? " · a night road, and no light" : $" · a night road, with {State.NightGear.Name}";
                     _line.text = State.CanSetOut || string.IsNullOrEmpty(State.Reason)
-                        ? $"Leaves {State.Clock?.Time} · arrives about {to.Arrive}{night}\n"
+                        ? $"Leaves {State.Clock?.Time}{(to.WalkMinutes > 0 ? $" · about {RoadScreen.Duration(to.WalkMinutes)}" : "")} · arrives about {to.Arrive}{night}\n"
                           + $"−{Math.Round(cost.Energy)} energy, −{Math.Round(cost.Hydration)} hydration "
                           + $"(you have {Math.Round(State.Energy)} / {Math.Round(State.Hydration)}) · tiredness {Math.Round(State.Fatigue)}/{Math.Round(State.FatigueMax)}"
                         : State.Reason;

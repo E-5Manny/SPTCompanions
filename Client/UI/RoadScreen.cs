@@ -309,7 +309,7 @@ public class RoadScreen : MonoBehaviour
             return;
         }
 
-        UIKit.Text(_body, $"Where to? About {Duration(state.WalkMinutes)} on foot from now, and anything can be on the road.", Theme.FontS, Theme.TextDim);
+        UIKit.Text(_body, "Where to? Anything can be on the road.", Theme.FontS, Theme.TextDim);
         var bars = UIKit.Node("Bars", _body);
         UIKit.HStack(bars, 16, expandHeight: false);
         Bar(bars, "ENERGY", state.Energy, state.EnergyMax);
@@ -340,7 +340,8 @@ public class RoadScreen : MonoBehaviour
             button.interactable = state.CanSetOut;
             if (!string.IsNullOrEmpty(place.Arrive))
             {
-                UIKit.Text(cell, $"arrive about {place.Arrive}{(place.Night ? " · night" : "")}", Theme.FontXS, Theme.TextDim);
+                UIKit.Text(cell, $"{(place.WalkMinutes > 0 ? $"about {Duration(place.WalkMinutes)} · " : "")}arrive {place.Arrive}{(place.Night ? " · night" : "")}",
+                    Theme.FontXS, Theme.TextDim);
             }
 
             if (ScoutLine(place.Scouted) is { } scouted)

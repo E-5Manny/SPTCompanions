@@ -11,7 +11,7 @@ from tools/new_profile.py: the raids rewrite its inventory and the road spends i
 What it plays:
 - the clock: the road's and the travel state's are her clock; a destination's arrival time is the clock
   plus the walk; a road moves the clock by exactly its walk, and the arrival page gets both ends;
-- tiredness: +20 a raid, +15 a road (+5 more on a night road in the dark), walks a quarter longer once
+- tiredness: +20 a raid, +10 a road (+5 more on a night road in the dark), walks a quarter longer once
   tired, refused at 85 with the taxi still open;
 - a rough camp at Interchange (the rain): seven hours, tiredness 15 plus the rain's 15, energy and
   hydration down, the place unchanged; a bed at Ragman's: paid by loyalty, eight hours, tiredness 0;
@@ -34,7 +34,8 @@ FLASHLIGHT = "59d790f486f77403cb06aec6"  # Armytek Predator
 NVG = "57235b6f24597759bf5a30f1"         # AN/PVS-14
 LASER = "5c079ed60db834001a66b372"       # TT DLP laser sight: lights nothing
 RAGMAN = "5ac3b934156ae10c4430e83c"
-WALK = 150
+WALK = 60
+SHORT = {frozenset(("customs", "factory")): 30}   # road.json roadMinutes
 TIERS = {"none": 1.3, "light": 1.1, "nvg": 1.0}
 
 
@@ -101,9 +102,10 @@ def flashlight_in_pockets(character):
 
 # ---------- the road ----------
 
-def expected_walk(state):
-    """What a road set out on now should take: tired and the night counted (the night by the walk's middle)."""
-    minutes = WALK * (1.25 if state["fatigue"] >= state["tired"] else 1)
+def expected_walk(state, to):
+    """What a road set out on now should take: its length, tired and the night counted (the night by the walk's middle)."""
+    length = SHORT.get(frozenset((state.get("at") or "home", to)), WALK)
+    minutes = length * (1.25 if state["fatigue"] >= state["tired"] else 1)
     middle = (state["clock"]["minutes"] + int(minutes / 2)) % 1440
     if middle >= 21 * 60 or middle < 5 * 60:
         minutes *= TIERS[state["nightGear"]["tier"]]
@@ -113,11 +115,11 @@ def expected_walk(state):
 def walk(to, title):
     """Sets out for a place, checks the clock and the tiredness on the way, and arrives."""
     before = road()
-    walk_minutes = expected_walk(before)
+    walk_minutes = expected_walk(before, to)
     dest = next((d for d in before["destinations"] if d["key"] == to), None)
     night = bool(dest and dest.get("night"))
-    check(f"{title}: the walk takes {walk_minutes} minutes", before["walkMinutes"] == walk_minutes,
-          f"walkMinutes={before['walkMinutes']} fatigue={before['fatigue']} at {before['clock']['time']} gear={before['nightGear']}")
+    check(f"{title}: the walk takes {walk_minutes} minutes", (dest or {}).get("walkMinutes") == walk_minutes,
+          f"walkMinutes={(dest or {}).get('walkMinutes')} fatigue={before['fatigue']} at {before['clock']['time']} gear={before['nightGear']}")
     if dest:
         arrive = (before["clock"]["minutes"] + walk_minutes) % 1440
         check(f"{title}: it arrives at {arrive // 60:02d}:{arrive % 60:02d}", dest.get("arrive") == f"{arrive // 60:02d}:{arrive % 60:02d}",
@@ -126,7 +128,7 @@ def walk(to, title):
     card = out.get("road") or {}
     check(f"{title}: on the road, the card says when they set out",
           card.get("setOut") == f"Set out {before['clock']['time']}", json.dumps(card)[:300])
-    added = 15 + (5 if night and before["nightGear"]["tier"] == "none" else 0)
+    added = 10 + (5 if night and before["nightGear"]["tier"] == "none" else 0)
     check(f"{title}: tiredness +{added}", out.get("fatigue") == min(100, before["fatigue"] + added),
           f"{before['fatigue']} -> {out.get('fatigue')}")
     check(f"{title}: a night road says so", bool(card.get("night")) == night, f"night={night} card={card.get('night')!r}")
@@ -180,7 +182,9 @@ def main():
     now = road()
     check("still at Customs after a raid there", now.get("at") == "customs", str(now.get("at")))
     walk("interchange", "Customs to Interchange, tired")
+    raid("interchange")
     now = road()
+    check("still at Interchange after a raid there", now.get("at") == "interchange", str(now.get("at")))
     check("exhausted at 85 or more: no walking on", now["fatigue"] >= 85 and not now["canSetOut"]
           and "dead on your feet" in (now.get("reason") or "") and "camp" in (now.get("reason") or ""), f"{now['fatigue']} {now.get('reason')}")
     refused = road("setout", {"to": "customs"})

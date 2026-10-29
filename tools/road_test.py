@@ -192,7 +192,7 @@ def main():
                                    "scheme_id": 0, "scheme_items": [{"id": money["_id"], "count": price}]})
     check("away from the post its trader refuses with the game's 'trader disabled'", not ok and any(str(w.get("code")) == "512" for w in warnings), detail[:160])
     done = finish("interchange")
-    check_clock(started, 150 + 45, "the walk and a rest at the post")
+    check_clock(started, 60 + 45, "the walk and a rest at the post")
     check("arriving opens Ragman, and the response says so",
           RAGMAN not in t.disabled_traders() and (done.get("changes") or {}).get("traderRelations", {}).get(RAGMAN, {}).get("disabled") is False)
     after = road()
@@ -217,7 +217,7 @@ def main():
           json.dumps(rode.get("road"))[:200])
     check("the ride's last words end the encounter", rode["road"]["over"] is True and rode["road"]["text"], json.dumps(rode.get("road"))[:200])
     finish("reserve")
-    check_clock(started, 150, "a road that ended in a ride")
+    check_clock(started, 60, "a road that ended in a ride")
     check("the ride cost no more food and water than the road set out on", bars() == (75, 75), str(bars()))
 
     print("\n== friendly PMCs")
@@ -272,7 +272,7 @@ def main():
     now = set_out("customs", "quiet")
     check("a quiet road is over at once", now["road"]["over"] and now["road"]["text"], json.dumps(now["road"])[:200])
     finish("customs")
-    check_clock(started, 150, "a quiet road")
+    check_clock(started, 30, "a quiet road (Factory to Customs, next door)")
 
     print("\n== the road home")
     started = clock()
@@ -280,7 +280,7 @@ def main():
     waited = road("choose", {"index": 0})
     check("waiting for dark ends the encounter", waited["road"]["over"] is True, json.dumps(waited.get("road"))[:200])
     finish("interchange")
-    check_clock(started, 150 + 180, "the walk and three hours waiting for dark")
+    check_clock(started, 60 + 90, "the walk and an hour and a half waiting for dark")
     now = road()
     check("from Interchange the road goes home", "home" in [d["key"] for d in now["destinations"]], str(now["destinations"]))
     road("setout", {"to": "home"})

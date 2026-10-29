@@ -319,8 +319,11 @@ public partial class PresenceService(
         }
     }
 
-    /// <summary>The raid that is starting: the game's own time of day in it, which is when the player gets there.</summary>
-    public void RaidStarted(MongoId sessionId, string? location, string? timeVariant)
+    /// <summary>
+    /// The raid that is starting: the game's own time of day in it, which is when the player gets there from
+    /// home. Away (travel) the player is already there, so the raid starts as soon as they are ready.
+    /// </summary>
+    public void RaidStarted(MongoId sessionId, string? location, string? timeVariant, bool away = false)
     {
         try
         {
@@ -333,6 +336,7 @@ public partial class PresenceService(
                 {
                     var presence = Of(scope, story.BuiltIn!);
                     presence.RaidAt = minute;
+                    presence.RaidAway = away;
                     presence.RaidStartedAt = Now();
                     scope.MarkDataDirty();
                 }
@@ -346,8 +350,8 @@ public partial class PresenceService(
 
     /// <summary>
     /// The raid is over: the clock moves to when the player is home (the raid's own time of day, its
-    /// length and the way back), the report is dated by it, and a divider goes in her chat. A raid that
-    /// doesn't end at home (a transit, or with travel on any raid away) isn't a homecoming: the clock
+    /// length and the way back; for a raid started away from home only its length), the report is dated
+    /// by it, and a divider goes in her chat. A raid that doesn't end at home (a transit, or with travel on any raid away) isn't a homecoming: the clock
     /// moves and nothing else. News from before the trip started (the last one's, never told) comes in
     /// now; what the player settled on this trip waits for a debrief.
     /// </summary>
@@ -367,10 +371,11 @@ public partial class PresenceService(
         var presence = Of(scope, companion.BuiltIn);
         var now = Clock(presence);
         var minutes = Math.Max(1, report.Minutes);
-        var home = presence.RaidAt is { } at
-            ? StoryClock.Next(now + 30, at) + minutes + 45
+        var home = presence.RaidAway ? now + 30 + minutes
+            : presence.RaidAt is { } at ? StoryClock.Next(now + 30, at) + minutes + 45
             : now + minutes + 120;
         presence.RaidAt = null;
+        presence.RaidAway = false;
         presence.Clock = home;
         report.StoryAt = home;
         scope.MarkDataDirty();

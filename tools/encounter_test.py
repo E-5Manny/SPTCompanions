@@ -150,7 +150,7 @@ def main():
     r.set_out("customs", "local")
     road("choose", {"index": 0})
     r.finish("customs")
-    r.check_clock(started, 150 - 60, "a road an hour shorter")
+    r.check_clock(started, 60 - 30, "a road half an hour shorter")
     check("the short way gave back a little food and water", r.bars() == (80, 80), str(r.bars()))
 
     print("\n== an ambush, and the gamble comes off")

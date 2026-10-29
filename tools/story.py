@@ -552,6 +552,33 @@ def check_road(road, travel, folder, problems, card):
         problems.append("road.json quietChance: should be between 0 and 1")
     if not road.get("quiet"):
         problems.append("road.json: no quiet road texts")
+    if not isinstance(road.get("walkMinutes", 60), int) or road.get("walkMinutes", 60) <= 0:
+        problems.append("road.json walkMinutes: should be a whole number of minutes above 0")
+    home = set(travel.get("home") or [])
+    neighbours = travel.get("neighbours") or {}
+
+    def borders(a, b):
+        sources = home if a == "home" else {a}
+        targets = home if b == "home" else {b}
+        return any(t in (neighbours.get(s) or []) for s in sources for t in targets)
+
+    pairs = set()
+    for i, length in enumerate(road.get("roadMinutes") or []):
+        between = length.get("between") or []
+        where = f"road.json roadMinutes {i + 1}"
+        if len(between) != 2 or between[0] == between[1]:
+            problems.append(f"{where}: 'between' should name two places")
+            continue
+        for place in between:
+            if place != "home" and place not in places:
+                problems.append(f"{where}: '{place}' isn't a place (or 'home')")
+        if not borders(between[0], between[1]):
+            problems.append(f"{where}: {between[0]} and {between[1]} don't border each other in travel.json neighbours")
+        if frozenset(between) in pairs:
+            problems.append(f"{where}: {between[0]}-{between[1]} is listed twice")
+        pairs.add(frozenset(between))
+        if not isinstance(length.get("minutes"), int) or length["minutes"] <= 0:
+            problems.append(f"{where}: 'minutes' should be a whole number above 0")
     cost = road.get("cost") or {}
     for key in ("energy", "hydration"):
         if not isinstance(cost.get(key), (int, float)) or not 0 <= cost[key] <= 100:

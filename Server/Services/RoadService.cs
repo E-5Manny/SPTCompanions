@@ -48,7 +48,7 @@ public class RoadService(
 
     private const string Fracture = "Fracture";
 
-    /// <summary>The shortest a road can take on her clock, however many shortcuts.</summary>
+    /// <summary>The shortest a road can take on her clock, however many shortcuts: half its length, and never more than this.</summary>
     private const int LeastMinutes = 30;
 
     private RoadRules? Rules => travel.Rules?.Road;
@@ -72,8 +72,8 @@ public class RoadService(
             }
 
             var from = state.At;
-            var walking = Walking(scope, pmc, effects);
             to = to.Trim().ToLowerInvariant();
+            var walking = Walking(scope, pmc, effects, from, to);
             var output = Output(sessionId, pmc);
             RoadTrip road;
             RoadEncounter? encounter = null;
@@ -347,8 +347,8 @@ public class RoadService(
             {
                 // A road saved before the walk was kept takes what one took then
                 var minutes = road.Walk > 0 ? road.Walk
-                    : road.Taxi && Rules!.Taxi is { } taxi ? taxi.Minutes + taxi.MinutesPerRoad * road.Roads : Rules!.WalkMinutes;
-                presence.RoadEnded(scope, companion, step, Math.Max(road.Camp ? 60 : LeastMinutes, minutes + road.Minutes),
+                    : road.Taxi && Rules!.Taxi is { } taxi ? taxi.Minutes + taxi.MinutesPerRoad * road.Roads : RoadMinutes(road.From, road.To);
+                presence.RoadEnded(scope, companion, step, Math.Max(road.Camp ? 60 : Math.Min(LeastMinutes, Math.Max(1, minutes / 2)), minutes + road.Minutes),
                     road.TurnedBack ? $"the road to {toName}" : fromName);
             }
 
@@ -507,17 +507,19 @@ public class RoadService(
     /// falls in the night), the night tier when it is a night road, and the perks' effects with tiredness
     /// and the night worked in. Setting out and scouting both use it, so a scouted road is the road walked.
     /// </summary>
-    private (int Minutes, RoadNightTier? Night, RoadEffects Effects) Walking(CompanionStore.ProfileScope scope, PmcData? pmc, RoadEffects effects)
+    private (int Minutes, RoadNightTier? Night, RoadEffects Effects) Walking(CompanionStore.ProfileScope scope, PmcData? pmc, RoadEffects effects,
+        string? from, string to)
     {
         var rules = Rules!;
+        var length = RoadMinutes(from, to);
         if (config.DebugPlainRoads)
         {
-            return (rules.WalkMinutes, null, effects);
+            return (length, null, effects);
         }
 
         var fatigue = rules.Fatigue;
         var tired = (scope.Data.Travel?.Fatigue ?? 0) >= fatigue.Tired;
-        var minutes = rules.WalkMinutes * (tired ? fatigue.TiredMinutes : 1);
+        var minutes = length * (tired ? fatigue.TiredMinutes : 1);
         var weights = new Dictionary<string, double>(effects.KindWeight);
         if (tired)
         {
@@ -538,6 +540,17 @@ public class RoadService(
         }
 
         return ((int)Math.Round(minutes), night, effects with { KindWeight = weights, Quiet = quiet });
+    }
+
+    /// <summary>How long the road between two places takes by day, not tired: its own length or the usual one.</summary>
+    private int RoadMinutes(string? from, string? to)
+    {
+        var rules = Rules!;
+        var (a, b) = (Key(from), Key(to));
+        return rules.RoadMinutes.FirstOrDefault(r => r.Between.Count == 2
+                && (string.Equals(r.Between[0], a, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Between[1], b, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(r.Between[0], b, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Between[1], a, StringComparison.OrdinalIgnoreCase)))
+            ?.Minutes ?? rules.WalkMinutes;
     }
 
     private static void Multiply(Dictionary<string, double> weights, Dictionary<string, double> by)
@@ -1301,7 +1314,8 @@ public class RoadService(
         var money = pmc == null ? 0 : (long)carry.CarriedRoubles(pmc);
         var effects = perks.Effects(scope, pmc);
         var refusal = travel.RoadOn ? Refusal(scope, state, pmc, effects.Cost) : ("The road is switched off.", "road_off");
-        var walking = travel.RoadOn ? Walking(scope, pmc, effects) : (Rules?.WalkMinutes ?? 0, null, effects);
+        var places = travel.RoadOn && state.Road == null ? Destinations(state.At) : [];
+        var walks = places.ToDictionary(to => to, to => Walking(scope, pmc, effects, state.At, to));
         var now = travel.Now(scope);
         var fatigue = Rules?.Fatigue ?? new RoadFatigue();
         var taxiMoney = pmc == null ? 0 : state.At == null ? (long)AllRoubles(pmc) : money;
@@ -1316,14 +1330,13 @@ public class RoadService(
             Here = Place(state.At),
 
             // Listed when hungry too, so the player sees where they could go once they have eaten
-            Destinations = travel.RoadOn && state.Road == null
-                ? Destinations(state.At).Select(to => Place(to) with
+            Destinations = places.Select(to => Place(to) with
                 {
-                    Scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walking.Effects) : null,
-                    Arrive = StoryClock.Time(now + walking.Minutes),
-                    Night = walking.Night != null,
-                }).ToList()
-                : [],
+                    Scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walks[to].Effects) : null,
+                    WalkMinutes = walks[to].Minutes,
+                    Arrive = StoryClock.Time(now + walks[to].Minutes),
+                    Night = walks[to].Night != null,
+                }).ToList(),
             Energy = bars?.Energy?.Current ?? 0,
             EnergyMax = bars?.Energy?.Maximum ?? 0,
             Hydration = bars?.Hydration?.Current ?? 0,
@@ -1354,7 +1367,7 @@ public class RoadService(
             FatigueMax = fatigue.Max,
             Tired = fatigue.Tired,
             Exhausted = fatigue.Exhausted,
-            WalkMinutes = walking.Minutes,
+            WalkMinutes = walks.Count > 0 ? walks.Values.First().Minutes : Rules?.WalkMinutes ?? 0,
             NightGear = Rules?.Night is { } night && nightGear.Best(pmc, night) is { } tier
                 ? new RoadNightGearView { Tier = tier.Id, Name = tier.Name, Effect = tier.Effect }
                 : null,

@@ -52,8 +52,11 @@ public record RoadRules
     /// <summary>The roadside post's trader: open only while the player is at a post.</summary>
     [JsonPropertyName("postTrader")] public string PostTrader { get; set; } = "";
 
-    /// <summary>How long a road takes on her clock, in minutes.</summary>
-    [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; set; } = 150;
+    /// <summary>How long a road takes on her clock, in minutes, unless <see cref="RoadMinutes"/> says otherwise.</summary>
+    [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; set; } = 60;
+
+    /// <summary>Roads of their own length (places next to each other), either way.</summary>
+    [JsonPropertyName("roadMinutes")] public List<RoadLength> RoadMinutes { get; set; } = [];
 
     /// <summary>The chance that nothing happens on a road (0 to 1).</summary>
     [JsonPropertyName("quietChance")] public double QuietChance { get; set; } = 0.25;
@@ -92,12 +95,19 @@ public record RoadRules
 /// Tiredness: filled by what the player does (roads, raids), emptied by sleep, never by the hour. Past
 /// <see cref="Tired"/> roads are slower and rougher; past <see cref="Exhausted"/> the player can't walk on.
 /// </summary>
+/// <summary>A road between two places (place keys, "home" for the home places) and how long it takes.</summary>
+public record RoadLength
+{
+    [JsonPropertyName("between")] public List<string> Between { get; set; } = [];
+    [JsonPropertyName("minutes")] public int Minutes { get; set; }
+}
+
 public record RoadFatigue
 {
     [JsonPropertyName("max")] public double Max { get; set; } = 100;
 
     /// <summary>What a road on foot adds, a taxi ride, and a PMC raid's end.</summary>
-    [JsonPropertyName("road")] public double Road { get; set; } = 15;
+    [JsonPropertyName("road")] public double Road { get; set; } = 10;
     [JsonPropertyName("taxi")] public double Taxi { get; set; } = 5;
     [JsonPropertyName("raid")] public double Raid { get; set; } = 20;
 
@@ -204,8 +214,8 @@ public record RoadTaxi
     [JsonPropertyName("cost")] public RoadCost Cost { get; set; } = new() { Energy = 8, Hydration = 8 };
 
     /// <summary>Minutes on her clock: <see cref="Minutes"/> plus <see cref="MinutesPerRoad"/> for each road.</summary>
-    [JsonPropertyName("minutes")] public int Minutes { get; set; } = 45;
-    [JsonPropertyName("minutesPerRoad")] public int MinutesPerRoad { get; set; } = 20;
+    [JsonPropertyName("minutes")] public int Minutes { get; set; } = 15;
+    [JsonPropertyName("minutesPerRoad")] public int MinutesPerRoad { get; set; } = 15;
 
     /// <summary>The card's heading and texts (one is picked).</summary>
     [JsonPropertyName("title")] public string Title { get; set; } = "";
@@ -362,7 +372,7 @@ public record RoadOutcome
     /// <summary>Items given (into what the player carries).</summary>
     [JsonPropertyName("give")] public RoadGive? Give { get; set; }
 
-    /// <summary>Minutes on her clock, more or (a shortcut) fewer; a road never takes under half an hour.</summary>
+    /// <summary>Minutes on her clock, more or (a shortcut) fewer; a road never takes under half its length (at most half an hour).</summary>
     [JsonPropertyName("time")] public int Time { get; set; }
 
     /// <summary>The player doesn't get there: back where they set out from, the road spent.</summary>
