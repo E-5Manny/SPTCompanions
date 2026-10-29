@@ -6,14 +6,14 @@
 Two ways to run it, each on a fresh profile from tools/new_profile.py:
 - with, in the test server's config.json (and no debugRoadEncounter),
       "debugRoadPerks": "gym,rations-3,canteens-3,fence-friend,rook-on-the-net,scouting,taxi,taxi-home,orders-1,tasks",
-      "debugOrderSeconds": 3
+      "debugOrderSeconds": 3, "debugPlainRoads": true
   every perk counts but the higher order levels. Checks the cheaper road, scouting (what it shows is what
   the road then holds), the taxi from home paid from the stash (her clock moved by the ride's minutes, the
   debrief line), the taxi home from away paid from what is carried, and an order from Prapor while home
   (paid from the stash with the fifth on top, nothing at once, his message with it once it is due,
   refused away), and the traders away open at home for tasks only (Prapor switched on, his task taken,
   buying, a hand-in and insurance with him refused; nothing tasks-only away).
-- with --none and no debugRoadPerks: a fresh save has earned nothing, so the road costs the full price,
+- with --none, "debugPlainRoads": true and no debugRoadPerks: a fresh save has earned nothing, so the road costs the full price,
   nothing is scouted, no taxi goes anywhere and no order can be placed.
 """
 import argparse

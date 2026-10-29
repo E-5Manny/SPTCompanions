@@ -33,6 +33,7 @@ public class RoadService(
     CarryTradeService carry,
     PresenceService presence,
     RoadPerks perks,
+    NightGear nightGear,
     PaymentService payment,
     ProfileHelper profileHelper,
     ItemHelper itemHelper,
@@ -65,12 +66,13 @@ public class RoadService(
             var state = scope.Data.Travel ??= new TravelState();
             var effects = perks.Effects(scope, pmc);
             var cost = taxi ? Rules?.Taxi?.Cost ?? effects.Cost : effects.Cost;
-            if (Refusal(state, pmc, cost) is { } why)
+            if (Refusal(scope, state, pmc, cost, taxi) is { } why)
             {
                 throw new ChatException(why.Text, why.Code);
             }
 
             var from = state.At;
+            var walking = Walking(scope, pmc, effects);
             to = to.Trim().ToLowerInvariant();
             var output = Output(sessionId, pmc);
             RoadTrip road;
@@ -97,6 +99,7 @@ public class RoadService(
                     Seed = seed,
                     Taxi = true,
                     Roads = ride.Roads,
+                    Walk = rules.Minutes + rules.MinutesPerRoad * ride.Roads,
                     Quiet = (rules.Texts.Count > 0 ? rules.Texts[new Random(seed).Next(rules.Texts.Count)].Text : "The ride is quiet.")
                         .Replace("{{to}}", to == Home ? "the blocks by the bunker" : Name(to)),
                     Results = [new RoadResultLine { Text = $"Paid {price:N0} roubles." }],
@@ -109,13 +112,15 @@ public class RoadService(
                     throw new ChatException("There's no road there from here.", "road_where");
                 }
 
-                (encounter, var random, var seed) = Ahead(scope, pmc, from, to, effects);
+                (encounter, var random, var seed) = Ahead(scope, pmc, from, to, walking.Effects);
                 road = new RoadTrip
                 {
                     From = from,
                     To = to,
                     Seed = seed,
                     Forced = ForcedGamble(state.RoadsWalked),
+                    Walk = walking.Minutes,
+                    Night = walking.Night?.Id,
                 };
                 if (encounter == null)
                 {
@@ -138,6 +143,15 @@ public class RoadService(
             var health = pmc.Health!;
             health.Energy!.Current = Math.Max(0, (health.Energy.Current ?? 0) - cost.Energy);
             health.Hydration!.Current = Math.Max(0, (health.Hydration.Current ?? 0) - cost.Hydration);
+
+            // And tires them, as they set out: more on foot, more again in the dark with nothing to see by
+            var fatigue = Rules!.Fatigue;
+            if (!config.DebugPlainRoads)
+            {
+                state.Fatigue = Math.Min(fatigue.Max, state.Fatigue + (taxi ? fatigue.Taxi : fatigue.Road + (walking.Night?.Fatigue ?? 0)));
+            }
+
+            road.SetOutAt = travel.Now(scope);
 
             state.Road = road;
 
@@ -283,9 +297,18 @@ public class RoadService(
             var toName = Name(road.To ?? Home);
             var line = road.Taxi ? Rules!.Taxi?.Line ?? "a ride"
                 : encounter?.Line is { Length: > 0 } l ? l : "a quiet road";
+            var camp = road.Camp ? Rules!.Sleep?.Camp : null;
+            if (road.Camp)
+            {
+                line = encounter?.Line is { Length: > 0 } cl ? cl : camp?.Line is { Length: > 0 } ql ? ql : "a quiet night";
+            }
+
             var told = road.Taxi ? Rules!.Taxi?.Told ?? "{{user}} got a ride from {{from}} to {{to}}."
-                : encounter?.Told is { Length: > 0 } t ? t : "The road was quiet: {{user}} walked it without meeting anyone.";
-            told = string.Join(" ", new[] { told }.Concat(road.Told));
+                : encounter?.Told is { Length: > 0 } t ? t
+                : road.Camp ? camp?.Told is { Length: > 0 } ct ? ct : "{{user}} slept rough at {{to}}."
+                : "The road was quiet: {{user}} walked it without meeting anyone.";
+            var night = NightTier(road.Night);
+            told = string.Join(" ", new[] { told }.Concat(road.Told).Concat(night?.Told is { Length: > 0 } nt ? [nt] : []));
             if (encounter != null)
             {
                 told = Texts(told, road, encounter, sessionId);
@@ -295,13 +318,19 @@ public class RoadService(
             {
                 From = road.From,
                 To = road.To,
-                Shown = $"On the road to {toName}: {line}{(road.TurnedBack ? ", and back" : "")}",
+                Shown = road.Camp ? $"Camped at {toName}: {line}" : $"On the road to {toName}: {line}{(road.TurnedBack ? ", and back" : "")}",
                 Told = told.Replace("{{from}}", fromName).Replace("{{to}}", toName)
                        + (road.TurnedBack ? $" {{{{user}}}} turned back to {fromName} and never got to {toName}." : ""),
                 At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             });
             state.Road = null;
-            state.RoadsWalked++;
+            var fatigue = Rules!.Fatigue;
+            state.Fatigue = Math.Clamp((road.Camp ? camp?.Fatigue ?? 0 : state.Fatigue) + road.Fatigue, 0, fatigue.Max);
+            if (!road.Camp)
+            {
+                state.RoadsWalked++;
+            }
+
             travel.Moved(scope, place);
 
             // Home is a homecoming as a raid's is: the trip ends, and what happened on it is for the debrief
@@ -316,26 +345,335 @@ public class RoadService(
 
             if (scope.Find(scope.Data.ActiveCompanionId) is { } companion)
             {
-                var minutes = road.Taxi && Rules!.Taxi is { } taxi ? taxi.Minutes + taxi.MinutesPerRoad * road.Roads : Rules!.WalkMinutes;
-                presence.RoadEnded(scope, companion, step, Math.Max(LeastMinutes, minutes + road.Minutes),
+                // A road saved before the walk was kept takes what one took then
+                var minutes = road.Walk > 0 ? road.Walk
+                    : road.Taxi && Rules!.Taxi is { } taxi ? taxi.Minutes + taxi.MinutesPerRoad * road.Roads : Rules!.WalkMinutes;
+                presence.RoadEnded(scope, companion, step, Math.Max(road.Camp ? 60 : LeastMinutes, minutes + road.Minutes),
                     road.TurnedBack ? $"the road to {toName}" : fromName);
             }
 
             scope.MarkDataDirty();
-            logger.Info($"[Companions] Road: arrived at {Name(dest)}{(road.TurnedBack ? " (turned back)" : "")}");
+            logger.Info($"[Companions] Road: {(road.Camp ? "woke at" : "arrived at")} {Name(dest)}{(road.TurnedBack ? " (turned back)" : "")}");
             var output = Output(sessionId, pmc);
             var traders = travel.SwitchTraders(scope, new MongoId(sessionId));
+            var now = travel.Now(scope);
             return View(scope, pmc, Changes(sessionId, pmc, output, traders),
-                arrived: Place(dest) with { Home = homecoming });
+                arrived: road.Camp ? null : Place(dest) with { Home = homecoming },
+                departedAt: road.SetOutAt, arrivedAt: now,
+                slept: road.Camp ? (int)(now - (road.SetOutAt ?? now)) : road.Slept,
+                nightLine: road.Camp ? null : night?.Line);
         });
+
+    /// <summary>
+    /// Sleeps: a rough camp where the player is (a card of its own, like a road, that may bring a visitor in
+    /// the night), a bed at the trader's on this map, or a bed at the post the road has stopped at. Sleep
+    /// takes the tiredness away whatever the hour, and her clock moves by the night.
+    /// </summary>
+    public Task<RoadStateResponse> SleepAsync(string sessionId, string kind) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            var state = scope.Data.Travel ??= new TravelState();
+            var money = (long)carry.CarriedRoubles(pmc);
+            var effects = perks.Effects(scope, pmc);
+            var option = Sleeps(scope, pmc, state, money, effects).FirstOrDefault(o => o.Kind == kind.Trim().ToLowerInvariant())
+                         ?? throw new ChatException(state.At == null && state.Road == null
+                             ? "You're home: your own bed is in the bunker."
+                             : "There's nowhere to sleep like that here.", "no_sleep");
+            if (!option.Open)
+            {
+                throw new ChatException(option.Reason ?? "You can't sleep here now.", "no_sleep");
+            }
+
+            var rules = Rules!.Sleep!;
+            var output = Output(sessionId, pmc);
+            var now = travel.Now(scope);
+            switch (option.Kind)
+            {
+                case "camp":
+                {
+                    var camp = rules.Camp!;
+                    var seed = Seed(scope.ProfileId, scope.Data.Raids.Count, state.RoadsWalked, $"camp@{state.At}@{now}");
+                    var random = new Random(seed);
+                    var encounter = RollCamp(scope, random, state.At!, pmc);
+                    var road = new RoadTrip
+                    {
+                        From = state.At,
+                        To = state.At,
+                        Seed = seed,
+                        Camp = true,
+                        Walk = camp.Minutes,
+                        SetOutAt = now,
+                        Forced = encounter == null ? null : ForcedCampGamble(encounter.Id),
+                        Encounter = encounter?.Id,
+                        Node = encounter?.Start,
+                        Quiet = encounter != null ? null
+                            : camp.Texts.Count > 0 ? camp.Texts[random.Next(camp.Texts.Count)].Text.Replace("{{to}}", Name(state.At!))
+                            : "The night is quiet.",
+                    };
+                    state.Road = road;
+
+                    // The night's cost in food and water, then whatever the first node does (a dog at the tent flap)
+                    var results = new List<RoadResultLine>();
+                    var health = false;
+                    if (camp.Bars != null && Bars(pmc, camp.Bars) is { } bars)
+                    {
+                        results.Add(bars);
+                        health = true;
+                    }
+
+                    if (encounter != null && encounter.Nodes.GetValueOrDefault(encounter.Start) is { } first)
+                    {
+                        health |= Apply(sessionId, pmc, road, encounter, first, new Random(SeedFor(road.Seed, encounter.Start, -1)), results, output);
+                    }
+
+                    road.Results = results;
+                    scope.MarkDataDirty();
+                    logger.Info($"[Companions] Road: camp at {Name(state.At!)}: {encounter?.Id ?? "quiet"}");
+                    var traders = travel.SwitchTraders(scope, new MongoId(sessionId));
+                    return View(scope, pmc, Changes(sessionId, pmc, output, traders), health: true);
+                }
+
+                case "trader":
+                {
+                    var bed = rules.Trader!;
+                    if (option.Price > 0 && !carry.PayCarried(new MongoId(sessionId), pmc, option.Price, output))
+                    {
+                        throw new ChatException("You don't have that much money on you.", "not_enough_money");
+                    }
+
+                    var trader = TraderAt(state.At);
+                    var name = TraderName(trader, sessionId);
+                    var health = bed.Bars != null && Bars(pmc, bed.Bars) != null;
+                    state.Fatigue = Math.Clamp(bed.Fatigue, 0, Rules.Fatigue.Max);
+                    state.Roads.Add(new RoadEvent
+                    {
+                        From = state.At,
+                        To = state.At,
+                        Shown = $"Slept at {name}'s on {Name(state.At!)}",
+                        Told = (bed.Told is { Length: > 0 } t ? t : "{{user}} paid {{trader}} for a bed on {{to}} and slept the night.")
+                            .Replace("{{trader}}", name).Replace("{{to}}", Name(state.At!)),
+                        At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    });
+                    if (scope.Find(scope.Data.ActiveCompanionId) is { } companion)
+                    {
+                        presence.RoadEnded(scope, companion, new TravelStep(true, false, state.Legs.ToList(), state.TripStartedAt), bed.Minutes, Name(state.At!));
+                    }
+
+                    scope.MarkDataDirty();
+                    var woke = travel.Now(scope);
+                    logger.Info($"[Companions] Road: slept at {name}'s on {Name(state.At!)}");
+                    return View(scope, pmc, Changes(sessionId, pmc, output, false), health: health,
+                        notice: $"You slept at {name}'s.{(option.Price > 0 ? $" Paid {option.Price:N0} roubles." : "")} It's {StoryClock.Time(woke)}.",
+                        departedAt: now, arrivedAt: woke, slept: (int)(woke - now));
+                }
+
+                default:
+                {
+                    // At a post, mid-road: a meal and a bed, and the night goes on the road's time
+                    var road = state.Road!;
+                    var bed = rules.Post!;
+                    if (option.Price > 0 && !carry.PayCarried(new MongoId(sessionId), pmc, option.Price, output))
+                    {
+                        throw new ChatException("You don't have that much money on you.", "not_enough_money");
+                    }
+
+                    var bars = pmc.Health!;
+                    bars.Energy!.Current = bars.Energy.Maximum;
+                    bars.Hydration!.Current = bars.Hydration.Maximum;
+                    state.Fatigue = Math.Clamp(bed.Fatigue, 0, Rules.Fatigue.Max);
+                    road.Minutes += bed.Minutes;
+                    road.Slept += bed.Minutes;
+                    if (bed.Told is { Length: > 0 } told)
+                    {
+                        road.Told.Add(told);
+                    }
+
+                    scope.MarkDataDirty();
+                    return View(scope, pmc, Changes(sessionId, pmc, output, false), health: true,
+                        notice: $"You ate, drank and slept {bed.Minutes / 60.0:0.#} hours at the post.{(option.Price > 0 ? $" Paid {option.Price:N0} roubles." : "")}");
+                }
+            }
+        });
+
+    // ---------- time, tiredness and the night ----------
+
+    /// <summary>Every item the night rules count as a light or night vision, the mods' among them (for the tools).</summary>
+    public NightGearListResponse NightGearList() =>
+        new() { Items = Rules?.Night is { } night ? nightGear.List(night) : [] };
+
+    /// <summary>
+    /// A walk set out on now: how long it takes (longer when tired, and by the night gear when its middle
+    /// falls in the night), the night tier when it is a night road, and the perks' effects with tiredness
+    /// and the night worked in. Setting out and scouting both use it, so a scouted road is the road walked.
+    /// </summary>
+    private (int Minutes, RoadNightTier? Night, RoadEffects Effects) Walking(CompanionStore.ProfileScope scope, PmcData? pmc, RoadEffects effects)
+    {
+        var rules = Rules!;
+        if (config.DebugPlainRoads)
+        {
+            return (rules.WalkMinutes, null, effects);
+        }
+
+        var fatigue = rules.Fatigue;
+        var tired = (scope.Data.Travel?.Fatigue ?? 0) >= fatigue.Tired;
+        var minutes = rules.WalkMinutes * (tired ? fatigue.TiredMinutes : 1);
+        var weights = new Dictionary<string, double>(effects.KindWeight);
+        if (tired)
+        {
+            Multiply(weights, fatigue.TiredKindWeight);
+        }
+
+        RoadNightTier? night = null;
+        var quiet = effects.Quiet;
+        if (rules.Night is { } rulesNight && travel.IsNight(travel.Now(scope) + (long)(minutes / 2)))
+        {
+            night = nightGear.Best(pmc, rulesNight);
+            if (night != null)
+            {
+                minutes *= night.Minutes;
+                Multiply(weights, night.KindWeight);
+                quiet += night.Quiet;
+            }
+        }
+
+        return ((int)Math.Round(minutes), night, effects with { KindWeight = weights, Quiet = quiet });
+    }
+
+    private static void Multiply(Dictionary<string, double> weights, Dictionary<string, double> by)
+    {
+        foreach (var (kind, factor) in by)
+        {
+            weights[kind] = weights.GetValueOrDefault(kind, 1) * factor;
+        }
+    }
+
+    private RoadNightTier? NightTier(string? id) =>
+        id == null ? null : Rules?.Night?.Tiers.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>The trader travel.json puts on this place; null at home or where there is none.</summary>
+    private string? TraderAt(string? place) =>
+        place == null ? null : travel.Rules?.Traders.FirstOrDefault(t => string.Equals(t.Value, place, StringComparison.OrdinalIgnoreCase)).Key;
+
+    /// <summary>
+    /// The ways to sleep from here. Away and off the road: a camp, and a bed at the trader's on this map
+    /// (priced by loyalty; not before the trader knows the player). At a post on a road: its bed. Home: none.
+    /// </summary>
+    private List<RoadSleepView> Sleeps(CompanionStore.ProfileScope scope, PmcData? pmc, TravelState state, long money, RoadEffects effects)
+    {
+        if (!travel.RoadOn || Rules?.Sleep is not { } rules)
+        {
+            return [];
+        }
+
+        var list = new List<RoadSleepView>();
+        if (state.Road == null && state.At != null)
+        {
+            if (rules.Camp is { } camp)
+            {
+                list.Add(new RoadSleepView { Kind = "camp", Label = "Make camp", Hours = camp.Minutes / 60.0, Fatigue = camp.Fatigue, Open = true });
+            }
+
+            if (rules.Trader is { } bed && TraderAt(state.At) is { } trader)
+            {
+                var name = TraderName(trader, scope.ProfileId);
+                var info = pmc?.TradersInfo?.GetValueOrDefault(new MongoId(trader));
+                var known = info?.Unlocked == true && info.Disabled != true;
+                var level = Math.Max(1, info?.LoyaltyLevel ?? 1);
+                var price = bed.PriceByLoyalty.Count > 0 ? bed.PriceByLoyalty[Math.Min(level, bed.PriceByLoyalty.Count) - 1] : bed.Price;
+                list.Add(new RoadSleepView
+                {
+                    Kind = "trader",
+                    Label = $"A bed at {name}'s",
+                    Price = price,
+                    Hours = bed.Minutes / 60.0,
+                    Fatigue = bed.Fatigue,
+                    Open = known && money >= price,
+                    Reason = !known ? $"{name} doesn't know you well enough." : money < price ? "You don't have that much money on you." : null,
+                });
+            }
+        }
+        else if (state.Road is { Camp: false } && travel.AtPost(scope) && rules.Post is { } post)
+        {
+            var price = post.Price + RestPrice(pmc, effects.RestPrice);
+            list.Add(new RoadSleepView
+            {
+                Kind = "post",
+                Label = "Sleep here",
+                Price = price,
+                Hours = post.Minutes / 60.0,
+                Fatigue = post.Fatigue,
+                Open = money >= price,
+                Reason = money < price ? "You don't have that much money on you." : null,
+            });
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// What the night in a camp brings: null for a quiet one, else a camp encounter (they are never rolled
+    /// on a road). debugRoadEncounter decides it: the first camp encounter it names, or "camp-quiet".
+    /// </summary>
+    private RoadEncounter? RollCamp(CompanionStore.ProfileScope scope, Random random, string at, PmcData? pmc)
+    {
+        var rules = Rules!;
+        foreach (var entry in config.DebugRoadEncounter.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var debug = entry.Split(':')[0];
+            if (debug.Equals("camp-quiet", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            if (rules.Encounters.FirstOrDefault(e => e.Camp && e.Id.Equals(debug, StringComparison.OrdinalIgnoreCase)) is { } camp)
+            {
+                return camp;
+            }
+        }
+
+        if (random.NextDouble() < (rules.Sleep?.Camp?.QuietChance ?? 1))
+        {
+            return null;
+        }
+
+        var level = pmc?.Info?.Level ?? 1;
+        var open = rules.Encounters.Where(e => e.Camp && e.Nodes.ContainsKey(e.Start) && level >= e.MinLevel && e.Weight > 0
+                                               && (e.From.Count == 0 || e.From.Contains(at, StringComparer.OrdinalIgnoreCase))
+                                               && (e.Needs == null || perks.Holds(scope, pmc, e.Needs))).ToList();
+        var roll = random.NextDouble() * open.Sum(e => e.Weight);
+        foreach (var encounter in open)
+        {
+            roll -= encounter.Weight;
+            if (roll < 0)
+            {
+                return encounter;
+            }
+        }
+
+        return open.LastOrDefault();
+    }
 
     // ---------- the rules ----------
 
-    private (string Text, string Code)? Refusal(TravelState state, PmcData? pmc, RoadCost cost) =>
+    private (string Text, string Code)? Refusal(CompanionStore.ProfileScope scope, TravelState state, PmcData? pmc, RoadCost cost, bool taxi = false) =>
         !travel.RoadOn ? ("The road is switched off.", "road_off")
         : state.Road != null ? ("You're already on the road.", "on_road")
+        : !taxi && state.Fatigue >= Rules!.Fatigue.Exhausted ? (TooTired(scope, state), "too_tired")
         : Hunger(pmc, cost) is { } hungry ? (hungry, "too_hungry")
         : null;
+
+    /// <summary>Why an exhausted player can't walk on, and where they can sleep: at home in their own bed, away anywhere.</summary>
+    private string TooTired(CompanionStore.ProfileScope scope, TravelState state)
+    {
+        if (state.At != null)
+        {
+            return "You're dead on your feet. Make camp or find a bed before you walk on.";
+        }
+
+        var name = (scope.Find(scope.Data.ActiveCompanionId)?.Name ?? "").Trim().Split(' ').FirstOrDefault(n => n.Length > 0);
+        return $"You're dead on your feet. Sleep first: \"The next morning\" in {(name == null ? "her" : name + "'s")} chat.";
+    }
 
     /// <summary>Why the player can't walk a road for want of food or water; null when they can.</summary>
     private static string? Hunger(PmcData? pmc, RoadCost cost)
@@ -470,19 +808,20 @@ public class RoadService(
         var forced = config.DebugRoadEncounter.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (forced.Length > 0)
         {
+            // A camp encounter named there is for camps (below): the road is quiet
             var debug = forced[walked % forced.Length].Split(':')[0];
             return debug.Equals("quiet", StringComparison.OrdinalIgnoreCase) ? null
-                : rules.Encounters.FirstOrDefault(e => e.Id.Equals(debug, StringComparison.OrdinalIgnoreCase));
+                : rules.Encounters.FirstOrDefault(e => !e.Camp && e.Id.Equals(debug, StringComparison.OrdinalIgnoreCase));
         }
 
-        if (random.NextDouble() < rules.QuietChance)
+        if (random.NextDouble() < rules.QuietChance + effects.Quiet)
         {
             return null;
         }
 
         var level = pmc?.Info?.Level ?? 1;
         var fromKey = Key(from);
-        var open = rules.Encounters.Where(e => e.Nodes.ContainsKey(e.Start)
+        var open = rules.Encounters.Where(e => !e.Camp && e.Nodes.ContainsKey(e.Start)
                                                && level >= e.MinLevel
                                                && (e.From.Count == 0 || e.From.Contains(fromKey, StringComparer.OrdinalIgnoreCase))
                                                && (e.To.Count == 0 || e.To.Contains(to, StringComparer.OrdinalIgnoreCase))
@@ -554,6 +893,12 @@ public class RoadService(
         var parts = forced.Length > 0 ? forced[walked % forced.Length].Split(':') : [];
         return parts.Length > 1 ? parts[1].Trim().ToLowerInvariant() : null;
     }
+
+    /// <summary>The "pass" or "fail" after a camp encounter named in debugRoadEncounter; null when none.</summary>
+    private string? ForcedCampGamble(string id) =>
+        config.DebugRoadEncounter.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(e => e.Split(':'))
+            .FirstOrDefault(p => p.Length > 1 && p[0].Equals(id, StringComparison.OrdinalIgnoreCase))?[1].Trim().ToLowerInvariant();
 
     // ---------- the trader met ----------
 
@@ -638,6 +983,12 @@ public class RoadService(
                 Text = $"{TraderName(trader, sessionId)} will hear of it ({(outcome.Standing > 0 ? "+" : "")}{outcome.Standing:0.00} standing).",
                 Bad = outcome.Standing < 0,
             });
+        }
+
+        if (outcome.Fatigue != 0)
+        {
+            road.Fatigue += outcome.Fatigue;
+            results.Add(new RoadResultLine { Text = $"Tiredness {(outcome.Fatigue > 0 ? "+" : "")}{outcome.Fatigue:0}.", Bad = outcome.Fatigue > 0 });
         }
 
         if (outcome.Told.Length > 0)
@@ -944,12 +1295,15 @@ public class RoadService(
     }
 
     private RoadStateResponse View(CompanionStore.ProfileScope scope, PmcData? pmc, JsonNode? changes = null, bool health = false,
-        string? notice = null, RoadPlaceView? arrived = null)
+        string? notice = null, RoadPlaceView? arrived = null, long? departedAt = null, long? arrivedAt = null, int slept = 0, string? nightLine = null)
     {
         var state = scope.Data.Travel ?? new TravelState();
         var money = pmc == null ? 0 : (long)carry.CarriedRoubles(pmc);
         var effects = perks.Effects(scope, pmc);
-        var refusal = travel.RoadOn ? Refusal(state, pmc, effects.Cost) : ("The road is switched off.", "road_off");
+        var refusal = travel.RoadOn ? Refusal(scope, state, pmc, effects.Cost) : ("The road is switched off.", "road_off");
+        var walking = travel.RoadOn ? Walking(scope, pmc, effects) : (Rules?.WalkMinutes ?? 0, null, effects);
+        var now = travel.Now(scope);
+        var fatigue = Rules?.Fatigue ?? new RoadFatigue();
         var taxiMoney = pmc == null ? 0 : state.At == null ? (long)AllRoubles(pmc) : money;
         var bars = pmc?.Health;
         return new RoadStateResponse
@@ -963,7 +1317,12 @@ public class RoadService(
 
             // Listed when hungry too, so the player sees where they could go once they have eaten
             Destinations = travel.RoadOn && state.Road == null
-                ? Destinations(state.At).Select(to => Place(to) with { Scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, effects) : null }).ToList()
+                ? Destinations(state.At).Select(to => Place(to) with
+                {
+                    Scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walking.Effects) : null,
+                    Arrive = StoryClock.Time(now + walking.Minutes),
+                    Night = walking.Night != null,
+                }).ToList()
                 : [],
             Energy = bars?.Energy?.Current ?? 0,
             EnergyMax = bars?.Energy?.Maximum ?? 0,
@@ -990,6 +1349,20 @@ public class RoadService(
             TaxiCost = new RoadCostView { Energy = Rules?.Taxi?.Cost.Energy ?? 0, Hydration = Rules?.Taxi?.Cost.Hydration ?? 0 },
             TaxiReason = Rules?.Taxi is { } taxiRules && travel.RoadOn && state.Road == null ? Hunger(pmc, taxiRules.Cost) : null,
             TaxiMoney = taxiMoney,
+            Clock = travel.ClockView(now),
+            Fatigue = Math.Round(state.Fatigue),
+            FatigueMax = fatigue.Max,
+            Tired = fatigue.Tired,
+            Exhausted = fatigue.Exhausted,
+            WalkMinutes = walking.Minutes,
+            NightGear = Rules?.Night is { } night && nightGear.Best(pmc, night) is { } tier
+                ? new RoadNightGearView { Tier = tier.Id, Name = tier.Name, Effect = tier.Effect }
+                : null,
+            Sleeps = Sleeps(scope, pmc, state, money, effects),
+            DepartedAt = departedAt,
+            ArrivedAt = arrivedAt,
+            Slept = slept,
+            NightLine = nightLine,
         };
     }
 
@@ -1026,13 +1399,18 @@ public class RoadService(
                 RestPrice = RestPrice(pmc, effects.RestPrice),
             }
             : null;
+        var kind = road.Taxi ? "taxi" : encounter?.Kind ?? (road.Camp ? "camp" : "quiet");
         return new RoadCardView
         {
             From = Place(road.From),
             To = Place(road.To),
-            Kind = road.Taxi ? "taxi" : encounter?.Kind ?? "quiet",
-            Picture = new[] { encounter?.Id, road.Taxi ? "taxi" : encounter?.Kind ?? "quiet" }.FirstOrDefault(n => n != null && PictureBytes(n) != null),
-            Title = road.Taxi ? Rules?.Taxi?.Title ?? "A ride" : encounter?.Title ?? "The road",
+            Kind = kind,
+            Picture = new[] { encounter?.Id, kind }.FirstOrDefault(n => n != null && PictureBytes(n) != null),
+            Title = road.Taxi ? Rules?.Taxi?.Title ?? "A ride"
+                : encounter?.Title ?? (road.Camp ? Rules?.Sleep?.Camp?.Title is { Length: > 0 } camp ? camp : "A night in the open" : "The road"),
+            SetOut = road.SetOutAt is { } at0 ? $"{(road.Camp ? "Made camp" : "Set out")} {StoryClock.Time(at0)}" : null,
+            Night = NightTier(road.Night)?.Line,
+            Camp = road.Camp,
             Text = text,
             Results = road.Results.Select(r => new RoadResultView { Text = r.Text, Bad = r.Bad }).ToList(),
             Trader = encounter == null ? null : TraderOf(encounter, road.From, road.To),

@@ -77,6 +77,120 @@ public record RoadRules
 
     /// <summary>The taxi a perk opens: a paid ride in one go, past every road between. Null: no taxi.</summary>
     [JsonPropertyName("taxi")] public RoadTaxi? Taxi { get; set; }
+
+    /// <summary>How tired roads and raids make the player, and what being tired does.</summary>
+    [JsonPropertyName("fatigue")] public RoadFatigue Fatigue { get; set; } = new();
+
+    /// <summary>What a road walked at night is like, by the gear the player wears. Null: night is like day.</summary>
+    [JsonPropertyName("night")] public RoadNight? Night { get; set; }
+
+    /// <summary>Sleeping away from home: a camp, a bed at a post, a bed at the trader's. Null: no sleeping away.</summary>
+    [JsonPropertyName("sleep")] public RoadSleepRules? Sleep { get; set; }
+}
+
+/// <summary>
+/// Tiredness: filled by what the player does (roads, raids), emptied by sleep, never by the hour. Past
+/// <see cref="Tired"/> roads are slower and rougher; past <see cref="Exhausted"/> the player can't walk on.
+/// </summary>
+public record RoadFatigue
+{
+    [JsonPropertyName("max")] public double Max { get; set; } = 100;
+
+    /// <summary>What a road on foot adds, a taxi ride, and a PMC raid's end.</summary>
+    [JsonPropertyName("road")] public double Road { get; set; } = 15;
+    [JsonPropertyName("taxi")] public double Taxi { get; set; } = 5;
+    [JsonPropertyName("raid")] public double Raid { get; set; } = 20;
+
+    [JsonPropertyName("tired")] public double Tired { get; set; } = 60;
+    [JsonPropertyName("exhausted")] public double Exhausted { get; set; } = 85;
+
+    /// <summary>While tired: a road's minutes multiplied, and encounter weights by kind.</summary>
+    [JsonPropertyName("tiredMinutes")] public double TiredMinutes { get; set; } = 1.25;
+    [JsonPropertyName("tiredKindWeight")] public Dictionary<string, double> TiredKindWeight { get; set; } = [];
+}
+
+/// <summary>The night on the road: when it is, and what each kind of gear makes of it.</summary>
+public record RoadNight
+{
+    /// <summary>The night's hours on her clock, "21:00" to "05:00".</summary>
+    [JsonPropertyName("from")] public string From { get; set; } = "21:00";
+    [JsonPropertyName("until")] public string Until { get; set; } = "05:00";
+
+    /// <summary>Weakest first: the first, with nothing to match, is walking in the dark; the best one worn counts.</summary>
+    [JsonPropertyName("tiers")] public List<RoadNightTier> Tiers { get; set; } = [];
+
+    /// <summary>Items by template id that count as a tier whatever they are ("none" to never count).</summary>
+    [JsonPropertyName("extra")] public Dictionary<string, string> Extra { get; set; } = [];
+
+    /// <summary>Words in an item's name that keep it from counting as a light (a laser on its own lights nothing).</summary>
+    [JsonPropertyName("notLight")] public List<string> NotLight { get; set; } = [];
+
+    /// <summary>Base classes that never count by the slot they sit in: an empty goggles mount is in the goggles' slot.</summary>
+    [JsonPropertyName("mounts")] public List<string> Mounts { get; set; } = [];
+}
+
+/// <summary>One kind of night walking: in the dark, with a light, with night vision.</summary>
+public record RoadNightTier
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+
+    /// <summary>"a light", for the lines on screen.</summary>
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+
+    /// <summary>Base classes from the game's items that are this tier (mods' items descend from them too).</summary>
+    [JsonPropertyName("parents")] public List<string> Parents { get; set; } = [];
+
+    /// <summary>An item with the game's night vision settings (intensity and a mask) is this tier, whatever its class.</summary>
+    [JsonPropertyName("nightVisionProps")] public bool NightVisionProps { get; set; }
+
+    /// <summary>Slots where a mounted item with nothing mounted on it counts as this tier ("mod_nvg", "mod_flashlight").</summary>
+    [JsonPropertyName("slots")] public List<string> Slots { get; set; } = [];
+
+    /// <summary>What it does to a night road: its minutes, encounter weights by kind, the chance of a quiet road (added), tiredness (added).</summary>
+    [JsonPropertyName("minutes")] public double Minutes { get; set; } = 1;
+    [JsonPropertyName("kindWeight")] public Dictionary<string, double> KindWeight { get; set; } = [];
+    [JsonPropertyName("quiet")] public double Quiet { get; set; }
+    [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
+
+    /// <summary>The card's line, what the pages say it does, and what she is told, with {{user}}.</summary>
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+    [JsonPropertyName("effect")] public string Effect { get; set; } = "";
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+}
+
+/// <summary>The three ways to sleep away from home.</summary>
+public record RoadSleepRules
+{
+    [JsonPropertyName("camp")] public RoadSleep? Camp { get; set; }
+    [JsonPropertyName("post")] public RoadSleep? Post { get; set; }
+    [JsonPropertyName("trader")] public RoadSleep? Trader { get; set; }
+}
+
+/// <summary>A night's sleep: how long, how rested, what it costs, and how it reads.</summary>
+public record RoadSleep
+{
+    [JsonPropertyName("minutes")] public int Minutes { get; set; } = 480;
+
+    /// <summary>Tiredness after it.</summary>
+    [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
+
+    /// <summary>Energy and hydration given or taken by the night (a cold camp takes some).</summary>
+    [JsonPropertyName("bars")] public RoadBars? Bars { get; set; }
+
+    /// <summary>Roubles; at a post the rest's price comes on top (the bars are filled too).</summary>
+    [JsonPropertyName("price")] public int Price { get; set; }
+
+    /// <summary>At a trader's: the price by loyalty level, 1 first (the last applies above it).</summary>
+    [JsonPropertyName("priceByLoyalty")] public List<int> PriceByLoyalty { get; set; } = [];
+
+    /// <summary>A camp: the chance of a quiet night (0 to 1); otherwise a camp encounter.</summary>
+    [JsonPropertyName("quietChance")] public double QuietChance { get; set; } = 1;
+
+    /// <summary>The card's heading, a quiet night's texts (one is picked), the debrief line and what she is told, with {{user}} and {{to}}.</summary>
+    [JsonPropertyName("title")] public string Title { get; set; } = "";
+    [JsonPropertyName("texts")] public List<RoadQuiet> Texts { get; set; } = [];
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
 }
 
 /// <summary>The taxi: what it costs and how long it takes, by the roads it saves walking.</summary>
@@ -232,6 +346,9 @@ public record RoadEncounter
     /// <summary>Only once the save has these (a hideout area, Fence's standing, a story unlock or stage, a quest done).</summary>
     [JsonPropertyName("needs")] public RoadNeeds? Needs { get; set; }
 
+    /// <summary>A night in a rough camp, not a road: rolled only when the player makes camp, never on a road.</summary>
+    [JsonPropertyName("camp")] public bool Camp { get; set; }
+
     [JsonPropertyName("start")] public string Start { get; set; } = "start";
     [JsonPropertyName("nodes")] public Dictionary<string, RoadNode> Nodes { get; set; } = [];
 }
@@ -265,6 +382,9 @@ public record RoadOutcome
 
     /// <summary>Standing with the encounter's trader.</summary>
     [JsonPropertyName("standing")] public double Standing { get; set; }
+
+    /// <summary>Tiredness, more or less; at a camp it counts on top of what the night leaves.</summary>
+    [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
 
     /// <summary>Added to what she is told at the debrief, with {{user}} and {{char}}.</summary>
     [JsonPropertyName("told")] public string Told { get; set; } = "";
@@ -380,8 +500,11 @@ public record RoadGift
 /// <summary>The radio: open away from home once the story has given them both headsets.</summary>
 public record TravelRadio
 {
-    /// <summary>The story unlock it waits for ("perk-comms", from "On the Net"); empty: always.</summary>
-    [JsonPropertyName("needs")] public string Needs { get; set; } = "";
+    /// <summary>What opens it (the intelligence center, or "On the Net"); null: always.</summary>
+    [JsonPropertyName("needs")] public RoadNeeds? Needs { get; set; }
+
+    /// <summary>The story unlock that gives them callsigns ("perk-comms", "On the Net"); before it the plain prompt and check-ins are used.</summary>
+    [JsonPropertyName("callsigns")] public string Callsigns { get; set; } = "";
 
     /// <summary>What the player is told when she doesn't answer (asleep).</summary>
     [JsonPropertyName("asleep")] public string Asleep { get; set; } = "";
@@ -391,6 +514,10 @@ public record TravelRadio
 
     /// <summary>Written check-ins: works with no AI key.</summary>
     [JsonPropertyName("checkins")] public List<TravelCheckin> Checkins { get; set; } = [];
+
+    /// <summary>The prompt and check-ins before they have callsigns; empty: the ones above.</summary>
+    [JsonPropertyName("promptPlain")] public string PromptPlain { get; set; } = "";
+    [JsonPropertyName("checkinsPlain")] public List<TravelCheckin> CheckinsPlain { get; set; } = [];
 }
 
 /// <summary>One check-in: the player's call and her answer.</summary>
@@ -477,6 +604,9 @@ public record TravelState
 
     /// <summary>Orders from traders away, paid and on their way home.</summary>
     [JsonPropertyName("orders")] public List<TravelOrder> Orders { get; set; } = [];
+
+    /// <summary>How tired the player is (road.json "fatigue"): roads and raids fill it, sleep empties it.</summary>
+    [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
 }
 
 /// <summary>An order from a trader away: paid, and sent home by their messenger once it is due.</summary>
@@ -531,6 +661,22 @@ public record RoadTrip
     /// <summary>A taxi ride rather than a walk, and how many roads it covers.</summary>
     [JsonPropertyName("taxi")] public bool Taxi { get; set; }
     [JsonPropertyName("roads")] public int Roads { get; set; }
+
+    /// <summary>Her clock when the player set out, and the minutes the walk itself takes (tired and night counted).</summary>
+    [JsonPropertyName("setOutAt")] public long? SetOutAt { get; set; }
+    [JsonPropertyName("walk")] public int Walk { get; set; }
+
+    /// <summary>The night tier the road is walked by ("none", "light", "nvg"); null by day.</summary>
+    [JsonPropertyName("night")] public string? Night { get; set; }
+
+    /// <summary>A night in a rough camp where the player is, not a road (From and To are the same place).</summary>
+    [JsonPropertyName("camp")] public bool Camp { get; set; }
+
+    /// <summary>Tiredness the road's outcomes added (or took off).</summary>
+    [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
+
+    /// <summary>Minutes slept on the way (a bed at a post), for the arrival.</summary>
+    [JsonPropertyName("slept")] public int Slept { get; set; }
 }
 
 public record RoadResultLine

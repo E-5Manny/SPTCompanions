@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -38,7 +39,9 @@ public class RoadScreen : MonoBehaviour
     private GameObject _canvasRoot;
     private RectTransform _body;
     private TextMeshProUGUI _route;
+    private TextMeshProUGUI _clock;
     private TextMeshProUGUI _money;
+    private Coroutine _roll;
     private Toast _toast;
     private RoadStateResponse _state;
     private bool _busy;
@@ -157,6 +160,8 @@ public class RoadScreen : MonoBehaviour
         title.characterSpacing = 3f;
         _route = UIKit.Text(header, "", Theme.FontS, Theme.TextDim, wrap: false);
         UIKit.Layout(_route, flexibleWidth: 1);
+        _clock = UIKit.Text(header, "", Theme.FontS, Theme.AccentBright, TextAlignmentOptions.Right, wrap: false);
+        _clock.characterSpacing = 2f;
         _money = UIKit.Text(header, "", Theme.FontS, Theme.TextDim, TextAlignmentOptions.Right, wrap: false);
         UIKit.Button(header, "CLOSE", Close, ButtonStyle.Ghost, height: 34);
         UIKit.Rule(panel.transform);
@@ -226,6 +231,7 @@ public class RoadScreen : MonoBehaviour
         }
 
         _money.text = $"On you: {state.Money:N0} ₽";
+        _clock.text = ClockText(state.Clock?.Minutes ?? 0) + (state.Clock?.Night == true ? "  ·  NIGHT" : "");
         if (state.Arrived != null)
         {
             RenderArrived(state);
@@ -234,9 +240,62 @@ public class RoadScreen : MonoBehaviour
         {
             RenderCard(state.Road, state.Money);
         }
+        else if (state.Slept > 0 && state.ArrivedAt != null)
+        {
+            RenderWoke(state);
+        }
         else
         {
             RenderWhere(state);
+        }
+    }
+
+    /// <summary>"DAY 3 · 22:10" from minutes since Day 1, 00:00.</summary>
+    internal static string ClockText(long minutes)
+    {
+        var inDay = (int)(((minutes % 1440) + 1440) % 1440);
+        return $"DAY {minutes / 1440 + 1} · {inDay / 60:00}:{inDay % 60:00}";
+    }
+
+    /// <summary>"2 h 40", "45 min", "7 h".</summary>
+    internal static string Duration(long minutes)
+    {
+        if (minutes < 60)
+        {
+            return $"{minutes} min";
+        }
+
+        return minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60:00}";
+    }
+
+    /// <summary>A big clock that runs from when the road (or the night) began to now, so the hours are felt.</summary>
+    private void ClockRoll(long from, long to)
+    {
+        var text = UIKit.Text(_body, ClockText(from), Theme.FontXL, Theme.AccentBright, TextAlignmentOptions.Center, wrap: false);
+        text.characterSpacing = 4f;
+        if (_roll != null)
+        {
+            StopCoroutine(_roll);
+        }
+
+        _roll = StartCoroutine(Roll(text, from, to));
+    }
+
+    private static IEnumerator Roll(TextMeshProUGUI text, long from, long to)
+    {
+        const float seconds = 1.6f;
+        var start = Time.unscaledTime;
+        while (text != null)
+        {
+            var t = Mathf.Clamp01((Time.unscaledTime - start) / seconds);
+            var eased = 1f - (1f - t) * (1f - t);
+            text.text = ClockText(from + (long)Math.Round((to - from) * (double)eased));
+            if (t >= 1f)
+            {
+                yield break;
+            }
+
+            yield return null;
         }
     }
 
@@ -250,13 +309,20 @@ public class RoadScreen : MonoBehaviour
             return;
         }
 
-        UIKit.Text(_body, "Where to? It takes a few hours on foot, and anything can be on the road.", Theme.FontS, Theme.TextDim);
+        UIKit.Text(_body, $"Where to? About {Duration(state.WalkMinutes)} on foot from now, and anything can be on the road.", Theme.FontS, Theme.TextDim);
         var bars = UIKit.Node("Bars", _body);
         UIKit.HStack(bars, 16, expandHeight: false);
         Bar(bars, "ENERGY", state.Energy, state.EnergyMax);
         Bar(bars, "HYDRATION", state.Hydration, state.HydrationMax);
-        UIKit.Text(_body, $"Each road costs {Math.Round(state.Cost.Energy)} energy and {Math.Round(state.Cost.Hydration)} hydration. Eat and drink from what you carry, or stop at a trader.",
+        TiredBar(bars, state);
+        UIKit.Text(_body, $"Each road costs {Math.Round(state.Cost.Energy)} energy and {Math.Round(state.Cost.Hydration)} hydration. Eat and drink from what you carry, or stop at a trader. "
+                          + "Roads and raids tire you; sleep takes it away, whatever the hour.",
             Theme.FontXS, Theme.TextDim);
+        if (state.Destinations.Any(d => d.Night) && state.NightGear != null)
+        {
+            UIKit.Text(_body, $"A night road. {state.NightGear.Effect}", Theme.FontXS, state.NightGear.Tier == "none" ? Theme.Danger : Theme.AccentBright);
+        }
+
         if (!state.CanSetOut && !string.IsNullOrEmpty(state.Reason))
         {
             UIKit.Text(_body, state.Reason, Theme.FontS, Theme.Danger);
@@ -272,14 +338,76 @@ public class RoadScreen : MonoBehaviour
             var button = UIKit.Button(cell, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadSetOut(key)),
                 place.Home ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 44);
             button.interactable = state.CanSetOut;
+            if (!string.IsNullOrEmpty(place.Arrive))
+            {
+                UIKit.Text(cell, $"arrive about {place.Arrive}{(place.Night ? " · night" : "")}", Theme.FontXS, Theme.TextDim);
+            }
+
             if (ScoutLine(place.Scouted) is { } scouted)
             {
                 UIKit.Text(cell, scouted, Theme.FontXS, place.Scouted == "trouble" ? Theme.Danger : Theme.TextDim);
             }
         }
 
+        RenderSleeps(state);
         RenderTaxis(state);
         RenderPerksButton(state);
+    }
+
+    /// <summary>Tiredness as a bar that warns as it fills: dim, then amber past tired, red past exhausted.</summary>
+    private static void TiredBar(RectTransform parent, RoadStateResponse state)
+    {
+        var cell = UIKit.Node("TIRED", parent);
+        UIKit.VStack(cell, 4);
+        UIKit.Layout(cell, flexibleWidth: 1);
+        var exhausted = state.Fatigue >= state.Exhausted;
+        var tired = state.Fatigue >= state.Tired;
+        var word = exhausted ? "  EXHAUSTED" : tired ? "  TIRED" : "";
+        UIKit.Text(cell, $"TIREDNESS  {Math.Round(state.Fatigue)}/{Math.Round(state.FatigueMax)}{word}", Theme.FontXS,
+            exhausted ? Theme.Danger : tired ? Theme.AccentBright : Theme.TextDim, wrap: false);
+        var track = UIKit.Box(cell, "Track", Theme.InputBg);
+        UIKit.Layout(track, preferredHeight: 10, minHeight: 10);
+        var fill = UIKit.Box(track.transform, "Fill", exhausted ? Theme.Danger : tired ? Theme.Accent : Theme.TextDim);
+        var rt = fill.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = new Vector2(state.FatigueMax > 0 ? Mathf.Clamp01((float)(state.Fatigue / state.FatigueMax)) : 0, 1);
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+    }
+
+    /// <summary>Away from home: make camp, or pay the trader here for a bed.</summary>
+    private void RenderSleeps(RoadStateResponse state)
+    {
+        if (state.Sleeps == null || state.Sleeps.Count == 0)
+        {
+            return;
+        }
+
+        UIKit.Rule(_body);
+        UIKit.Text(_body, "Or sleep first. The tiredness goes, and the clock moves on.", Theme.FontXS, Theme.TextDim);
+        SleepButtons(_body, state.Sleeps);
+    }
+
+    private void SleepButtons(RectTransform parent, List<RoadSleep> sleeps)
+    {
+        var row = UIKit.Node("Sleeps", parent);
+        UIKit.HStack(row, 10, expandHeight: false, align: TextAnchor.UpperLeft);
+        foreach (var sleep in sleeps)
+        {
+            var kind = sleep.Kind;
+            var cell = UIKit.Node(kind, row);
+            UIKit.VStack(cell, 4);
+            var label = $"{sleep.Label.ToUpperInvariant()} · {Duration((long)Math.Round(sleep.Hours * 60))}{(sleep.Price > 0 ? $" · {sleep.Price:N0} ₽" : "")}";
+            var button = UIKit.Button(cell, label, () => _ = Run(() => CompanionApi.RoadSleep(kind)), ButtonStyle.Secondary, height: 40);
+            button.interactable = sleep.Open;
+            if (!sleep.Open && !string.IsNullOrEmpty(sleep.Reason))
+            {
+                UIKit.Text(cell, sleep.Reason, Theme.FontXS, Theme.Danger);
+            }
+            else if (kind == "camp")
+            {
+                UIKit.Text(cell, "Free, cold, and you're not the only one out there.", Theme.FontXS, Theme.TextDim);
+            }
+        }
     }
 
     /// <summary>The taxi: every place it goes from here, with the fare.</summary>
@@ -327,6 +455,7 @@ public class RoadScreen : MonoBehaviour
         "local" => "Scouted: locals",
         "friend" => "Scouted: a friend",
         "radio" => "Scouted: Rhea on the net",
+        "camp" => "Scouted: a camp",
         _ => "Scouted: something",
     };
 
@@ -380,6 +509,16 @@ public class RoadScreen : MonoBehaviour
 
         var heading = UIKit.Text(_body, card.Title, Theme.FontM, Theme.AccentBright, style: FontStyles.UpperCase);
         heading.characterSpacing = 2f;
+        if (!string.IsNullOrEmpty(card.SetOut))
+        {
+            UIKit.Text(_body, card.SetOut, Theme.FontXS, Theme.TextDim);
+        }
+
+        if (!string.IsNullOrEmpty(card.Night))
+        {
+            UIKit.Text(_body, card.Night, Theme.FontXS, Theme.AccentBright, style: FontStyles.Italic);
+        }
+
         if (!string.IsNullOrEmpty(card.Text))
         {
             var text = UIKit.Text(_body, card.Text, Theme.FontS, Theme.Text);
@@ -398,7 +537,8 @@ public class RoadScreen : MonoBehaviour
 
         if (card.Over)
         {
-            var go = card.TurnedBack ? $"BACK TO {card.From.Name.ToUpperInvariant()}" : card.To.Home ? "GO ON HOME" : $"GO ON TO {card.To.Name.ToUpperInvariant()}";
+            var go = card.Camp ? "MORNING ›"
+                : card.TurnedBack ? $"BACK TO {card.From.Name.ToUpperInvariant()}" : card.To.Home ? "GO ON HOME" : $"GO ON TO {card.To.Name.ToUpperInvariant()}";
             UIKit.Button(_body, go, () => _ = Run(CompanionApi.RoadFinish), ButtonStyle.Primary, height: 46);
             return;
         }
@@ -474,6 +614,10 @@ public class RoadScreen : MonoBehaviour
             () => _ = Run(CompanionApi.RoadRest), ButtonStyle.Primary, height: 42);
         rest.interactable = post.RestPrice > 0 && money >= post.RestPrice;
         UIKit.Button(actions, "ITEMS FOR SALE", () => OpenShop(post.Trader), ButtonStyle.Secondary, height: 42);
+        if (_state?.Sleeps is { Count: > 0 } sleeps)
+        {
+            SleepButtons(side, sleeps);
+        }
     }
 
     private static void Bar(RectTransform parent, string label, double value, double max)
@@ -497,9 +641,54 @@ public class RoadScreen : MonoBehaviour
         Picture(state.Arrived.Home ? "Home" : "Arrived", null, state.Arrived, null);
         var where = state.Arrived.Home ? "You're home." : $"You've arrived at {state.Arrived.Name}.";
         UIKit.Text(_body, where, Theme.FontL, Theme.AccentBright);
+        Elapsed(state, "on the road");
         UIKit.Text(_body, state.Arrived.Home ? "The hideout, the stash and the flea market are yours again."
             : "Its traders are open to you.", Theme.FontS, Theme.TextDim);
         UIKit.Button(_body, RoadMap.Live ? "BACK TO THE MAP" : "CLOSE", Close, ButtonStyle.Primary, height: 46);
+    }
+
+    /// <summary>After a night in a camp or a bed: where, the clock running on, and back to the road.</summary>
+    private void RenderWoke(RoadStateResponse state)
+    {
+        _route.text = "";
+        Picture("Morning", null, state.Here, null);
+        UIKit.Text(_body, $"You wake at {state.AtName}.", Theme.FontL, Theme.AccentBright);
+        Elapsed(state, null);
+        UIKit.Text(_body, $"Tiredness {Math.Round(state.Fatigue)}/{Math.Round(state.FatigueMax)}.", Theme.FontS, Theme.TextDim);
+        UIKit.Button(_body, "BACK TO THE ROAD", () =>
+        {
+            _state.Slept = 0;
+            _state.ArrivedAt = null;
+            Render();
+        }, ButtonStyle.Primary, height: 46);
+    }
+
+    /// <summary>The clock running from when it began to now, and how long it was: "2 h 40 on the road, 8 h of it asleep".</summary>
+    private void Elapsed(RoadStateResponse state, string what)
+    {
+        if (state.DepartedAt is not { } from || state.ArrivedAt is not { } to)
+        {
+            return;
+        }
+
+        ClockRoll(from, to);
+        var spent = Duration(to - from);
+        var line = what == null ? $"Slept {spent}."
+            : state.Slept > 0 ? $"{spent} {what}, {Duration(state.Slept)} of it asleep at the post."
+            : $"{spent} {what}.";
+        var nightFell = what != null && Clock(from) is var start && Clock(to) is var end && !start.Night && end.Night;
+        UIKit.Text(_body, line + (nightFell ? " Night fell on the way." : ""), Theme.FontS, Theme.Text, TextAlignmentOptions.Center);
+        if (what != null && !string.IsNullOrEmpty(state.NightLine))
+        {
+            UIKit.Text(_body, state.NightLine, Theme.FontXS, Theme.AccentBright, TextAlignmentOptions.Center, style: FontStyles.Italic);
+        }
+    }
+
+    /// <summary>Whether a moment falls in the night (21:00 to 05:00, as the server's night roads count it).</summary>
+    private static (bool Night, int Minute) Clock(long minutes)
+    {
+        var inDay = (int)(((minutes % 1440) + 1440) % 1440);
+        return (inDay >= 21 * 60 || inDay < 5 * 60, inDay);
     }
 
     private static string KindLabel(string kind) => kind switch
@@ -514,6 +703,7 @@ public class RoadScreen : MonoBehaviour
         "local" => "Locals",
         "friend" => "A friend",
         "radio" => "On the net",
+        "camp" => "Camp",
         _ => "The road",
     };
 

@@ -142,6 +142,13 @@ public partial class PresenceService(
             };
             var wasResting = here.Presence.State == PresenceStates.Resting;
             here.Presence.Clock = to;
+
+            // A night in their own bed (at home, off the road): the road's tiredness is gone
+            if (kind == TimeSkips.Morning && here.Scope.Data.Travel is { At: null, Road: null } travel)
+            {
+                travel.Fatigue = 0;
+            }
+
             Arrive(here.Card, here.Presence, Stage(here));
             var resting = here.Presence.State == PresenceStates.Resting;
             about += $" It is now {StoryClock.Words(StoryClock.Part(to))}, {StoryClock.Time(to)}."

@@ -392,13 +392,15 @@ def check(character):
     travel = load(folder / "travel.json")
     if travel is not None:
         check_travel(travel, folder, problems)
-        for i, checkin in enumerate((travel.get("radio") or {}).get("checkins") or []):
+        radio = travel.get("radio") or {}
+        for i, checkin in enumerate((radio.get("checkins") or []) + (radio.get("checkinsPlain") or [])):
             if checkin.get("cat") and not card.get("cat"):
                 problems.append(f"travel.json radio check-in {i}: is about the cat, but card.json has no \"cat\"")
         road = load(folder / "road.json")
         if road is not None:
             check_road(road, travel, folder, problems, card)
             check_road_perks(road, card, problems)
+            check_road_rest(road, problems)
     return problems, notes
 
 
@@ -474,22 +476,34 @@ def check_travel(travel, folder, problems):
     radio = travel.get("radio")
     if radio is not None:
         card = load(folder / "card.json") or {}
-        needs = radio.get("needs") or ""
-        if needs and needs not in (card.get("unlocks") or {}):
-            problems.append(f"travel.json radio: needs '{needs}', which card.json doesn't declare under unlocks")
+        if radio.get("needs") is not None:
+            if not isinstance(radio["needs"], dict):
+                problems.append("travel.json radio: needs is like a road perk's (an area, an unlock, anyOf...)")
+            else:
+                check_road_needs("travel.json radio", radio["needs"], card, problems)
+        callsigns = radio.get("callsigns") or ""
+        if callsigns and callsigns not in (card.get("unlocks") or {}):
+            problems.append(f"travel.json radio: callsigns '{callsigns}', which card.json doesn't declare under unlocks")
         for key in ("asleep", "prompt"):
             if not str(radio.get(key) or "").strip():
                 problems.append(f"travel.json radio: no '{key}'")
-        checkins = radio.get("checkins") or []
-        if not any(not c.get("parts") and not c.get("minLegs") for c in checkins):
-            problems.append("travel.json radio: needs at least one check-in for any time and any trip")
-        for i, checkin in enumerate(checkins):
-            for key in ("player", "reply"):
-                if not str(checkin.get(key) or "").strip():
-                    problems.append(f"travel.json radio check-in {i}: no '{key}'")
-            for part in checkin.get("parts") or []:
-                if part not in DAY_PARTS:
-                    problems.append(f"travel.json radio check-in {i}: '{part}' isn't a part of the day ({', '.join(DAY_PARTS)})")
+        if callsigns and not (str(radio.get("promptPlain") or "").strip() and radio.get("checkinsPlain")):
+            problems.append("travel.json radio: with callsigns, a promptPlain and checkinsPlain for before them")
+        for list_key in ("checkins", "checkinsPlain"):
+            checkins = radio.get(list_key) or []
+            if list_key == "checkinsPlain" and not checkins:
+                continue
+            if not any(not c.get("parts") and not c.get("minLegs") and not c.get("cat") for c in checkins):
+                problems.append(f"travel.json radio {list_key}: needs at least one check-in for any time and any trip")
+            for i, checkin in enumerate(checkins):
+                for key in ("player", "reply"):
+                    if not str(checkin.get(key) or "").strip():
+                        problems.append(f"travel.json radio {list_key} {i}: no '{key}'")
+                for part in checkin.get("parts") or []:
+                    if part not in DAY_PARTS:
+                        problems.append(f"travel.json radio {list_key} {i}: '{part}' isn't a part of the day ({', '.join(DAY_PARTS)})")
+                if list_key == "checkinsPlain" and ("Bunker" in json.dumps(checkin) or "Rook" in json.dumps(checkin)):
+                    problems.append(f"travel.json radio checkinsPlain {i}: no callsigns before they have them")
     wake = travel.get("wake") or []
     if not any(w.get("stage") == 0 for w in wake):
         problems.append("travel.json wake: needs an entry for stage 0")
@@ -510,8 +524,8 @@ def check_travel(travel, folder, problems):
 
 
 DEFAULT_GAME = "/home/manny/Games/SPT"
-ROAD_KINDS = ("post", "btr", "pmc", "trouble", "find", "trader", "local", "friend", "radio")
-ROAD_OUTCOME_KEYS = {"give", "time", "turnBack", "hurt", "rob", "bars", "heal", "standing", "told"}
+ROAD_KINDS = ("post", "btr", "pmc", "trouble", "find", "trader", "local", "friend", "radio", "camp")
+ROAD_OUTCOME_KEYS = {"give", "time", "turnBack", "hurt", "rob", "bars", "heal", "standing", "fatigue", "told"}
 ROAD_CHOICE_KEYS = {"text", "next", "pay", "take", "ride", "chance", "fail"} | ROAD_OUTCOME_KEYS
 ROAD_NODE_KEYS = {"text", "bySide", "post", "choices"} | ROAD_OUTCOME_KEYS
 ROAD_WOUNDABLE = ("LeftArm", "RightArm", "LeftLeg", "RightLeg", "Stomach")
@@ -553,6 +567,15 @@ def check_road(road, travel, folder, problems, card):
         ids.add(eid)
         if encounter.get("kind") not in ROAD_KINDS:
             problems.append(f"{label}: kind should be one of {', '.join(ROAD_KINDS)}")
+        camp = bool(encounter.get("camp"))
+        if camp != (encounter.get("kind") == "camp"):
+            problems.append(f"{label}: a camp encounter (\"camp\": true) has kind 'camp', and only a camp encounter has it")
+        if camp:
+            if encounter.get("trader") or encounter.get("to"):
+                problems.append(f"{label}: a camp has no 'trader' or 'to' (it is a night where the player is)")
+            for key in ("turnBack", "ride", "standing", "post"):
+                if f'"{key}"' in json.dumps(encounter.get("nodes") or {}):
+                    problems.append(f"{label}: a camp can't use '{key}' (nobody is on a road)")
         for key in ("title", "line", "told"):
             if not str(encounter.get(key) or "").strip():
                 problems.append(f"{label}: no '{key}'")
@@ -693,6 +716,8 @@ def check_road_outcome(at, outcome, game_items, problems):
         problems.append(f"{at}: standing should be small, -0.1 to 0.1")
     if not -180 <= outcome.get("time", 0) <= 600:
         problems.append(f"{at}: time should be -180 to 600 minutes")
+    if not -50 <= outcome.get("fatigue", 0) <= 50:
+        problems.append(f"{at}: fatigue should be -50 to 50")
 
 
 def check_road_needs(label, needs, card, problems):
@@ -784,6 +809,108 @@ def check_road_perks(road, card, problems):
         for key in ("energy", "hydration"):
             if not 0 <= (taxi.get("cost") or {}).get(key, 8) <= 100:
                 problems.append(f"road.json taxi cost: '{key}' should be from 0 to 100")
+
+
+ROAD_NIGHT_TIER_KEYS = {"id", "name", "parents", "nightVisionProps", "slots", "minutes", "kindWeight", "quiet", "fatigue", "line", "effect", "told"}
+ROAD_SLEEP_KEYS = {"minutes", "fatigue", "bars", "price", "priceByLoyalty", "quietChance", "title", "texts", "line", "told"}
+
+
+def check_road_rest(road, problems):
+    """road.json "fatigue", "night" and "sleep": tiredness, night roads by the gear worn, and sleeping away."""
+    fatigue = road.get("fatigue") or {}
+    top = fatigue.get("max", 100)
+    for key in ("road", "taxi", "raid"):
+        if not 0 <= fatigue.get(key, 0) <= top:
+            problems.append(f"road.json fatigue: '{key}' should be from 0 to max ({top})")
+    if not 0 < fatigue.get("tired", 60) < fatigue.get("exhausted", 85) <= top:
+        problems.append("road.json fatigue: tired should come before exhausted, and exhausted no higher than max")
+    if not 1 <= fatigue.get("tiredMinutes", 1.25) <= 3:
+        problems.append("road.json fatigue: tiredMinutes is a factor from 1 to 3")
+    for kind in fatigue.get("tiredKindWeight") or {}:
+        if kind not in ROAD_KINDS:
+            problems.append(f"road.json fatigue: tiredKindWeight '{kind}' isn't one of {', '.join(ROAD_KINDS)}")
+
+    game_items = load(pathlib.Path(DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "items.json")
+    night = road.get("night")
+    if night is not None:
+        for key in ("from", "until"):
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(night.get(key) or "")):
+                problems.append(f"road.json night: '{key}' must read \"HH:MM\"")
+        tiers = night.get("tiers") or []
+        if len(tiers) < 2:
+            problems.append("road.json night: at least two tiers, the first being in the dark")
+        ids = [t.get("id") for t in tiers]
+        if len(set(ids)) != len(ids):
+            problems.append("road.json night: a tier id is used twice")
+        for i, tier in enumerate(tiers):
+            label = f"road.json night tier '{tier.get('id') or i}'"
+            for key in sorted(set(tier) - ROAD_NIGHT_TIER_KEYS):
+                problems.append(f"{label}: unknown key '{key}'")
+            for key in ("id", "name", "line", "effect", "told"):
+                if not str(tier.get(key) or "").strip():
+                    problems.append(f"{label}: no '{key}'")
+            if "{{char}}" in json.dumps({k: v for k, v in tier.items() if k != "told"}):
+                problems.append(f"{label}: only 'told' has {{{{char}}}} in it")
+            matches = tier.get("parents") or tier.get("slots") or tier.get("nightVisionProps")
+            if i == 0 and matches:
+                problems.append(f"{label}: the first tier is walking in the dark and matches no gear")
+            if i > 0 and not matches:
+                problems.append(f"{label}: matches no gear (parents, slots or nightVisionProps)")
+            for parent in tier.get("parents") or []:
+                if game_items is not None and parent not in game_items:
+                    problems.append(f"{label}: parent '{parent}' isn't in the game's items")
+            if not 0.5 <= tier.get("minutes", 1) <= 3:
+                problems.append(f"{label}: minutes is a factor from 0.5 to 3")
+            if not 0 <= tier.get("quiet", 0) <= 0.5:
+                problems.append(f"{label}: quiet is added to the chance of a quiet road, 0 to 0.5")
+            if not 0 <= tier.get("fatigue", 0) <= 50:
+                problems.append(f"{label}: fatigue should be 0 to 50")
+            for kind, factor in (tier.get("kindWeight") or {}).items():
+                if kind not in ROAD_KINDS or not 0 <= factor <= 5:
+                    problems.append(f"{label}: kindWeight '{kind}' should be a kind and a factor from 0 to 5")
+        for key in sorted(set(night) - {"from", "until", "tiers", "extra", "notLight", "mounts"}):
+            problems.append(f"road.json night: unknown key '{key}'")
+        for parent in night.get("mounts") or []:
+            if game_items is not None and parent not in game_items:
+                problems.append(f"road.json night mounts: '{parent}' isn't in the game's items")
+        for tpl, tier in (night.get("extra") or {}).items():
+            if game_items is not None and tpl not in game_items:
+                print(f"  note: road.json night extra '{tpl}' isn't in the game's own items (a mod's, presumably)")
+            if tier not in ids:
+                problems.append(f"road.json night extra '{tpl}': '{tier}' isn't a tier")
+
+    sleep = road.get("sleep")
+    if sleep is not None:
+        for kind in sorted(set(sleep) - {"camp", "post", "trader"}):
+            problems.append(f"road.json sleep: unknown kind '{kind}' (camp, post, trader)")
+        for kind, rules in sleep.items():
+            label = f"road.json sleep {kind}"
+            for key in sorted(set(rules or {}) - ROAD_SLEEP_KEYS):
+                problems.append(f"{label}: unknown key '{key}'")
+            if not isinstance(rules.get("minutes", 480), int) or not 60 <= rules.get("minutes", 480) <= 900:
+                problems.append(f"{label}: minutes should be a whole number from 60 to 900")
+            if not 0 <= rules.get("fatigue", 0) <= top:
+                problems.append(f"{label}: fatigue (what is left after) should be from 0 to max")
+            if not str(rules.get("told") or "").strip():
+                problems.append(f"{label}: no 'told'")
+            if "{{char}}" in json.dumps({k: v for k, v in rules.items() if k != "told"}):
+                problems.append(f"{label}: only 'told' has {{{{char}}}} in it")
+            prices = rules.get("priceByLoyalty") or []
+            if any(not isinstance(p, int) or p < 0 for p in prices + [rules.get("price", 0)]):
+                problems.append(f"{label}: prices are whole roubles, 0 or more")
+        camp = sleep.get("camp")
+        if camp is not None:
+            for key in ("title", "line"):
+                if not str(camp.get(key) or "").strip():
+                    problems.append(f"road.json sleep camp: no '{key}'")
+            if not camp.get("texts"):
+                problems.append("road.json sleep camp: no texts for a quiet night")
+            if not 0 <= camp.get("quietChance", 1) <= 1:
+                problems.append("road.json sleep camp: quietChance should be between 0 and 1")
+        if sleep.get("trader") is not None and not sleep["trader"].get("priceByLoyalty") and not sleep["trader"].get("price"):
+            problems.append("road.json sleep trader: no price")
+    if any(e.get("camp") for e in road.get("encounters") or []) and not (sleep or {}).get("camp"):
+        problems.append("road.json: camp encounters, but no \"sleep\": {\"camp\"} to roll them")
 
 
 DAY_PARTS = ("night", "early-morning", "morning", "afternoon", "evening", "late-evening")

@@ -150,6 +150,12 @@ public record SendHomeRequest : IRequestData
     [JsonPropertyName("items")] public List<string>? Items { get; set; }
 }
 
+public record RoadSleepRequest : IRequestData
+{
+    /// <summary>"camp", "trader" or "post".</summary>
+    [JsonPropertyName("kind")] public string? Kind { get; set; }
+}
+
 public record RoadPictureRequest : IRequestData
 {
     /// <summary>A card's picture name: an encounter id or a kind.</summary>
@@ -677,6 +683,9 @@ public record TravelStateResponse
     /// <summary>Orders from traders away can be placed now (the perk is earned and the player is home, off the road).</summary>
     [JsonPropertyName("orders")] public bool Orders { get; init; }
 
+    /// <summary>The story clock, for the taskbar; null with travel off.</summary>
+    [JsonPropertyName("clock")] public ClockView? Clock { get; init; }
+
     /// <summary>
     /// Traders away who are open at home for their tasks only (the "tasks" road perk): read, accept and
     /// turn in; no buying, selling, services or hand-ins. They are in <see cref="Traders"/> too.
@@ -744,6 +753,75 @@ public record WorkAreaView
 
     /// <summary>Why not, when it isn't open: "Not built yet".</summary>
     [JsonPropertyName("reason")] public string? Reason { get; init; }
+}
+
+/// <summary>The story clock as the player sees it: "Day 3 · 22:10", and whether it is night on the road.</summary>
+public record ClockView
+{
+    /// <summary>Minutes since Day 1, 00:00.</summary>
+    [JsonPropertyName("minutes")] public long Minutes { get; init; }
+    [JsonPropertyName("day")] public int Day { get; init; }
+
+    /// <summary>"22:10".</summary>
+    [JsonPropertyName("time")] public string Time { get; init; } = "";
+
+    /// <summary>The part of the day: "late-evening".</summary>
+    [JsonPropertyName("part")] public string Part { get; init; } = "";
+
+    /// <summary>Inside road.json's night hours.</summary>
+    [JsonPropertyName("night")] public bool Night { get; init; }
+}
+
+/// <summary>A way to sleep from here: a camp, a bed at the trader's, a bed at the post.</summary>
+public record RoadSleepView
+{
+    /// <summary>"camp", "trader" or "post".</summary>
+    [JsonPropertyName("kind")] public string Kind { get; init; } = "";
+
+    /// <summary>"Make camp", "A bed at Skier's".</summary>
+    [JsonPropertyName("label")] public string Label { get; init; } = "";
+    [JsonPropertyName("price")] public int Price { get; init; }
+
+    /// <summary>How long and how rested: hours, and the tiredness left after.</summary>
+    [JsonPropertyName("hours")] public double Hours { get; init; }
+    [JsonPropertyName("fatigue")] public double Fatigue { get; init; }
+
+    /// <summary>It can be taken now; when not, why.</summary>
+    [JsonPropertyName("open")] public bool Open { get; init; }
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
+}
+
+/// <summary>What the player wears for the night: the tier and its line, for the pages.</summary>
+public record RoadNightGearView
+{
+    /// <summary>"none", "light" or "nvg".</summary>
+    [JsonPropertyName("tier")] public string Tier { get; init; } = "";
+
+    /// <summary>"a flashlight", "night vision"; empty for none.</summary>
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>What it does: "Night roads: slower, and more trouble finds you."</summary>
+    [JsonPropertyName("effect")] public string Effect { get; init; } = "";
+}
+
+/// <summary>Every item that counts for the night, for the tools: what the night rules make of the game's items and the mods'.</summary>
+public record NightGearListResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("items")] public List<NightGearItemView> Items { get; init; } = [];
+}
+
+public record NightGearItemView
+{
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("tier")] public string Tier { get; init; } = "";
+
+    /// <summary>Why: "parent", "props", "extra".</summary>
+    [JsonPropertyName("by")] public string By { get; init; } = "";
+
+    /// <summary>Its base class's name in the game's items: "TacticalCombo".</summary>
+    [JsonPropertyName("parent")] public string Parent { get; init; } = "";
 }
 
 /// <summary>The road: where the player can set out for, or the card of the road they are on.</summary>
@@ -814,6 +892,30 @@ public record RoadStateResponse
 
     /// <summary>The roubles a taxi can be paid with: at home the stash's too, away only what is carried.</summary>
     [JsonPropertyName("taxiMoney")] public long TaxiMoney { get; init; }
+
+    /// <summary>The story clock now.</summary>
+    [JsonPropertyName("clock")] public ClockView Clock { get; init; } = new();
+
+    /// <summary>How tired the player is, the most, and where tired and exhausted start.</summary>
+    [JsonPropertyName("fatigue")] public double Fatigue { get; init; }
+    [JsonPropertyName("fatigueMax")] public double FatigueMax { get; init; }
+    [JsonPropertyName("tired")] public double Tired { get; init; }
+    [JsonPropertyName("exhausted")] public double Exhausted { get; init; }
+
+    /// <summary>A road walked now: how long it takes on foot (minutes), and the night gear worn.</summary>
+    [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; init; }
+    [JsonPropertyName("nightGear")] public RoadNightGearView? NightGear { get; init; }
+
+    /// <summary>Ways to sleep from here (away: a camp and the trader's bed; at a post: its bed). Empty at home.</summary>
+    [JsonPropertyName("sleeps")] public List<RoadSleepView> Sleeps { get; init; } = [];
+
+    /// <summary>After a road, a camp or a bed: her clock when it began and now, and the minutes of it slept, for the clock on the page.</summary>
+    [JsonPropertyName("departedAt")] public long? DepartedAt { get; init; }
+    [JsonPropertyName("arrivedAt")] public long? ArrivedAt { get; init; }
+    [JsonPropertyName("slept")] public int Slept { get; init; }
+
+    /// <summary>The road walked was a night road ("Night fell on the way"), its gear's line.</summary>
+    [JsonPropertyName("nightLine")] public string? NightLine { get; init; }
 }
 
 /// <summary>A place a taxi goes to from here.</summary>
@@ -937,6 +1039,10 @@ public record RoadPlaceView
     /// "trouble"). Null without scouting, and on places that aren't a destination.
     /// </summary>
     [JsonPropertyName("scouted")] public string? Scouted { get; init; }
+
+    /// <summary>A destination: when a walk there set out now arrives ("00:40"), and whether it is a night road.</summary>
+    [JsonPropertyName("arrive")] public string? Arrive { get; init; }
+    [JsonPropertyName("night")] public bool Night { get; init; }
 }
 
 /// <summary>The card of the road under way.</summary>
@@ -967,6 +1073,13 @@ public record RoadCardView
 
     /// <summary>At a post: rest and trade are open.</summary>
     [JsonPropertyName("post")] public RoadPostView? Post { get; init; }
+
+    /// <summary>"Set out 22:10", and the night's line when it is a night road.</summary>
+    [JsonPropertyName("setOut")] public string? SetOut { get; init; }
+    [JsonPropertyName("night")] public string? Night { get; init; }
+
+    /// <summary>A night in a rough camp rather than a road.</summary>
+    [JsonPropertyName("camp")] public bool Camp { get; init; }
 }
 
 public record RoadChoiceView

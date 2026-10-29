@@ -504,7 +504,7 @@ namespace SPTCompanions.Client.Net
         // Raids played since leaving home
         [JsonProperty("legs")] public int Legs;
 
-        // Away, with the headsets from her story: her chat opens as the radio
+        // Away, with a radio at her end (the intelligence center, or "On the Net"): her chat opens as the radio
         [JsonProperty("radio")] public bool Radio;
 
         // The road: on at all, a road can be set out on now, one is under way
@@ -523,6 +523,41 @@ namespace SPTCompanions.Client.Net
 
         // Traders away open at home for their tasks only (the "tasks" road perk); they are in Traders too
         [JsonProperty("tasksOnly")] public List<string> TasksOnly = new List<string>();
+
+        // The story clock, for the taskbar; null with travel off
+        [JsonProperty("clock")] public StoryClockView Clock;
+    }
+
+    // The story clock as the player sees it: "Day 3 · 22:10", and whether it is night on the road
+    public class StoryClockView
+    {
+        [JsonProperty("minutes")] public long Minutes;
+        [JsonProperty("day")] public int Day;
+        [JsonProperty("time")] public string Time = "";
+        [JsonProperty("part")] public string Part = "";
+        [JsonProperty("night")] public bool Night;
+    }
+
+    // A way to sleep from here: "camp", "trader" or "post"
+    public class RoadSleep
+    {
+        [JsonProperty("kind")] public string Kind = "";
+        [JsonProperty("label")] public string Label = "";
+        [JsonProperty("price")] public int Price;
+        [JsonProperty("hours")] public double Hours;
+
+        // Tiredness left after it
+        [JsonProperty("fatigue")] public double Fatigue;
+        [JsonProperty("open")] public bool Open;
+        [JsonProperty("reason")] public string Reason;
+    }
+
+    // What the player wears for the night: "none", "light" or "nvg", and what it does
+    public class RoadNightGear
+    {
+        [JsonProperty("tier")] public string Tier = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("effect")] public string Effect = "";
     }
 
     public class SendableResponse : ApiResult
@@ -608,6 +643,30 @@ namespace SPTCompanions.Client.Net
 
         // Roubles a taxi can be paid with: at home the stash's too, away only what is carried
         [JsonProperty("taxiMoney")] public long TaxiMoney;
+
+        // The story clock now
+        [JsonProperty("clock")] public StoryClockView Clock = new StoryClockView();
+
+        // How tired the player is, the most, and where tired and exhausted start
+        [JsonProperty("fatigue")] public double Fatigue;
+        [JsonProperty("fatigueMax")] public double FatigueMax = 100;
+        [JsonProperty("tired")] public double Tired;
+        [JsonProperty("exhausted")] public double Exhausted;
+
+        // A road walked now: its minutes on foot, and the night gear worn
+        [JsonProperty("walkMinutes")] public int WalkMinutes;
+        [JsonProperty("nightGear")] public RoadNightGear NightGear;
+
+        // Ways to sleep from here (away: a camp and the trader's bed; at a post: its bed)
+        [JsonProperty("sleeps")] public List<RoadSleep> Sleeps = new List<RoadSleep>();
+
+        // After a road, a camp or a bed: the clock when it began and now, and the minutes of it slept
+        [JsonProperty("departedAt")] public long? DepartedAt;
+        [JsonProperty("arrivedAt")] public long? ArrivedAt;
+        [JsonProperty("slept")] public int Slept;
+
+        // The road walked was a night road: its line
+        [JsonProperty("nightLine")] public string NightLine;
     }
 
     public class RoadTaxi
@@ -705,6 +764,10 @@ namespace SPTCompanions.Client.Net
 
         // With scouting, what is on the road there: "quiet" or an encounter's kind ("post", "trouble", ...); null without
         [JsonProperty("scouted")] public string Scouted;
+
+        // A destination: when a walk set out now arrives ("00:40"), and whether it is a night road
+        [JsonProperty("arrive")] public string Arrive;
+        [JsonProperty("night")] public bool Night;
     }
 
     public class RoadPictureResponse : ApiResult
@@ -742,6 +805,13 @@ namespace SPTCompanions.Client.Net
 
         // At a post: rest and trade
         [JsonProperty("post")] public RoadPost Post;
+
+        // "Set out 22:10", and the night's line on a night road
+        [JsonProperty("setOut")] public string SetOut;
+        [JsonProperty("night")] public string Night;
+
+        // A night in a rough camp rather than a road
+        [JsonProperty("camp")] public bool Camp;
     }
 
     public class RoadChoice

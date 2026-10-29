@@ -30,6 +30,9 @@ public record RoadEffects
     /// <summary>At home, the traders away open for their tasks (no buying, selling, services or hand-ins).</summary>
     public bool Tasks { get; init; }
 
+    /// <summary>Added to road.json's chance of a quiet road (night vision).</summary>
+    public double Quiet { get; init; }
+
     public double Weight(string kind) => KindWeight.GetValueOrDefault(kind, 1);
 }
 

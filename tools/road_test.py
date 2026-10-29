@@ -4,7 +4,8 @@
     python3 tools/road_test.py --session <profileId> --server-dir <test server> [--base https://127.0.0.1:6970]
 
 Needs travel and the road on (the defaults) and, in the test server's config.json,
-    "debugRoadEncounter": "post-crossroads,btr-driver,pmc-friendly,trouble-toll,trouble-wounded,quiet,trouble-roadblock"
+    "debugRoadEncounter": "post-crossroads,btr-driver,pmc-friendly,trouble-toll,trouble-wounded,quiet,trouble-roadblock",
+    "debugPlainRoads": true
 so each road brings the encounter it tests, in that order. Use a fresh profile from tools/new_profile.py:
 the raids rewrite its inventory and the road spends its money.
 

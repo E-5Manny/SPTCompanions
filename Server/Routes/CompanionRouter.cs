@@ -176,6 +176,12 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<EmptyRequestData>("/companions/road/finish",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.FinishAsync(sessionId))),
 
+            new RouteAction<RoadSleepRequest>("/companions/road/sleep",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SleepAsync(sessionId, info.Kind ?? ""))),
+
+            new RouteAction<EmptyRequestData>("/companions/road/nightgear",
+                async (_, _, _, _, _) => await cb.Run(() => Task.FromResult(cb.Road.NightGearList()))),
+
             new RouteAction<ChatResetRequest>("/companions/chat/reset",
                 async (_, info, sessionId, _, _) => await cb.Run(async () =>
                 {

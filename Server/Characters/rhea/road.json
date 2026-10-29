@@ -38,6 +38,37 @@
     "line": "a ride with a Scav driver",
     "told": "{{user}} paid a Scav with a car to drive them from {{from}} to {{to}}, all in one go."
   },
+  "fatigue": { "max": 100, "road": 15, "taxi": 5, "raid": 20, "tired": 60, "exhausted": 85, "tiredMinutes": 1.25, "tiredKindWeight": { "trouble": 1.3 } },
+  "night": {
+    "from": "21:00",
+    "until": "05:00",
+    "tiers": [
+      { "id": "none", "name": "nothing", "minutes": 1.3, "kindWeight": { "trouble": 1.5 }, "fatigue": 5, "line": "A night road, and nothing to see it by.", "effect": "In the dark: slower, more tiring, and trouble finds you more often.", "told": "{{user}} walked it in the dark, with no light." },
+      { "id": "light", "name": "a light", "parents": [ "55818b084bdc2d5b648b4571", "55818b164bdc2ddc698b456c", "55818b0e4bdc2dde698b456e", "55818aeb4bdc2ddc698b456a" ], "slots": [ "mod_flashlight" ], "minutes": 1.1, "kindWeight": { "trouble": 1.15 }, "line": "A night road. The light shows you the way, and shows you to anyone watching.", "effect": "With a light: a little slower, a little more trouble.", "told": "{{user}} walked it at night by torchlight." },
+      { "id": "nvg", "name": "night vision", "parents": [ "5a2c3a9486f774688b05e574", "5d21f59b6dbe99052b54ef83" ], "nightVisionProps": true, "slots": [ "mod_nvg" ], "minutes": 1.0, "kindWeight": { "trouble": 0.7 }, "quiet": 0.15, "line": "A night road, seen in green. Nobody sees you coming.", "effect": "With night vision: as fast as by day, and you slip past most of the trouble.", "told": "{{user}} walked it at night under night vision." }
+    ],
+    "extra": { "6a7f15387b68c336e18e8977": "light" },
+    "notLight": [ "Laser Sight", "Blue Laser", "Rangefinder", "laser aiming module", "Railskin", "sight riser", "scope ring" ],
+    "mounts": [ "55818b224bdc2dde698b456f" ]
+  },
+  "sleep": {
+    "camp": {
+      "minutes": 420,
+      "fatigue": 15,
+      "bars": { "energy": -10, "hydration": -10 },
+      "quietChance": 0.6,
+      "title": "A night in the open",
+      "texts": [
+        { "text": "You find a house outside {{to}} with most of its roof, wedge the door, and sleep on the floor of a back room with your rifle across your knees. Nothing comes. You wake stiff, cold, and alive." },
+        { "text": "A ditch under a stand of birches, a groundsheet and your pack for a pillow. Somewhere a generator runs all night, far off. You sleep in pieces, but you sleep." },
+        { "text": "The cab of a dead truck, doors locked, windows fogged. Rain drums on the roof until you stop hearing it. When you open your eyes it's grey outside and the rain has gone." }
+      ],
+      "line": "a quiet night",
+      "told": "{{user}} slept rough at {{to}}."
+    },
+    "post": { "minutes": 480, "fatigue": 0, "price": 3000, "told": "{{user}} slept the night at the post, by the fire." },
+    "trader": { "minutes": 480, "fatigue": 0, "priceByLoyalty": [ 6000, 4500, 3000, 1500 ], "told": "{{user}} paid {{trader}} for a bed on {{to}} and slept the night." }
+  },
   "quiet": [
     { "text": "The road is empty. Crows on the wires, a bus on its side, wind through the broken windows. Nobody stops you." },
     { "text": "Rain most of the way. You keep to the ditches and the tree lines, see nobody, and nobody sees you." },
@@ -950,6 +981,139 @@
               { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
             ]
           }
+        }
+      }
+    },
+    {
+      "id": "camp-dogs",
+      "kind": "camp",
+      "camp": true,
+      "title": "Dogs in the night",
+      "line": "dogs around the camp",
+      "told": "Camped at {{to}}, {{user}} had feral dogs nosing round the camp in the night.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "You wake to breathing outside. Paws on gravel, a low whine, something tugging at the strap of your pack. More than one of them, circling.",
+          "choices": [
+            { "text": "Throw them something to eat, out into the dark.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "something to eat" }, "next": "fed" },
+            { "text": "Fire a shot into the air.", "chance": 0.75, "next": "scattered", "fail": "bitten" },
+            { "text": "Lie still and wait them out.", "fatigue": 10, "next": "waited" }
+          ]
+        },
+        "fed": { "text": "A scramble and a snarl over the food, then they drag it off somewhere to fight over. They don't come back." },
+        "scattered": { "text": "The shot cracks off the walls and they bolt. You don't get much sleep after that, but you get some.", "fatigue": 5 },
+        "bitten": {
+          "text": "The shot sends most of them running. One goes for you instead, and it takes a kick to the head before it lets go.",
+          "hurt": { "damage": 8, "max": 15, "parts": [ "LeftArm", "RightArm", "LeftLeg", "RightLeg" ] },
+          "fatigue": 10
+        },
+        "waited": { "text": "An hour of listening to them sniff at the walls. In the end they lose interest. You sleep the rest of the night with one eye open." }
+      }
+    },
+    {
+      "id": "camp-thief",
+      "kind": "camp",
+      "camp": true,
+      "title": "A hand in your pack",
+      "line": "a thief in the night",
+      "told": "Camped at {{to}}, {{user}} woke to someone going through their pack.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Before dawn you wake to the sound of a zip, very slow. A shape is crouched over your pack with its back to you.",
+          "choices": [
+            { "text": "Go for him.", "chance": 0.6, "next": "caught", "fail": "gone" },
+            { "text": "Let him take what he takes. It isn't worth a knife in the dark.", "rob": { "items": 1 }, "next": "let" }
+          ]
+        },
+        "caught": { "text": "You get a hand on his collar. He twists free and runs barefoot into the dark, and everything he took is still on the ground.", "fatigue": 5 },
+        "gone": { "text": "He's quicker than you. By the time you're on your feet he's over a wall and gone, and so is something of yours.", "rob": { "items": 1 }, "fatigue": 5 },
+        "let": { "text": "He finds something, freezes, then backs out of the room without a sound. You don't sleep again." }
+      }
+    },
+    {
+      "id": "camp-rain",
+      "kind": "camp",
+      "camp": true,
+      "title": "Cold rain",
+      "line": "a cold, wet night",
+      "told": "Camped at {{to}}, {{user}} spent a cold night in the rain.",
+      "weight": 2,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "The rain comes in after midnight and finds every gap. By morning everything you own is wet, your hands won't close properly, and you've eaten half your food just to stay warm.",
+          "bars": { "energy": -10, "hydration": -5 },
+          "fatigue": 15
+        }
+      }
+    },
+    {
+      "id": "camp-fire",
+      "kind": "camp",
+      "camp": true,
+      "title": "Someone else's fire",
+      "line": "a Scav sharing a fire",
+      "told": "Camped at {{to}}, {{user}} shared a fire with a Scav for the night.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "There's a fire already going in the yard you picked: an old Scav in two coats, cooking something in a tin. He sees you, sees the rifle, and moves over on his bench.\n\n\"Room for two. Not for three.\"",
+          "choices": [
+            { "text": "Share a can of your own.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "something to eat" }, "give": { "items": [ { "ammo": 30 } ] }, "fatigue": -10, "next": "shared", "told": "They shared food, and he gave {{user}} some rounds in the morning." },
+            { "text": "Sit by the fire, but keep your food to yourself.", "next": "sat" },
+            { "text": "Thank him and find somewhere else.", "next": "left" }
+          ]
+        },
+        "shared": { "text": "He eats like a man who hasn't in a while and talks the whole time: which roads have mines, who pays what, a sister in Lighthouse. In the morning he's gone, and there's a handful of rounds on the bench where he sat." },
+        "sat": { "text": "He shrugs and eats. You both sleep sitting up, facing each other across the fire. In the morning he nods once and walks away." },
+        "left": { "text": "You find a cold doorway two streets over. Not as warm, but nobody to watch.", "fatigue": 5 }
+      }
+    },
+    {
+      "id": "camp-shooting",
+      "kind": "camp",
+      "camp": true,
+      "title": "Shooting close by",
+      "line": "a firefight near the camp",
+      "told": "Camped at {{to}}, {{user}} was woken by a firefight too close to the camp.",
+      "weight": 1.5,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Gunfire. Not far off: close enough to hear the shouting between bursts and the brass on concrete. It's three in the morning and it's getting closer.",
+          "choices": [
+            { "text": "Pack up and move, now.", "time": -180, "fatigue": 25, "next": "moved" },
+            { "text": "Get down, stay quiet, wait it out.", "chance": 0.7, "next": "passed", "fail": "close" }
+          ]
+        },
+        "moved": { "text": "You're gone in two minutes with half your kit still open. You spend what's left of the night in a stairwell, awake, listening." },
+        "passed": { "text": "It goes on for twenty minutes and then stops, all at once. Nobody comes your way. You don't sleep much after.", "fatigue": 10 },
+        "close": {
+          "text": "Someone runs through your yard, and someone else shoots at him. Something hits the wall over your head and a chip of brick opens your cheek. Then they're gone.",
+          "hurt": { "damage": 5, "max": 12, "parts": [ "LeftArm", "RightArm" ] },
+          "fatigue": 20
+        }
+      }
+    },
+    {
+      "id": "camp-stream",
+      "kind": "camp",
+      "camp": true,
+      "title": "Running water",
+      "line": "a good night by a stream",
+      "told": "Camped at {{to}}, {{user}} found a sheltered spot by clean running water.",
+      "weight": 1,
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A stream under an old railway bridge, clear and cold, and dry ground under the arch. You boil water, fill everything you carry, and sleep better than you have in days.",
+          "bars": { "hydration": 20 },
+          "fatigue": -10
         }
       }
     }

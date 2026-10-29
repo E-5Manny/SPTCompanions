@@ -452,7 +452,8 @@ public partial class ChatService(
             var added = new List<ChatMessage>();
             var part = StoryClock.Part(presence.ClockOf(scope, companion));
             var legs = scope.Data.Travel?.Legs.Count ?? 0;
-            var fitting = radio.Checkins
+            var checkins = travel.RadioCallsigns(scope) || radio.CheckinsPlain.Count == 0 ? radio.Checkins : radio.CheckinsPlain;
+            var fitting = checkins
                 .Where(c => (c.Parts.Count == 0 || c.Parts.Contains(part)) && legs >= c.MinLegs && (!c.Cat || cat.Around(scope, companion)))
                 .ToList();
             if (fitting.Count == 0)

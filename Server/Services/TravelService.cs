@@ -24,6 +24,7 @@ public class TravelService(
     CompanionConfig config,
     CharacterCatalog characters,
     RoadPerks perks,
+    PresenceService presence,
     ProfileHelper profileHelper)
 {
     // Profile id -> the place the player is at (null at home), for the patches, which must not wait on the store
@@ -78,7 +79,7 @@ public class TravelService(
     /// <summary>The same, for code already inside this profile's store scope (where <see cref="At"/> must not be called).</summary>
     public bool IsAway(CompanionStore.ProfileScope scope) => Enabled && scope.Data.Travel?.At != null;
 
-    /// <summary>Away, and the story has given them the headsets: her chat is the radio.</summary>
+    /// <summary>Away, with a radio at her end (the intelligence center, or the headsets from her story): her chat is the radio.</summary>
     public bool RadioOpen(CompanionStore.ProfileScope scope)
     {
         if (!IsAway(scope) || Rules?.Radio is not { } radio)
@@ -86,14 +87,20 @@ public class TravelService(
             return false;
         }
 
-        if (radio.Needs.Length == 0)
+        return radio.Needs == null || perks.Holds(scope, profileHelper.GetPmcProfile(new MongoId(scope.ProfileId)), radio.Needs);
+    }
+
+    /// <summary>They have callsigns on the net (she is Rook, the player Bunker): her story has given them.</summary>
+    public bool RadioCallsigns(CompanionStore.ProfileScope scope)
+    {
+        if (Rules?.Radio is not { } radio || radio.Callsigns.Length == 0)
         {
             return true;
         }
 
         var card = characters.All.FirstOrDefault(c => c.Travel != null);
         return card != null && scope.Data.Story.TryGetValue(card.Id, out var progress)
-               && progress.Unlocks.Contains(radio.Needs, StringComparer.OrdinalIgnoreCase);
+               && progress.Unlocks.Contains(radio.Callsigns, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>What the model is told while they talk on the radio; empty when they aren't.</summary>
@@ -105,7 +112,8 @@ public class TravelService(
         }
 
         var legs = scope.Data.Travel?.Legs.Count ?? 0;
-        return radio.Prompt.Replace("{{legs}}", legs == 1 ? "one raid" : $"{legs} raids");
+        var prompt = RadioCallsigns(scope) || radio.PromptPlain.Length == 0 ? radio.Prompt : radio.PromptPlain;
+        return prompt.Replace("{{legs}}", legs == 1 ? "one raid" : $"{legs} raids");
     }
 
     /// <summary>The place a game location id belongs to; a map no place lists is a place of its own.</summary>
@@ -204,6 +212,25 @@ public class TravelService(
     /// <summary>The places that are home.</summary>
     public bool IsHomePlace(string? place) => IsHome(place);
 
+    // ---------- the clock ----------
+
+    /// <summary>The story clock now (her clock: the player's and hers are one), for code inside a store scope.</summary>
+    public long Now(CompanionStore.ProfileScope scope) =>
+        scope.Find(scope.Data.ActiveCompanionId) is { } companion ? presence.ClockOf(scope, companion) : StoryClock.Start;
+
+    /// <summary>Inside road.json's night hours.</summary>
+    public bool IsNight(long clock) =>
+        Rules?.Road?.Night is { } night && StoryClock.Asleep(clock, StoryClock.SleepWindow($"{night.From}-{night.Until}"));
+
+    public ClockView ClockView(long clock) => new()
+    {
+        Minutes = clock,
+        Day = StoryClock.DayNumber(clock),
+        Time = StoryClock.Time(clock),
+        Part = StoryClock.Part(clock),
+        Night = IsNight(clock),
+    };
+
     // ---------- what raids do ----------
 
     /// <summary>A raid is starting: from home, that is the start of a trip.</summary>
@@ -279,6 +306,14 @@ public class TravelService(
             {
                 report.Headline = $"{report.Headline} {text.Note}";
             }
+        }
+
+        // A PMC raid tires the player; a death puts them out cold, and they come to rested
+        if (!report.AsScav && rules.Road is { } road && !config.DebugPlainRoads)
+        {
+            state.Fatigue = report.Ending is RaidEndings.Killed or RaidEndings.Missing
+                ? 0
+                : Math.Min(road.Fatigue.Max, state.Fatigue + road.Fatigue.Raid);
         }
 
         state.Legs.Add(report.Id);
@@ -457,6 +492,7 @@ public class TravelService(
                 CanSetOut = RoadOn && scope.Data.Travel?.Road == null,
                 OnRoad = RoadOn && scope.Data.Travel?.Road != null,
                 PostTrader = Rules?.Road?.PostTrader,
+                Clock = Enabled ? ClockView(Now(scope)) : null,
                 SendHome = Enabled && at != null
                     ? listed.Where(t => string.Equals(Rules!.Traders[t], at, StringComparison.OrdinalIgnoreCase)).ToList()
                     : [],

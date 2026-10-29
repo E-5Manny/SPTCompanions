@@ -201,7 +201,7 @@ public static class Travel
     /// <summary>Trades come from what the player carries: away, or on a road (one set out from home too).</summary>
     internal static bool Carrying => Away || State is { Enabled: true, OnRoad: true };
 
-    /// <summary>Away, and the story has given them the headsets: the Companions screen opens as the radio.</summary>
+    /// <summary>Away, with a radio at her end (the intelligence center, or "On the Net"): the Companions screen opens as the radio.</summary>
     internal static bool RadioOpen => Away && State.Radio;
 
     /// <summary>What the locked things say.</summary>
@@ -267,7 +267,13 @@ public static class Travel
             return;
         }
 
-        var text = State is { Enabled: true } now ? now.Home ? "HOME" : $"AT {(now.AtName ?? now.At ?? "?").ToUpperInvariant()}" : string.Empty;
+        var place = State is { Enabled: true } now ? now.Home ? "HOME" : $"AT {(now.AtName ?? now.At ?? "?").ToUpperInvariant()}" : string.Empty;
+
+        // And the story clock beside it, so the hours a trip takes show wherever the player is
+        var clock = place.Length > 0 && State.Clock is { } at
+            ? $" <cspace=1><color=#{Theme.ToHex(Theme.TextDim)}>·  {RoadScreen.ClockText(at.Minutes)}{(at.Night ? "  ·  NIGHT" : "")}</color></cspace>"
+            : string.Empty;
+        var text = place + clock;
         if (_where.text != text)
         {
             _where.text = text;
@@ -275,7 +281,7 @@ public static class Travel
         }
 
         // The road (when there is one to walk, or one under way), and orders from traders away at home (a road perk)
-        var road = text.Length > 0 && RoadOpen;
+        var road = place.Length > 0 && RoadOpen;
         if (_setOut != null)
         {
             if (_setOut.activeSelf != road)
@@ -294,6 +300,28 @@ public static class Travel
         if (_order != null && _order.activeSelf != order)
         {
             _order.SetActive(order);
+        }
+
+        HoldWidth(_setOut);
+        HoldWidth(_order);
+    }
+
+    /// <summary>
+    /// A tab keeps the width its label needs: when the middle of the taskbar runs short, the place and
+    /// clock label gives way (it ends in "…"), never the buttons.
+    /// </summary>
+    private static void HoldWidth(GameObject tab)
+    {
+        if (tab == null || !tab.activeInHierarchy)
+        {
+            return;
+        }
+
+        var element = tab.GetComponent<LayoutElement>() ?? tab.AddComponent<LayoutElement>();
+        var width = LayoutUtility.GetPreferredWidth((RectTransform)tab.transform);
+        if (width > 0 && Math.Abs(element.minWidth - width) > 0.5f)
+        {
+            element.minWidth = width;
         }
     }
 
@@ -331,7 +359,7 @@ public static class Travel
         _where.characterSpacing = 4;
         _where.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
         _where.enableWordWrapping = false;
-        _where.overflowMode = TMPro.TextOverflowModes.Overflow;
+        _where.overflowMode = TMPro.TextOverflowModes.Ellipsis;
         _where.raycastTarget = false;
         _where.text = string.Empty;
 

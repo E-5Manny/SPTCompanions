@@ -30,7 +30,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, and at different points of her story: on the cot with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
-| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food and water for, and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, finds, traders' people, locals to trade with, and trouble that can hurt or rob you. A map's own trader can send what you carry home for you. As you build up the hideout and earn Fence's trust the road gets easier: cheaper walks, roads scouted before you set out, a taxi, orders from traders away delivered home, and their tasks taken from home | client + server |
+| **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food, water and rest for (the story clock in the taskbar shows the hours go by; sleep in a camp or a trader's bed, and at night a light or night vision makes the road safer), and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, finds, traders' people, locals to trade with, and trouble that can hurt or rob you. A map's own trader can send what you carry home for you. As you build up the hideout and earn Fence's trust the road gets easier: cheaper walks, roads scouted before you set out, a taxi, orders from traders away delivered home, and their tasks taken from home | client + server |
 | **Tarkin's Hideout Cat**, if you run it: once the cat turns up (with the Nutrition unit), Rhea meets it in a scene of its own and names it, has a scene the first time you pet it, mentions it in her chat bar and on the radio, and her AI knows about it. Without that mod she never mentions a cat | client + server |
 | Rhea is a **trader**: basic medical supplies on the game's own trader screen, with her own portrait there and a picture on each of her quests | server |
 | On Woods, the bunker where her squad lies shows the map's own two-body tarp from the car crash in place of its single-body one | client |
@@ -205,6 +205,7 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `enableTravel` | true | Travel: where you extract is where you are, each trader on their own map, the stash, hideout, Rhea and the flea market at home. Off gives back free map choice and every trader (traders switched off by travel are switched back on at the next game start) |
 | `enableRoad` | true | The road: walking from map to map, 25 energy and 25 hydration a road, and what happens on the way. Nothing happens with travel off |
 | `debugRoadEncounter` | empty | For testing: what every road brings, an encounter id from `road.json` or `quiet`; a comma-separated list is used in turn, one per road walked; an id ending in `:pass` or `:fail` decides that road's gambles |
+| `debugPlainRoads` | `false` | For testing: walking and raids never tire you and night roads are like day ones (the older road tests want it) |
 | `debugRoadPerks` | empty | For testing: road perks counted as earned whatever your save has, perk ids from `road.json` (comma-separated) or `all` |
 | `debugOrderSeconds` | 0 | For testing: an order from a trader away comes in after this many seconds instead of the perk's minutes |
 | `debugTravelAt` | empty | Put you somewhere at every game start, for testing: a place (`groundzero`, `streets`, `customs`, `factory`, `woods`, `interchange`, `reserve`, `shoreline`, `lighthouse`, `labs`) or `home`. Empty leaves you where you are |
@@ -336,6 +337,21 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      bandage, food) is greyed when you have none. What you're given goes onto you, what you pay comes
      from what you carry. Nothing on the road kills you. A road home is a homecoming, like an extract
      at home.
+   - **Time on the road.** The story clock ("DAY 3 · 22:10") shows beside where you are in the
+     taskbar, on the road's pages and under WALK on the map select, with when you'd arrive. A road
+     takes about two and a half hours; arriving, the clock runs on from when you set out.
+     **Tiredness** fills as you walk (15 a road) and raid (20 a raid), whatever the hour. Past 60
+     you're tired: roads take a quarter longer and trouble finds you more. At 85 you can't walk on
+     until you've slept (a taxi still takes you). Sleep away from home in three ways: **make camp**
+     anywhere (free, seven hours, and something may come by in the night: dogs, a thief, rain, a
+     stranger's fire), a **bed at the trader's** where you are (8 hours, 6,000 roubles, cheaper with
+     loyalty), or a **bed at a Fence post** on the road. At home, "The next morning" in Rhea's chat is
+     your own bed. Dying leaves you rested.
+   - **Night roads** (21:00 to 05:00) depend on what you wear. In the dark with nothing, a road is
+     slower, more tiring and rougher. A light on your gun or helmet takes most of that away. Night
+     vision or thermal goggles make a night road better than a day one: you slip past most of the
+     trouble. Only what you wear counts, not what's in your bag. Lights and goggles from other mods
+     count too.
    - **Send it home.** At the trader who lives where you are (Skier at Customs, Ragman at
      Interchange...; not Fence or the Roadside Post), **SEND HOME** above your gear on the trade
      screen lists what's in your bags. Pick what to send, pay the BTR driver's own price (500 roubles
@@ -362,8 +378,9 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
        selling, services (insurance, repairs) and handing items over still happen where they are.
    - Rhea hears about a trip when you get home: the raids away are quiet in her chat, and **Debrief
      her** tells her about every leg of it at once, the roads included.
-   - **The radio.** Once her side quest "On the Net" has given you both headsets, COMPANIONS opens
-     while you're away as the radio: only her chat, "ON THE NET" above it. **Check in** sends a short
+   - **The radio.** Once you've built the **Intelligence Center** (or finished her side quest "On the
+     Net", whichever comes first), COMPANIONS opens while you're away as the radio: only her chat,
+     "ON THE NET" above it. Until "On the Net" you talk plainly; after it, she's Rook and you're Bunker. **Check in** sends a short
      call and gets her answer (no AI key needed); with an AI key you can talk, in short
      transmissions. She is at the hideout and can't see you, keeps her own hours, and doesn't answer
      in the middle of the night. Her scenes, comments and the debrief wait until you're home.
@@ -450,8 +467,13 @@ python3 tools/encounter_test.py --session <profileId> --server-dir <game>/SPT_Ru
 
 # Road perks, scouting, the taxi and orders (needs travel on and, in the config,
 # "debugRoadPerks": "gym,rations-3,canteens-3,fence-friend,rook-on-the-net,scouting,taxi,taxi-home,orders-1"
-# and "debugOrderSeconds": 3); with --none and no debug keys, a fresh save earns nothing
+# and "debugOrderSeconds": 3); with --none and no debugRoadPerks, a fresh save earns nothing.
+# The road, encounter and perk tests also want "debugPlainRoads": true
 python3 tools/perk_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# Time on the road: the clock, tiredness, a camp, a trader's bed, night gear and a night road
+# (needs travel on and "debugRoadEncounter": "quiet,camp-rain", "debugRoadPerks": "taxi,taxi-home")
+python3 tools/night_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # Rhea as a trader: stock, buying, and her first quest from accept to completion
 python3 tools/trader_test.py --session <profileId>

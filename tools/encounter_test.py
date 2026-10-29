@@ -4,7 +4,8 @@
     python3 tools/encounter_test.py --session <profileId> --server-dir <test server> [--base https://127.0.0.1:6970]
 
 Needs travel and the road on (the defaults) and, in the test server's config.json,
-    "debugRoadEncounter": "trouble-minefield:fail,trader-runner,local-barter,find-spring,pmc-medic,local-shortcut,trouble-ambush:pass,trouble-robbers,trouble-robbers,quiet"
+    "debugRoadEncounter": "trouble-minefield:fail,trader-runner,local-barter,find-spring,pmc-medic,local-shortcut,trouble-ambush:pass,trouble-robbers,trouble-robbers,quiet",
+    "debugPlainRoads": true
 so each road brings the encounter it tests, in that order (":fail" and ":pass" decide its gamble). Use a
 fresh profile from tools/new_profile.py.
 

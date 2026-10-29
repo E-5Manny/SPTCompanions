@@ -125,6 +125,13 @@ public record CompanionConfig
     public string DebugRoadEncounter { get; set; } = "";
 
     /// <summary>
+    /// Roads as they were before tiredness and the night (for the older road tests): walking never tires
+    /// the player, nor does a raid, and a road takes the same time by night as by day. Sleeping still works.
+    /// </summary>
+    [JsonPropertyName("debugPlainRoads")]
+    public bool DebugPlainRoads { get; set; }
+
+    /// <summary>
     /// Road perks counted as earned whatever the save has built (for testing): a comma-separated list of
     /// perk ids from road.json, or "all". Empty: only what the save has earned.
     /// </summary>

@@ -37,11 +37,13 @@ public static class RoadMap
     private static MatchMakerSelectionLocationScreen _screen;
     private static DefaultUIButton _button;
     private static DefaultUIButton _taxiButton;
+    private static DefaultUIButton _sleepButton;
     private static TextMeshProUGUI _line;
     private static RectTransform _conditions;
     private static float _conditionsY;
     private static bool _asking;
     private static int _clickedFrame = -1;
+    private static bool _sleepingAtHome;
     private static readonly List<GameObject> Drawn = new List<GameObject>();
 
     /// <summary>The road as the server last said it; the road screen hands over each answer it gets.</summary>
@@ -157,10 +159,24 @@ public static class RoadMap
             var road = State?.Road;
             var to = road == null ? Destination(location) : null;
             var taxi = road == null ? TaxiTo(location) : null;
+            var sleep = Pmc(screen) && On && road == null && State.Tired > 0 && State.Fatigue >= State.Tired;
             var show = Pmc(screen) && On && (road != null || to != null || taxi != null);
             _button.gameObject.SetActive(show && (road != null || to != null));
             _taxiButton.gameObject.SetActive(show && taxi != null);
-            _line.gameObject.SetActive(show);
+            _sleepButton.gameObject.SetActive(sleep);
+            _line.gameObject.SetActive(show || sleep);
+            if (sleep)
+            {
+                // Tired: a way to bed from here, whatever map is picked (away the road's sleep row, at home her chat's morning)
+                MenuHooks.SetLabel(_sleepButton, State.At == null ? "SLEEP AT HOME ›" : "MAKE CAMP OR FIND A BED ›");
+                _sleepButton.Interactable = true;
+                if (!show)
+                {
+                    _line.text = State.Fatigue >= State.Exhausted ? State.Reason ?? "" : TiredLine();
+                    _line.color = State.Fatigue >= State.Exhausted ? Theme.Danger : Theme.TextDim;
+                }
+            }
+
             if (show)
             {
                 if (road != null)
@@ -180,9 +196,12 @@ public static class RoadMap
                     MenuHooks.SetLabel(_button, to.Home ? "WALK HOME ›" : $"WALK TO {to.Name.ToUpperInvariant()} ›");
                     _button.Interactable = State.CanSetOut;
                     var cost = State.Cost;
+                    var night = !to.Night || State.NightGear == null ? ""
+                        : State.NightGear.Tier == "none" ? " · a night road, and no light" : $" · a night road, with {State.NightGear.Name}";
                     _line.text = State.CanSetOut || string.IsNullOrEmpty(State.Reason)
-                        ? $"A few hours on foot: −{Math.Round(cost.Energy)} energy, −{Math.Round(cost.Hydration)} hydration "
-                          + $"(you have {Math.Round(State.Energy)} / {Math.Round(State.Hydration)})"
+                        ? $"Leaves {State.Clock?.Time} · arrives about {to.Arrive}{night}\n"
+                          + $"−{Math.Round(cost.Energy)} energy, −{Math.Round(cost.Hydration)} hydration "
+                          + $"(you have {Math.Round(State.Energy)} / {Math.Round(State.Hydration)}) · tiredness {Math.Round(State.Fatigue)}/{Math.Round(State.FatigueMax)}"
                         : State.Reason;
                     if (State.CanSetOut && RoadScreen.ScoutLine(to.Scouted) is { } scouted)
                     {
@@ -205,6 +224,11 @@ public static class RoadMap
                 }
             }
 
+            if (sleep && show && State.Fatigue < State.Exhausted && to != null && State.CanSetOut)
+            {
+                _line.text += $"\n{TiredLine()}";
+            }
+
             MakeRoom();
         }
         catch (Exception ex)
@@ -212,6 +236,10 @@ public static class RoadMap
             CompanionsPlugin.Log.LogError($"Road map button: {ex}");
         }
     }
+
+    private static string TiredLine() =>
+        $"You're tired ({Math.Round(State.Fatigue)}/{Math.Round(State.FatigueMax)}): roads take longer and trouble finds you more. "
+        + $"At {Math.Round(State.Exhausted)} you can't walk on until you sleep.";
 
     /// <summary>The place a road goes to that this map is part of; null when none (or it is where the player is).</summary>
     private static RoadPlace Destination(LocationSettings.Location location)
@@ -238,7 +266,7 @@ public static class RoadMap
     /// <summary>Copies of the game's NEXT button under it (walk, taxi), and a line under them, in NEXT's column.</summary>
     private static bool MakeButton(MatchMakerSelectionLocationScreen screen)
     {
-        if (_button != null && _button.transform.parent != null && _taxiButton != null && _line != null)
+        if (_button != null && _button.transform.parent != null && _taxiButton != null && _sleepButton != null && _line != null)
         {
             return true;
         }
@@ -250,7 +278,8 @@ public static class RoadMap
 
         var button = MenuHooks.CloneButton(accept, "RheaWalkButton", accept.transform.GetSiblingIndex() + 1, Click);
         var taxi = MenuHooks.CloneButton(accept, "RheaTaxiButton", button.transform.GetSiblingIndex() + 1, TaxiClick);
-        var clone = taxi.gameObject;
+        var sleep = MenuHooks.CloneButton(accept, "RheaSleepButton", taxi.transform.GetSiblingIndex() + 1, SleepClick);
+        var clone = sleep.gameObject;
 
         var font = (HeaderLabelField?.GetValue(accept) as TextMeshProUGUI)?.font;
         var lineGo = new GameObject("RheaWalkLine", typeof(RectTransform));
@@ -269,6 +298,7 @@ public static class RoadMap
 
         _button = button;
         _taxiButton = taxi;
+        _sleepButton = sleep;
         _line = line;
         _conditions = (ConditionsField?.GetValue(screen) as Component)?.transform as RectTransform;
         if (_conditions != null)
@@ -288,7 +318,7 @@ public static class RoadMap
         }
 
         _conditions.anchoredPosition = new Vector2(_conditions.anchoredPosition.x, _conditionsY);
-        if (!_button.gameObject.activeSelf)
+        if (!_button.gameObject.activeSelf && !_taxiButton.gameObject.activeSelf && !_sleepButton.gameObject.activeSelf)
         {
             return;
         }
@@ -318,6 +348,35 @@ public static class RoadMap
         if (State?.Road == null && TaxiTo(_screen.SelectedLocation) is { } taxi && taxi.Affordable && string.IsNullOrEmpty(State.TaxiReason))
         {
             RoadScreen.SetOut(taxi.Place.Key, taxi: true);
+        }
+    }
+
+    /// <summary>Away: the road's page, where the camp and the beds are. At home: her chat, where "The next morning" is.</summary>
+    private static void SleepClick()
+    {
+        if (_clickedFrame == Time.frameCount || !Live || State == null || State.Road != null)
+        {
+            return;
+        }
+
+        _clickedFrame = Time.frameCount;
+        if (State.At != null)
+        {
+            RoadScreen.Open();
+            return;
+        }
+
+        _sleepingAtHome = true;
+        CompanionScreen.Open();
+    }
+
+    /// <summary>Her chat closed: if it was opened to sleep at home, the map is shown again with the tiredness gone.</summary>
+    internal static void ChatClosed()
+    {
+        if (_sleepingAtHome)
+        {
+            _sleepingAtHome = false;
+            AfterRoad();
         }
     }
 

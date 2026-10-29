@@ -42,7 +42,8 @@
     "50e8c6dd86be5c022e376602": "post"
   },
   "radio": {
-    "needs": "perk-comms",
+    "needs": { "anyOf": [ { "area": "IntelligenceCenter", "level": 1 }, { "unlock": "perk-comms" } ] },
+    "callsigns": "perk-comms",
     "asleep": "No answer on the net. She must be asleep.",
     "prompt": "{{user}} is not at the hideout. They are out on a trip, {{legs}} in so far, and they are talking to {{char}} over the radio, on the headsets from \"On the Net\": on the net {{char}} is Rook and {{user}} is Bunker. {{char}} is at the hideout with the handset. Radio manners: short transmissions, a line or two, plain words, callsigns, no speeches; she cuts it short when there is nothing more to say. She can't see {{user}} and knows nothing of the trip beyond what {{user}} says on the air, and she doesn't ask for the whole story: that is for when they are home. Her actions are only what she does at her end, in the bunker. {{user}} is not there with her.",
     "checkins": [
@@ -58,6 +59,21 @@
       { "player": "\"Rook, Bunker. Still out here, over.\"", "reply": "\"Bunker, Rook. Copy. Your bed's where you left it. Come home to it. Out.\"", "minLegs": 3 },
       { "player": "\"Rook, Bunker. How's Herring, over.\"", "reply": "\"Bunker, Rook. Herring ate, slept, took a swipe at me. Normal day. Out.\"", "cat": true },
       { "player": "\"Rook, Bunker. How's Herring, over.\"", "reply": "*A pause on the net.* \"Bunker, Rook. Asleep in your spot. I'm not moving it. You can, when you're home. Out.\"", "cat": true }
+    ],
+    "promptPlain": "{{user}} is not at the hideout. They are out on a trip, {{legs}} in so far, and they are talking to {{char}} over the radio: the set in the intelligence center at her end, a handheld at theirs. They have no callsigns yet; she calls {{user}} by name, or nothing. Radio manners: short transmissions, a line or two, plain words, no speeches; she cuts it short when there is nothing more to say. She can't see {{user}} and knows nothing of the trip beyond what {{user}} says on the air, and she doesn't ask for the whole story: that is for when they are home. Her actions are only what she does at her end, in the bunker. {{user}} is not there with her.",
+    "checkinsPlain": [
+      { "player": "\"Checking in. Over.\"", "reply": "\"Copy. Still breathing, then. Out.\"" },
+      { "player": "\"Radio check. Over.\"", "reply": "\"Loud and clear.\" *A pause.* \"Keep it short. Batteries don't grow on trees. Out.\"" },
+      { "player": "\"All good out here. Over.\"", "reply": "\"Copy, all good. Door's shut, nobody's tried it. Out.\"" },
+      { "player": "\"Checking in. Over.\"", "reply": "*A click, then her voice.* \"Copy, {{user}}. Keep your head down. Out.\"" },
+      { "player": "\"Checking in. Over.\"", "reply": "\"Copy.\" *Something clinks at her end.* \"Coffee's cold. Nobody's surprised. Out.\"", "parts": [ "early-morning", "morning" ] },
+      { "player": "\"Checking in. Over.\"", "reply": "\"Copy. Stock's counted and the kettle's on. Out.\"", "parts": [ "morning", "afternoon" ] },
+      { "player": "\"Checking in. Over.\"", "reply": "\"Copy. It's getting dark up top. Find somewhere with a wall at your back. Out.\"", "parts": [ "evening" ] },
+      { "player": "\"Checking in. Over.\"", "reply": "*A long hiss before she keys.* \"Copy.\" *Quieter.* \"Get some sleep somewhere safe. Out.\"", "parts": [ "late-evening", "night" ] },
+      { "player": "\"Still out here. Over.\"", "reply": "\"Copy. That's a long one.\" *A pause.* \"I'm still counting. Out.\"", "minLegs": 3 },
+      { "player": "\"Still out here. Over.\"", "reply": "\"Copy, {{user}}. Your bed's where you left it. Come home to it. Out.\"", "minLegs": 3 },
+      { "player": "\"How's Herring? Over.\"", "reply": "\"Herring ate, slept, took a swipe at me. Normal day. Out.\"", "cat": true },
+      { "player": "\"How's Herring? Over.\"", "reply": "*A pause.* \"Asleep in your spot. I'm not moving it. You can, when you're home. Out.\"", "cat": true }
     ]
   },
   "wake": [

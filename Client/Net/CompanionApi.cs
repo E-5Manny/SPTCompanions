@@ -53,6 +53,8 @@ public static class CompanionApi
 
     public static Task<RoadStateResponse> RoadFinish() => Post<RoadStateResponse>("/companions/road/finish", new { });
 
+    public static Task<RoadStateResponse> RoadSleep(string kind) => Post<RoadStateResponse>("/companions/road/sleep", new { kind });
+
     public static Task<RadioCheckInResponse> RadioCheckIn(string companionId) =>
         Post<RadioCheckInResponse>("/companions/radio/checkin", new { companionId });
 
