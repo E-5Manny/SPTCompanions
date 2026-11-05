@@ -531,6 +531,37 @@ ROAD_NODE_KEYS = {"text", "bySide", "post", "choices"} | ROAD_OUTCOME_KEYS
 ROAD_WOUNDABLE = ("LeftArm", "RightArm", "LeftLeg", "RightLeg", "Stomach")
 
 
+def check_road_detour(detour, problems):
+    """road.json detour: the long way round trouble scouted ahead, and slipping round it."""
+    if detour is None:
+        return
+    where = "road.json detour"
+    for key in detour:
+        if key not in ("minutes", "fatigue", "cost", "texts", "line", "told", "slipChance", "slipText",
+                       "slipResult", "spottedResult", "slipLine", "slipTold"):
+            problems.append(f"{where}: unknown key '{key}'")
+    if not isinstance(detour.get("minutes", 30), int) or detour.get("minutes", 30) < 0:
+        problems.append(f"{where}: 'minutes' should be a whole number, 0 or more")
+    if not isinstance(detour.get("fatigue", 10), (int, float)) or detour.get("fatigue", 10) < 0:
+        problems.append(f"{where}: 'fatigue' should be 0 or more")
+    cost = detour.get("cost") or {}
+    for key in ("energy", "hydration"):
+        if not isinstance(cost.get(key, 0), (int, float)) or not 0 <= cost.get(key, 0) <= 100:
+            problems.append(f"{where} cost: '{key}' should be a number from 0 to 100")
+    if not 0 <= float(detour.get("slipChance", 0.7)) <= 1:
+        problems.append(f"{where}: 'slipChance' should be between 0 and 1")
+    if not detour.get("texts"):
+        problems.append(f"{where}: no texts for a quiet long way")
+    for i, text in enumerate(detour.get("texts") or []):
+        if not (text.get("text") or "").strip():
+            problems.append(f"{where} texts {i + 1}: empty")
+    for key in ("line", "told", "slipText", "slipResult", "spottedResult", "slipLine", "slipTold"):
+        if not (detour.get(key) or "").strip():
+            problems.append(f"{where}: '{key}' is missing")
+        elif "{{char}}" in detour[key] and key not in ("told", "slipTold"):
+            problems.append(f"{where}: '{key}' has {{{{char}}}}, which only 'told' texts may use")
+
+
 def check_road(road, travel, folder, problems, card):
     """road.json: what can happen on the road between places. Nodes must connect, effects must be known."""
     places = travel.get("places") or {}
@@ -562,6 +593,32 @@ def check_road(road, travel, folder, problems, card):
         targets = home if b == "home" else {b}
         return any(t in (neighbours.get(s) or []) for s in sources for t in targets)
 
+    # Roads of their own: walked like any other, never a raid neighbour
+    unwalkable = set(travel.get("extractTo") or {})
+    roads = set()
+    for i, link in enumerate(road.get("roads") or []):
+        between = link.get("between") or []
+        where = f"road.json roads {i + 1}"
+        if len(between) != 2 or between[0] == between[1]:
+            problems.append(f"{where}: 'between' should name two places")
+            continue
+        for place in between:
+            if place != "home" and place not in places:
+                problems.append(f"{where}: '{place}' isn't a place (or 'home')")
+            elif place in unwalkable:
+                problems.append(f"{where}: '{place}' is never a road's end (travel.json extractTo)")
+        if borders(between[0], between[1]):
+            problems.append(f"{where}: {between[0]} and {between[1]} already border each other in travel.json neighbours")
+        if frozenset(between) in roads:
+            problems.append(f"{where}: {between[0]}-{between[1]} is listed twice")
+        roads.add(frozenset(between))
+        if "minutes" in link and (not isinstance(link["minutes"], int) or link["minutes"] <= 0):
+            problems.append(f"{where}: 'minutes' should be a whole number above 0")
+        for key in link:
+            if key not in ("between", "minutes"):
+                problems.append(f"{where}: unknown key '{key}'")
+    check_road_detour(road.get("detour"), problems)
+
     pairs = set()
     for i, length in enumerate(road.get("roadMinutes") or []):
         between = length.get("between") or []
@@ -572,8 +629,8 @@ def check_road(road, travel, folder, problems, card):
         for place in between:
             if place != "home" and place not in places:
                 problems.append(f"{where}: '{place}' isn't a place (or 'home')")
-        if not borders(between[0], between[1]):
-            problems.append(f"{where}: {between[0]} and {between[1]} don't border each other in travel.json neighbours")
+        if not borders(between[0], between[1]) and frozenset(between) not in roads:
+            problems.append(f"{where}: {between[0]} and {between[1]} don't border each other in travel.json neighbours or road.json roads")
         if frozenset(between) in pairs:
             problems.append(f"{where}: {between[0]}-{between[1]} is listed twice")
         pairs.add(frozenset(between))

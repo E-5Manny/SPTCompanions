@@ -566,6 +566,10 @@ public class MapSelectPatch : ModulePatch
     private static object _seen;
     private static Dictionary<LocationSettings.Location, bool> _original = new Dictionary<LocationSettings.Location, bool>();
 
+    /// <summary>The map is locked only because travel doesn't let a raid start there (the game itself would allow it).</summary>
+    internal static bool LockedByTravel(LocationSettings.Location location) =>
+        location != null && location.Locked && _original.TryGetValue(location, out var was) && !was;
+
     protected override MethodBase GetTargetMethod() =>
         AccessTools.Method(typeof(EFT.UI.Matchmaker.MatchMakerSelectionLocationScreen), nameof(EFT.UI.Matchmaker.MatchMakerSelectionLocationScreen.Show),
             new[] { typeof(IEftSession), typeof(RaidSettings), typeof(MatchmakerPlayersController) });

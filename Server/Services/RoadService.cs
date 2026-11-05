@@ -48,6 +48,8 @@ public class RoadService(
 
     private const string Fracture = "Fracture";
 
+    private const string Trouble = "trouble";
+
     /// <summary>The shortest a road can take on her clock, however many shortcuts: half its length, and never more than this.</summary>
     private const int LeastMinutes = 30;
 
@@ -58,14 +60,20 @@ public class RoadService(
     public Task<RoadStateResponse> StateAsync(string sessionId) =>
         store.WithProfileAsync(sessionId, scope => View(scope, Pmc(sessionId)));
 
-    /// <summary>Sets out for a place (or home), on foot or by taxi: rolls what happens on the way.</summary>
-    public Task<RoadStateResponse> SetOutAsync(string sessionId, string to, bool taxi = false) =>
+    /// <summary>
+    /// Sets out for a place (or home), on foot or by taxi: rolls what happens on the way. With
+    /// <paramref name="detour"/>, the long way round trouble scouted ahead.
+    /// </summary>
+    public Task<RoadStateResponse> SetOutAsync(string sessionId, string to, bool taxi = false, bool detour = false) =>
         store.WithProfileAsync(sessionId, scope =>
         {
             var pmc = Pmc(sessionId);
             var state = scope.Data.Travel ??= new TravelState();
             var effects = perks.Effects(scope, pmc);
-            var cost = taxi ? Rules?.Taxi?.Cost ?? effects.Cost : effects.Cost;
+            var longWay = detour && !taxi ? Rules?.Detour : null;
+            var cost = taxi ? Rules?.Taxi?.Cost ?? effects.Cost
+                : longWay != null ? Plus(effects.Cost, longWay.Cost)
+                : effects.Cost;
             if (Refusal(scope, state, pmc, cost, taxi) is { } why)
             {
                 throw new ChatException(why.Text, why.Code);
@@ -74,6 +82,11 @@ public class RoadService(
             var from = state.At;
             to = to.Trim().ToLowerInvariant();
             var walking = Walking(scope, pmc, effects, from, to);
+            var trouble = !taxi && Destinations(from).Contains(to) && TroubleAhead(scope, pmc, from, to, walking.Effects);
+            if (detour && (longWay == null || !trouble))
+            {
+                throw new ChatException("There's no trouble to go round on that road.", "detour_none");
+            }
             var output = Output(sessionId, pmc);
             RoadTrip road;
             RoadEncounter? encounter = null;
@@ -112,19 +125,29 @@ public class RoadService(
                     throw new ChatException("There's no road there from here.", "road_where");
                 }
 
-                (encounter, var random, var seed) = Ahead(scope, pmc, from, to, walking.Effects);
+                (encounter, var random, var seed) = Ahead(scope, pmc, from, to, walking.Effects, longWay != null);
                 road = new RoadTrip
                 {
                     From = from,
                     To = to,
                     Seed = seed,
                     Forced = ForcedGamble(state.RoadsWalked),
-                    Walk = walking.Minutes,
+                    Walk = walking.Minutes + (longWay?.Minutes ?? 0),
                     Night = walking.Night?.Id,
+                    Detour = longWay != null,
+
+                    // Walking into trouble they saw coming, they may try to slip round it
+                    Scouted = longWay == null && trouble && Rules!.Detour != null,
                 };
+                if (longWay?.Told is { Length: > 0 } detourTold)
+                {
+                    road.Told.Add(detourTold);
+                }
+
                 if (encounter == null)
                 {
-                    road.Quiet = Rules!.Quiet.Count > 0 ? Rules.Quiet[random.Next(Rules.Quiet.Count)].Text : "The road is quiet.";
+                    var quiet = longWay?.Texts is { Count: > 0 } detourTexts ? detourTexts : Rules!.Quiet;
+                    road.Quiet = quiet.Count > 0 ? quiet[random.Next(quiet.Count)].Text.Replace("{{to}}", Name(to)) : "The road is quiet.";
                 }
                 else
                 {
@@ -148,7 +171,7 @@ public class RoadService(
             var fatigue = Rules!.Fatigue;
             if (!config.DebugPlainRoads)
             {
-                state.Fatigue = Math.Min(fatigue.Max, state.Fatigue + (taxi ? fatigue.Taxi : fatigue.Road + (walking.Night?.Fatigue ?? 0)));
+                state.Fatigue = Math.Min(fatigue.Max, state.Fatigue + (taxi ? fatigue.Taxi : fatigue.Road + (walking.Night?.Fatigue ?? 0) + (longWay?.Fatigue ?? 0)));
             }
 
             road.SetOutAt = travel.Now(scope);
@@ -164,7 +187,7 @@ public class RoadService(
             }
 
             scope.MarkDataDirty();
-            logger.Info($"[Companions] Road: {travel.PlaceName(from)} -> {Name(to)}: {(taxi ? "taxi" : encounter?.Id ?? "quiet")}");
+            logger.Info($"[Companions] Road: {travel.PlaceName(from)} -> {Name(to)}{(longWay != null ? " (the long way)" : "")}: {(taxi ? "taxi" : encounter?.Id ?? "quiet")}");
 
             // A post on the very first node opens its trader at once; standing given goes back with the traders
             var traders = travel.SwitchTraders(scope, new MongoId(sessionId)) | encounter?.Trader != null;
@@ -179,6 +202,11 @@ public class RoadService(
             var road = scope.Data.Travel?.Road ?? throw new ChatException("You're not on a road.", "no_road");
             var encounter = Encounter(road) ?? throw new ChatException("There's nothing to choose here.", "road_over");
             var node = road.Node is { } at ? encounter.Nodes.GetValueOrDefault(at) : null;
+            if (node != null && index == node.Choices.Count && CanSlip(road, encounter) && Rules!.Detour is { } slip)
+            {
+                return Slip(scope, pmc, road, slip);
+            }
+
             if (node == null || index < 0 || index >= node.Choices.Count)
             {
                 throw new ChatException("That isn't one of the choices.", "road_choice");
@@ -295,8 +323,12 @@ public class RoadService(
             var place = dest == Home ? null : dest;
             var fromName = Name(road.From ?? Home);
             var toName = Name(road.To ?? Home);
+            var detour = Rules!.Detour;
             var line = road.Taxi ? Rules!.Taxi?.Line ?? "a ride"
-                : encounter?.Line is { Length: > 0 } l ? l : "a quiet road";
+                : road.Slipped && detour?.SlipLine is { Length: > 0 } sl ? sl
+                : encounter?.Line is { Length: > 0 } l ? l
+                : road.Detour && detour?.Line is { Length: > 0 } dl ? dl
+                : "a quiet road";
             var camp = road.Camp ? Rules!.Sleep?.Camp : null;
             if (road.Camp)
             {
@@ -304,7 +336,9 @@ public class RoadService(
             }
 
             var told = road.Taxi ? Rules!.Taxi?.Told ?? "{{user}} got a ride from {{from}} to {{to}}."
+                : road.Slipped && detour?.SlipTold is { Length: > 0 } st ? st
                 : encounter?.Told is { Length: > 0 } t ? t
+                : road.Detour ? "The long way was quiet: {{user}} met nobody on it."
                 : road.Camp ? camp?.Told is { Length: > 0 } ct ? ct : "{{user}} slept rough at {{to}}."
                 : "The road was quiet: {{user}} walked it without meeting anyone.";
             var night = NightTier(road.Night);
@@ -318,7 +352,8 @@ public class RoadService(
             {
                 From = road.From,
                 To = road.To,
-                Shown = road.Camp ? $"Camped at {toName}: {line}" : $"On the road to {toName}: {line}{(road.TurnedBack ? ", and back" : "")}",
+                Shown = road.Camp ? $"Camped at {toName}: {line}"
+                    : $"On the road to {toName}{(road.Detour ? " (the long way)" : "")}: {line}{(road.TurnedBack ? ", and back" : "")}",
                 Told = told.Replace("{{from}}", fromName).Replace("{{to}}", toName)
                        + (road.TurnedBack ? $" {{{{user}}}} turned back to {fromName} and never got to {toName}." : ""),
                 At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
@@ -547,10 +582,7 @@ public class RoadService(
     {
         var rules = Rules!;
         var (a, b) = (Key(from), Key(to));
-        return rules.RoadMinutes.FirstOrDefault(r => r.Between.Count == 2
-                && (string.Equals(r.Between[0], a, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Between[1], b, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(r.Between[0], b, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Between[1], a, StringComparison.OrdinalIgnoreCase)))
-            ?.Minutes ?? rules.WalkMinutes;
+        return rules.RoadMinutes.Concat(rules.Roads).FirstOrDefault(r => r.Minutes > 0 && Joins(r, a, b))?.Minutes ?? rules.WalkMinutes;
     }
 
     private static void Multiply(Dictionary<string, double> weights, Dictionary<string, double> by)
@@ -712,18 +744,31 @@ public class RoadService(
     /// <summary>Places a road can reach: not the Lab or the Labyrinth (out of those is somewhere else).</summary>
     private bool Walkable(string place) => travel.Rules?.ExtractTo.ContainsKey(place) != true;
 
-    /// <summary>The places that border this one ("home" standing for every home place).</summary>
+    /// <summary>
+    /// The places that border this one ("home" standing for every home place): the game's transits both
+    /// ways, and road.json's roads of their own.
+    /// </summary>
     private List<string> Around(string key)
     {
         var rules = travel.Rules!;
         IEnumerable<string> sources = key == Home ? rules.Home : [key];
+        var roads = (Rules?.Roads ?? []).Where(r => r.Between.Count == 2)
+            .SelectMany(r => new[] { (Key(r.Between[0]), Key(r.Between[1])), (Key(r.Between[1]), Key(r.Between[0])) })
+            .Where(r => r.Item1 == key)
+            .Select(r => r.Item2);
         return sources.SelectMany(p => rules.Neighbours.GetValueOrDefault(p) ?? [])
+            .Concat(roads)
             .Where(Walkable)
             .Select(Key)
             .Where(k => k != key)
             .Distinct()
             .ToList();
     }
+
+    /// <summary>Whether a road of road.json joins two places (keys, "home" for every home place), either way.</summary>
+    private bool Joins(RoadLength road, string a, string b) =>
+        road.Between.Count == 2
+        && (Key(road.Between[0]) == a && Key(road.Between[1]) == b || Key(road.Between[0]) == b && Key(road.Between[1]) == a);
 
     /// <summary>Where a road goes from here: the bordering places, home among them when it borders.</summary>
     public List<string> Destinations(string? from) => Around(Key(from));
@@ -805,13 +850,47 @@ public class RoadService(
     /// What is on the road to <paramref name="to"/> if the player sets out now: the same answer for setting
     /// out and for scouting, since both roll from the same seed (the save, its raids and roads, the place).
     /// </summary>
+    /// The long way round (<paramref name="detour"/>) rolls from a seed of its own with no trouble on it.
     private (RoadEncounter? Encounter, Random Random, int Seed) Ahead(CompanionStore.ProfileScope scope, PmcData? pmc,
-        string? from, string to, RoadEffects effects)
+        string? from, string to, RoadEffects effects, bool detour = false)
     {
         var walked = scope.Data.Travel?.RoadsWalked ?? 0;
-        var seed = Seed(scope.ProfileId, scope.Data.Raids.Count, walked, to);
+        var seed = Seed(scope.ProfileId, scope.Data.Raids.Count, walked, detour ? $"{to}~long" : to);
         var random = new Random(seed);
-        return (Roll(scope, random, from, to, pmc, walked, effects), random, seed);
+        return (Roll(scope, random, from, to, pmc, walked, detour ? NoTrouble(effects) : effects), random, seed);
+    }
+
+    /// <summary>The effects with trouble weighed at nothing: the long way round.</summary>
+    private static RoadEffects NoTrouble(RoadEffects effects) =>
+        effects with { KindWeight = new Dictionary<string, double>(effects.KindWeight) { [Trouble] = 0 } };
+
+    /// <summary>Whether scouting sees trouble on this road, so the long way round and slipping round it are open.</summary>
+    private bool TroubleAhead(CompanionStore.ProfileScope scope, PmcData? pmc, string? from, string to, RoadEffects effects) =>
+        effects.Scout && Ahead(scope, pmc, from, to, effects).Encounter?.Kind == Trouble;
+
+    private static RoadCost Plus(RoadCost a, RoadCost b) => new() { Energy = a.Energy + b.Energy, Hydration = a.Hydration + b.Hydration };
+
+    /// <summary>Slipping round scouted trouble: once, and only before the player has made any choice in it.</summary>
+    private static bool CanSlip(RoadTrip road, RoadEncounter encounter) =>
+        road.Scouted && !road.SlipTried && road.Node == encounter.Start;
+
+    /// <summary>
+    /// The player tries the way round they saw coming. It comes off: the trouble is behind them, nothing lost.
+    /// It doesn't: they are in it after all, with its own choices left.
+    /// </summary>
+    private RoadStateResponse Slip(CompanionStore.ProfileScope scope, PmcData pmc, RoadTrip road, RoadDetour slip)
+    {
+        road.SlipTried = true;
+        var passed = Passes(slip.SlipChance, new Random(SeedFor(road.Seed, "slip", 0)), road);
+        if (passed)
+        {
+            road.Slipped = true;
+            road.Node = null;
+        }
+
+        road.Results = [new RoadResultLine { Text = passed ? slip.SlipResult : slip.SpottedResult, Bad = !passed }];
+        scope.MarkDataDirty();
+        return View(scope, pmc);
     }
 
     /// <summary>What happens on this road: null for a quiet one.</summary>
@@ -823,8 +902,10 @@ public class RoadService(
         {
             // A camp encounter named there is for camps (below): the road is quiet
             var debug = forced[walked % forced.Length].Split(':')[0];
-            return debug.Equals("quiet", StringComparison.OrdinalIgnoreCase) ? null
+            // One of a kind weighed at nothing (trouble, on the long way round) leaves the road quiet
+            var named = debug.Equals("quiet", StringComparison.OrdinalIgnoreCase) ? null
                 : rules.Encounters.FirstOrDefault(e => !e.Camp && e.Id.Equals(debug, StringComparison.OrdinalIgnoreCase));
+            return named != null && effects.Weight(named.Kind) > 0 ? named : null;
         }
 
         if (random.NextDouble() < rules.QuietChance + effects.Quiet)
@@ -1330,12 +1411,19 @@ public class RoadService(
             Here = Place(state.At),
 
             // Listed when hungry too, so the player sees where they could go once they have eaten
-            Destinations = places.Select(to => Place(to) with
+            Destinations = places.Select(to =>
                 {
-                    Scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walks[to].Effects) : null,
-                    WalkMinutes = walks[to].Minutes,
-                    Arrive = StoryClock.Time(now + walks[to].Minutes),
-                    Night = walks[to].Night != null,
+                    var scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walks[to].Effects) : null;
+                    return Place(to) with
+                    {
+                        Scouted = scouted,
+                        WalkMinutes = walks[to].Minutes,
+                        Arrive = StoryClock.Time(now + walks[to].Minutes),
+                        Night = walks[to].Night != null,
+                        Detour = scouted == Trouble && Rules?.Detour is { } detour
+                            ? LongWay(scope, pmc, state.At, to, walks[to], effects.Cost, detour, now)
+                            : null,
+                    };
                 }).ToList(),
             Energy = bars?.Energy?.Current ?? 0,
             EnergyMax = bars?.Energy?.Maximum ?? 0,
@@ -1376,6 +1464,25 @@ public class RoadService(
             ArrivedAt = arrivedAt,
             Slept = slept,
             NightLine = nightLine,
+        };
+    }
+
+    /// <summary>The long way round the trouble scouted on a road: what is on it, how long, and what it costs on top.</summary>
+    private RoadDetourView LongWay(CompanionStore.ProfileScope scope, PmcData? pmc, string? from, string to,
+        (int Minutes, RoadNightTier? Night, RoadEffects Effects) walk, RoadCost cost, RoadDetour detour, long now)
+    {
+        var minutes = walk.Minutes + detour.Minutes;
+        return new RoadDetourView
+        {
+            Scouted = Ahead(scope, pmc, from, to, walk.Effects, detour: true).Encounter?.Kind ?? "quiet",
+            WalkMinutes = minutes,
+            Arrive = StoryClock.Time(now + minutes),
+            Night = walk.Night != null,
+            ExtraMinutes = detour.Minutes,
+            Fatigue = config.DebugPlainRoads ? 0 : detour.Fatigue,
+            Energy = detour.Cost.Energy,
+            Hydration = detour.Cost.Hydration,
+            Reason = Hunger(pmc, Plus(cost, detour.Cost)),
         };
     }
 
@@ -1427,7 +1534,7 @@ public class RoadService(
             Text = text,
             Results = road.Results.Select(r => new RoadResultView { Text = r.Text, Bad = r.Bad }).ToList(),
             Trader = encounter == null ? null : TraderOf(encounter, road.From, road.To),
-            Choices = node?.Choices.Select((c, i) => new RoadChoiceView
+            Choices = (node?.Choices.Select((c, i) => new RoadChoiceView
             {
                 Index = i,
                 Text = Texts(c.Text, road, encounter!, session),
@@ -1435,7 +1542,9 @@ public class RoadService(
                 Affordable = money >= c.Pay && (c.Take == null || pmc != null && Has(pmc, c.Take)),
                 Wants = c.Take is { } take ? take.What : null,
                 Ride = c.Ride > 0 ? Ride(road.From, c.Ride).Select(Place).ToList() : null,
-            }).ToList() ?? [],
+            }) ?? []).Concat(node != null && encounter != null && CanSlip(road, encounter) && Rules?.Detour is { } slip
+                ? [new RoadChoiceView { Index = node.Choices.Count, Text = slip.SlipText, Affordable = true }]
+                : []).ToList(),
             Over = node == null || node.Choices.Count == 0,
             TurnedBack = road.TurnedBack,
             Post = post,

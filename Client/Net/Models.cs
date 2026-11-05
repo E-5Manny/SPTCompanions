@@ -769,6 +769,25 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("walkMinutes")] public int WalkMinutes;
         [JsonProperty("arrive")] public string Arrive;
         [JsonProperty("night")] public bool Night;
+
+        // With scouting, when trouble is ahead: the long way round; null otherwise
+        [JsonProperty("detour")] public RoadDetour Detour;
+    }
+
+    // The long way round scouted trouble: what is on it, how long, when it arrives, and what it costs on top
+    public class RoadDetour
+    {
+        [JsonProperty("scouted")] public string Scouted = "quiet";
+        [JsonProperty("walkMinutes")] public int WalkMinutes;
+        [JsonProperty("arrive")] public string Arrive;
+        [JsonProperty("night")] public bool Night;
+        [JsonProperty("extraMinutes")] public int ExtraMinutes;
+        [JsonProperty("fatigue")] public double Fatigue;
+        [JsonProperty("energy")] public double Energy;
+        [JsonProperty("hydration")] public double Hydration;
+
+        // Why it can't be walked now (too hungry for the extra); null when it can
+        [JsonProperty("reason")] public string Reason;
     }
 
     public class RoadPictureResponse : ApiResult

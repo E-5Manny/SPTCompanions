@@ -165,7 +165,7 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Road.Picture(info.Name ?? "")))),
 
             new RouteAction<RoadSetOutRequest>("/companions/road/setout",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SetOutAsync(sessionId, info.To ?? "", info.Taxi))),
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SetOutAsync(sessionId, info.To ?? "", info.Taxi, info.Detour))),
 
             new RouteAction<RoadChooseRequest>("/companions/road/choose",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.ChooseAsync(sessionId, info.Index, info.Place))),

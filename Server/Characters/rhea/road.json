@@ -2,6 +2,29 @@
   "postTrader": "50e8c6dd86be5c022e376602",
   "walkMinutes": 60,
   "roadMinutes": [ { "between": ["customs", "factory"], "minutes": 30 } ],
+  "roads": [
+    { "between": ["shoreline", "reserve"] },
+    { "between": ["reserve", "factory"] },
+    { "between": ["factory", "home"], "minutes": 90 }
+  ],
+  "detour": {
+    "minutes": 30,
+    "fatigue": 10,
+    "cost": { "energy": 10, "hydration": 10 },
+    "texts": [
+      { "text": "You leave the road where you'd planned to and go the long way: through back gardens, over two fences, along a stream bed with water over your boots. Somewhere off to your right is whatever was waiting on the road. You never hear it. {{to}} comes up out of the trees half an hour late." },
+      { "text": "The long way is a railway cutting, then a field of dead sunflowers, then a farm track nobody has driven in a year. It's slow and your legs feel every metre of it. Nothing moves on it but crows. You come into {{to}} from the wrong side." },
+      { "text": "You give the road a wide berth: up the slope, along the ridge, down again a kilometre on. From up there you can see the road where the trouble was, small and quiet. Then it's behind you, and {{to}} is ahead." }
+    ],
+    "line": "the long way round",
+    "told": "{{user}} saw trouble ahead on the road to {{to}} and went the long way round it.",
+    "slipChance": 0.7,
+    "slipText": "Take the way round you scouted.",
+    "slipResult": "You knew this was here, and you'd picked your way past it before you got close. You're off the road and through before it gets its hands on you. Nothing lost.",
+    "spottedResult": "The way round isn't what it looked like from far off. You're in it after all.",
+    "slipLine": "trouble, slipped round",
+    "slipTold": "{{user}} had scouted trouble on the road to {{to}} and slipped round it without a scratch."
+  },
   "cost": { "energy": 25, "hydration": 25 },
   "quietChance": 0.25,
   "restPrice": { "energy": 40, "hydration": 40 },
@@ -20,7 +43,7 @@
     { "id": "orders-1", "group": "orders", "name": "Orders", "blurb": "From the intelligence center's table you can order from traders away while you're home. Paid from the stash with a fifth on top, it comes by their messenger in about an hour.", "needs": { "area": "IntelligenceCenter", "level": 1 }, "orders": { "minutes": 60, "markup": 0.2 } },
     { "id": "orders-2", "group": "orders", "name": "Orders", "blurb": "Order from traders away while you're home: a tenth on top of the price, and it comes in about fifty minutes.", "needs": { "area": "IntelligenceCenter", "level": 2 }, "orders": { "minutes": 50, "markup": 0.1 } },
     { "id": "orders-3", "group": "orders", "name": "Orders", "blurb": "Order from traders away while you're home, at their own prices. It comes in about forty minutes.", "needs": { "area": "IntelligenceCenter", "level": 3 }, "orders": { "minutes": 40, "markup": 0 } },
-    { "id": "scouting", "name": "Scouting", "blurb": "The intelligence center pieces together what's on the roads. You see what is on a road before you set out.", "needs": { "area": "IntelligenceCenter", "level": 2 }, "scout": true },
+    { "id": "scouting", "name": "Scouting", "blurb": "The intelligence center pieces together what's on the roads. You see what is on a road before you set out, and trouble seen can be gone round.", "needs": { "area": "IntelligenceCenter", "level": 2 }, "scout": true },
     { "id": "taxi", "name": "A driver", "blurb": "A Scav with a car will drive you from home to any place for money. Faster than walking, less food and water, and nobody stops a car on the road.", "needs": { "anyOf": [ { "area": "ScavCase" }, { "fence": 2 } ] }, "taxi": "out" },
     { "id": "taxi-home", "name": "A driver who comes for you", "blurb": "Fence's drivers know you well enough to come and get you: a ride home from any place.", "needs": { "fence": 4 }, "taxi": "home" }
   ],

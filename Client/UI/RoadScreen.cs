@@ -53,10 +53,10 @@ public class RoadScreen : MonoBehaviour
 
     public static void Open() => Open(null);
 
-    /// <summary>Opens the road and sets out for a place at once (the map select's WALK and TAXI buttons).</summary>
-    public static void SetOut(string place, bool taxi = false) => Open(place, taxi);
+    /// <summary>Opens the road and sets out for a place at once (the map select's WALK, LONG WAY and TAXI buttons).</summary>
+    public static void SetOut(string place, bool taxi = false, bool detour = false) => Open(place, taxi, detour);
 
-    private static void Open(string setOut, bool taxi = false)
+    private static void Open(string setOut, bool taxi = false, bool detour = false)
     {
         if (IsOpen)
         {
@@ -80,12 +80,12 @@ public class RoadScreen : MonoBehaviour
 
         UIKit.DestroyChildren(Instance._body);
         UIKit.Text(Instance._body, "Setting out...", Theme.FontS, Theme.TextDim);
-        _ = Instance.SetOutNow(setOut, taxi);
+        _ = Instance.SetOutNow(setOut, taxi, detour);
     }
 
-    private async Task SetOutNow(string place, bool taxi)
+    private async Task SetOutNow(string place, bool taxi, bool detour)
     {
-        await Run(() => CompanionApi.RoadSetOut(place, taxi));
+        await Run(() => CompanionApi.RoadSetOut(place, taxi, detour));
         if (_state?.Road == null)
         {
             // Refused (the toast says why): show the where-to page as it stands
@@ -348,6 +348,23 @@ public class RoadScreen : MonoBehaviour
             {
                 UIKit.Text(cell, scouted, Theme.FontXS, place.Scouted == "trouble" ? Theme.Danger : Theme.TextDim);
             }
+
+            if (place.Detour is { } detour)
+            {
+                var longWay = UIKit.Button(cell, "THE LONG WAY", () => _ = Run(() => CompanionApi.RoadSetOut(key, detour: true)), ButtonStyle.Secondary, height: 34);
+                longWay.interactable = state.CanSetOut && string.IsNullOrEmpty(detour.Reason);
+                UIKit.Text(cell, LongWayLine(detour), Theme.FontXS, Theme.TextDim);
+                if (state.CanSetOut && !string.IsNullOrEmpty(detour.Reason))
+                {
+                    UIKit.Text(cell, detour.Reason, Theme.FontXS, Theme.Danger);
+                }
+            }
+        }
+
+        if (state.Destinations.Any(d => d.Detour != null))
+        {
+            UIKit.Text(_body, "Trouble you've scouted can be gone round the long way, or walked into with a way past it already picked out.",
+                Theme.FontXS, Theme.TextDim);
         }
 
         RenderSleeps(state);
@@ -440,6 +457,16 @@ public class RoadScreen : MonoBehaviour
             var button = UIKit.Button(row, label, () => _ = Run(() => CompanionApi.RoadSetOut(key, true)), ButtonStyle.Secondary, height: 40);
             button.interactable = taxi.Affordable && string.IsNullOrEmpty(state.TaxiReason);
         }
+    }
+
+    /// <summary>The long way round: what it adds, when it arrives, and what scouting saw on it.</summary>
+    public static string LongWayLine(RoadDetour detour)
+    {
+        var extra = $"+{Duration(detour.ExtraMinutes)}"
+                    + (detour.Fatigue > 0 ? $" · +{Math.Round(detour.Fatigue)} tiredness" : "")
+                    + $" · {Math.Round(detour.Energy)} energy, {Math.Round(detour.Hydration)} water more";
+        var seen = ScoutLine(detour.Scouted)?.Replace("Scouted: ", "") ?? "quiet";
+        return $"{extra}\narrive {detour.Arrive}{(detour.Night ? " · night" : "")} · on it: {seen}";
     }
 
     /// <summary>With scouting, what is on a road, in a few words; null without.</summary>

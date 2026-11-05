@@ -58,6 +58,15 @@ public record RoadRules
     /// <summary>Roads of their own length (places next to each other), either way.</summary>
     [JsonPropertyName("roadMinutes")] public List<RoadLength> RoadMinutes { get; set; } = [];
 
+    /// <summary>
+    /// Roads that aren't a transit in the game: walked like any other, never a raid neighbour. Their
+    /// minutes, when given, are the road's length (else <see cref="WalkMinutes"/>).
+    /// </summary>
+    [JsonPropertyName("roads")] public List<RoadLength> Roads { get; set; } = [];
+
+    /// <summary>With scouting, the ways round trouble seen ahead: the long way, or slipping round it. Null: neither.</summary>
+    [JsonPropertyName("detour")] public RoadDetour? Detour { get; set; }
+
     /// <summary>The chance that nothing happens on a road (0 to 1).</summary>
     [JsonPropertyName("quietChance")] public double QuietChance { get; set; } = 0.25;
 
@@ -95,6 +104,33 @@ public record RoadRules
 /// Tiredness: filled by what the player does (roads, raids), emptied by sleep, never by the hour. Past
 /// <see cref="Tired"/> roads are slower and rougher; past <see cref="Exhausted"/> the player can't walk on.
 /// </summary>
+/// <summary>
+/// Trouble scouted ahead (scouting perk): the long way round, which costs time, tiredness, food and water
+/// and has no trouble on it; or walking in and slipping round it, a gamble the player knew to take.
+/// </summary>
+public record RoadDetour
+{
+    /// <summary>What the long way adds to the road: minutes on her clock, tiredness, energy and hydration.</summary>
+    [JsonPropertyName("minutes")] public int Minutes { get; set; } = 30;
+    [JsonPropertyName("fatigue")] public double Fatigue { get; set; } = 10;
+    [JsonPropertyName("cost")] public RoadCost Cost { get; set; } = new() { Energy = 10, Hydration = 10 };
+
+    /// <summary>What a quiet long way reads like (one is picked), the debrief's word for it, and what she is told.</summary>
+    [JsonPropertyName("texts")] public List<RoadQuiet> Texts { get; set; } = [];
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+    [JsonPropertyName("told")] public string Told { get; set; } = "";
+
+    /// <summary>Slipping round it: the chance, the choice, what it reads like when it comes off and when it doesn't.</summary>
+    [JsonPropertyName("slipChance")] public double SlipChance { get; set; } = 0.7;
+    [JsonPropertyName("slipText")] public string SlipText { get; set; } = "";
+    [JsonPropertyName("slipResult")] public string SlipResult { get; set; } = "";
+    [JsonPropertyName("spottedResult")] public string SpottedResult { get; set; } = "";
+
+    /// <summary>When it came off: the debrief's word for it and what she is told, in place of the encounter's.</summary>
+    [JsonPropertyName("slipLine")] public string SlipLine { get; set; } = "";
+    [JsonPropertyName("slipTold")] public string SlipTold { get; set; } = "";
+}
+
 /// <summary>A road between two places (place keys, "home" for the home places) and how long it takes.</summary>
 public record RoadLength
 {
@@ -687,6 +723,14 @@ public record RoadTrip
 
     /// <summary>Minutes slept on the way (a bed at a post), for the arrival.</summary>
     [JsonPropertyName("slept")] public int Slept { get; set; }
+
+    /// <summary>The long way round scouted trouble.</summary>
+    [JsonPropertyName("detour")] public bool Detour { get; set; }
+
+    /// <summary>Walked into trouble the player had scouted: they may try to slip round it, once; and whether it came off.</summary>
+    [JsonPropertyName("scouted")] public bool Scouted { get; set; }
+    [JsonPropertyName("slipTried")] public bool SlipTried { get; set; }
+    [JsonPropertyName("slipped")] public bool Slipped { get; set; }
 }
 
 public record RoadResultLine

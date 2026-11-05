@@ -310,7 +310,9 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      again for where you now are. There's no limit, but **every road costs 25 energy and 25 hydration**,
      taken as you set out, and below that you can't walk on until you've eaten and drunk (from what
      you carry, in the character screen, or bought at a trader). Pack food and water before a long
-     walk: home to Prapor is three roads. The Lab is never a road's end. On the way something may
+     walk: home to Prapor is two roads. Besides the neighbouring maps, three roads of their own are
+     for walking only (no raid starts across them): Shoreline–Reserve, Reserve–Factory and
+     Factory–home (an hour and a half). The Lab is never a road's end. On the way something may
      happen, shown as a card with choices:
      - **A Fence post**: pay to eat, drink and rest (energy and hydration filled, paid from the money
        you carry), and **Items for sale**: the Roadside Post's shop of rounds, food, water and
@@ -367,6 +369,9 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      - Rhea's side quest **"On the Net"**: she calls trouble early on the radio, so you meet less of it.
      - **Intelligence center 2: scouting.** Each place on the where-to page (and the map select's
        WALK line) says what is on the road there: quiet, a Fence post, the BTR, friendly PMCs, trouble.
+       Trouble seen ahead can be avoided: **THE LONG WAY** round it (half an hour, 10 tiredness, 10 energy
+       and 10 hydration more, and no trouble on it), or walk in and **take the way round you scouted**,
+       a gamble that leaves you with the trouble's own choices when it fails.
      - **Scav case, or Fence standing 2: a taxi** from home to any place in one go (8,000 roubles and
        4,000 a road, from your stash; 8 energy and 8 hydration; nothing on the way). **Fence standing
        4** adds a taxi home from anywhere, paid from what you carry. On the where-to page under the
@@ -472,6 +477,10 @@ python3 tools/encounter_test.py --session <profileId> --server-dir <game>/SPT_Ru
 # and "debugOrderSeconds": 3); with --none and no debugRoadPerks, a fresh save earns nothing.
 # The road, encounter and perk tests also want "debugPlainRoads": true
 python3 tools/perk_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# Ways round scouted trouble and the walking-only roads (needs travel on and "debugRoadPerks": "scouting",
+# "debugRoadEncounter": "trouble-ambush,trouble-ambush:pass,trouble-ambush:fail,quiet", "debugPlainRoads": true)
+python3 tools/detour_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # Time on the road: the clock, tiredness, a camp, a trader's bed, night gear and a night road
 # (needs travel on and "debugRoadEncounter": "quiet,camp-rain", "debugRoadPerks": "taxi,taxi-home")

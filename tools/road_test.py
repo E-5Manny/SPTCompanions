@@ -124,10 +124,15 @@ def main():
     first = road()
     if not check("the road is on and a road can be set out on", first.get("enabled") and first.get("canSetOut"), json.dumps(first)[:300]):
         return 1
-    check("from home the road goes to Interchange", [d["key"] for d in first["destinations"]] == ["interchange"], str(first["destinations"]))
+    check("from home the road goes to Interchange, and to Factory by a road of its own",
+          [d["key"] for d in first["destinations"]] == ["interchange", "factory"], str(first["destinations"]))
     check("the road names the maps of each place (for the map select)",
-          [d.get("maps") for d in first["destinations"]] == [["interchange"]]
+          [d.get("maps") for d in first["destinations"]] == [["interchange"], ["factory4_day", "factory4_night"]]
           and set(first.get("here", {}).get("maps") or []) == {"sandbox", "sandbox_high", "tarkovstreets"}, json.dumps(first)[:400])
+    walks = {d["key"]: d.get("walkMinutes") for d in first["destinations"]}
+    check("Interchange is an hour's walk, Factory an hour and a half", walks == {"interchange": 60, "factory": 90}, str(walks))
+    check("a road of its own doesn't make a raid neighbour: Factory can't be raided from home",
+          not {"factory4_day", "factory4_night"} & {m.lower() for m in t.state()["raidMaps"]}, str(t.state()["raidMaps"]))
     check("no picture is shipped under a made-up name", not road("picture", {"name": "nothing-here"}).get("dataBase64"))
     check("the roadside post is shut while the player isn't at one", not post_open())
     check("the travel state names the post trader", t.state().get("postTrader") == POST, json.dumps(t.state())[:200])

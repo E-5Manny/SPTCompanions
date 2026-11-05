@@ -20,7 +20,8 @@ namespace SPTCompanions.Client.Patches;
 /// <summary>
 /// The road on the game's map select (travel): for a PMC, the roads from where the player is are drawn
 /// on the map as solid gold lines, the place they are at is marked, and picking a place a
-/// road goes to shows a WALK button under NEXT, with what the road costs. Raid it or walk to it is one
+/// road goes to shows a WALK button under NEXT, with what the road costs (and THE LONG WAY when
+/// scouting has seen trouble on it). Raid it or walk to it is one
 /// choice on one screen. The road itself plays out on <see cref="RoadScreen"/>; when that closes, the
 /// map is drawn again for where the player now is.
 /// </summary>
@@ -30,12 +31,17 @@ public static class RoadMap
     private static readonly FieldInfo ButtonsField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_locationButtonsContainer");
     private static readonly FieldInfo ConditionsField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_conditions");
     private static readonly FieldInfo SessionField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_session");
+    private static readonly FieldInfo LockedIconField = AccessTools.Field(typeof(LocationButton), "_lockedIcon");
+    private static readonly FieldInfo AvailableIconField = AccessTools.Field(typeof(LocationButton), "_availableIcon");
+    private static readonly FieldInfo InfoPanelField = AccessTools.Field(typeof(LocationButton), "_infoPanel");
+    private static readonly FieldInfo InfoTextField = AccessTools.Field(typeof(LocationButton), "_infoText");
     private static readonly FieldInfo SideField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_chosenSideType");
     private static readonly FieldInfo ControllerField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "ScreenController");
     private static readonly FieldInfo HeaderLabelField = AccessTools.Field(typeof(DefaultUIButton), "_headerLabel");
 
     private static MatchMakerSelectionLocationScreen _screen;
     private static DefaultUIButton _button;
+    private static DefaultUIButton _longButton;
     private static DefaultUIButton _taxiButton;
     private static DefaultUIButton _sleepButton;
     private static TextMeshProUGUI _line;
@@ -162,6 +168,7 @@ public static class RoadMap
             var sleep = Pmc(screen) && On && road == null && State.Tired > 0 && State.Fatigue >= State.Tired;
             var show = Pmc(screen) && On && (road != null || to != null || taxi != null);
             _button.gameObject.SetActive(show && (road != null || to != null));
+            _longButton.gameObject.SetActive(show && to?.Detour != null);
             _taxiButton.gameObject.SetActive(show && taxi != null);
             _sleepButton.gameObject.SetActive(sleep);
             _line.gameObject.SetActive(show || sleep);
@@ -206,6 +213,21 @@ public static class RoadMap
                     if (State.CanSetOut && RoadScreen.ScoutLine(to.Scouted) is { } scouted)
                     {
                         _line.text += $"\n{scouted}";
+                    }
+
+                    if (to.Detour is { } detour)
+                    {
+                        // Trouble scouted: the long way round, or walk in with a way past it picked out
+                        MenuHooks.SetLabel(_longButton, to.Home ? "THE LONG WAY HOME ›" : $"THE LONG WAY TO {to.Name.ToUpperInvariant()} ›");
+                        _longButton.Interactable = State.CanSetOut && string.IsNullOrEmpty(detour.Reason);
+                        if (State.CanSetOut)
+                        {
+                            var seen = RoadScreen.ScoutLine(detour.Scouted)?.Replace("Scouted: ", "") ?? "quiet";
+                            _line.text += !string.IsNullOrEmpty(detour.Reason) ? $"\n{detour.Reason}"
+                                : $"\nThe long way: +{RoadScreen.Duration(detour.ExtraMinutes)}"
+                                  + (detour.Fatigue > 0 ? $", +{Math.Round(detour.Fatigue)} tiredness" : "")
+                                  + $", −{Math.Round(detour.Energy)} / −{Math.Round(detour.Hydration)} more · on it: {seen}";
+                        }
                     }
 
                     _line.color = State.CanSetOut ? Theme.TextDim : Theme.Danger;
@@ -266,7 +288,7 @@ public static class RoadMap
     /// <summary>Copies of the game's NEXT button under it (walk, taxi), and a line under them, in NEXT's column.</summary>
     private static bool MakeButton(MatchMakerSelectionLocationScreen screen)
     {
-        if (_button != null && _button.transform.parent != null && _taxiButton != null && _sleepButton != null && _line != null)
+        if (_button != null && _button.transform.parent != null && _longButton != null && _taxiButton != null && _sleepButton != null && _line != null)
         {
             return true;
         }
@@ -277,7 +299,8 @@ public static class RoadMap
         }
 
         var button = MenuHooks.CloneButton(accept, "RheaWalkButton", accept.transform.GetSiblingIndex() + 1, Click);
-        var taxi = MenuHooks.CloneButton(accept, "RheaTaxiButton", button.transform.GetSiblingIndex() + 1, TaxiClick);
+        var longWay = MenuHooks.CloneButton(accept, "RheaLongWayButton", button.transform.GetSiblingIndex() + 1, LongWayClick);
+        var taxi = MenuHooks.CloneButton(accept, "RheaTaxiButton", longWay.transform.GetSiblingIndex() + 1, TaxiClick);
         var sleep = MenuHooks.CloneButton(accept, "RheaSleepButton", taxi.transform.GetSiblingIndex() + 1, SleepClick);
         var clone = sleep.gameObject;
 
@@ -297,6 +320,7 @@ public static class RoadMap
         layout.minWidth = 640;
 
         _button = button;
+        _longButton = longWay;
         _taxiButton = taxi;
         _sleepButton = sleep;
         _line = line;
@@ -318,7 +342,7 @@ public static class RoadMap
         }
 
         _conditions.anchoredPosition = new Vector2(_conditions.anchoredPosition.x, _conditionsY);
-        if (!_button.gameObject.activeSelf && !_taxiButton.gameObject.activeSelf && !_sleepButton.gameObject.activeSelf)
+        if (!_button.gameObject.activeSelf && !_longButton.gameObject.activeSelf && !_taxiButton.gameObject.activeSelf && !_sleepButton.gameObject.activeSelf)
         {
             return;
         }
@@ -334,6 +358,20 @@ public static class RoadMap
         if (overlap > 0 && _conditions.lossyScale.y > 0)
         {
             _conditions.anchoredPosition += new Vector2(0, overlap / _conditions.lossyScale.y);
+        }
+    }
+
+    private static void LongWayClick()
+    {
+        if (_clickedFrame == Time.frameCount || !Live)
+        {
+            return;
+        }
+
+        _clickedFrame = Time.frameCount;
+        if (State?.Road == null && Destination(_screen.SelectedLocation) is { Detour: { } detour } to && State.CanSetOut && string.IsNullOrEmpty(detour.Reason))
+        {
+            RoadScreen.SetOut(to.Key, detour: true);
         }
     }
 
@@ -451,6 +489,14 @@ public static class RoadMap
                 {
                     Drawn.Add(Mark(buttons, map.RelativeMapPos, State.Here.Home ? "HOME" : "YOU ARE HERE"));
                 }
+
+                // A place the road reaches but no raid starts on (Factory from home) keeps the game's lock for raids;
+                // its button loses the lock icon and says how it can be reached instead
+                var roads = State.Road == null ? State.Destinations : new List<RoadPlace> { State.Road.To };
+                foreach (var location in roads.SelectMany(p => p.Maps.Select(Find)).Where(MapSelectPatch.LockedByTravel))
+                {
+                    OnFoot(buttons, location.RelativeMapPos);
+                }
             }
         }
         catch (Exception ex)
@@ -496,6 +542,26 @@ public static class RoadMap
         }
 
         return null;
+    }
+
+    /// <summary>The game's button at this point drawn as open, with "ON FOOT" where it says "NOT AVAILABLE" (redrawn by the game on every show).</summary>
+    private static void OnFoot(Transform buttons, Vector2 at)
+    {
+        foreach (var button in buttons.GetComponentsInChildren<LocationButton>(false))
+        {
+            if ((((RectTransform)button.transform).anchorMin - at).sqrMagnitude >= 1e-6f)
+            {
+                continue;
+            }
+
+            (LockedIconField?.GetValue(button) as GameObject)?.SetActive(false);
+            (AvailableIconField?.GetValue(button) as GameObject)?.SetActive(true);
+            (InfoPanelField?.GetValue(button) as GameObject)?.SetActive(true);
+            if (InfoTextField?.GetValue(button) is TMP_Text info)
+            {
+                info.text = "ON FOOT";
+            }
+        }
     }
 
     private static GameObject Mark(Transform parent, Vector2 at, string text)

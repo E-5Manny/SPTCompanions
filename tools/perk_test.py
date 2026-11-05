@@ -164,7 +164,7 @@ def all_perks(rules):
     taxi = rules["taxi"]
     check("the fare grows with the roads it covers",
           taxis["interchange"]["price"] == taxi["price"] + taxi["pricePerRoad"] and taxis["interchange"]["roads"] == 1
-          and taxis["customs"]["price"] == taxi["price"] + 2 * taxi["pricePerRoad"] and taxis["shoreline"]["roads"] == 5, json.dumps(taxis)[:500])
+          and taxis["customs"]["price"] == taxi["price"] + 2 * taxi["pricePerRoad"] and taxis["shoreline"]["roads"] == 3, json.dumps(taxis)[:500])
     check("at home the taxi counts the stash's money", first["taxiMoney"] == stash_money() + carried_money(), f"{first['taxiMoney']}")
 
     # A raid home, fed: then the taxi from home to Customs, paid from the stash

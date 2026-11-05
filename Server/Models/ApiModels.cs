@@ -169,6 +169,9 @@ public record RoadSetOutRequest : IRequestData
 
     /// <summary>By taxi rather than on foot (a road perk).</summary>
     [JsonPropertyName("taxi")] public bool Taxi { get; set; }
+
+    /// <summary>The long way round trouble scouted ahead (the scouting perk).</summary>
+    [JsonPropertyName("detour")] public bool Detour { get; set; }
 }
 
 public record RoadChooseRequest : IRequestData
@@ -1044,6 +1047,27 @@ public record RoadPlaceView
     [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; init; }
     [JsonPropertyName("arrive")] public string? Arrive { get; init; }
     [JsonPropertyName("night")] public bool Night { get; init; }
+
+    /// <summary>With scouting, when trouble is ahead: the long way round. Null otherwise.</summary>
+    [JsonPropertyName("detour")] public RoadDetourView? Detour { get; init; }
+}
+
+/// <summary>The long way round scouted trouble: what is on it, how long, when it arrives, and what it costs on top.</summary>
+public record RoadDetourView
+{
+    [JsonPropertyName("scouted")] public string Scouted { get; init; } = "quiet";
+    [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; init; }
+    [JsonPropertyName("arrive")] public string? Arrive { get; init; }
+    [JsonPropertyName("night")] public bool Night { get; init; }
+
+    /// <summary>On top of the road's own: minutes, tiredness, energy and hydration.</summary>
+    [JsonPropertyName("extraMinutes")] public int ExtraMinutes { get; init; }
+    [JsonPropertyName("fatigue")] public double Fatigue { get; init; }
+    [JsonPropertyName("energy")] public double Energy { get; init; }
+    [JsonPropertyName("hydration")] public double Hydration { get; init; }
+
+    /// <summary>Why it can't be walked now (too hungry for the extra); null when it can.</summary>
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
 }
 
 /// <summary>The card of the road under way.</summary>
