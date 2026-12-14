@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.Generators.Bot;
 using SPTarkov.Server.Core.Generators.Loot;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Profile;
@@ -15,6 +16,7 @@ using SPTarkov.Server.Core.Models.Spt.Services;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Services.Items;
+using SPTarkov.Server.Core.Utils;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -27,7 +29,7 @@ namespace SPTCompanions.Server.Services;
 /// runs.json. No model is involved, and nothing here moves the story.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
-public class RunService(
+public partial class RunService(
     ISptLogger<RunService> logger,
     CompanionStore store,
     CompanionConfig config,
@@ -44,7 +46,10 @@ public class RunService(
     LocationLootGenerator locationLoot,
     RunItemIndex wishable,
     LootGenerator loot,
-    MailSendService mail)
+    MailSendService mail,
+    BotGenerator botGenerator,
+    JsonUtil jsonUtil,
+    TemplateTable templates)
 {
     private const long MailKeptSeconds = 7 * 24 * 3600;
 
@@ -100,6 +105,17 @@ public class RunService(
         string? leftWork = null;
         var state = await With(sessionId, companionId, run =>
         {
+            if (typeId == RunKinds.Along)
+            {
+                var said = AskAlong(run);
+                if (run.Progress.Pending == RunKinds.Along)
+                {
+                    leftWork = presence.StopForRun(run.Scope, run.Companion);
+                }
+
+                return said;
+            }
+
             var type = run.Rules.Types.FirstOrDefault(t => t.Id == typeId) ?? throw new ChatException("That isn't a run she does.", "run_type");
             var place = Place(run.Rules, placeId) ?? throw new ChatException("That isn't somewhere she goes.", "run_place");
             var kit = kits.Open(run.SessionId, run.Card);
@@ -384,7 +400,7 @@ public class RunService(
             Perks = Perks(run.Scope, run.Companion, run.Rules).Select(perk => new RunPerkView { Name = perk.Name, Blurb = perk.Blurb }).ToList(),
             Status = progress.Injury != null ? RunStatuses.Benched : progress.Pending != null ? RunStatuses.Asked : RunStatuses.Ready,
             Pending = progress.Pending,
-            PendingPlace = progress.Pending == null ? null : (Place(run.Rules, progress.PendingPlace) ?? Places(run.Rules)[0]).Id,
+            PendingPlace = progress.Pending is null or RunKinds.Along ? null : (Place(run.Rules, progress.PendingPlace) ?? Places(run.Rules)[0]).Id,
             Blocker = Blocker(run, score),
             Said = said,
             Injury = progress.Injury is { } injury
@@ -397,6 +413,7 @@ public class RunService(
                 }
                 : null,
             Last = progress.Last,
+            Along = AlongView(run),
         };
     }
 
@@ -437,6 +454,10 @@ public class RunService(
             var name = run.Rules.Recovery.Injuries.FirstOrDefault(k => k.Id == injury.Kind)?.Name ?? "hurt";
             sb.AppendLine($"- Right now: {name.ToLowerInvariant()} on her last run, and benched for about {RaidsLeft(run, injury)} more of {{{{user}}}}'s raids. She hates being the patient.");
         }
+        else if (progress.Pending == RunKinds.Along)
+        {
+            sb.AppendLine("- Right now: {{user}} has asked her to come with them on their next raid from home, in her own kit. She goes when they go.");
+        }
         else if (run.Rules.Types.FirstOrDefault(t => t.Id == progress.Pending) is { } asked)
         {
             var where = Place(run.Rules, progress.PendingPlace) ?? Places(run.Rules)[0];
@@ -447,7 +468,19 @@ public class RunService(
             sb.AppendLine("- Right now: fit, and waiting to be asked.");
         }
 
-        if (progress.Last is { } last)
+        if (progress.Last is { Type: RunKinds.Along } along)
+        {
+            var how = along.Outcome switch
+            {
+                RunOutcomes.Withdrew => $"she went down out there, pulled out {along.Injury?.ToLowerInvariant() ?? "hurt"}, and made her own way home",
+                RunOutcomes.Hurt => $"she walked out with {{{{user}}}}, but {along.Injury?.ToLowerInvariant() ?? "hurt"}",
+                _ => "she walked out with {{user}} on her own feet",
+            };
+            sb.AppendLine($"- The last time she went out, she went with {{{{user}}}} on their raid to {RaidReportService.MapName(along.Place)}: {how}."
+                          + (along.Lost.Count > 0 ? $" She lost {RunItem.Join(along.Lost)} out there." : ""));
+            sb.AppendLine($"  What she said about it afterwards: \"{along.Line}\"");
+        }
+        else if (progress.Last is { } last)
         {
             var what = run.Rules.Types.FirstOrDefault(t => t.Id == last.Type)?.Name.ToLowerInvariant() ?? "supplies";
             var how = last.Outcome switch
@@ -472,12 +505,19 @@ public class RunService(
 
     /// <summary>
     /// Called from the end-of-raid patch. A run she was asked for is played out, or an injury heals a
-    /// little. Never throws: a failure here must not break raid end.
+    /// little. Nothing when she came on this raid (<paramref name="cameAlong"/>): that was her outing,
+    /// and an injury from it starts healing with the next raid. Never throws: a failure here must not
+    /// break raid end.
     /// </summary>
-    public void RaidEnded(MongoId sessionId)
+    public void RaidEnded(MongoId sessionId, bool cameAlong = false)
     {
         try
         {
+            if (cameAlong)
+            {
+                return;
+            }
+
             var card = kits.Owner;
             if (!config.EnableLootRuns || card?.Runs == null)
             {
@@ -500,7 +540,7 @@ public class RunService(
                 {
                     Heal(run);
                 }
-                else if (progress.Pending != null)
+                else if (progress.Pending is not null and not RunKinds.Along)
                 {
                     Resolve(run);
                 }

@@ -1266,6 +1266,33 @@ def check_runs(runs, card, problems, notes):
         if not lines.get(key, "").strip():
             problems.append(f"runs.json lines: no '{key}'")
         spoken.append((key, lines.get(key, "")))
+    along = runs.get("along")
+    if along is not None:
+        label = "runs.json along"
+        for key in sorted(set(along) - {"name", "blurb", "ask", "away", "difficulty", "hurtBelow", "hurtInjury", "lines"}):
+            problems.append(f"{label}: unknown key '{key}'")
+        for key in ("name", "blurb", "away"):
+            if not str(along.get(key, "")).strip():
+                problems.append(f"{label}: no {key}")
+        if not along.get("ask"):
+            problems.append(f"{label}: no 'ask' lines (her answer when asked along)")
+        if along.get("difficulty", "normal") not in ("easy", "normal", "hard", "impossible"):
+            problems.append(f"{label}: difficulty must be easy, normal, hard or impossible")
+        if not 0 <= along.get("hurtBelow", 0.4) <= 1:
+            problems.append(f"{label}: hurtBelow is a share of her health, 0 to 1")
+        injuries = {i.get("id") for i in recovery.get("injuries", [])}
+        if along.get("hurtInjury") and along["hurtInjury"] not in injuries:
+            problems.append(f"{label}: hurtInjury '{along['hurtInjury']}' isn't one of recovery.injuries")
+        for outcome in ("out", "hurt", "withdrew"):
+            if not (along.get("lines") or {}).get(outcome):
+                problems.append(f"{label}.lines: nothing for '{outcome}'")
+        for outcome in sorted(set(along.get("lines") or {}) - {"out", "hurt", "withdrew"}):
+            problems.append(f"{label}.lines: unknown outcome '{outcome}' (use out, hurt, withdrew)")
+        spoken += [("along ask", line) for line in along.get("ask", [])] + [("along away", along.get("away", ""))]
+        spoken += [(f"along.{outcome}", line) for outcome, said in (along.get("lines") or {}).items() for line in said]
+        if not card.get("appearance"):
+            problems.append(f"{label}: card.json has no 'appearance', so she has no look to come along in")
+        notes.append(f"runs.json along: {len(along.get('ask', []))} ask line(s), {sum(len(v) for v in (along.get('lines') or {}).values())} line(s) after")
     for where, line in spoken + refusals:
         # These go to the game's messenger as they are: plain speech, no placeholders, no stage directions
         if "{{" in line or "*" in line:

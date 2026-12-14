@@ -401,6 +401,59 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("said")] public string Said;
         [JsonProperty("injury")] public RunInjury Injury;
         [JsonProperty("last")] public RunReport Last;
+
+        // Taking her along on the next raid; null when that isn't offered at all
+        [JsonProperty("along")] public RunAlongView Along;
+    }
+
+    // Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".
+    public class RunAlongView
+    {
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("blurb")] public string Blurb = "";
+
+        // True when she can be asked now (her kit's own blocker aside); else why not
+        [JsonProperty("open")] public bool Open;
+        [JsonProperty("reason")] public string Reason;
+    }
+
+    // /companions/along/profile: whether she comes on the raid starting now, and her bot when she does
+    public class AlongProfileRequest
+    {
+        [JsonProperty("location")] public string Location;
+        [JsonProperty("scav")] public bool Scav;
+    }
+
+    public class AlongProfileResponse : ApiResult
+    {
+        [JsonProperty("along")] public bool Along;
+        [JsonProperty("reason")] public string Reason;
+
+        // Her bot as /client/game/bot/generate answers one: parse it into a ProfileDescriptor
+        [JsonProperty("profile")] public Newtonsoft.Json.Linq.JObject Profile;
+        [JsonProperty("botId")] public string BotId;
+        [JsonProperty("nickname")] public string Nickname;
+    }
+
+    // /companions/along/report, sent as the raid ends and before the raid's own end
+    public class AlongReportRequest
+    {
+        [JsonProperty("botId")] public string BotId;
+
+        // "out" (on her feet at the end) or "withdrew" (went down and was taken out)
+        [JsonProperty("outcome")] public string Outcome;
+
+        // Her bot's items as the game flattens them (_id, _tpl, parentId, slotId, location, upd), her equipment among them
+        [JsonProperty("items")] public Newtonsoft.Json.Linq.JArray Items;
+        [JsonProperty("limbs")] public List<AlongLimb> Limbs = new List<AlongLimb>();
+        [JsonProperty("kills")] public int Kills;
+    }
+
+    public class AlongLimb
+    {
+        [JsonProperty("part")] public string Part;
+        [JsonProperty("current")] public double Current;
+        [JsonProperty("max")] public double Max;
     }
 
     public class ChatHistoryResponse : ApiResult

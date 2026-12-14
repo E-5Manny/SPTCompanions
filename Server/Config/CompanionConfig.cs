@@ -86,6 +86,14 @@ public record CompanionConfig
     public bool EnableLootRuns { get; set; } = true;
 
     /// <summary>
+    /// Taking her along: once loot runs are open she can come on your next raid from home, as a friendly
+    /// bot in her kit. Needs DLC - COD Head Pack 1 (her head) and the game client's part of this mod.
+    /// Off hides the choice.
+    /// </summary>
+    [JsonPropertyName("enableRaidCompanion")]
+    public bool EnableRaidCompanion { get; set; } = true;
+
+    /// <summary>
     /// Her work in the hideout: she can be put to work at an area she knows, and crafts there run
     /// faster while she is at it. Off hides the choice and leaves every craft at its own speed.
     /// </summary>

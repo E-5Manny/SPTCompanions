@@ -7,6 +7,7 @@ using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Utils.Cloners;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -33,7 +34,8 @@ public class RunKitService(
     ProfileHelper profileHelper,
     InventoryHelper inventoryHelper,
     HandbookHelper handbook,
-    ItemHelper itemHelper)
+    ItemHelper itemHelper,
+    ICloner cloner)
 {
     /// <summary>The unlock in card.json that says a character goes on runs.</summary>
     public const string RunsUnlock = "runs";
@@ -82,6 +84,9 @@ public class RunKitService(
 
         /// <summary>The whole inventory she is part of, for the game's own size calculation.</summary>
         public List<Item> Inventory => inventory;
+
+        /// <summary>Her equipment item: what everything she wears hangs under.</summary>
+        public Item Equipment => equipment;
 
         public void Remove(Item item)
         {
@@ -447,8 +452,17 @@ public class RunKitService(
             }
         }
 
-        // Lost for good
-        var lost = new List<RunItem>();
+        report.Used = Counted(used);
+        Lose(kit, rules, outcome, placeId, rng, report);
+    }
+
+    /// <summary>
+    /// What a run of this outcome loses for good, by the loss rules: never the gun on her sling, her armour,
+    /// her rig or what is in a secure container. Adds to <paramref name="report"/>'s lost list.
+    /// </summary>
+    public void Lose(Kit kit, RunRules rules, string outcome, string placeId, Random rng, RunReport report)
+    {
+        var lost = report.Lost.ToList();
         foreach (var (what, chance) in rules.Loss.GetValueOrDefault(outcome) ?? [])
         {
             if (rng.NextDouble() >= chance)
@@ -468,7 +482,6 @@ public class RunKitService(
             }
         }
 
-        report.Used = Counted(used);
         report.Lost = Counted(lost);
     }
 
@@ -583,6 +596,116 @@ public class RunKitService(
         range.Length < 2 ? 0 : range[0] + rng.NextDouble() * (range[1] - range[0]);
 
     private static List<Item> Shuffled(IEnumerable<Item> items, Random rng) => items.OrderBy(_ => rng.Next()).ToList();
+
+    // ---------- her copy in a raid ----------
+
+    /// <summary>
+    /// Her kit as a raid copy: every item under a fresh id (the kit's own ids are in the player's profile
+    /// too, and the same id twice in one raid is asking for trouble), what she wears hung under
+    /// <paramref name="equipmentId"/>. <paramref name="ids"/> gets each new id with the kit item it came from.
+    /// </summary>
+    public List<Item> CopyForRaid(Kit kit, string equipmentId, Dictionary<string, string> ids)
+    {
+        var all = kit.All;
+        var fresh = all.ToDictionary(i => i.Id.ToString(), _ => new MongoId().ToString());
+        var copy = new List<Item>();
+        foreach (var item in all)
+        {
+            var made = cloner.Clone(item)!;
+            made.Id = fresh[item.Id.ToString()];
+            made.ParentId = item.ParentId == kit.Equipment.Id.ToString() ? equipmentId : (fresh.TryGetValue(item.ParentId ?? "", out var parent) ? parent : item.ParentId);
+            ids[made.Id.ToString()] = item.Id.ToString();
+            copy.Add(made);
+        }
+
+        return copy;
+    }
+
+    /// <summary>
+    /// Puts her kit back as the raid left it: what the game reported under the raid's equipment item,
+    /// each item under its kit id again where it had one, anything new (a split stack of rounds) under
+    /// its own id. Nothing found in raid comes of it: an item keeps the found-in-raid mark its kit item
+    /// had. False, with the kit untouched, when the report doesn't hold her equipment.
+    /// </summary>
+    public bool ReplaceFromRaid(Kit kit, List<Item> reported, string raidEquipment, Dictionary<string, string> ids)
+    {
+        var byParent = reported.Where(i => i.ParentId != null).ToLookup(i => i.ParentId!);
+        if (reported.All(i => i.Id.ToString() != raidEquipment) && !byParent.Contains(raidEquipment))
+        {
+            return false;
+        }
+
+        var before = kit.All.ToDictionary(i => i.Id.ToString());
+        var taken = kit.Inventory.Select(i => i.Id.ToString()).Except(before.Keys).ToHashSet();
+        var back = new List<Item>();
+        var open = new Queue<(string Raid, string Kit)>([(raidEquipment, kit.Equipment.Id.ToString())]);
+        while (open.Count > 0)
+        {
+            var (raidParent, kitParent) = open.Dequeue();
+            foreach (var item in byParent[raidParent])
+            {
+                if (item.SlotId == "Dogtag" || !itemHelper.GetItem(item.Template).Key)
+                {
+                    continue; // never hers, or nothing this server knows: dropped with what is in it
+                }
+
+                var raidId = item.Id.ToString();
+                var id = ids.GetValueOrDefault(raidId) is { } known && !taken.Contains(known) ? known
+                    : taken.Contains(raidId) || before.ContainsKey(raidId) ? new MongoId().ToString()
+                    : raidId;
+                var made = cloner.Clone(item)!;
+                made.Id = id;
+                made.ParentId = kitParent;
+                if (made.Upd != null)
+                {
+                    made.Upd.SpawnedInSession = before.TryGetValue(id, out var was) ? was.Upd?.SpawnedInSession : null;
+                }
+
+                taken.Add(id);
+                back.Add(made);
+                open.Enqueue((raidId, id));
+            }
+        }
+
+        kit.Inventory.RemoveAll(i => before.ContainsKey(i.Id.ToString()));
+        kit.Inventory.AddRange(back);
+        kit.MendMagazines();
+        return true;
+    }
+
+    /// <summary>
+    /// What a raid did to her kit, as a report reads it: what was used up (rounds, med kit HP, meds,
+    /// grenades) from <paramref name="before"/> to the kit as it is now, and what wore down.
+    /// </summary>
+    public void Compare(List<Item> before, Kit kit, RunReport report)
+    {
+        var after = kit.All;
+        double Amount(Item i) => Is(i, MedKit) ? Resource(i) : Stack(i);
+        var had = before.GroupBy(i => i.Template).ToDictionary(g => g.Key, g => (Sum: g.Sum(Amount), First: g.First()));
+        var has = after.GroupBy(i => i.Template).ToDictionary(g => g.Key, g => g.Sum(Amount));
+        var used = new List<RunItem>();
+        foreach (var (tpl, (sum, first)) in had)
+        {
+            var gone = sum - has.GetValueOrDefault(tpl);
+            if (gone < 0.5 || first.SlotId == "Pockets")
+            {
+                continue;
+            }
+
+            used.Add(Is(first, MedKit) ? Entry(first, 1, $"{gone:0} HP") : Entry(first, (int)Math.Round(gone)));
+        }
+
+        var now = after.ToDictionary(i => i.Id.ToString());
+        foreach (var item in before.Where(i => MaxDurability(i) > 0 && (Is(i, Weapon) || (Props(i)?.ArmorClass ?? 0) > 0)))
+        {
+            if (now.TryGetValue(item.Id.ToString(), out var still))
+            {
+                Worn(report, item, Durability(item), Durability(still));
+            }
+        }
+
+        report.Used = Counted(report.Used.Concat(used));
+    }
 
     // ---------- items ----------
 

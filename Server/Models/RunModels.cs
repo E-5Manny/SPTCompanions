@@ -45,6 +45,42 @@ public record RunRules
     /// count for when her kit is scored, in roubles, by template id.
     /// </summary>
     [JsonPropertyName("worth")] public Dictionary<string, double> Worth { get; set; } = [];
+
+    /// <summary>Taking her along on a raid of the player's instead of sending her out alone. Null: she only goes alone.</summary>
+    [JsonPropertyName("along")] public RunAlong? Along { get; set; }
+}
+
+/// <summary>
+/// Her coming along on the player's next raid from home, in her kit, as a friendly bot. Down means hurt,
+/// not dead: she pulls out, is benched as after a hurt run and may lose kit by the "hurt" loss rules.
+/// </summary>
+public record RunAlong
+{
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; set; } = "";
+
+    /// <summary>Her answer when asked, one picked at random.</summary>
+    [JsonPropertyName("ask")] public List<string> Ask { get; set; } = [];
+
+    /// <summary>Her line when the player asks from away (she is at the hideout).</summary>
+    [JsonPropertyName("away")] public string Away { get; set; } = "";
+
+    /// <summary>The bot difficulty she is made with ("easy", "normal", "hard", "impossible").</summary>
+    [JsonPropertyName("difficulty")] public string Difficulty { get; set; } = "normal";
+
+    /// <summary>Came out with less than this share of her health: hurt (the injury <see cref="HurtInjury"/>), though she walked.</summary>
+    [JsonPropertyName("hurtBelow")] public double HurtBelow { get; set; } = 0.4;
+    [JsonPropertyName("hurtInjury")] public string HurtInjury { get; set; } = "";
+
+    /// <summary>What she says afterwards, by outcome: "out", "hurt", "withdrew".</summary>
+    [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
+}
+
+/// <summary>What a run is, besides the run types of runs.json.</summary>
+public static class RunKinds
+{
+    /// <summary>Pending, and a report's type: she comes on the player's raid.</summary>
+    public const string Along = "along";
 }
 
 /// <summary>
@@ -347,6 +383,12 @@ public static class RunOutcomes
     public const string Haul = "haul";
     public const string Empty = "empty";
     public const string Hurt = "hurt";
+
+    /// <summary>Along: she came out of the raid on her feet and fit.</summary>
+    public const string Out = "out";
+
+    /// <summary>Along: she went down and pulled out, hurt.</summary>
+    public const string Withdrew = "withdrew";
 }
 
 // ---------- Per save ----------
@@ -369,6 +411,25 @@ public record RunProgress
     /// <summary>The last report has come in and the player hasn't opened her page since: what the chat bubble announces.</summary>
     [JsonPropertyName("unseen")] public bool Unseen { get; set; }
     [JsonPropertyName("count")] public int Count { get; set; }
+
+    /// <summary>She is in the player's raid right now: set when the game asks for her bot profile, cleared at raid end.</summary>
+    [JsonPropertyName("along")] public AlongRaid? Along { get; set; }
+}
+
+/// <summary>Her copy in a raid: which bot she is, and which item in it is which item of her kit.</summary>
+public record AlongRaid
+{
+    [JsonPropertyName("botId")] public string BotId { get; set; } = "";
+
+    /// <summary>The bot's equipment item: her kit's things hang under it in the raid.</summary>
+    [JsonPropertyName("equipment")] public string Equipment { get; set; } = "";
+
+    /// <summary>The raid copy's item ids, each to the kit item it was made from.</summary>
+    [JsonPropertyName("ids")] public Dictionary<string, string> Ids { get; set; } = [];
+
+    /// <summary>The location id of the raid.</summary>
+    [JsonPropertyName("map")] public string Map { get; set; } = "";
+    [JsonPropertyName("at")] public long At { get; set; }
 }
 
 public record RunInjury

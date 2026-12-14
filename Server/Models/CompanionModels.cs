@@ -241,6 +241,25 @@ public record RaidReport
 
     /// <summary>One-line summary used for chat notes.</summary>
     [JsonPropertyName("headline")] public string Headline { get; set; } = "";
+
+    /// <summary>The story character came on this raid with the player. Null otherwise.</summary>
+    [JsonPropertyName("along")] public RaidAlong? Along { get; set; }
+}
+
+/// <summary>Her part in a raid she came on: what she was there to see and do herself.</summary>
+public record RaidAlong
+{
+    /// <summary>She went down and pulled out partway through.</summary>
+    [JsonPropertyName("withdrew")] public bool Withdrew { get; set; }
+
+    /// <summary>She came out on her feet, but hurt.</summary>
+    [JsonPropertyName("hurt")] public bool Hurt { get; set; }
+
+    /// <summary>How many she put down herself.</summary>
+    [JsonPropertyName("kills")] public int Kills { get; set; }
+
+    /// <summary>Her part as the player reads it, added to the raid's note.</summary>
+    [JsonPropertyName("headline")] public string Headline { get; set; } = "";
 }
 
 /// <summary>

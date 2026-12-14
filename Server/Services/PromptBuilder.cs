@@ -432,6 +432,11 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             return ScavSeen(raid);
         }
 
+        if (raid.Along is { } along)
+        {
+            return AlongSeen(raid, along);
+        }
+
         var ending = Ending(raid);
         var onward = ending == RaidEndings.Transit || raid.Away == true;
         var sb = new StringBuilder();
@@ -490,6 +495,77 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                     < 200_000 => " They brought a decent haul back.",
                     _ => " They brought a heavy haul back.",
                 }) + $" What caught the eye as it was unpacked: {StackCount().Replace(raid.Loot[0], "")}.");
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// A raid {{char}} came on: she was there, so she knows the map, the fight, how {{user}} came out and
+    /// her own part. Still no exit names, weapons, distances or minutes: what she saw, not a debrief sheet.
+    /// </summary>
+    private static string AlongSeen(RaidReport raid, RaidAlong along)
+    {
+        var sb = new StringBuilder($"{{{{char}}}} went out to {raid.Map} with {{{{user}}}}, in her own kit, on their raid");
+        sb.Append(raid.Minutes switch
+        {
+            <= 0 => ".",
+            < 8 => "; it was over within minutes.",
+            < 20 => "; they were out a short while.",
+            < 35 => "; they were out about half an hour.",
+            < 50 => "; they were out the better part of an hour.",
+            _ => "; they were out a long time.",
+        });
+
+        var fought = raid.Kills.Count + along.Kills;
+        sb.Append(fought switch
+        {
+            0 => " There was no real shooting.",
+            < 3 => " There was some shooting.",
+            < 6 => " They were in a real fight together.",
+            _ => " They were in a lot of shooting together.",
+        });
+        sb.Append(along.Kills switch
+        {
+            0 => "",
+            1 => " {{char}} put one down herself.",
+            _ => $" {{{{char}}}} put {along.Kills} down herself.",
+        });
+
+        var ending = Ending(raid);
+        if (along.Withdrew)
+        {
+            sb.Append(" Partway through {{char}} was hit and went down; she pulled out hurt and made her own way home, and {{user}} went on without her.");
+            sb.Append(ending switch
+            {
+                RaidEndings.Killed or RaidEndings.Missing when raid.Woke is { Length: > 0 } woke => " " + woke,
+                RaidEndings.Killed => " {{user}} did not make it out either: they came back hurt and without the gear they left with.",
+                RaidEndings.Missing => " {{user}} did not get out in time, and came back much later without the gear they left with.",
+                RaidEndings.Transit => " {{user}} went straight on from there to the next place.",
+                _ when raid.Away == true => " {{user}} got out there and went on with their trip.",
+                _ => " {{user}} made it back on their own.",
+            });
+        }
+        else
+        {
+            sb.Append(ending switch
+            {
+                RaidEndings.Killed or RaidEndings.Missing => " {{user}} went down out there and {{char}} could not get to them; she made her own way home."
+                                                            + (raid.Woke is { Length: > 0 } woke ? " " + woke : " {{user}} came back hurt and without the gear they left with."),
+                RaidEndings.Transit => " They got through to the next place; {{user}} went straight on from there, and {{char}} made her own way back to the bunker.",
+                _ when raid.Away == true => " They got out together on the far side; {{user}} went on from there, and {{char}} made her own way back to the bunker.",
+                RaidEndings.Left => " They broke it off and came back early together.",
+                _ => " They got out together and walked back in.",
+            });
+            if (along.Hurt)
+            {
+                sb.Append(" {{char}} walked out hurt, though, and knows she is benched for a while.");
+            }
+        }
+
+        if (ending is RaidEndings.Survived or RaidEndings.RunThrough && raid.Away != true && raid.Loot.Count > 0)
+        {
+            sb.Append($" {{{{user}}}} came out carrying {StackCount().Replace(raid.Loot[0], "")}, among other things.");
         }
 
         return sb.ToString();
@@ -587,6 +663,19 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         if (!answering || raid.Away == true || raid.Hidden == true || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
         {
             return seen;
+        }
+
+        if (raid.Along != null)
+        {
+            // She was there: no homecoming to greet, a raid to look back on together
+            var alongTakes = new[]
+            {
+                "This time {{char}} goes over one moment of it the way she would in an after-action, briefly, and asks what {{user}} saw.",
+                "This time {{char}} checks {{user}} over first, then her own kit, and says little.",
+                "This time {{char}} says once what she would do differently next time, and leaves it there.",
+                "This time {{char}} is quiet about the fight and talks about something small from out there instead.",
+            };
+            return $"{seen} {alongTakes[Pick(raid.Id, alongTakes.Length)]}";
         }
 
         if (raid.AsScav)

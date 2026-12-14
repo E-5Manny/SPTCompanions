@@ -92,6 +92,12 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<RunStartRequest>("/companions/runs/start",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.StartAsync(sessionId, info.CompanionId ?? "", info.Type ?? "", info.Place))),
 
+            new RouteAction<AlongProfileRequest>("/companions/along/profile",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.AlongProfileAsync(sessionId, info))),
+
+            new RouteAction<AlongReportRequest>("/companions/along/report",
+                async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Runs.AlongReport(sessionId, info)))),
+
             new RouteAction<CompanionIdRequest>("/companions/runs/cancel",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.CancelAsync(sessionId, info.CompanionId ?? ""))),
 

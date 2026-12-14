@@ -83,6 +83,41 @@ public record RunStartRequest : IRequestData
     [JsonPropertyName("place")] public string? Place { get; set; }
 }
 
+/// <summary>The game asks, as a raid starts, whether the story character comes on it, and for her bot profile when she does.</summary>
+public record AlongProfileRequest : IRequestData
+{
+    /// <summary>The raid's location id ("bigmap").</summary>
+    [JsonPropertyName("location")] public string? Location { get; set; }
+
+    /// <summary>True for a Scav raid: she doesn't come on those.</summary>
+    [JsonPropertyName("scav")] public bool Scav { get; set; }
+}
+
+/// <summary>
+/// How it went for her, sent by the game as the raid ends, before the raid's own end: her bot's items
+/// (the raid copy's ids, the bot's equipment item among them), her limbs, and whether she pulled out.
+/// </summary>
+public record AlongReportRequest : IRequestData
+{
+    /// <summary>The bot profile id the server gave out for this raid.</summary>
+    [JsonPropertyName("botId")] public string? BotId { get; set; }
+
+    /// <summary>"out" (on her feet at the end) or "withdrew" (went down and was taken out of the raid).</summary>
+    [JsonPropertyName("outcome")] public string? Outcome { get; set; }
+
+    [JsonPropertyName("items")] public List<SPTarkov.Server.Core.Models.Eft.Common.Tables.Item>? Items { get; set; }
+    [JsonPropertyName("limbs")] public List<AlongLimb>? Limbs { get; set; }
+    [JsonPropertyName("kills")] public int Kills { get; set; }
+}
+
+public record AlongLimb
+{
+    /// <summary>The game's body part name ("Head", "LeftLeg").</summary>
+    [JsonPropertyName("part")] public string? Part { get; set; }
+    [JsonPropertyName("current")] public double Current { get; set; }
+    [JsonPropertyName("max")] public double Max { get; set; }
+}
+
 public record RunWishRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -528,6 +563,37 @@ public record RunsStateResponse
 
     [JsonPropertyName("injury")] public RunInjuryView? Injury { get; init; }
     [JsonPropertyName("last")] public RunReport? Last { get; init; }
+
+    /// <summary>Taking her along on the player's next raid. Null when that isn't offered at all (switched off, or no rules for it).</summary>
+    [JsonPropertyName("along")] public RunAlongView? Along { get; init; }
+}
+
+/// <summary>Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".</summary>
+public record RunAlongView
+{
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
+
+    /// <summary>True when she can be asked now (the kit's own blocker aside, which the page already shows).</summary>
+    [JsonPropertyName("open")] public bool Open { get; init; }
+
+    /// <summary>Why not, when not open: a mod missing, or the player away from home.</summary>
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
+}
+
+/// <summary>Whether she comes on the raid starting now, and her bot profile when she does.</summary>
+public record AlongProfileResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("along")] public bool Along { get; init; }
+
+    /// <summary>Why she doesn't come, when she was asked to; null when she wasn't asked at all.</summary>
+    [JsonPropertyName("reason")] public string? Reason { get; init; }
+
+    /// <summary>Her bot as the game's /client/game/bot/generate answers one (a ProfileDescriptor's JSON).</summary>
+    [JsonPropertyName("profile")] public System.Text.Json.Nodes.JsonNode? Profile { get; init; }
+    [JsonPropertyName("botId")] public string? BotId { get; init; }
+    [JsonPropertyName("nickname")] public string? Nickname { get; init; }
 }
 
 /// <summary>Something medical the player could hand her for her injury.</summary>

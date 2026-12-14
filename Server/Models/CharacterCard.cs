@@ -36,6 +36,9 @@ public record CharacterCard
     /// </summary>
     [JsonPropertyName("traderId")] public string? TraderId { get; set; }
 
+    /// <summary>Her 3D look when she comes on a raid: customization ids (the game's or a mod's). Null: she can't come.</summary>
+    [JsonPropertyName("appearance")] public CharacterAppearance? Appearance { get; set; }
+
     /// <summary>What the character knows about the quests they give, so chat stays consistent with them.</summary>
     [JsonPropertyName("jobs")] public List<StoryJob> Jobs { get; set; } = [];
 
@@ -245,4 +248,14 @@ public record AreaScene
             .FirstOrDefault();
         return (text ?? Built).Trim();
     }
+}
+
+/// <summary>Customization ids for a character's body in raid, as card.json "appearance" has them.</summary>
+public record CharacterAppearance
+{
+    [JsonPropertyName("head")] public string Head { get; set; } = "";
+    [JsonPropertyName("body")] public string Body { get; set; } = "";
+    [JsonPropertyName("hands")] public string Hands { get; set; } = "";
+    [JsonPropertyName("feet")] public string Feet { get; set; } = "";
+    [JsonPropertyName("voice")] public string Voice { get; set; } = "";
 }

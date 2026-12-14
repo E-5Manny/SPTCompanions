@@ -264,6 +264,35 @@
     { "unlock": "perk-rifle", "name": "Her own rifle", "blurb": "The rifle you built her. She knows what she's carrying and what she's looking for. One more thing on her wish list.", "wish": 1 }
   ],
   "worth": { "c39d86abb6e092b3ac6ac46f": 120000 },
+  "along": {
+    "name": "With you",
+    "blurb": "She comes on your next raid from home, in her own kit, and covers you. She won't come to Woods. If she goes down she pulls out hurt, not dead, and is benched as after a bad run.",
+    "ask": [
+      "Copy. Your raid, your call out there. I'll be on your left, a few steps back. Tell me before you do anything clever.",
+      "With you. Fine. I've wanted to see how you work. I'll watch the angles you don't, and if it goes bad I'll say so once.",
+      "All right. Same as my runs: I don't loot, I watch. You carry the bag, I carry the medical."
+    ],
+    "away": "I'm at the hideout and you're not. Ask me when you're home.",
+    "difficulty": "hard",
+    "hurtBelow": 0.4,
+    "hurtInjury": "light",
+    "lines": {
+      "out": [
+        "Second set of eyes works. We should do that again.",
+        "You take stairs too fast. Otherwise, good. I mean that.",
+        "Nobody bled who didn't have to. That's a good day out there."
+      ],
+      "hurt": [
+        "I walked out, so it counts as walking out. It's not nothing, though. I'm sitting a few out.",
+        "Took one I should have seen coming. It's dressed. I'll be on the cot for a bit. You can stop looking at it."
+      ],
+      "withdrew": [
+        "I went down and I got out. That's the order it happened in. You kept going, which was right. I'm benched.",
+        "I was on the floor, then I was crawling, then I was home. Don't ask about the middle. I'll be off my feet a while."
+      ]
+    }
+  },
+
   "lines": {
     "haul": ["Back. In and out, nobody saw me. It's all there. Count it if you like, I already did.", "Good run. Quiet. Found a place nobody had been through properly. Your share is all of it.", "I know I'm late. I was being careful, which is slower. It's all there. Don't thank me.", "Went fine. Had to wait out two Scavs arguing over a shopping cart. I brought back what was worth carrying."],
     "empty": ["Nothing. Somebody got there first and they were thorough. I walked a long way to look at empty shelves.", "Negative. Too many people on the street, so I sat in a stairwell for an hour and came home. I'm not getting shot for a maybe.", "Dry run. The place was stripped down to the wiring. The kit's a little lighter and I'm in one piece. That's the whole report."],

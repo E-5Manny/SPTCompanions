@@ -80,8 +80,15 @@ public class RaidReportService(
         ["bossKillaAgro"] = "Killa",
     };
 
-    /// <summary>Called from the end-of-raid patch. Never throws: a failure here must not break raid end.</summary>
-    public void Record(MongoId sessionId, EndLocalRaidRequestData request)
+    /// <summary>A location id as the player knows the map ("bigmap" is Customs).</summary>
+    public static string MapName(string locationId) =>
+        MapNames.GetValueOrDefault(locationId, string.IsNullOrEmpty(locationId) ? "an unknown map" : locationId);
+
+    /// <summary>
+    /// Called from the end-of-raid patch. Never throws: a failure here must not break raid end.
+    /// <paramref name="along"/>: the story character's part, when she came on this raid.
+    /// </summary>
+    public void Record(MongoId sessionId, EndLocalRaidRequestData request, RaidAlong? along = null)
     {
         try
         {
@@ -89,6 +96,12 @@ public class RaidReportService(
             if (report == null)
             {
                 return;
+            }
+
+            if (along != null && !report.AsScav)
+            {
+                report.Along = along;
+                report.Headline = $"{report.Headline} {along.Headline}".Trim();
             }
 
             _ = store.WithProfileAsync(sessionId.ToString(), scope =>

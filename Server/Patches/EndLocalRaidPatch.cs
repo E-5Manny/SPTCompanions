@@ -34,8 +34,10 @@ public class EndLocalRaidPatch : AbstractPatch
     [PatchPrefix]
     public static void Prefix(MongoId sessionId, EndLocalRaidRequestData request)
     {
-        _reports?.Record(sessionId, request);
-        _runs?.RaidEnded(sessionId);
+        // Her part first, if she came: it goes into the raid's own note, which is the one she answers
+        var along = _runs?.AlongEnded(sessionId);
+        _reports?.Record(sessionId, request, along);
+        _runs?.RaidEnded(sessionId, along != null);
     }
 
     /// <summary>
