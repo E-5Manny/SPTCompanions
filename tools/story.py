@@ -397,6 +397,8 @@ def check(character):
         if scav_scenes == 0:
             problems.append("card.json scav: no scene triggers on 'scavRun', so she is never told")
 
+    if card.get("appearance") is not None:
+        check_appearance(card["appearance"], problems, notes)
     runs = load(folder / "runs.json")
     if runs is not None:
         check_runs(runs, card, problems, notes)
@@ -415,6 +417,58 @@ def check(character):
             check_road_perks(road, card, problems)
             check_road_rest(road, problems)
     return problems, notes
+
+
+# The customization tree's node for each part of her look (templates/customization.json), and the
+# folders of WTT-CommonLib mods where a modded one of that kind is declared.
+APPEARANCE = {
+    "head": ("5cc085e214c02e000c6bea67", "CustomHeads"),
+    "body": ("5cc0868e14c02e000c6bea68", None),
+    "hands": ("5cc086a314c02e000c6bea69", None),
+    "feet": ("5cc0869814c02e000a4cad94", None),
+    "voice": ("5fc100cf95572123ae738483", "CustomVoices"),
+}
+
+
+def check_appearance(appearance, problems, notes, game=None):
+    """Her 3D look in raid: customization ids from the game or from installed mods. A modded id the
+    install doesn't have is a warning, not a problem: the mod may not be installed on this machine."""
+    runtime = pathlib.Path(game or DEFAULT_GAME) / "SPT_Runtime"
+    table = load(runtime / "SPT_Data" / "database" / "templates" / "customization.json") or {}
+    mods = runtime / "user" / "mods"
+    found = []
+    for key in appearance:
+        if key not in APPEARANCE:
+            problems.append(f"card.json appearance: unknown key '{key}' (expected {', '.join(APPEARANCE)})")
+    for key, (parent, folder) in APPEARANCE.items():
+        tpl = appearance.get(key)
+        if not isinstance(tpl, str) or not re.fullmatch(r"[0-9a-f]{24}", tpl):
+            problems.append(f"card.json appearance: '{key}' must be a 24-character id")
+            continue
+        entry = table.get(tpl)
+        if entry is not None:
+            if entry.get("_parent") != parent:
+                problems.append(f"card.json appearance: {key} {tpl} is '{entry.get('_name')}', which is not a {key}")
+                continue
+            if "Usec" not in (entry.get("_props") or {}).get("Side", ["Usec"]):
+                notes.append(f"WARNING: appearance {key} '{entry.get('_name')}' isn't a USEC one; she spawns as a USEC PMC")
+            found.append(f"{key} {entry.get('_name')}")
+            continue
+        modded = None
+        if folder and mods.is_dir():
+            for path in sorted(mods.glob(f"*/db/{folder}/*.json")):
+                declared = load(path) or {}
+                if tpl in declared:
+                    name = (declared[tpl].get("locales") or {}).get("en") or declared[tpl].get("name") or tpl
+                    modded = f"{key} {name} ({path.relative_to(mods).parts[0]})"
+                    break
+        if modded:
+            found.append(modded)
+        else:
+            notes.append(f"WARNING: appearance {key} {tpl} is neither in the game's customization table nor "
+                         f"declared by an installed mod{f' under db/{folder}' if folder else ''}")
+    if found:
+        notes.append(f"appearance: {', '.join(found)}")
 
 
 def check_cat(cat, cat_scenes, problems):
