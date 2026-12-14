@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Models.Enums.Hideout;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -558,6 +559,7 @@ public partial class ChatService(
                     Clock = presence.ClockOf(scope, companion),
                     Radio = travel.RadioPrompt(scope),
                     Cat = cat.Describe(scope, companion),
+                    Scav = ScavAbout(scope, companion),
                 };
                 messages = prompts.BuildChat(companion, player, scope.Data.Raids, world, scenes.FlagNotes(scope, companion),
                     scope.Chat(job.CompanionId).Messages);
@@ -783,6 +785,28 @@ public partial class ChatService(
         }
 
         return clean;
+    }
+
+    /// <summary>What the story character knows of the player's Scav runs: nothing until the scene about the first one has played.</summary>
+    private string ScavAbout(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (characters.Get(companion.BuiltIn) is not { Scav: { } scav } card || !scenes.Reached(scope, card, SceneTriggers.ScavRun))
+        {
+            return "";
+        }
+
+        bool built;
+        try
+        {
+            built = (profileHelper.GetPmcProfile(scope.ProfileId)?.Hideout?.Areas ?? [])
+                .Any(a => a.Type == HideoutAreas.ScavCase && (a.Level ?? 0) > 0);
+        }
+        catch
+        {
+            built = false;
+        }
+
+        return built && scav.Case.Length > 0 ? $"{scav.About} {scav.Case}" : scav.About;
     }
 
     [GeneratedRegex(@"\n{3,}")]

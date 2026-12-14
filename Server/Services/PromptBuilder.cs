@@ -20,7 +20,8 @@ public record WorldState(
     string Presence = "",
     long? Clock = null,
     string Radio = "",
-    string Cat = "");
+    string Cat = "",
+    string Scav = "");
 
 /// <summary>
 /// Turns a companion's character card + memory + what they saw of the player's raids + chat history
@@ -245,6 +246,13 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(world.Scav))
+        {
+            sb.AppendLine();
+            sb.AppendLine("## {{user}}'s Scav runs");
+            sb.AppendLine(world.Scav);
+        }
+
         if (!string.IsNullOrWhiteSpace(world.Presence))
         {
             sb.AppendLine();
@@ -419,6 +427,11 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
     /// </summary>
     public static string Seen(RaidReport raid, bool told = false)
     {
+        if (raid.AsScav)
+        {
+            return ScavSeen(raid);
+        }
+
         var ending = Ending(raid);
         var onward = ending == RaidEndings.Transit || raid.Away == true;
         var sb = new StringBuilder();
@@ -426,11 +439,11 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         {
             // The last raid of a long trip: she saw them leave for the first place and come home now
             sb.Append($"{{{{user}}}} has been away on a long trip, {before.Count + 1} raids out and back: they set out for {before[0]}"
-                      + $"{(raid.AsScav ? " dressed as a Scav" : "")} and {(raid.Woke != null ? "the last place they went was" : "came home by way of")} {raid.Map}. They were gone a long time.");
+                      + $" and {(raid.Woke != null ? "the last place they went was" : "came home by way of")} {raid.Map}. They were gone a long time.");
         }
         else
         {
-            sb.Append($"{{{{user}}}} went out to {raid.Map}{(raid.AsScav ? " dressed as a Scav" : "")}");
+            sb.Append($"{{{{user}}}} went out to {raid.Map}");
             if (onward && !told)
             {
                 return sb.Append(" and has gone on from there to somewhere else without coming back first.").ToString();
@@ -483,6 +496,59 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
     }
 
     /// <summary>
+    /// A Scav run as the story has it: {{user}} didn't go out. One of Fence's Scavs went on their word
+    /// and left the bag upstairs (or, once there is one, in the Scav case), or didn't come back. Nobody
+    /// sees him: the bag is all she saw. A run from before she knew about the arrangement isn't told at all.
+    /// </summary>
+    private static string ScavSeen(RaidReport raid)
+    {
+        if (raid.Hidden == true)
+        {
+            return "{{user}} was busy with business of their own for a while. What it was, nobody has told {{char}}.";
+        }
+
+        var sb = new StringBuilder($"One of Fence's Scavs went out to {raid.Map} on {{{{user}}}}'s word; {{{{user}}}} didn't go out themselves.");
+        switch (Ending(raid))
+        {
+            case RaidEndings.Killed or RaidEndings.Missing:
+                return sb.Append(" He never came back. {{user}} was never in danger, and Fence will find another man in time.").ToString();
+            case RaidEndings.Left:
+                return sb.Append(" He came back early with nothing.").ToString();
+            case RaidEndings.Transit:
+                return sb.Append(" He went on from there to somewhere else instead of coming back.").ToString();
+        }
+
+        // Nobody sees him: he leaves the bag upstairs and calls down, or, once there is a Scav case, drops it there and goes
+        var when = Ending(raid) == RaidEndings.RunThrough ? "almost at once" : raid.Minutes switch
+        {
+            <= 0 => "",
+            < 8 => "within minutes",
+            < 20 => "after a short while",
+            < 35 => "after about half an hour",
+            < 50 => "after the better part of an hour",
+            _ => "after a long time",
+        };
+        sb.Append(when.Length == 0 ? " He came back" : $" He was back {when}");
+        sb.Append(raid.ViaCase == true
+            ? ", left the bag in the Scav case and went without a word. Nobody saw him."
+            : ", left the bag upstairs for {{user}}, called down the stairs to say so, and went.");
+        sb.Append(raid.Kills.Count switch
+        {
+            < 3 => "",
+            < 6 => " There was blood on the bag: wherever he went, there had been a fight.",
+            _ => " There was a lot of blood on the bag: wherever he went, there had been a lot of shooting.",
+        });
+        sb.Append(raid.Loot.Count == 0 ? " The bag had nothing in it worth unpacking."
+            : (raid.LootValue switch
+            {
+                < 40_000 => " It was a light bag.",
+                < 200_000 => " It was a decent haul.",
+                _ => " It was a heavy haul.",
+            }) + $" What caught the eye as it was unpacked: {StackCount().Replace(raid.Loot[0], "")}.");
+        return sb.ToString();
+    }
+
+    /// <summary>
     /// A chat note as the model is given it. The notes about a raid and about a finished task are
     /// written for the player and carry what only the player knows (kills and minutes; which trader
     /// and which task), so here they are swapped for what the companion could tell. The note being
@@ -518,9 +584,22 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         }
 
         var seen = Seen(raid);
-        if (!answering || raid.Away == true || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
+        if (!answering || raid.Away == true || raid.Hidden == true || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
         {
             return seen;
+        }
+
+        if (raid.AsScav)
+        {
+            // It was the player's arrangement and not a homecoming: it rates less than a raid of their own
+            var scavTakes = new[]
+            {
+                "This time {{char}} has an opinion about Scavs in the bunker, and it gets a line at most.",
+                "This time {{char}} cares more about what is in the bag than about the man who brought it.",
+                "This time {{char}} mentions Fence's man in passing and talks about something else.",
+                "This time {{char}} says little about it: it is {{user}}'s arrangement, not hers.",
+            };
+            return $"{seen} {{{{user}}}} was at the hideout all along: this is no homecoming. {scavTakes[Pick(raid.Id, scavTakes.Length)]}";
         }
 
         var takes = new[]
@@ -532,8 +611,11 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             "This time {{char}} makes one dry remark and goes back to what {{char}} was doing.",
             "This time {{char}} is busy with something else, and the raid gets a line at most.",
         };
-        return $"{seen} {takes[(int)((uint)raid.Id.Aggregate(17, (hash, c) => unchecked(hash * 31 + c)) % takes.Length)]}";
+        return $"{seen} {takes[Pick(raid.Id, takes.Length)]}";
     }
+
+    /// <summary>One of <paramref name="count"/> ways of taking a raid, the same every time for the same raid.</summary>
+    private static int Pick(string id, int count) => (int)((uint)id.Aggregate(17, (hash, c) => unchecked(hash * 31 + c)) % count);
 
     /// <summary>How a raid ended; reports saved before that was kept say it in words only.</summary>
     private static string Ending(RaidReport raid) =>

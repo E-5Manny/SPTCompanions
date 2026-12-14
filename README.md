@@ -42,7 +42,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Your profile** (the PROFILE tab): your name, gender, pronouns, age, looks and background, so she knows who she's talking to. The name replaces your PMC's nickname in her chat and scenes | client + server |
 | AI chat (any OpenAI-compatible API: OpenRouter, OpenAI, DeepSeek, Groq…) with regenerate and new conversation | server |
 | Long-term memory: old conversation gets summarized into memories she keeps | server |
-| Raids: a note in her chat with your own tally (map, outcome, kills, killer). She wasn't there, so the AI is only told what she could see when you came back: where you went, about how long, the state you were in, and what stood out as you unpacked. The rest she has to ask you. A task finished for another trader is the same: she can tell a job was settled, not whose or which | server |
+| Raids: a note in her chat with your own tally (map, outcome, kills, killer). She wasn't there, so the AI is only told what she could see when you came back: where you went, about how long, the state you were in, and what stood out as you unpacked. The rest she has to ask you. A task finished for another trader is the same: she can tell a job was settled, not whose or which. A Scav run, in her story, is one of Fence's men going out on your word: the first time one comes back he lets himself in upstairs, leaves the bag and calls down, which is a scene of its own; from then on she hears of them as Fence's man (once you have a Scav case, he drops the bag there and goes unseen), never as a raid of yours (one who doesn't come back costs you nothing). Scav runs from before that scene she isn't told about | server |
 | Your API key stays on the server and is never sent to the game client | server |
 
 ---
@@ -455,6 +455,9 @@ python3 tools/hideout_test.py --session <profileId>
 
 # What she is doing: rest, work, time skips, and news held until you are home
 python3 tools/presence_test.py --session <profileId> --server-dir <game>/SPT_Runtime --mock http://127.0.0.1:8089
+
+# Scav runs: hidden from her until her scene at the door, then told as one of Fence's men, never in a debrief
+python3 tools/scav_test.py --session <profileId> --server-dir <game>/SPT_Runtime --mock http://127.0.0.1:8089
 
 # Scripted scenes: the first meeting, the rules around it, and free chat opening afterwards
 python3 tools/scene_test.py --session <profileId> --transcript

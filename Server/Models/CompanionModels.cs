@@ -210,6 +210,12 @@ public record RaidReport
     [JsonPropertyName("map")] public string Map { get; set; } = "";
     [JsonPropertyName("asScav")] public bool AsScav { get; set; }
 
+    /// <summary>A Scav run from before the character knew about them (the scene that tells her hadn't played): she isn't told what it was. Null otherwise.</summary>
+    [JsonPropertyName("hidden")] public bool? Hidden { get; set; }
+
+    /// <summary>A Scav run from after the Scav case was built: the man left the bag in it and went, unseen. Null otherwise.</summary>
+    [JsonPropertyName("viaCase")] public bool? ViaCase { get; set; }
+
     /// <summary>How it ended, one of <see cref="RaidEndings"/>. Empty on reports saved before this was kept.</summary>
     [JsonPropertyName("ending")] public string Ending { get; set; } = "";
     [JsonPropertyName("outcome")] public string Outcome { get; set; } = "";

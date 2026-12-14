@@ -1,0 +1,73 @@
+{
+  "id": "scav-run",
+  "trigger": {
+    "on": "scavRun"
+  },
+  "start": "upstairs",
+  "nodes": {
+    "upstairs": {
+      "text": "*Upstairs, the door scrapes: pull, then push. Whoever it is has worked out how it sticks.*\n\n*{{char}} has the pistol on the stairs from where she is before anyone else has moved.* \"Not expecting anyone,\" *she says, very quietly.* \"Are you?\"\n\n*Boots on the floor up there. Something heavy dropped. Then a man's voice down the stairwell, in bad English:* \"Landlord! From Fence! Is there!\" *The door again, pull, then push, and the boots are gone.*\n\n*The pistol doesn't move, and neither do her eyes.* \"Last time I met his friends,\" *she says to {{user}},* \"one of them put a round through my leg.\"",
+      "choices": [
+        {
+          "text": "\"It's an arrangement. Fence finds a man, he goes out for me, he brings the bag back.\"",
+          "next": "arrangement",
+          "flags": ["explained_fence_scavs"]
+        },
+        {
+          "text": "\"Easy. He's with me.\"",
+          "next": "easy"
+        },
+        {
+          "text": "*Go up and look.*",
+          "next": "look"
+        }
+      ]
+    },
+    "arrangement": {
+      "text": "\"A man of Fence's.\" *She turns it over.* \"Goes where you point him. Gets shot instead of you.\" *A short breath through the nose.* \"I've heard worse plans. I've been in some.\" *The pistol stays on the top step.* \"Go on, then. Slowly. I've got the stairs.\"",
+      "next": "bag"
+    },
+    "easy": {
+      "text": "\"He's with you.\" *She says it back flat, the way she reads the label on a bottle she doesn't trust.* \"He walked into our place, and I'm hearing about it after.\" *The pistol stays on the top step.* \"Go and get it. I've got the stairs.\"",
+      "next": "bag"
+    },
+    "look": {
+      "text": "*She nods once, eyes on the top step.* \"Slowly. I've got the stairs.\"",
+      "next": "bag"
+    },
+    "bag": {
+      "text": "*Up in the room at the top of the stairs there is a bag on the floor and nobody with it. {{user}} brings it down.*\n\n*She doesn't lower the pistol until {{user}} is back at the bottom of the stairs. Then she reaches for the bag, and her hand stops on the strap. It's tacky. She looks at her fingers.*\n\n\"That's his. Fresh. Not much, but he's walking around with it.\" *A beat.* \"And he's gone.\"",
+      "choices": [
+        {
+          "text": "\"He's Fence's problem.\"",
+          "next": "fences",
+          "flags": ["said_scav_fences_problem"]
+        },
+        {
+          "text": "\"Can you do anything for him?\"",
+          "next": "help",
+          "flags": ["asked_about_scav_wound"]
+        },
+        {
+          "text": "*Say nothing.*",
+          "next": "quiet"
+        }
+      ]
+    },
+    "fences": {
+      "text": "\"Fence isn't the one he'll be bleeding on next time. We are.\"",
+      "next": "shelf"
+    },
+    "help": {
+      "text": "\"Not from down here. Not once he's out the door.\" *She wipes her fingers on her trousers.* \"Next time, maybe.\"",
+      "next": "shelf"
+    },
+    "quiet": {
+      "text": "*She looks at her fingers a while, the way she looks at a wound she can't reach.* \"...Hell.\"",
+      "next": "shelf"
+    },
+    "shelf": {
+      "text": "*She pulls a dressing out of the medical stock, then the bottle of boiled water, and holds them out to {{user}}.* \"Take these up. Leave them where he left that, where he'll see them.\"\n\n*She puts the pistol away at last, and looks at the bag, then at {{user}}.* \"Fence's men. Your business. They come in, they leave the bag, they go. That one, the next one. I don't need to see their faces.\"\n\n*She pulls the stock list over and adds a line at the bottom in small square capitals: DRESSING, 1. UPSTAIRS.* \"For the next one.\""
+    }
+  }
+}

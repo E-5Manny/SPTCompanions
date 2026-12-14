@@ -5,6 +5,7 @@ using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Match;
 using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Enums.Hideout;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -23,8 +24,10 @@ public class RaidReportService(
     CharacterCatalog characters,
     PresenceService presence,
     TravelService travel,
+    SceneService scenes,
     ItemHelper itemHelper,
-    HandbookHelper handbookHelper)
+    HandbookHelper handbookHelper,
+    ProfileHelper profileHelper)
 {
     private const int KeepRaids = 20;
 
@@ -111,6 +114,29 @@ public class RaidReportService(
                     presence.RaidEnded(scope, home, report, trip);
                 }
 
+                // A raid that ended away is the player's record only: she hears of it when they're home
+                var quiet = trip.Enabled && !trip.Home;
+                if (report.AsScav && Unknown(scope, data.ActiveCompanionId) is { } card)
+                {
+                    // She learns about Fence's Scavs at the door, the first time one comes back with the
+                    // bag: that scene is her answer. One who never came back she isn't told about.
+                    if (scenes.Reached(scope, card, SceneTriggers.FirstMeeting) && report.Ending is RaidEndings.Survived or RaidEndings.RunThrough)
+                    {
+                        scenes.QueueFor(scope, card, SceneTriggers.ScavRun);
+                    }
+                    else
+                    {
+                        report.Hidden = true;
+                    }
+
+                    quiet = true;
+                }
+                else if (report.AsScav && ScavCaseBuilt(scope.ProfileId))
+                {
+                    // Once there is a Scav case the man drops the bag in it and goes; the first one still called down
+                    report.ViaCase = true;
+                }
+
                 if (config.PostRaidChatNote && scope.Find(data.ActiveCompanionId) is { } active)
                 {
                     var chat = scope.Chat(active.Id);
@@ -120,9 +146,7 @@ public class RaidReportService(
                         Role = ChatRoles.Event,
                         Text = report.Headline,
                         CreatedAt = report.EndedAt,
-
-                        // A raid that ended away is the player's record only: she hears of it when they're home
-                        Quiet = trip.Enabled && !trip.Home ? true : null,
+                        Quiet = quiet ? true : null,
                     });
                     scope.MarkChatDirty(active.Id);
                 }
@@ -133,6 +157,28 @@ public class RaidReportService(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Could not build raid debrief: {ex.Message}");
+        }
+    }
+
+    /// <summary>The story character's card when the companion is one whose scene about Scav runs hasn't played or been lined up yet.</summary>
+    private CharacterCard? Unknown(CompanionStore.ProfileScope scope, string? companionId) =>
+        scope.Find(companionId) is { } companion
+        && characters.Get(companion.BuiltIn) is { } card
+        && card.Scenes.Values.Any(s => s.Trigger.On == SceneTriggers.ScavRun)
+        && !scenes.Reached(scope, card, SceneTriggers.ScavRun, finished: false)
+            ? card
+            : null;
+
+    private bool ScavCaseBuilt(string profileId)
+    {
+        try
+        {
+            return (profileHelper.GetPmcProfile(profileId)?.Hideout?.Areas ?? [])
+                .Any(a => a.Type == HideoutAreas.ScavCase && (a.Level ?? 0) > 0);
+        }
+        catch
+        {
+            return false;
         }
     }
 

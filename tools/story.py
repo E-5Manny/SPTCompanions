@@ -291,7 +291,7 @@ def check(character):
     # --- scenes
     flag_notes = card.get("flagNotes", {})
     used_flags, scene_ids, granted = set(), set(), set()
-    hideout_scenes, cat_scenes = {}, []
+    hideout_scenes, cat_scenes, scav_scenes = {}, [], 0
     for path in sorted((folder / "scenes").glob("*.json")):
         scene = load(path)
         label = f"scene {path.name}"
@@ -300,12 +300,14 @@ def check(character):
         if scene.get("start") not in nodes:
             problems.append(f"{label}: start node '{scene.get('start')}' doesn't exist")
         trigger = scene.get("trigger", {})
-        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted"):
+        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun"):
             problems.append(f"{label}: unknown trigger '{trigger.get('on')}'")
         if trigger.get("on") in ("cat", "catPetted"):
             cat_scenes.append(trigger["on"])
             if not card.get("cat"):
                 problems.append(f"{label}: triggers on the hideout cat, but card.json has no \"cat\"")
+        if trigger.get("on") == "scavRun":
+            scav_scenes += 1
         if trigger.get("on") == "questCompleted" and trigger.get("quest") not in quests:
             problems.append(f"{label}: triggers on a quest that isn't in quests.json")
         if "at" in scene and scene["at"] not in DAY_PARTS:
@@ -383,6 +385,17 @@ def check(character):
             problems.append(f"two scenes trigger on '{on}'; the cat has one of each")
     if card.get("cat") is not None:
         check_cat(card["cat"], cat_scenes, problems)
+    if scav_scenes > 1:
+        problems.append("two scenes trigger on 'scavRun'; she meets the first of Fence's Scavs once")
+    if card.get("scav") is not None:
+        scav = card["scav"]
+        for key in scav:
+            if key not in ("about", "case"):
+                problems.append(f"card.json scav: unknown key '{key}'")
+        if not str(scav.get("about") or "").strip():
+            problems.append("card.json scav: no 'about' (what the AI is told about the Scav runs)")
+        if scav_scenes == 0:
+            problems.append("card.json scav: no scene triggers on 'scavRun', so she is never told")
 
     runs = load(folder / "runs.json")
     if runs is not None:

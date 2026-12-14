@@ -7,14 +7,14 @@ ONLY use a throwaway test profile: ending a raid rewrites that profile's invento
 same as a real raid would. The profile needs a created character, and the server must have saved it
 to user/profiles/<profileId>.json (it does on shutdown and after each raid).
 
-Raids: a survived PMC raid on Customs with kills and found-in-raid loot, a PMC death on Factory, and
-a Scav run on Woods. Each goes through /client/match/local/start and /end, so the mod's hook on
+Raids: a Scav run on Woods (her scene about the first of Fence's Scavs is played after it), a PMC
+death on Factory, and a survived PMC raid on Customs with kills and found-in-raid loot. Each goes through /client/match/local/start and /end, so the mod's hook on
 LocationLifecycleService.EndLocalRaidAsync is what records the debrief.
 
 With --mock (tools/mock_llm.py, and the server configured to use it) it also reads the prompt the
 companion's comment on the raids was made from: she is told what she could see when the player came
-back (where, about how long, the state they were in, what stood out) and none of the player's own
-tally (kills, names, the extract, the minutes).
+back (where, about how long, the state they were in, what stood out), the Scav run as one of Fence's
+men at the door, and none of the player's own tally (kills, names, the extract, the minutes).
 """
 import argparse
 import json
@@ -164,6 +164,19 @@ def main():
     notes_before = [m for m in post("/companions/chat/history", {"companionId": active, "limit": 500})["messages"]
                     if m["role"] == "event" and not m.get("divider")]
 
+    report = play_raid("Scav run on Woods, survived", "Woods", "Savage", "Survived", "Outskirts", 15, lambda c, s: None)
+    if report:
+        check("map name resolved", report["map"] == "Woods", report["map"])
+        check("counted as a Scav run", report["asScav"] is True and report["headline"].startswith("Scav run"), report["headline"])
+        check("not hidden from her: it brings her scene about Fence's Scavs", report.get("hidden") is None
+              and post("/companions/attention").get("sceneId") == "scav-run", str(post("/companions/attention").get("sceneId")))
+    scene = post("/companions/chat/history", {"companionId": active, "limit": 5}).get("scene")
+    for _ in range(40):
+        if not scene:
+            break
+        scene = post("/companions/scene/choose", {"companionId": active, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
+                                                   "choiceId": scene["choices"][0]["id"]}).get("scene")
+
     def survived(character, stats):
         stats["TotalSessionExperience"] = 4321
         # The game always sends a profile and account id per victim; SPT needs them when a killed PMC "messages" you
@@ -178,20 +191,6 @@ def main():
         survived.loot = add_found_in_raid_loot(character)
         return None
 
-    report = play_raid("PMC raid on Customs, survived", "bigmap", "Pmc", "Survived", "Crossroads", 26, survived)
-    if report:
-        check("map name resolved", report["map"] == "Customs", report["map"])
-        check("counted as a PMC raid", report["asScav"] is False)
-        check("outcome mentions the extract", "extracted at Crossroads" in report["outcome"], report["outcome"])
-        check("three kills with readable roles", len(report["kills"]) == 3 and report["kills"][0].startswith("Scav")
-              and 'USEC PMC "Chadwick"' in report["kills"][1] and report["kills"][2].startswith("Reshala"), str(report["kills"]))
-        check("weapon ids turned into names", AK74N not in json.dumps(report["kills"]), report["kills"][0])
-        check("found-in-raid loot listed with a value", survived.loot > 0 and len(report["loot"]) > 0 and report["lootValue"] > 0,
-              f"{report['loot']} ~{report['lootValue']} roubles")
-        check("loot ids turned into names", not any(t in json.dumps(report["loot"]) for t in (LEDX, BITCOIN, ROUBLES)))
-        check("duration and experience", report["minutes"] == 26 and report["experience"] == 4321,
-              f"{report['minutes']} min, {report['experience']} xp")
-
     def killed(character, stats):
         stats["Aggressor"] = {"Name": "Tagilla", "Side": "Savage", "Role": "bossTagilla", "BodyPart": "Head",
                               "HeadSegment": "Top", "WeaponName": f"{AK74N} ShortName", "Category": "Boss"}
@@ -205,10 +204,19 @@ def main():
               str(report.get("killedBy")))
         check("no loot claimed after dying", report["loot"] == [] and report["lootValue"] == 0)
 
-    report = play_raid("Scav run on Woods, survived", "Woods", "Savage", "Survived", "Outskirts", 15, lambda c, s: None)
+    report = play_raid("PMC raid on Customs, survived", "bigmap", "Pmc", "Survived", "Crossroads", 26, survived)
     if report:
-        check("map name resolved", report["map"] == "Woods", report["map"])
-        check("counted as a Scav run", report["asScav"] is True and report["headline"].startswith("Scav run"), report["headline"])
+        check("map name resolved", report["map"] == "Customs", report["map"])
+        check("counted as a PMC raid", report["asScav"] is False)
+        check("outcome mentions the extract", "extracted at Crossroads" in report["outcome"], report["outcome"])
+        check("three kills with readable roles", len(report["kills"]) == 3 and report["kills"][0].startswith("Scav")
+              and 'USEC PMC "Chadwick"' in report["kills"][1] and report["kills"][2].startswith("Reshala"), str(report["kills"]))
+        check("weapon ids turned into names", AK74N not in json.dumps(report["kills"]), report["kills"][0])
+        check("found-in-raid loot listed with a value", survived.loot > 0 and len(report["loot"]) > 0 and report["lootValue"] > 0,
+              f"{report['loot']} ~{report['lootValue']} roubles")
+        check("loot ids turned into names", not any(t in json.dumps(report["loot"]) for t in (LEDX, BITCOIN, ROUBLES)))
+        check("duration and experience", report["minutes"] == 26 and report["experience"] == 4321,
+              f"{report['minutes']} min, {report['experience']} xp")
 
     print("\n== chat notes")
     opened = post("/companions/chat/history", {"companionId": active, "limit": 500})
@@ -237,11 +245,13 @@ def main():
         check("survived: where, about how long, on their feet, a fight, and the one thing that stood out",
               any(all(t in line for t in ("went out to Customs", "about half an hour", "on their own feet", "real fight", "What caught the eye as it was unpacked: ")) for line in seen))
         check("killed: that it went badly, not who did it", any("went out to Factory and was back within minutes. It went badly" in line for line in seen))
-        check("a Scav run is one she could tell by the clothes", any("went out to Woods dressed as a Scav and was gone a short while" in line for line in seen))
+        check("a Scav run is one of Fence's men at the door, not the player", any("One of Fence's Scavs went out to Woods on" in line
+              and "didn't go out themselves" in line and "back after a short while, left the bag upstairs" in line for line in seen))
+        check("and she knows the arrangement", "Fence's Scavs out on their behalf" in system)
         leaked = [t for t in ("3 kills", "Kills (", "Chadwick", "Reshala", "Tagilla", "Crossroads", "Outskirts", "26 min", "(15 min)", "roubles total", "head shot", "killed by")
                   if t.lower() in everything.lower()]
         check("none of the player's own tally reaches her: kills, names, the extract, the minutes", not leaked, f"leaked: {leaked}")
-        check("the note she answers is what she saw, with one way of taking it", "went out to Woods" in last and "This time " in last and "Scav run on Woods" not in last)
+        check("the note she answers is what she saw, with one way of taking it", "went out to Customs" in last and "This time " in last and "Raid on Customs" not in last)
 
     print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
     return 1 if failures else 0

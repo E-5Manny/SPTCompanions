@@ -9,21 +9,27 @@ the game is listed in `CLAUDE.md` under "Rhea: the story so far" and must not be
 This file is the why behind it: the decisions, who made them, what each place really looks like,
 and the zones. Anything new (side quests, hideout scenes, run lines) has to fit both.
 
-## How she looks (her pictures, 2026-10-14)
+## How she looks (her pictures and her 3D model, 2026-12-14)
 
-The user made three pictures of her, now shipped (casual portrait, geared portrait and trader photo,
-coffee on the quests; originals in `/home/manny/Pictures/rhea images/`). What they show, as a
-reference so new writing doesn't contradict them. **None of it is in her card yet**: the card has
-blue-gray dyed hair, the black cap with the yellow snake patch, tattooed arms and a rook over a
-medic's cross on the left forearm. Ask before adding anything below to what the AI is told.
-- Wavy, chin-to-shoulder-length blue-gray hair, sometimes tied back; amber-yellow eyes; a dark ear
-  cuff on one ear. Black tribal sleeves on both arms. A grey tank top off duty.
-- Geared: the black cap, its patch a yellow "DONT TREAD ON ME" snake; a camouflage headset with a
-  boom mic; a multicam plate carrier with 9x19 magazines, a radio, trauma shears, a medic's pouch and
-  a skeleton flag patch; a pistol in hand.
-- The coffee picture: pour-over coffee from a gooseneck kettle in a bunker kitchen under a strip
-  light. It fits her coffee (cold for a year, hot again at the end), not any one scene.
-- The rook over the medic's cross isn't visible in any of them.
+On 2026-12-13/14 her look was changed to match her in-raid 3D model (COD Head Pack 1's "Valen" head,
+see CLAUDE.md, "Rhea in raid"), and every picture was remade by the user in the same anime/cel-shaded
+style (originals in `/home/manny/Pictures/rhea_/NEW REAH/`). **This is canon now and is in her card**
+(`personality.md`, card version 5):
+- Tall (5'9", 175 cm) and muscular: broad shoulders, strong arms. Bleached platinum-blonde hair, swept
+  back on top and braided tight along shaved sides. Narrow, heavy-lidded amber-yellow eyes, heavy low
+  brows. Silver hoop earrings, a small silver nose stud, a rose tattoo on the left side of her neck,
+  black tribal sleeves on both arms. Off duty a dark grey tank top.
+- Geared: the game's "Baseball cap (Zaebtsa Flecktarn)", a red patch reading «Заебца»; a camouflage
+  headset with a boom mic; a black long-sleeve with the sleeves pushed up and an orange print on the
+  sleeve; a multicam plate carrier with 9x19 magazines, a radio, trauma shears, a medic's pouch and a
+  skeleton flag patch; light grey-beige gloves; in raid a balaclava printed with a skull's jaw.
+- **The cap was Dmitri's gift** (the user, 2026-12-13): why its patch is Russian slang. Not told yet;
+  the card says only that she never says where it came from. Not before stage 3; a later scene or
+  side quest can tell it.
+- The rook over the medic's cross is worked into the tribal sleeve of her left forearm (no picture
+  shows it; Empty Cache and Rook's Rifle mention it).
+- The old look (wavy blue-gray hair, the black cap with a yellow "DONT TREAD ON ME" snake patch) is
+  gone; the intro scene's line about it was rewritten.
 
 ## Shape
 

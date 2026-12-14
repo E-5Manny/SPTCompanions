@@ -66,6 +66,9 @@ public record CharacterCard
     /// </summary>
     [JsonPropertyName("cat")] public CatRules? Cat { get; set; }
 
+    /// <summary>What the character knows about the player's Scav runs, once the scene that tells her has played. Null when she is never told.</summary>
+    [JsonPropertyName("scav")] public ScavRules? Scav { get; set; }
+
     /// <summary>The rules of the character's loot runs, from runs.json next to the card. Null when they have none.</summary>
     [JsonIgnore] public RunRules? Runs { get; set; }
 
@@ -165,6 +168,19 @@ public record CatRules
 
     /// <summary>How often a new part of the day has a line about the cat at all (0 to 1).</summary>
     [JsonPropertyName("chance")] public double Chance { get; set; } = 0.6;
+}
+
+/// <summary>
+/// The player's Scav runs, as the story has them: one of Fence's Scavs goes out on the player's word
+/// and brings the bag to the door. Told to the model once the scene in which she meets the first one has played.
+/// </summary>
+public record ScavRules
+{
+    /// <summary>What the model is told about the arrangement.</summary>
+    [JsonPropertyName("about")] public string About { get; set; } = "";
+
+    /// <summary>Added to <see cref="About"/> once the Scav case is built: how the men leave the bag since.</summary>
+    [JsonPropertyName("case")] public string Case { get; set; } = "";
 }
 
 public record WorkBoost

@@ -402,9 +402,16 @@ public partial class PresenceService(
             + (presence.State == PresenceStates.Resting ? " {{char}} went to bed while {{user}} was out and is asleep." : ""),
             quiet: true);
         Deliver(scope, companion, before: trip.TripStartedAt ?? presence.RaidStartedAt);
-        presence.LastRaid = report.Id;
-        presence.Trip = trip.Legs;
-        presence.Roads = trip.Roads;
+
+        // A Scav run was one of Fence's men, not the player: nothing of it to tell in a debrief, and a
+        // raid of their own still untold stays to be told
+        if (!report.AsScav)
+        {
+            presence.LastRaid = report.Id;
+            presence.Trip = trip.Legs;
+            presence.Roads = trip.Roads;
+        }
+
         Refresh(scope, companion);
     }
 

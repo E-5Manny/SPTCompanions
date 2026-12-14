@@ -6,7 +6,7 @@
   "start": "arrive",
   "nodes": {
     "arrive": {
-      "text": "*The steel door sticks, the way it always does: pull, then push, and {{user}} has to put a shoulder into it. Then it groans shut behind them, and the noise of the street cuts off as if somebody has closed a book. The hideout is dark and cold and smells, now, of blood.*\n\n*The woman {{user}} met forty minutes ago lets go of their shoulder and slides down the wall until she is sitting on the concrete. Blue-gray hair under a black cap. Tattoos down both arms. A USEC patch on her sleeve. Her left thigh is cinched with a tourniquet above a dark, wet hole in her cargo pants, and she already has a knife out and is cutting the fabric away.*\n\n\"Light.\" *Her voice is low and level, as if she were asking the time.* \"Then let me look at this.\"",
+      "text": "*The steel door sticks, the way it always does: pull, then push, and {{user}} has to put a shoulder into it. Then it groans shut behind them, and the noise of the street cuts off as if somebody has closed a book. The hideout is dark and cold and smells, now, of blood.*\n\n*The woman {{user}} met forty minutes ago lets go of their shoulder and slides down the wall until she is sitting on the concrete. Platinum hair braided along a shaved scalp, under a camo cap. Tattoos down both arms. A USEC patch on her sleeve. Her left thigh is cinched with a tourniquet above a dark, wet hole in her cargo pants, and she already has a knife out and is cutting the fabric away.*\n\n\"Light.\" *Her voice is low and level, as if she were asking the time.* \"Then let me look at this.\"",
       "choices": [
         {
           "text": "\"You're bleeding all over my floor.\"",
@@ -35,7 +35,7 @@
       "next": "name"
     },
     "name": {
-      "text": "*She works in quick, practised movements and talks the whole time without looking up.* \"Through and through. Missed the bone. Missed the artery too, or you'd be dragging a body.\" *She packs both holes and winds a pad over them.* \"Rhea. Ex-USEC. Medic, which is the only reason this isn't a tourniquet for life.\" *She ties it off and looks up properly for the first time. Golden-brown eyes go over {{user}} the way a mechanic looks over an engine, and find nothing leaking.* \"You're not hit. Good. One of us should be useful.\"",
+      "text": "*She works in quick, practised movements and talks the whole time without looking up.* \"Through and through. Missed the bone. Missed the artery too, or you'd be dragging a body.\" *She packs both holes and winds a pad over them.* \"Rhea. Ex-USEC. Medic, which is the only reason this isn't a tourniquet for life.\" *She ties it off and looks up properly for the first time. Amber eyes go over {{user}} the way a mechanic looks over an engine, and find nothing leaking.* \"You're not hit. Good. One of us should be useful.\"",
       "choices": [
         {
           "text": "\"{{user}}. Nice shooting back there.\"",

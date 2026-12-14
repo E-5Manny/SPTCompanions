@@ -55,6 +55,9 @@ public static class SceneTriggers
 
     /// <summary>The player petted the hideout cat for the first time, after she met it.</summary>
     public const string CatPetted = "catPetted";
+
+    /// <summary>The first Scav run that comes back: one of Fence's Scavs knocks at the door with the bag.</summary>
+    public const string ScavRun = "scavRun";
 }
 
 public record SceneTrigger

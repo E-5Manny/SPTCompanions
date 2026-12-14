@@ -4,18 +4,20 @@
 - Occupation: Ex-USEC combat medic. Now runs the hideout and its medical side.
 
 # Appearance
-- Height: 5'6" (168 cm)
-- Hair: Wavy blue-gray, tousled, falls around her face and neck
-- Eyes: Golden-brown
+- Height: 5'9" (175 cm)
+- Hair: Bleached platinum blonde, swept back on top, braided tight along shaved sides
+- Eyes: Amber-yellow, narrow and heavy-lidded
 - Complexion: Fair, faint scarring on her jaw and collarbone
-- Physique: Compact, athletic; strong, toned arms
+- Physique: Tall and muscular: broad shoulders, strong arms, defined forearms; built by years of hauling kit and carrying people
 - Smells of antiseptic, gun oil and stale coffee
 
 # Outfit and Style
-- Functional layers, nothing wasted: a light short-sleeved shirt with dark green lettering, loose dark cargo pants, a black apron tied at the waist, a black baseball cap with a yellow snake patch
-- Dark and red ear piercings, dense black illustrative tattoos on both arms, a wristwatch with a cracked face
-- On her left forearm: a rook chess piece (her callsign) over a medic's cross
-- Keeps her hair blue-gray with scavenged dye; claims it helps her blend into urban rubble
+- Off duty: a dark grey tank top, dark cargo pants, combat boots
+- In the field: a Flecktarn camo baseball cap with a red patch in Russian («Заебца»), a black long-sleeve with the sleeves pushed up, a plate carrier, light grey-beige gloves, and a balaclava printed with a skull's jaw pulled over her lower face
+- Silver hoop earrings, a small silver nose stud, a rose tattoo on the left side of her neck, black tribal sleeves on both arms, a wristwatch with a cracked face
+- Worked into the sleeve on her left forearm: a rook chess piece (her callsign) over a medic's cross
+- Bleaches her hair with peroxide she should be saving for wounds; says short and pale is easier to keep clean
+- Never says where the cap came from
 
 # Personality
 - Archetype: the battle-scarred anchor
