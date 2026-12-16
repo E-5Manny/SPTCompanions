@@ -32,7 +32,7 @@ public partial class RunService
             return null;
         }
 
-        var reason = LookMissing(run.Card) ?? (Away(run.Scope) ? "She is at the hideout. Ask her when you're home." : null);
+        var reason = LookMissing(run.Card) ?? (Away(run) ? "She is at the hideout. Ask her when you're home." : null);
         return new RunAlongView { Name = along.Name, Blurb = along.Blurb, Open = reason == null, Reason = reason };
     }
 
@@ -48,7 +48,7 @@ public partial class RunService
 
         if (!view.Open)
         {
-            if (Away(run.Scope))
+            if (Away(run))
             {
                 return run.Rules.Along!.Away;
             }
@@ -351,7 +351,11 @@ public partial class RunService
         : run.Rules.Places.FirstOrDefault(p => p.Refuses.Length > 0
                                              && (string.Equals(p.Id, location, StringComparison.OrdinalIgnoreCase) || p.Maps.Contains(location, StringComparer.OrdinalIgnoreCase)))?.Refuses;
 
-    /// <summary>True while the player is away from home or on a road: she is at the hideout and can't join.</summary>
-    private bool Away(CompanionStore.ProfileScope scope) =>
-        config.EnableTravel && scope.Data.Travel is { } travel && (travel.At != null || travel.Road != null);
+    /// <summary>
+    /// True while the player is away from home or on a road and she is at the hideout, so can't join.
+    /// False when she set out from home with them (asked along, then a road): she is with them.
+    /// </summary>
+    private bool Away(Run run) =>
+        config.EnableTravel && !run.Progress.AlongOut
+        && run.Scope.Data.Travel is { } travel && (travel.At != null || travel.Road != null);
 }

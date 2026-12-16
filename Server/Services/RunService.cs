@@ -307,6 +307,11 @@ public partial class RunService(
 
         run.Progress.Pending = type;
         run.Progress.PendingPlace = place;
+        if (type != RunKinds.Along)
+        {
+            run.Progress.AlongOut = false;
+        }
+
         run.Scope.MarkDataDirty();
     }
 
@@ -536,6 +541,14 @@ public partial class RunService(
                 }
 
                 var run = new Run(scope, sessionId.ToString(), companion, card, Effective(scope, companion, card.Runs), progress);
+
+                // She walked out with the player but didn't come on this raid: she has gone back to the hideout
+                if (progress.AlongOut)
+                {
+                    progress.AlongOut = false;
+                    scope.MarkDataDirty();
+                }
+
                 if (progress.Injury != null)
                 {
                     Heal(run);

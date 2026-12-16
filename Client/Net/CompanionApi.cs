@@ -147,6 +147,29 @@ public static class CompanionApi
     public static Task<PresenceResponse> PresenceSkip(string companionId, string kind) =>
         Post<PresenceResponse>("/companions/presence/skip", new { companionId, kind });
 
+    // Taking her along: whether she comes on the raid starting now (and her bot), and her report as it ends
+    public static Task<AlongProfileResponse> AlongProfile(string location, bool scav) =>
+        Post<AlongProfileResponse>("/companions/along/profile", new AlongProfileRequest { Location = location, Scav = scav });
+
+    /// <summary>
+    /// Sent while the raid is stopping, so it is waited for: the server must have it before the game
+    /// sends the raid's own end. Never throws.
+    /// </summary>
+    public static bool AlongReportNow(AlongReportRequest report)
+    {
+        try
+        {
+            var raw = RequestHandler.PostJson("/companions/along/report", JsonConvert.SerializeObject(report));
+            var result = JsonConvert.DeserializeObject<ApiResult>(raw);
+            return result != null && result.Ok;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Request /companions/along/report failed: {ex.Message}");
+            return false;
+        }
+    }
+
     public static string NewClientId() => Guid.NewGuid().ToString("N");
 
     private static async Task<T> Post<T>(string path, object body)

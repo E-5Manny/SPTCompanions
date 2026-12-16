@@ -113,6 +113,7 @@ def main():
     parser.add_argument("--server-dir", required=True, help="the test server's folder (contains user/ and SPT_Data/)")
     parser.add_argument("--base", default="https://127.0.0.1:6970")
     parser.add_argument("--mock", help="address of tools/mock_llm.py, to check what the AI is told")
+    parser.add_argument("--dump", help="write her first bot profile (what the game client parses) to this file")
     args = parser.parse_args()
 
     server = pathlib.Path(args.server_dir)
@@ -187,6 +188,8 @@ def main():
     server_id = start_raid()
     got = call("/companions/along/profile", {"location": "bigmap", "scav": False})
     bot = got.get("profile") or {}
+    if args.dump:
+        pathlib.Path(args.dump).write_text(json.dumps(bot), encoding="utf-8")
     check("raid start: she comes, with a bot profile", got.get("along") and bot.get("_id") == got.get("botId"), got.get("reason") or "")
     info, custom = bot.get("Info", {}), bot.get("Customization", {})
     check("a USEC PMC named Rhea", info.get("Nickname") == "Rhea" and info.get("Side") == "Usec" and info.get("Settings", {}).get("Role") == "pmcUSEC",

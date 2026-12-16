@@ -1,0 +1,886 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using Comfort.Common;
+using EFT;
+using EFT.HealthSystem;
+using EFT.Interactive;
+using EFT.InventoryLogic;
+using HarmonyLib;
+using Newtonsoft.Json.Linq;
+using SPTCompanions.Client.Net;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace SPTCompanions.Client.Raid;
+
+/// <summary>
+/// Rhea on the player's raid. When she was asked along, the server answers the raid's start with her
+/// bot (a USEC PMC with her look and her kit under fresh ids); she is spawned beside the player through
+/// the game's own bot creator, in a group of her own with the player as an ally, and followed by a
+/// BigBrain layer. A killing hit puts her down: she falls like anyone else (nobody is credited with her),
+/// and the player can patch her up with a med kit from what they carry; she is brought back in where she
+/// lay, prone, hurt, with what is left on her body. As the raid stops, what she carries (or what is left
+/// on her body), her limbs and her kills go back to the server before the raid's own end.
+/// </summary>
+internal static class Along
+{
+    private const string Tag = "Rhea in raid";
+
+    // Spawner members reached by reflection (private in the game's own build)
+    private static readonly FieldInfo BotCreatorField = AccessTools.Field(typeof(BotSpawner), "_botCreator");
+    private static readonly FieldInfo BotsField = AccessTools.Field(typeof(BotSpawner), "_bots");
+    private static readonly FieldInfo AllBotsCountField = AccessTools.Field(typeof(BotSpawner), "_allBotsCount");
+    private static readonly FieldInfo DeadBodiesField = AccessTools.Field(typeof(BotSpawner), "_deadBodiesController");
+    private static readonly FieldInfo AllPlayersField = AccessTools.Field(typeof(BotSpawner), "_allPlayers");
+    private static readonly MethodInfo EnemiesListMethod = AccessTools.Method(typeof(BotSpawner), "GetBotEnemiesList");
+    private static readonly MethodInfo SetAsEnemyMethod = AccessTools.Method(typeof(BotSpawner), "SetBotAsEnemy");
+    private static readonly MethodInfo AfterCreationMethod = AccessTools.Method(typeof(BotSpawner), "AfterCreation");
+
+    private static readonly EBodyPart[] Limbs =
+    {
+        EBodyPart.Head, EBodyPart.Chest, EBodyPart.Stomach, EBodyPart.LeftArm, EBodyPart.RightArm, EBodyPart.LeftLeg, EBodyPart.RightLeg,
+    };
+
+    // Counts raids, so an answer that comes back after its raid is over is dropped
+    private static int _raid;
+
+    /// <summary>Her bot's profile id while she is on this raid (from the server's answer, before she spawns).</summary>
+    internal static string ProfileId { get; private set; }
+
+    /// <summary>Her bot once spawned; null before, and again once she has gone down and been taken off the map.</summary>
+    internal static BotOwner Bot { get; private set; }
+
+    /// <summary>Her own group: never one of the spawner's, so she never joins another USEC's squad.</summary>
+    internal static BotsGroup Group { get; private set; }
+
+    /// <summary>The player she follows.</summary>
+    internal static Player Main { get; private set; }
+
+    internal static int Kills;
+
+    /// <summary>Until when she lies where she was patched up, getting her breath back.</summary>
+    internal static float RecoverUntil;
+
+    // Med kits only: the smallest, the car kit, holds 220
+    private const int KitAtLeast = 100;
+    private const float KitCost = 150f;
+    private const float PatchedTo = 0.35f;
+
+    private static readonly FieldInfo PelvisField = AccessTools.Field(typeof(Corpse), "_pelvis");
+    private static readonly FieldInfo CorpseField = AccessTools.Field(typeof(Player), "Corpse");
+
+    private static string _botId;
+    private static string _name = "Rhea";
+    private static JObject _profile;
+    private static AlongReportRequest _down;
+    private static Corpse _corpse;
+    private static int _downs;
+    private static bool _reviving;
+    private static bool _reported;
+    private static bool _bundlesLoaded;
+    private static GameWorld _earlyWorld;
+    private static System.Threading.Tasks.Task<AlongProfileResponse> _early;
+    private static readonly HashSet<string> TracedOnce = new HashSet<string>();
+    private static float _traceFrom;
+    private static float _traceUntil = -1f;
+    private static float _nextLook;
+    private static float _nextFight;
+    private static float _nextFightLine;
+    private static string _lastLayer;
+    private static string _lastAction;
+
+    internal static bool Active => ProfileId != null;
+
+    internal static bool IsHer(IPlayer player) => player != null && ProfileId != null && player.ProfileId == ProfileId;
+
+    internal static bool IsHer(BotOwner bot) => bot != null && ProfileId != null && bot.ProfileId == ProfileId;
+
+    internal static bool IsMain(IPlayer player) => player != null && Main != null && player.ProfileId == Main.ProfileId;
+
+    internal static string Name => _name;
+
+    /// <summary>She is down: her body lies where she fell, waiting for the player.</summary>
+    internal static bool IsDown => _corpse != null;
+
+    internal static bool Reviving => _reviving;
+
+    internal static bool IsHerBody(Corpse corpse) => corpse != null && _corpse != null && corpse == _corpse;
+
+    /// <summary>
+    /// From the preload patch, while the raid is still loading: asks the server whether she comes and, if
+    /// she does, loads her look and kit, so the raid's start can bring her in at once. Null when she isn't
+    /// asked for on this raid at all. The task never fails: a failure is logged, and the raid's start tries
+    /// again (or, with no answer, leaves her at home).
+    /// </summary>
+    internal static System.Threading.Tasks.Task Preload(GameWorld world, LocalGame game, bool scav)
+    {
+        var raid = ++_raid;
+        Reset();
+        _earlyWorld = null;
+        _early = null;
+
+        // The game's own singleton isn't set yet this early: the local game is the one doing the loading
+        if (game == null || !OnMap(world))
+        {
+            return null;
+        }
+
+        if (!Follow.Ready)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: not asking for her: {Follow.Missing}");
+            return null;
+        }
+
+        CompanionsPlugin.Log.LogInfo($"{Tag}: asking for her while the raid loads ({world.LocationId}).");
+        _earlyWorld = world;
+        _early = Early(world, scav, raid);
+        return _early;
+    }
+
+    private static async System.Threading.Tasks.Task<AlongProfileResponse> Early(GameWorld world, bool scav, int raid)
+    {
+        AlongProfileResponse answer;
+        try
+        {
+            answer = await CompanionApi.AlongProfile(world.LocationId, scav);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't ask the server: {ex.Message}");
+            return null;
+        }
+
+        if (raid != _raid || answer == null || !answer.Along || answer.Profile == null)
+        {
+            return answer;
+        }
+
+        try
+        {
+            var from = Time.realtimeSinceStartup;
+            var profile = new Profile(answer.Profile.ToString().ParseJsonTo<ProfileDescriptor>());
+            await LoadBundles(profile);
+            if (raid == _raid)
+            {
+                _bundlesLoaded = true;
+                CompanionsPlugin.Log.LogInfo($"{Tag}: her look and kit loaded while the raid loads ({Time.realtimeSinceStartup - from:0.0} s).");
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't load her look and kit early, trying again as the raid starts: {ex.Message}");
+        }
+
+        return answer;
+    }
+
+    private static bool OnRaid(GameWorld world) =>
+        OnMap(world) && Singleton<IBotGame>.Instantiated && Singleton<IBotGame>.Instance is LocalGame;
+
+    // The hideout starts a game world of its own: she is only ever asked for on a raid
+    private static bool OnMap(GameWorld world) =>
+        !(world == null || world is HideoutGameWorld || string.IsNullOrEmpty(world.LocationId)
+          || string.Equals(world.LocationId, "hideout", StringComparison.OrdinalIgnoreCase));
+
+    private static System.Threading.Tasks.Task LoadBundles(Profile profile) =>
+        Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
+            profile.GetAllPrefabPaths(false).ToArray(), Diz.Jobs.JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
+
+    /// <summary>From the raid start patch: bring her in, with the answer asked for while the raid loaded, or ask now.</summary>
+    internal static async void RaidStarted(GameWorld world)
+    {
+        var early = _earlyWorld == world ? _early : null;
+        _earlyWorld = null;
+        _early = null;
+
+        int raid;
+        if (early != null)
+        {
+            raid = _raid;
+        }
+        else
+        {
+            raid = ++_raid;
+            Reset();
+        }
+
+        if (!OnRaid(world) || world.MainPlayer == null)
+        {
+            return;
+        }
+
+        if (!Follow.Ready)
+        {
+            // Without the follow layer she would wander off as any PMC would: she isn't asked for at all,
+            // so the server keeps her asked for the next raid
+            if (early == null)
+            {
+                CompanionsPlugin.Log.LogInfo($"{Tag}: not asking for her: {Follow.Missing}");
+            }
+
+            return;
+        }
+
+        var main = world.MainPlayer;
+        var scav = main.Side == EPlayerSide.Savage;
+        AlongProfileResponse answer;
+        if (early != null)
+        {
+            answer = await early;
+            if (answer == null)
+            {
+                return;
+            }
+        }
+        else
+        {
+            try
+            {
+                answer = await CompanionApi.AlongProfile(world.LocationId, scav);
+            }
+            catch (ApiException ex)
+            {
+                CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't ask the server: {ex.Message}");
+                return;
+            }
+        }
+
+        if (raid != _raid)
+        {
+            return;
+        }
+
+        if (!answer.Along)
+        {
+            if (!string.IsNullOrEmpty(answer.Reason))
+            {
+                CompanionsPlugin.Log.LogInfo($"{Tag}: she isn't coming: {answer.Reason}");
+                if (!scav)
+                {
+                    EFT.Communications.NotificationManager.DisplayWarningNotification(answer.Reason);
+                }
+            }
+
+            return;
+        }
+
+        try
+        {
+            await Spawn(world, main, answer, raid);
+        }
+        catch (Exception ex)
+        {
+            // The save knows she went out; with no report at the end her kit comes home as it left
+            CompanionsPlugin.Log.LogError($"{Tag}: couldn't bring her into the raid: {ex}");
+            Reset();
+        }
+    }
+
+    private static System.Threading.Tasks.Task Spawn(GameWorld world, Player main, AlongProfileResponse answer, int raid)
+    {
+        _profile = answer.Profile;
+        _botId = answer.BotId ?? (string)_profile["_id"];
+        _name = string.IsNullOrEmpty(answer.Nickname) ? "Rhea" : answer.Nickname;
+        Main = main;
+        return Bring(world, main, _profile, null, raid, false);
+    }
+
+    /// <summary>Brings her bot in at a spot: on the raid's start beside the player, or where she lay once patched up.</summary>
+    private static async System.Threading.Tasks.Task Bring(GameWorld world, Player main, JObject json, Vector3? at, int raid, bool patchedUp)
+    {
+        var profile = new Profile(json.ToString().ParseJsonTo<ProfileDescriptor>());
+
+        // Set before she exists, so the friendly-fire hooks already know her while her group is made
+        ProfileId = profile.Id;
+        TracedOnce.Clear();
+
+        // Loaded while the raid loaded, as a rule; patched up, her body's kit is what she came in with
+        if (!_bundlesLoaded)
+        {
+            var from = Time.realtimeSinceStartup;
+            await LoadBundles(profile);
+            _bundlesLoaded = true;
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her look and kit loaded in the raid ({Time.realtimeSinceStartup - from:0.0} s).");
+        }
+
+        if (raid != _raid || Singleton<GameWorld>.Instance != world)
+        {
+            return;
+        }
+
+        // Beside the player as they stand now, not as they stood before the loading
+        var position = at ?? Beside(main);
+
+        var game = Singleton<IBotGame>.Instance;
+        var spawner = game?.BotsController?.BotSpawner;
+        if (spawner == null || !(BotCreatorField?.GetValue(spawner) is IBotCreator creator))
+        {
+            throw new InvalidOperationException("the game's bot spawner isn't there");
+        }
+
+        var zone = spawner.GetClosestZone(position, out _);
+        var corePoint = NearestCorePoint(game.BotsController, position);
+        _traceFrom = Time.time;
+        _traceUntil = CompanionsPlugin.RaidTrace.Value ? Time.time + 30f : -1f;
+        _nextLook = Time.time + 1f;
+        CompanionsPlugin.Log.LogInfo($"{Tag}: {(patchedUp ? "getting" : "bringing")} {_name} {(patchedUp ? "back up" : "in")} on {world.LocationId}, "
+                                     + $"{Vector3.Distance(position, main.Position):0.0} m from you (zone {zone?.name}, core point {corePoint}).");
+
+        await creator.ActivateBot(profile, new PositionNote(position, corePoint, false), zone, false,
+            (bot, botZone) => MakeGroup(spawner, bot, botZone),
+            bot => Spawned(spawner, bot, raid, patchedUp),
+            CancellationToken.None);
+        Trace("the game finished bringing her in");
+    }
+
+    /// <summary>
+    /// Her group, as the spawner makes a new one (its enemies, her as an enemy to the other groups), but
+    /// never put in its list: a USEC PMC's group is otherwise shared by zone, side and role.
+    /// </summary>
+    private static BotsGroup MakeGroup(BotSpawner spawner, BotOwner bot, BotZone zone)
+    {
+        Trace("making her group");
+        var enemies = ((IEnumerable<BotOwner>)EnemiesListMethod.Invoke(spawner, new object[] { bot })).ToList();
+        SetAsEnemyMethod.Invoke(spawner, new object[] { bot });
+        Group = new BotsGroup(zone, spawner.BotGame, bot, enemies, (DeadBodiesController)DeadBodiesField.GetValue(spawner),
+            (List<Player>)AllPlayersField.GetValue(spawner), false);
+        return Group;
+    }
+
+    /// <summary>
+    /// The player's enemies are hers. Her own rules are a USEC PMC's, so a USEC bot hostile to the player
+    /// was no enemy of hers until it hit her. When a group is hostile to the player, every member of it is
+    /// her enemy, and she is theirs. Called for every group when she comes in, for a new bot, and whenever a
+    /// group turns on the player (fired on, a same-side PMC rolling hostile).
+    /// </summary>
+    internal static void ShareEnemies(BotsGroup other, string why)
+    {
+        var her = Bot;
+        var group = Group;
+        if (her == null || group == null || other == null || other == group || Main == null || !other.Enemies.ContainsKey(Main))
+        {
+            return;
+        }
+
+        var added = 0;
+        for (var i = 0; i < other.MembersCount; i++)
+        {
+            var member = other.Member(i);
+            var player = member?.GetPlayer;
+            if (player == null || member.IsDead || Along.IsHer(member))
+            {
+                continue;
+            }
+
+            if (!group.Enemies.ContainsKey(player) && group.AddEnemy(player, EBotEnemyCause.initial))
+            {
+                added++;
+            }
+        }
+
+        if (!other.Enemies.ContainsKey(her))
+        {
+            other.AddEnemy(her, EBotEnemyCause.initial);
+        }
+
+        if (added > 0 && CompanionsPlugin.RaidTrace.Value)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: {added} bot(s) hostile to you ({why}) are now her enemies too.");
+        }
+    }
+
+    private static void ShareAllEnemies(BotSpawner spawner)
+    {
+        var groups = spawner?.BotGame?.BotsController?.Groups();
+        if (groups == null)
+        {
+            return;
+        }
+
+        foreach (var zone in groups.Values)
+        {
+            foreach (var other in zone.GetGroups(true))
+            {
+                ShareEnemies(other, "already in the raid");
+            }
+        }
+    }
+
+    private static void Spawned(BotSpawner spawner, BotOwner bot, int raid, bool patchedUp)
+    {
+        Trace("the game made her bot");
+        if (raid != _raid)
+        {
+            bot.LeaveData.RemoveFromMap();
+            return;
+        }
+
+        Bot = bot;
+        if (patchedUp)
+        {
+            RecoverUntil = Time.time + 5f;
+        }
+
+        Trace("adding her to the spawner's bots");
+
+        // What the spawner does for its own bots, so its count and its despawn stay right
+        ((BotsList)BotsField.GetValue(spawner)).Add(bot);
+        AllBotsCountField.SetValue(spawner, (int)AllBotsCountField.GetValue(spawner) + 1);
+        AfterCreationMethod.Invoke(spawner, new object[] { bot });
+
+        // The player is hers to follow, not to shoot
+        Trace("making you her ally");
+        if (Main != null)
+        {
+            Group.RemoveEnemy(Main);
+            Group.AddAlly(Main);
+            bot.Memory.DeleteInfoAboutEnemy(Main);
+            Trace("sharing your enemies with her");
+            ShareAllEnemies(spawner);
+        }
+
+        SoftHooks.KeepAwake(bot);
+        CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is {(patchedUp ? "back on her feet" : "in the raid")} (bot {bot.ProfileId}, {bot.Profile.Info.Settings.Role}, group of her own).");
+        EFT.Communications.NotificationManager.DisplayMessageNotification(patchedUp ? $"{_name} is back up." : $"{_name} is with you.");
+    }
+
+    /// <summary>A point on the walkable ground a couple of metres behind the player, or where they stand.</summary>
+    /// <summary>
+    /// A spot a couple of metres from the player that she can walk to from where they stand: on the same
+    /// floor (a roof or a balcony right above them is on the walkable surface too, but out of her reach),
+    /// joined to the player's own spot by a path not much longer than the straight line. Behind them first.
+    /// </summary>
+    private static Vector3 Beside(Player main)
+    {
+        if (!NavMesh.SamplePosition(main.Position, out var mine, 2f, NavMesh.AllAreas))
+        {
+            return main.Position;
+        }
+
+        var forward = main.Transform.forward;
+        forward.y = 0f;
+        forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
+        var path = new NavMeshPath();
+        foreach (var angle in new[] { 180f, 150f, -150f, 120f, -120f, 90f, -90f, 60f, -60f, 30f, -30f, 0f })
+        {
+            foreach (var distance in new[] { 2.5f, 1.5f, 3.5f })
+            {
+                var want = mine.position + Quaternion.Euler(0f, angle, 0f) * forward * distance;
+                if (!NavMesh.SamplePosition(want, out var hit, 1f, NavMesh.AllAreas)
+                    || Mathf.Abs(hit.position.y - mine.position.y) > 1f
+                    || !NavMesh.CalculatePath(mine.position, hit.position, NavMesh.AllAreas, path)
+                    || path.status != NavMeshPathStatus.PathComplete
+                    || Length(path) > Vector3.Distance(mine.position, hit.position) * 1.5f + 1f)
+                {
+                    continue;
+                }
+
+                return hit.position;
+            }
+        }
+
+        // Nowhere to the side: on the player's own spot, which she can at least walk away from
+        return mine.position;
+    }
+
+    internal static float Length(NavMeshPath path)
+    {
+        var corners = path.corners;
+        var length = 0f;
+        for (var i = 1; i < corners.Length; i++)
+        {
+            length += Vector3.Distance(corners[i - 1], corners[i]);
+        }
+
+        return length;
+    }
+
+    private static int NearestCorePoint(BotsController controller, Vector3 position)
+    {
+        var points = controller?.CoversData?.AICorePointsHolder?.CorePoints;
+        if (points == null || points.Count == 0)
+        {
+            return 0;
+        }
+
+        var best = points[0];
+        var bestDistance = float.MaxValue;
+        foreach (var point in points)
+        {
+            var distance = (point.Position - position).sqrMagnitude;
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = point;
+            }
+        }
+
+        return best.Id;
+    }
+
+    /// <summary>
+    /// From the death hook, after the game has let her fall: her body lies there like anyone's, and nobody
+    /// is credited with her (the kill-credit hook). What she had and how she was are noted now.
+    /// </summary>
+    internal static void Fell(Player player)
+    {
+        if (_corpse != null || Bot == null)
+        {
+            return;
+        }
+
+        _down = Report("withdrew", player.Profile.Inventory.Equipment, player.HealthController);
+        _corpse = CorpseField?.GetValue(player) as Corpse;
+        _downs++;
+        Bot = null;
+        RecoverUntil = 0f;
+        CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is down ({player.LastDamageType}), {_downs} time(s) this raid; "
+                                     + $"{_down.Items?.Count ?? 0} item(s) on her, {Kills} kill(s){(_corpse == null ? "; the game made no body" : "")}.");
+        EFT.Communications.NotificationManager.DisplayWarningNotification($"{_name} is down. Get to her with a med kit and patch her up.");
+    }
+
+    /// <summary>The med kit the player would use on her: one with enough left for her, else the fullest one.</summary>
+    internal static Item FindKit(Player main)
+    {
+        Item best = null;
+        float bestLeft = 0f;
+        foreach (var item in main?.Inventory?.Equipment?.GetAllItems() ?? Enumerable.Empty<Item>())
+        {
+            var kit = item.GetItemComponent<MedKitComponent>();
+            if (kit == null || kit.MaxHpResource < KitAtLeast || kit.HpResource < 1f)
+            {
+                continue;
+            }
+
+            // Prefer the emptiest kit that still covers her, so a fresh one isn't opened for nothing
+            var covers = kit.HpResource >= KitCost;
+            var bestCovers = bestLeft >= KitCost;
+            if (best == null || (covers && (!bestCovers || kit.HpResource < bestLeft)) || (!covers && !bestCovers && kit.HpResource > bestLeft))
+            {
+                best = item;
+                bestLeft = kit.HpResource;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>From "Patch her up" on her body: a med kit spent, her body taken away, and she is brought back in where she lay.</summary>
+    internal static async void PatchUp(Player main)
+    {
+        if (_reviving || _corpse == null || main == null)
+        {
+            return;
+        }
+
+        var kitItem = FindKit(main);
+        if (kitItem == null)
+        {
+            EFT.Communications.NotificationManager.DisplayWarningNotification($"You need a med kit to patch {_name} up.");
+            return;
+        }
+
+        var raid = _raid;
+        var world = Singleton<GameWorld>.Instance;
+        _reviving = true;
+        try
+        {
+            Spend(main, kitItem);
+            var corpse = _corpse;
+            var equipment = corpse.ItemOwner.RootItem;
+            var items = JArray.Parse(Singleton<ItemFactory>.Instance.TreeToFlatItems(equipment).ToJson());
+            var json = PatchedProfile(items);
+            var where = Ground(BodyPosition(corpse));
+            CompanionsPlugin.Log.LogInfo($"{Tag}: you patch {_name} up; {items.Count} item(s) still on her.");
+            EFT.Communications.NotificationManager.DisplayMessageNotification($"You patch {_name} up.");
+
+            // Her body goes: she gets up from where it lay, with what was left on it
+            try
+            {
+                corpse.Ragdoll?.ClearWeapon();
+            }
+            catch (Exception ex)
+            {
+                Trace($"couldn't clear the weapon off her body: {ex.Message}");
+            }
+
+            world.DestroyLoot(corpse);
+            corpse.gameObject.SetActive(false);
+            _corpse = null;
+            _down = null;
+            await Bring(world, main, json, where, raid, true);
+        }
+        catch (Exception ex)
+        {
+            // With no body and no bot the raid's end reports nothing, and her kit comes home as it left
+            CompanionsPlugin.Log.LogError($"{Tag}: couldn't get her back up: {ex}");
+        }
+        finally
+        {
+            _reviving = false;
+        }
+    }
+
+    /// <summary>What patching her up takes out of the kit: up to <see cref="KitCost"/> points, the kit gone when it runs out.</summary>
+    private static void Spend(Player main, Item item)
+    {
+        var kit = item.GetItemComponent<MedKitComponent>();
+        var cost = Mathf.Min(kit.HpResource, KitCost);
+        kit.HpResource -= cost;
+        if (kit.HpResource >= 1f)
+        {
+            return;
+        }
+
+        var controller = main.InventoryController;
+        controller.TryRunNetworkTransaction(ItemManipulator.Remove(item, controller, true));
+    }
+
+    /// <summary>Her bot's profile again, with a new id, what was left on her body, and her limbs patched to a little over a third.</summary>
+    private static JObject PatchedProfile(JArray items)
+    {
+        var json = (JObject)_profile.DeepClone();
+        json["_id"] = MongoID.Generate().ToString();
+
+        var inventory = (JObject)json["Inventory"];
+        var equipmentId = (string)inventory["equipment"];
+        var old = (JArray)inventory["items"];
+        var under = new HashSet<string> { equipmentId };
+        bool grew;
+        do
+        {
+            grew = false;
+            foreach (var item in old)
+            {
+                var parent = (string)item["parentId"];
+                if (parent != null && under.Contains(parent) && under.Add((string)item["_id"]))
+                {
+                    grew = true;
+                }
+            }
+        }
+        while (grew);
+
+        var kept = new JArray(old.Where(item => !under.Contains((string)item["_id"])));
+        foreach (var item in items)
+        {
+            kept.Add(item);
+        }
+
+        inventory["items"] = kept;
+        inventory["fastPanel"] = new JObject();
+
+        if (json["Health"]?["BodyParts"] is JObject parts && _down != null)
+        {
+            foreach (var limb in _down.Limbs)
+            {
+                if (parts[limb.Part]?["Health"] is JObject health)
+                {
+                    health["Current"] = Math.Round(Math.Max(limb.Current, limb.Max * PatchedTo));
+                }
+            }
+        }
+
+        return json;
+    }
+
+    private static Vector3 BodyPosition(Corpse corpse)
+    {
+        if (PelvisField?.GetValue(corpse) is Transform pelvis && pelvis != null)
+        {
+            return pelvis.position;
+        }
+
+        return corpse.transform.position;
+    }
+
+    private static Vector3 Ground(Vector3 at) => NavMesh.SamplePosition(at, out var hit, 2.5f, NavMesh.AllAreas) ? hit.position : at;
+
+    /// <summary>A line in the log during her first seconds in a raid, with the time since she was brought in.</summary>
+    internal static void Trace(string what)
+    {
+        if (Time.time <= _traceUntil)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag} [+{Time.time - _traceFrom:0.00}s]: {what}");
+        }
+    }
+
+    /// <summary>A trace line only the first time it comes up after she is brought in.</summary>
+    internal static void TraceOnce(string what)
+    {
+        if (TracedOnce.Add(what))
+        {
+            Trace(what);
+        }
+    }
+
+    internal static void Tick()
+    {
+        FightTrace();
+        if (Time.time <= _traceUntil && Time.time >= _nextLook)
+        {
+            _nextLook = Time.time + 1f;
+            try
+            {
+                var her = Bot;
+                Trace(her == null ? "no bot yet"
+                    : $"{her.BotState}, {(her.IsDead ? "dead" : "alive")}, {(Main == null ? "?" : Vector3.Distance(her.Position, Main.Position).ToString("0.0"))} m from you, "
+                      + $"layer {her.Brain?.ActiveLayerName() ?? "none"}");
+            }
+            catch (Exception ex)
+            {
+                Trace($"couldn't read her state: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// With the detailed log on, all raid long: a line each time her brain changes layer or action, and every
+    /// three seconds while it is out of our own layers (a fight): what she is doing, how far from the player,
+    /// her enemy, whether she sees it and can shoot it, and her rounds.
+    /// </summary>
+    private static void FightTrace()
+    {
+        var her = Bot;
+        if (!CompanionsPlugin.RaidTrace.Value || her == null || her.Brain?.BaseBrain == null || Main == null || Time.time < _nextFight)
+        {
+            return;
+        }
+
+        _nextFight = Time.time + 0.5f;
+        try
+        {
+            var layer = her.Brain?.ActiveLayerName() ?? "none";
+            var action = Follow.ActionName(her);
+            var ours = layer.StartsWith("Rhea", StringComparison.Ordinal);
+            var changed = layer != _lastLayer || action != _lastAction;
+            if (!changed && (ours || Time.time < _nextFightLine))
+            {
+                return;
+            }
+
+            _lastLayer = layer;
+            _lastAction = action;
+            _nextFightLine = Time.time + 3f;
+
+            var enemy = her.Memory?.GoalEnemy;
+            var who = enemy?.Person == null ? "no enemy"
+                : $"enemy {enemy.Person.Profile?.Info?.Settings?.Role.ToString() ?? enemy.Person.Side.ToString()} {Vector3.Distance(her.Position, enemy.Person.Position):0} m, "
+                  + $"sees {(enemy.IsVisible ? "yes" : "no")}, can shoot {(enemy.CanShoot ? "yes" : "no")}";
+            var rounds = "?";
+            try
+            {
+                rounds = her.WeaponManager?.HaveBullets == true ? "has rounds" : "OUT OF ROUNDS";
+            }
+            catch
+            {
+                // Not every bot has its weapon manager ready
+            }
+
+            CompanionsPlugin.Log.LogInfo($"{Tag}: {(changed ? "now" : "still")} {layer} / {action}, "
+                                         + $"{Vector3.Distance(her.Position, Main.Position):0.0} m from you, {who}, {rounds}.");
+        }
+        catch (Exception ex)
+        {
+            Trace($"couldn't read her fight: {ex.Message}");
+            _nextFight = Time.time + 10f;
+        }
+    }
+
+    /// <summary>
+    /// From the raid stop hook, before the game builds the raid's end: her report, sent and waited for.
+    /// Nothing is sent when she never made it into the raid (the server keeps her kit as it left).
+    /// </summary>
+    internal static void RaidStopping()
+    {
+        // An answer or a spawn still under way belongs to a raid that is over; her first-seconds trace ends too
+        _raid++;
+        _traceUntil = -1f;
+        if (!Active || _reported)
+        {
+            return;
+        }
+
+        _reported = true;
+        try
+        {
+            var report = _corpse != null ? BodyReport()
+                : Bot != null ? Report("out", Bot.Profile.Inventory.Equipment, Bot.GetPlayer.HealthController)
+                : null;
+            if (report == null)
+            {
+                CompanionsPlugin.Log.LogWarning($"{Tag}: the raid ended before {_name} was in it; nothing to report.");
+                return;
+            }
+
+            var sent = CompanionApi.AlongReportNow(report);
+            CompanionsPlugin.Log.LogInfo($"{Tag}: report {(sent ? "sent" : "NOT sent")}: {report.Outcome}, {report.Items?.Count ?? 0} item(s), "
+                                         + $"{Math.Round(report.Limbs.Sum(l => l.Current))}/{Math.Round(report.Limbs.Sum(l => l.Max))} health, {report.Kills} kill(s).");
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogError($"{Tag}: her report failed: {ex}");
+        }
+        finally
+        {
+            Reset();
+        }
+    }
+
+    /// <summary>What she has on her and how she is, as the server wants it.</summary>
+    private static AlongReportRequest Report(string outcome, Item equipment, IHealthController health)
+    {
+        var report = new AlongReportRequest { BotId = _botId, Outcome = outcome, Kills = Kills };
+        report.Items = JArray.Parse(Singleton<ItemFactory>.Instance.TreeToFlatItems(equipment).ToJson());
+        foreach (var part in Limbs)
+        {
+            var value = health.GetBodyPartHealth(part);
+            report.Limbs.Add(new AlongLimb { Part = part.ToString(), Current = value.Current, Max = value.Maximum });
+        }
+
+        return report;
+    }
+
+    /// <summary>
+    /// Down at the raid's end: what is still on her body (the player may have taken things off it, and
+    /// those are theirs now), with her limbs as she fell.
+    /// </summary>
+    private static AlongReportRequest BodyReport()
+    {
+        var report = _down;
+        try
+        {
+            report.Items = JArray.Parse(Singleton<ItemFactory>.Instance.TreeToFlatItems(_corpse.ItemOwner.RootItem).ToJson());
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't read her body, so what she had as she fell goes in the report: {ex.Message}");
+        }
+
+        report.Kills = Kills;
+        return report;
+    }
+
+    private static void Reset()
+    {
+        ProfileId = null;
+        Bot = null;
+        Group = null;
+        Main = null;
+        Kills = 0;
+        _botId = null;
+        _profile = null;
+        _down = null;
+        _corpse = null;
+        _downs = 0;
+        _reviving = false;
+        _reported = false;
+        _bundlesLoaded = false;
+        _lastLayer = null;
+        _lastAction = null;
+        RecoverUntil = 0f;
+    }
+}

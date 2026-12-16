@@ -14,6 +14,7 @@ namespace SPTCompanions.Client;
 [BepInPlugin(Guid, "Rhea Companion", Version)]
 [BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(HideoutCatHooks.CatGuid, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(Raid.Follow.BigBrainGuid, BepInDependency.DependencyFlags.SoftDependency)]
 public class CompanionsPlugin : BaseUnityPlugin
 {
     public const string Guid = "com.e4manny.rheacompanion";
@@ -24,6 +25,10 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> ShowMenuButton;
     internal static ConfigEntry<bool> ShowTaskBarButton;
     internal static ConfigEntry<bool> ShowChatBubble;
+    internal static ConfigEntry<bool> RaidReshape;
+    internal static ConfigEntry<bool> RaidOrbit;
+    internal static ConfigEntry<bool> RaidFollow;
+    internal static ConfigEntry<bool> RaidTrace;
 
     /// <summary>Folder players drop their own portrait images into.</summary>
     internal static string PortraitFolder { get; private set; }
@@ -41,6 +46,16 @@ public class CompanionsPlugin : BaseUnityPlugin
 
         ShowChatBubble = Config.Bind("General", "Show chat bubble", true,
             "Shows a chat bubble over the menus when a story character is waiting to talk to you. Click it to open the conversation.");
+
+        RaidReshape = Config.Bind("Rhea in raid", "Fem Reshape her like a player", false,
+            "With Fem Reshape Everything: her body is reshaped like another player's. Off: Fem Reshape treats her as any PMC bot. "
+            + "On, the game crashed as she came in (2026-12-15), so it is off by default.");
+        RaidOrbit = Config.Bind("Rhea in raid", "Keep her out of ORBIT", true,
+            "With ORBIT: she is kept out of its squads and never put to sleep. Off: ORBIT handles her as any bot.");
+        RaidFollow = Config.Bind("Rhea in raid", "She follows you", true,
+            "Off (for testing): she doesn't follow you and acts as any PMC bot on your side.");
+        RaidTrace = Config.Bind("Rhea in raid", "Detailed log", true,
+            "Writes each step of her first 30 seconds in a raid to the log, to find out what went wrong if something does.");
 
         var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
         PortraitFolder = Path.Combine(pluginFolder, "Portraits");
@@ -96,6 +111,27 @@ public class CompanionsPlugin : BaseUnityPlugin
 
         HideoutCatHooks.Init();
 
+        // Rhea in raid: each hook on its own; without the death and raid-end hooks she isn't asked for
+        Raid.Follow.Register();
+        var raidHooks = HookRaid(new Raid.AlongKillPatch(), "her going down")
+                        & HookRaid(new Raid.AlongNoCreditPatch(), "nobody credited with her")
+                        & HookRaid(new Raid.AlongPatchUpPatch(), "patching her up")
+                        & HookRaid(new Raid.AlongRaidStopPatch(), "the raid's end (her report)");
+        HookRaid(new Raid.AlongGroupEnemyPatch(), "her group's enemies");
+        HookRaid(new Raid.AlongMemoryEnemyPatch(), "her memory's enemies");
+        HookRaid(new Raid.AlongNewGroupPatch(), "bots that spawn after her");
+        HookRaid(new Raid.AlongPreloadPatch(), "loading her while the raid loads");
+        HookRaid(new Raid.AlongSharedEnemyPatch(), "your enemies are hers");
+        HookRaid(new Raid.AlongKillCountPatch(), "her kill count");
+        HookRaid(new Raid.AlongHitErrorPatch(), "logging hits that throw");
+        HookRaid(new Raid.AlongGameEndTracePatch(), "logging the way back from a raid");
+        HookRaid(new Raid.AlongSessionResultTracePatch(), "logging the results screens");
+        HookRaid(new Raid.AlongMainMenuTracePatch(), "logging the return to the menu");
+        if (!raidHooks)
+        {
+            Raid.Follow.Disable("a game hook she needs failed");
+        }
+
         Log.LogInfo($"Companions {Version} loaded");
     }
 
@@ -111,6 +147,20 @@ public class CompanionsPlugin : BaseUnityPlugin
         }
     }
 
+    private static bool HookRaid(ModulePatch patch, string what)
+    {
+        try
+        {
+            patch.Enable();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning($"Rhea in raid: couldn't hook {what}: {ex.Message}");
+            return false;
+        }
+    }
+
     private void Update()
     {
         MenuHooks.SyncWithMenu();
@@ -120,6 +170,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         Travel.Tick();
         KitScreen.Tick();
         HideoutCatHooks.Tick();
+        Raid.Along.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)
         {

@@ -162,6 +162,16 @@ public class RoadService(
                 state.TripStartedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             }
 
+            // Asked along at home, she sets out with them and comes on the next raid away
+            if (from == null && state.Road == null)
+            {
+                foreach (var progress in scope.Data.Runs.Values.Where(p => p.Pending == RunKinds.Along && !p.AlongOut))
+                {
+                    progress.AlongOut = true;
+                    logger.Info("[Companions] She was asked along: she sets out on the road with you.");
+                }
+            }
+
             // The walk costs food and water, paid as the player sets out (a BTR ride costs no more than this)
             var health = pmc.Health!;
             health.Energy!.Current = Math.Max(0, (health.Energy.Current ?? 0) - cost.Energy);

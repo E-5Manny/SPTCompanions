@@ -414,6 +414,12 @@ public record RunProgress
 
     /// <summary>She is in the player's raid right now: set when the game asks for her bot profile, cleared at raid end.</summary>
     [JsonPropertyName("along")] public AlongRaid? Along { get; set; }
+
+    /// <summary>
+    /// Asked along at home, she set out on the road with the player: the next raid away may take her.
+    /// Cleared when the asking ends and at every raid's end.
+    /// </summary>
+    [JsonPropertyName("alongOut")] public bool AlongOut { get; set; }
 }
 
 /// <summary>Her copy in a raid: which bot she is, and which item in it is which item of her kit.</summary>

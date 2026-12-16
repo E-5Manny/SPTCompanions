@@ -24,6 +24,9 @@ public class RunsView
     private const float RemoveSize = 24;
     private const int MaxPlacesPerRow = 6;
 
+    // The run kind that is her coming on the player's raid (the server's RunKinds.Along)
+    private const string AlongKind = "along";
+
     private readonly CompanionScreen _screen;
     private RectTransform _root;
     private RectTransform _content;
@@ -147,6 +150,7 @@ public class RunsView
         RenderStatus(name, place);
         RenderPlaces(name, place);
         RenderTypes(place);
+        RenderAlong(name);
         RenderWishes(place);
         RenderKit();
         RenderPerks();
@@ -168,6 +172,12 @@ public class RunsView
                        + (injury.HideoutBonus > 0 ? $" (your hideout has her healing {injury.HideoutBonus}% faster)." : ".");
             // Never greyed out: when meds can do no more, the dialog is where she says so
             action = UIKit.Button(strip, "Treat her", OpenMeds, ButtonStyle.Secondary, height: 44, width: 170);
+        }
+        else if (_state.Status == RunStatuses.Asked && _state.Pending == AlongKind)
+        {
+            Badge(strip, "With you", Theme.Accent).SetAsFirstSibling();
+            headline = $"{name} comes on your next raid with you, in her own kit, and is back when you are.";
+            action = UIKit.Button(strip, "Call it off", () => Act(CompanionApi.RunsCancel), ButtonStyle.Secondary, height: 44, width: 170);
         }
         else if (_state.Status == RunStatuses.Asked)
         {
@@ -373,6 +383,44 @@ public class RunsView
             UIKit.Layout(send, minHeight: 40, preferredHeight: 40, flexibleWidth: 1);
             send.interactable = canAsk;
         }
+    }
+
+    /// <summary>
+    /// Taking her along on the player's own next raid instead of sending her out: one card, with why not
+    /// when she can't. Either a run or along, never both.
+    /// </summary>
+    private void RenderAlong(string name)
+    {
+        var along = _state.Along;
+        if (along == null)
+        {
+            return;
+        }
+
+        var asked = _state.Pending == AlongKind;
+        var panel = Panel("Along", horizontal: true);
+        if (asked)
+        {
+            panel.GetComponent<Outline>().effectColor = Theme.Accent;
+        }
+        var text = UIKit.Node("Text", panel);
+        UIKit.VStack(text, 4);
+        UIKit.Layout(text, flexibleWidth: 1);
+        UIKit.Text(text, along.Name, Theme.FontM, asked ? Theme.AccentBright : Theme.Text);
+        UIKit.Text(text, along.Blurb, Theme.FontXS, Theme.TextDim);
+        if (!along.Open && !string.IsNullOrEmpty(along.Reason))
+        {
+            UIKit.Text(text, along.Reason, Theme.FontXS, Theme.Danger);
+        }
+
+        var take = UIKit.Button(panel, asked ? "Asked" : "Take her", () => Act(async companion =>
+        {
+            // Asking her along stops her work, as a run does
+            var started = await CompanionApi.RunsStart(companion, AlongKind, null);
+            CraftSpeed.Refresh();
+            return started;
+        }), asked ? ButtonStyle.Secondary : ButtonStyle.Primary, height: 44, width: 170);
+        take.interactable = !asked && along.Open && _state.Status == RunStatuses.Ready && _state.Blocker == null;
     }
 
     /// <summary>
