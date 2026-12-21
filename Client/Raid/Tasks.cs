@@ -30,7 +30,8 @@ internal class TaskLayer : CustomLayer
 internal class TaskLogic : CustomLogic
 {
     private const float HealReach = 1.6f;
-    private const float SearchReach = 1.4f;
+    private const float SearchReach = 1.6f;
+    private const float SearchReachHigh = 2.6f;
     private const float WalkAtMost = 25f;
     private const float WalkedOff = 2.5f;
 
@@ -89,12 +90,14 @@ internal class TaskLogic : CustomLogic
         switch (order.Kind)
         {
             case Support.Kind.Heal:
+            case Support.Kind.Stim:
                 Heal(order, main);
                 break;
             case Support.Kind.Bag:
                 Bag(main);
                 break;
             case Support.Kind.Search:
+            case Support.Kind.Pickup:
                 Search(order, main);
                 break;
         }
@@ -131,6 +134,8 @@ internal class TaskLogic : CustomLogic
             _arrivedAt = Time.time;
             _treatFrom = main.Position;
             BotOwner.Mover.Stop();
+            Support.Arrived = true;
+            Support.HandsAway(BotOwner);
         }
 
         if (Vector3.Distance(main.Position, _treatFrom) > WalkedOff)
@@ -140,12 +145,13 @@ internal class TaskLogic : CustomLogic
             return;
         }
 
+        // Kneeling by the player with her rifle away, facing them: it reads as treatment
         BotOwner.Sprint(false);
-        BotOwner.SetPose(0.4f);
-        BotOwner.Steering.LookToPoint(main.Position + Vector3.up * 1.0f);
-        if (Support.TreatStep(BotOwner, main))
+        BotOwner.SetPose(0f);
+        BotOwner.Steering.LookToPoint(main.Position + Vector3.up * 0.8f);
+        if (order.Kind == Support.Kind.Stim ? Support.StimStep(BotOwner, main) : Support.TreatStep(BotOwner, main))
         {
-            Support.Done("treatment over");
+            Support.Done(order.Kind == Support.Kind.Stim ? "stim given" : "treatment over");
         }
     }
 
@@ -168,8 +174,13 @@ internal class TaskLogic : CustomLogic
 
     private void Search(Support.Order order, Player main)
     {
-        if (order.Container == null && order.Body == null)
+        if (order.Gone)
         {
+            if (order.Kind == Support.Kind.Pickup)
+            {
+                EFT.Communications.NotificationManager.DisplayMessageNotification($"{Along.Name}: Someone got there first.");
+            }
+
             Support.Done("what she was sent to is gone");
             return;
         }
@@ -183,9 +194,13 @@ internal class TaskLogic : CustomLogic
 
         var where = order.Where;
         var distance = Vector3.Distance(BotOwner.Position, where);
+        var flat = where - BotOwner.Position;
+        flat.y = 0f;
         if (_arrivedAt < 0f)
         {
-            if (distance > SearchReach)
+            // Close enough across the floor, or as close as she gets to something on a shelf or a desk
+            var there = flat.magnitude <= SearchReach || (distance <= SearchReachHigh && Time.time - _walkFrom > 4f && BotOwner.Mover.IsMoving == false);
+            if (!there)
             {
                 if (!Walk(where, distance, order.What))
                 {
@@ -198,6 +213,12 @@ internal class TaskLogic : CustomLogic
 
             _arrivedAt = Time.time;
             BotOwner.Mover.Stop();
+            if (order.Kind == Support.Kind.Pickup)
+            {
+                _searchFor = 1.2f;
+                return;
+            }
+
             Support.OpenContainer(BotOwner, order.Container);
             var count = Support.Candidates(order).Count;
             _searchFor = Mathf.Min(8f, 2.5f + 0.4f * count);
@@ -209,8 +230,16 @@ internal class TaskLogic : CustomLogic
         BotOwner.Steering.LookToPoint(where + Vector3.up * 0.3f);
         if (Time.time - _arrivedAt >= _searchFor)
         {
-            Support.Take(BotOwner, order);
-            Support.Done("searched");
+            if (order.Kind == Support.Kind.Pickup)
+            {
+                Support.PickedUp(BotOwner, order);
+                Support.Done("picked up");
+            }
+            else
+            {
+                Support.Take(BotOwner, order);
+                Support.Done("searched");
+            }
         }
     }
 

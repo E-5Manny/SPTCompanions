@@ -36,6 +36,9 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyboardShortcut> RaidBagKey;
     internal static ConfigEntry<KeyboardShortcut> RaidSearchKey;
     internal static ConfigEntry<int> RaidLootWorth;
+    internal static ConfigEntry<KeyboardShortcut> RaidStimKey;
+    internal static ConfigEntry<bool> RaidStims;
+    internal static ConfigEntry<bool> RaidHealPanel;
 
     /// <summary>Folder players drop their own portrait images into.</summary>
     internal static string PortraitFolder { get; private set; }
@@ -75,10 +78,16 @@ public class CompanionsPlugin : BaseUnityPlugin
         RaidBagKey = Config.Bind("Rhea in raid", "Key: open her bag", new KeyboardShortcut(KeyCode.Home),
             "Opens her gear to you when she is within 3 m: take from it and give to it. What she carries comes home in her kit. Also in the menu when you look at her.");
         RaidSearchKey = Config.Bind("Rhea in raid", "Key: search that", new KeyboardShortcut(KeyCode.PageUp),
-            "Sends her to search the body or container you are looking at (out to 35 m). She keeps what is worth carrying in her bag. Also in the body's or container's menu.");
+            "Sends her to search the body or container you are looking at, or to pick up the thing on the ground you are looking at (out to 35 m). What she takes goes in her bag. Also in the menu of the body, container or item.");
         RaidLootWorth = Config.Bind("Rhea in raid", "What she thinks worth carrying", 2000,
             new ConfigDescription("When she searches, she takes only things worth at least this many roubles a cell (the game's base price).",
                 new AcceptableValueRange<int>(0, 100000)));
+        RaidStimKey = Config.Bind("Rhea in raid", "Key: stim me", new KeyboardShortcut(KeyCode.End),
+            "Shows the injectors she carries: press it again to move down the list, and the heal key to have her inject you with the one picked. Also in the menu when you look at her.");
+        RaidStims = Config.Bind("Rhea in raid", "She uses injectors on you", true,
+            "While treating you she may use her stims: one for poison (Perfotoran), one for a bleed she has nothing else for, and a healing stim as a last resort when you are still under half health. Off: only when you ask (Stim me).");
+        RaidHealPanel = Config.Bind("Rhea in raid", "Healing panel", true,
+            "A small panel at the bottom of the screen while she treats you: what she is doing, with what, how far along, and what is next.");
 
         var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
         PortraitFolder = Path.Combine(pluginFolder, "Portraits");
@@ -152,6 +161,10 @@ public class CompanionsPlugin : BaseUnityPlugin
         HookRaid(new Raid.SupportSearchBodyPatch(), "having her search a body");
         HookRaid(new Raid.SupportSearchContainerPatch(), "having her search a container");
         HookRaid(new Raid.SupportHandsGuardPatch(), "keeping the gun in her hands hers");
+        HookRaid(new Raid.SupportHerGearSearchedPatch(), "her gear open to you, nothing hidden");
+        HookRaid(new Raid.SupportHerGearKnownPatch(), "her gear known to you");
+        HookRaid(new Raid.SupportHerContainersSearchedPatch(), "her containers searched");
+        HookRaid(new Raid.SupportHerGearExaminedPatch(), "her gear examined");
         HookRaid(new Raid.AlongHitErrorPatch(), "logging hits that throw");
         HookRaid(new Raid.AlongDamageErrorPatch(), "catching her death throwing in the damage code");
         HookRaid(new Raid.AlongGetHitErrorPatch(), "keeping a hit on her heard by SAIN even if her bot's reaction throws");

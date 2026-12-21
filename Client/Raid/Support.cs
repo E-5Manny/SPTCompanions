@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Comfort.Common;
+using Diz.LanguageExtensions;
 using EFT;
 using EFT.HealthSystem;
 using EFT.Interactive;
@@ -27,6 +28,8 @@ internal static class Support
         Heal,
         Bag,
         Search,
+        Pickup,
+        Stim,
     }
 
     /// <summary>An order she is carrying out, or null.</summary>
@@ -37,9 +40,15 @@ internal static class Support
         internal float Since;
         internal LootableContainer Container;
         internal Corpse Body;
+        internal LootItem Loose;
+        internal Item Stim;
         internal string What;
 
-        internal Vector3 Where => Container != null ? Container.transform.position : Body != null ? BodyPosition(Body) : default;
+        internal Vector3 Where => Container != null ? Container.transform.position : Body != null ? BodyPosition(Body)
+            : Loose != null ? Loose.transform.position : default;
+
+        internal bool Gone => Kind == Kind.Pickup ? Loose == null || Loose.Item == null || !(Loose.Item.Parent?.GetOwnerOrNull() is IItemOwner owner) || owner != Loose.ItemOwner
+            : Container == null && Body == null;
     }
 
     internal static Order Current { get; private set; }
@@ -48,9 +57,38 @@ internal static class Support
     private static IHealthEffect _effect;
     private static float _effectFrom;
     private const float StepAtMost = 20f;
-    private const int StepsAtMost = 10;
+    private const int StepsAtMost = 16;
     private static string _lastStep;
     private static readonly List<string> Used = new List<string>();
+
+    // What the panel and the step lines show: the step under way, how long its med takes, what is left
+    private static string _stepWhat;
+    private static float _stepTakes;
+    private static List<string> _stepsLeft = new List<string>();
+
+    // Injectors: a stim is never used twice on the same hurt, and the last-resort healing stim once per treatment
+    private static readonly HashSet<string> StimTried = new HashSet<string>();
+
+    // A limb's wounds at most twice per treatment (a drain like poison would have her top it up for ever), and how
+    // long she waits for an antidote to clear the poison before she moves on to wounds
+    private static readonly Dictionary<EBodyPart, int> WoundsDone = new Dictionary<EBodyPart, int>();
+    private const int WoundsAtMost = 2;
+    private static float _antidoteAt = -100f;
+    private const float AntidoteWait = 10f;
+    private static bool _healStimGiven;
+    private static bool _stimGiven;
+    private const float LastResortBelow = 0.5f;
+
+    // She is beside the player (not walking over): the panel says so, and her gun is away
+    internal static bool Arrived;
+    private static bool _handsAway;
+    private static float _gestureUntil;
+
+    // The key's stim picker: her injectors, the one picked, and until when it stays up
+    private static readonly List<Item> Picker = new List<Item>();
+    private static int _picked;
+    private static float _pickerUntil;
+    private const float PickerFor = 6f;
 
     // Quiet enough to patch the player up unasked: they haven't been hurt for a while and have stopped moving
     private const float QuietFor = 12f;
@@ -72,6 +110,17 @@ internal static class Support
         Current = null;
         _effect = null;
         Used.Clear();
+        StimTried.Clear();
+        WoundsDone.Clear();
+        _antidoteAt = -100f;
+        Picker.Clear();
+        _pickerUntil = 0f;
+        Arrived = false;
+        _handsAway = false;
+        _gestureUntil = 0f;
+        _stepWhat = null;
+        RefusalLogged.Clear();
+        HealPanel.Hide();
         _playerHurtAt = -100f;
         _lastHealth = -1f;
         _nextAuto = 0f;
@@ -107,8 +156,12 @@ internal static class Support
             CompanionsPlugin.Log.LogInfo($"{Tag}: order done ({Current.Kind}): {why}.");
         }
 
+        HandsBack();
+        Gesture(false);
         Current = null;
         _effect = null;
+        _stepWhat = null;
+        Arrived = false;
     }
 
     // ---------- every frame ----------
@@ -122,6 +175,7 @@ internal static class Support
                 Done("she or you can't go on");
             }
 
+            HealPanel.Hide();
             return;
         }
 
@@ -132,6 +186,56 @@ internal static class Support
             _nextAuto = Time.time + AutoAgain;
             Heal(asked: false);
         }
+
+        if (_gestureUntil > 0f && Time.time >= _gestureUntil)
+        {
+            Gesture(false);
+        }
+
+        ShowPanel(her);
+    }
+
+    /// <summary>What the panel shows this frame: the stim picker, her treatment, or nothing.</summary>
+    private static void ShowPanel(BotOwner her)
+    {
+        if (!CompanionsPlugin.RaidHealPanel.Value || BagOpen())
+        {
+            HealPanel.Hide();
+            return;
+        }
+
+        if (Time.time < _pickerUntil && Picker.Count > 0)
+        {
+            var lines = Picker.Select((item, i) => (i == _picked ? "<color=#C5B48A>› " : "<color=#8C897D>  ") + $"{Localized(item)}</color>").ToList();
+            HealPanel.Show($"{Along.Name.ToUpperInvariant()}'S INJECTORS",
+                string.Join("\n", lines),
+                -1f,
+                $"[{CompanionsPlugin.RaidStimKey.Value}] next   ·   [{CompanionsPlugin.RaidHealKey.Value}] inject it");
+            return;
+        }
+
+        if (Current == null || (Current.Kind != Kind.Heal && Current.Kind != Kind.Stim))
+        {
+            HealPanel.Hide();
+            return;
+        }
+
+        var title = $"{Along.Name.ToUpperInvariant()} IS TREATING YOU";
+        if (!Arrived)
+        {
+            HealPanel.Show(title, "On my way.", -1f, Current.Kind == Kind.Stim ? $"Injecting: {Current.What}" : Current.What);
+            return;
+        }
+
+        var progress = -1f;
+        if (_effect != null && _stepTakes > 0.1f)
+        {
+            progress = Mathf.Clamp01((Time.time - _effectFrom) / _stepTakes);
+        }
+
+        var next = _stepsLeft.Count > 0 ? "Next: " + string.Join(", ", _stepsLeft.Take(4)) + (_stepsLeft.Count > 4 ? ", ..." : "") : "";
+        var count = Current.Kind == Kind.Heal && Used.Count > 0 ? $"Step {Used.Count}" + (next.Length > 0 ? "   ·   " : "") : "";
+        HealPanel.Show(title, _stepWhat ?? "Having a look.", progress, count + next);
     }
 
     private static void Keys(Player main)
@@ -142,7 +246,30 @@ internal static class Support
             return;
         }
 
-        if (CompanionsPlugin.RaidHealKey.Value.IsDown())
+        if (Time.time < _pickerUntil && Picker.Count > 0)
+        {
+            // The stim picker is up: its key moves down the list, the heal key gives the one picked
+            if (CompanionsPlugin.RaidStimKey.Value.IsDown())
+            {
+                _picked = (_picked + 1) % Picker.Count;
+                _pickerUntil = Time.time + PickerFor;
+            }
+            else if (CompanionsPlugin.RaidHealKey.Value.IsDown())
+            {
+                var item = Picker[_picked];
+                _pickerUntil = 0f;
+                Picker.Clear();
+                StimMe(item);
+            }
+
+            return;
+        }
+
+        if (CompanionsPlugin.RaidStimKey.Value.IsDown())
+        {
+            OpenPicker();
+        }
+        else if (CompanionsPlugin.RaidHealKey.Value.IsDown())
         {
             Heal(asked: true);
         }
@@ -242,6 +369,17 @@ internal static class Support
             }
         }
 
+        // Poison: one effect for the whole body (the game keeps it on the stomach)
+        var effects = health.GetAllActiveEffects().ToList();
+        if (effects.Any(e => e is ILethalIntoxication))
+        {
+            yield return new Hurt { Part = EBodyPart.Stomach, Effect = EDamageEffectType.LethalIntoxication, What = "poison" };
+        }
+        else if (effects.Any(e => e is IIntoxication))
+        {
+            yield return new Hurt { Part = EBodyPart.Stomach, Effect = EDamageEffectType.Intoxication, What = "poison" };
+        }
+
         foreach (var part in Limbs)
         {
             if (health.FindActiveEffect<IFracture>(part) != null)
@@ -261,7 +399,7 @@ internal static class Support
         foreach (var part in Limbs.OrderBy(p => health.GetBodyPartHealth(p).Current - health.GetBodyPartHealth(p).Maximum))
         {
             var value = health.GetBodyPartHealth(part);
-            if (!health.IsBodyPartDestroyed(part) && value.Maximum - value.Current >= 10f)
+            if (!health.IsBodyPartDestroyed(part) && value.Maximum - value.Current >= 1f)
             {
                 yield return new Hurt { Part = part, Effect = null, What = $"wounds ({Name(part)})" };
             }
@@ -279,18 +417,147 @@ internal static class Support
 
     /// <summary>Her meds: everything she carries that the game treats with (no stimulators, no painkillers).</summary>
     private static IEnumerable<Item> Meds(BotOwner her) =>
-        her.GetPlayer.Inventory.Equipment.GetAllItems().Where(i => (i is MedKit || i is Medical) && i.GetItemComponent<HealthEffectsComponent>() != null);
+        her.GetPlayer.Inventory.Equipment.GetAllItems().Where(i => (i is MedKit || i is Medical || i is Stimulator) && i.GetItemComponent<HealthEffectsComponent>() != null);
+
+    /// <summary>Her injectors, one of each kind, for the "Stim me" order.</summary>
+    internal static List<Item> Stims(BotOwner her) =>
+        her.GetPlayer.Inventory.Equipment.GetAllItems().OfType<Stimulator>().Where(i => i.GetItemComponent<HealthEffectsComponent>() != null)
+            .GroupBy(i => i.TemplateId).Select(g => (Item)g.First()).ToList();
+
+    // Hurts a stim may be used on, when nothing else she carries covers them
+    private static readonly HashSet<EDamageEffectType> StimHurts = new HashSet<EDamageEffectType>
+    {
+        EDamageEffectType.Intoxication, EDamageEffectType.LethalIntoxication, EDamageEffectType.HeavyBleeding, EDamageEffectType.LightBleeding,
+    };
+
+    // A healing stim when the game's buff table can't be read: Propital, eTG-c, PNB, Adrenaline
+    private static readonly string[] HealingStimsKnown =
+    {
+        "5c0e530286f7747fa1419862", "5c0e534186f7747fa1419867", "637b6179104668754b72f8f5", "5c10c8fd86f7743d7d706df3",
+    };
+
+    /// <summary>
+    /// How much a stim heals: the health its buffs regenerate (rate times duration), from the game's buff table; 0 for
+    /// a stim that doesn't heal or that also drains health (Obdolbos, M.U.L.E.).
+    /// </summary>
+    private static float Heals(Item stim)
+    {
+        try
+        {
+            var name = stim.GetItemComponent<HealthEffectsComponent>()?.StimulatorBuffs;
+            var table = Singleton<GlobalConfiguration>.Instance?.Health?.Effects?.Stimulator?.Buffs;
+            if (table != null && !string.IsNullOrEmpty(name) && table.TryGetValue(name, out var buffs))
+            {
+                var rates = buffs.Where(b => b.BuffType == EStimulatorBuffType.HealthRate).ToList();
+                return rates.Count == 0 || rates.Any(b => b.Value <= 0f) ? 0f : rates.Sum(b => b.Value * Mathf.Max(1f, b.Duration));
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: couldn't read the stim buff table ({ex.Message}); she goes by the usual healing stims.");
+        }
+
+        return HealingStimsKnown.Contains(stim.StringTemplateId) ? 1f : 0f;
+    }
+
+    /// <summary>Where a med goes on the player: the limb itself, or for a stim wherever the game takes it.</summary>
+    private static bool ApplyTo(ActiveHealthController health, Item item, EBodyPart want, out EBodyPart part)
+    {
+        part = want;
+        try
+        {
+            if (health.TryGetBodyPartToApply(item, want, out var to) && to.HasValue && (to.Value == want || item is Stimulator))
+            {
+                part = to.Value;
+                return true;
+            }
+
+            if (item is Stimulator)
+            {
+                foreach (var other in new[] { EBodyPart.LeftArm, EBodyPart.RightArm, EBodyPart.Chest, EBodyPart.Head })
+                {
+                    if (health.TryGetBodyPartToApply(item, other, out to) && to.HasValue)
+                    {
+                        part = to.Value;
+                        return true;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // The game refused to say: not this item
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a stim cures this: listed in its damage effects (Perfotoran, Zagustin), or by a buff the game gives it
+    /// (the xTG-12 cures poison only through its "Antidote" buff; "RemoveAllBloodLosses" stops every bleed).
+    /// </summary>
+    private static bool Cures(Item stim, HealthEffectsComponent effects, EDamageEffectType hurt)
+    {
+        if (effects.DamageEffects.ContainsKey(hurt))
+        {
+            return true;
+        }
+
+        var want = hurt switch
+        {
+            EDamageEffectType.Intoxication or EDamageEffectType.LethalIntoxication => EStimulatorBuffType.Antidote,
+            EDamageEffectType.HeavyBleeding or EDamageEffectType.LightBleeding => EStimulatorBuffType.RemoveAllBloodLosses,
+            _ => (EStimulatorBuffType?)null,
+        };
+        if (want == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var table = Singleton<GlobalConfiguration>.Instance?.Health?.Effects?.Stimulator?.Buffs;
+            return table != null && !string.IsNullOrEmpty(effects.StimulatorBuffs) && table.TryGetValue(effects.StimulatorBuffs, out var buffs)
+                && buffs.Any(b => b.BuffType == want.Value);
+        }
+        catch
+        {
+            return want == EStimulatorBuffType.Antidote && stim.StringTemplateId == AntidoteId;
+        }
+    }
+
+    private const string AntidoteId = "5fca138c2a7b221b2852a5c6";
 
     /// <summary>What she would use on this: a dedicated item before a med kit, the least used up first.</summary>
-    private static Item Pick(BotOwner her, Player main, Hurt hurt)
+    private static Item Pick(BotOwner her, Player main, Hurt hurt, out EBodyPart applyTo)
     {
         var health = main.ActiveHealthController;
         Item best = null;
         var bestScore = float.MaxValue;
+        applyTo = hurt.Part;
         foreach (var item in Meds(her))
         {
             var effects = item.GetItemComponent<HealthEffectsComponent>();
             var kit = item.GetItemComponent<MedKitComponent>();
+            if (item is Stimulator)
+            {
+                // Only for poison or a bleed she has nothing else for, once per hurt, and only if the player allows it
+                if (!CompanionsPlugin.RaidStims.Value || hurt.Effect is not { } stimFor || !StimHurts.Contains(stimFor)
+                    || !Cures(item, effects, stimFor) || StimTried.Contains(hurt.What))
+                {
+                    continue;
+                }
+
+                if (ApplyTo(health, item, hurt.Part, out var stimPart) && 100000f < bestScore)
+                {
+                    best = item;
+                    bestScore = 100000f;
+                    applyTo = stimPart;
+                }
+
+                continue;
+            }
+
             if (kit != null && kit.HpResource < 1f)
             {
                 continue;
@@ -318,14 +585,7 @@ internal static class Support
                 score = kit.HpResource;
             }
 
-            try
-            {
-                if (!health.TryGetBodyPartToApply(item, hurt.Part, out var part) || part != hurt.Part)
-                {
-                    continue;
-                }
-            }
-            catch
+            if (!ApplyTo(health, item, hurt.Part, out var part))
             {
                 continue;
             }
@@ -334,6 +594,7 @@ internal static class Support
             {
                 best = item;
                 bestScore = score;
+                applyTo = part;
             }
         }
 
@@ -341,17 +602,39 @@ internal static class Support
     }
 
     /// <summary>The next thing she can treat, with what, or nothing. <paramref name="lacking"/>: what she has nothing for.</summary>
-    internal static bool NextStep(BotOwner her, Player main, out Hurt hurt, out Item item, out List<string> lacking)
+    internal static bool NextStep(BotOwner her, Player main, out Hurt hurt, out Item item, out List<string> lacking) =>
+        NextStep(her, main, out hurt, out item, out _, out lacking);
+
+    private static bool NextStep(BotOwner her, Player main, out Hurt hurt, out Item item, out EBodyPart applyTo, out List<string> lacking)
     {
         lacking = new List<string>();
+        applyTo = default;
+        var poisoned = false;
         foreach (var h in Hurts(main))
         {
-            var with = Pick(her, main, h);
+            if (h.Effect == null && (poisoned || WoundsDone.TryGetValue(h.Part, out var times) && times >= WoundsAtMost))
+            {
+                // Health topped up while poison drains it, or a limb patched again and again: it never ends, so not now
+                if (!lacking.Contains(h.What))
+                {
+                    lacking.Add(h.What);
+                }
+
+                continue;
+            }
+
+            var with = Pick(her, main, h, out var part);
             if (with != null)
             {
                 hurt = h;
                 item = with;
+                applyTo = part;
                 return true;
+            }
+
+            if (h.Effect is EDamageEffectType.Intoxication or EDamageEffectType.LethalIntoxication)
+            {
+                poisoned = true;
             }
 
             if (!lacking.Contains(h.What))
@@ -371,6 +654,12 @@ internal static class Support
         if (!Ready(out var her, out var main))
         {
             return "she can't";
+        }
+
+        if (Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim))
+        {
+            // Her med is busy on the player mid-treatment, so the game would refuse it: she isn't out of meds
+            return "she's on it";
         }
 
         if (!Hurts(main).Any())
@@ -424,10 +713,22 @@ internal static class Support
             return;
         }
 
+        if (Current != null && Current.Kind == Kind.Stim)
+        {
+            return;
+        }
+
         Current = new Order { Kind = Kind.Heal, Asked = asked, Since = Time.time, What = string.Join(", ", hurts.Select(h => h.What)) };
         Used.Clear();
+        StimTried.Clear();
+        WoundsDone.Clear();
+        _antidoteAt = -100f;
+        _healStimGiven = false;
         _effect = null;
         _lastStep = null;
+        _stepWhat = null;
+        _stepsLeft = hurts.Select(h => h.What).ToList();
+        Arrived = false;
         Voice(asked ? EPhraseTrigger.Roger : EPhraseTrigger.Cooperation);
         Say(asked ? "Coming. Hold still." : "Hold still, let me look at that.");
         CompanionsPlugin.Log.LogInfo($"{Tag}: she comes to patch you up ({(asked ? "asked" : "by herself")}): {Current.What}.");
@@ -463,8 +764,21 @@ internal static class Support
             return true;
         }
 
-        if (!NextStep(her, main, out var hurt, out var item, out var lacking))
+        if (!NextStep(her, main, out var hurt, out var item, out var applyTo, out var lacking))
         {
+            // The antidote is in and the poison not gone yet: wait for it, then the wounds will hold
+            if (Time.time - _antidoteAt < AntidoteWait && lacking.Contains("poison"))
+            {
+                _stepWhat = "Waiting for the antidote to work";
+                return false;
+            }
+
+            // Nothing more she can use: a healing stim, once, if the player is still badly hurt
+            if (LastResort(her, main))
+            {
+                return false;
+            }
+
             var left = Hurts(main).Any();
             Say(Used.Count == 0 ? (left ? $"I've got nothing for {string.Join(", ", lacking)}." : "You're fine.")
                 : left ? $"That's what I can do. Used {Join(Used)}. Still {string.Join(", ", lacking)}."
@@ -483,34 +797,323 @@ internal static class Support
         }
 
         _lastStep = step;
+        if (item is Stimulator)
+        {
+            StimTried.Add(hurt.What);
+            if (hurt.Effect is EDamageEffectType.Intoxication or EDamageEffectType.LethalIntoxication)
+            {
+                _antidoteAt = Time.time;
+            }
+        }
+        else if (hurt.Effect == null)
+        {
+            WoundsDone[hurt.Part] = WoundsDone.TryGetValue(hurt.Part, out var times) ? times + 1 : 1;
+        }
+
+        var line = StepLine(hurt, item);
+        if (!Apply(main, item, applyTo, line, $"{hurt.What}"))
+        {
+            return true;
+        }
+
+        _stepsLeft = Hurts(main).Select(h => h.What).Where(w => w != hurt.What).Distinct().ToList();
+        if (Used.Count == 1)
+        {
+            Voice(EPhraseTrigger.StartHeal);
+        }
+
+        return false;
+    }
+
+    /// <summary>One med from her kit on the player, as the game's own med effect: the step line, the gesture, the panel.</summary>
+    private static bool Apply(Player main, Item item, EBodyPart part, string line, string what)
+    {
         try
         {
             var name = item.ShortName.Localized();
             _effectFrom = Time.time;
-            _effect = main.ActiveHealthController.DoMedEffect(item, hurt.Part);
+            _effect = main.ActiveHealthController.DoMedEffect(item, part);
             if (_effect == null)
             {
-                CompanionsPlugin.Log.LogWarning($"{Tag}: the game wouldn't take her {name} for {hurt.What}.");
+                CompanionsPlugin.Log.LogWarning($"{Tag}: the game wouldn't take her {name} for {what}.");
                 Say("Can't do it here.");
-                return true;
+                return false;
             }
 
             Used.Add(name);
-            if (Used.Count == 1)
-            {
-                Voice(EPhraseTrigger.StartHeal);
-            }
-
-            CompanionsPlugin.Log.LogInfo($"{Tag}: she treats {hurt.What} with her {name}.");
-            return false;
+            _stepTakes = Takes(item, part);
+            _stepWhat = $"{Capital(what)}   ·   {name}";
+            Say(line);
+            Gesture(true);
+            CompanionsPlugin.Log.LogInfo(item is Stimulator ? $"{Tag}: she injects her {name} into your {part} ({what})." : $"{Tag}: she treats {what} with her {name} ({part}).");
+            return true;
         }
         catch (Exception ex)
         {
             CompanionsPlugin.Log.LogWarning($"{Tag}: treating you threw: {ex}");
             Say("Can't do it here.");
-            return true;
+            return false;
         }
     }
+
+    /// <summary>How long a med takes on a limb, for the panel's bar (it ends early when the game's effect does).</summary>
+    private static float Takes(Item item, EBodyPart part)
+    {
+        try
+        {
+            var effects = item.GetItemComponent<HealthEffectsComponent>();
+            return effects == null ? 0f : Mathf.Max(effects.UseTimeFor(part), effects.UseTime);
+        }
+        catch
+        {
+            return 0f;
+        }
+    }
+
+    private static string Capital(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+    /// <summary>What she says as she starts on a hurt.</summary>
+    private static string StepLine(Hurt hurt, Item item)
+    {
+        if (item is Stimulator)
+        {
+            return hurt.Effect is EDamageEffectType.Intoxication or EDamageEffectType.LethalIntoxication ? "Something for the poison. Stim going in." : "Stim going in.";
+        }
+
+        var limb = Name(hurt.Part);
+        var kit = item.GetItemComponent<MedKitComponent>();
+        return hurt.Effect switch
+        {
+            EDamageEffectType.HeavyBleeding when kit == null => $"Tourniquet on your {limb}.",
+            EDamageEffectType.HeavyBleeding => $"Stopping the bleed, {limb}.",
+            EDamageEffectType.LightBleeding => $"Dressing that bleed, {limb}.",
+            EDamageEffectType.Fracture => $"Setting your {limb}.",
+            EDamageEffectType.DestroyedPart => $"Fixing up your {limb}.",
+            EDamageEffectType.Intoxication or EDamageEffectType.LethalIntoxication => "Something for the poison.",
+            _ => $"Patching your {limb}.",
+        };
+    }
+
+    private static float HealthShare(Player main)
+    {
+        var health = main.ActiveHealthController;
+        float current = 0f, max = 0f;
+        foreach (var part in Limbs)
+        {
+            var value = health.GetBodyPartHealth(part);
+            current += value.Current;
+            max += value.Maximum;
+        }
+
+        return max > 0f ? current / max : 1f;
+    }
+
+    /// <summary>Her meds have run out on what is left and the player is still under half health: one healing stim.</summary>
+    private static bool LastResort(BotOwner her, Player main)
+    {
+        if (_healStimGiven || !CompanionsPlugin.RaidStims.Value)
+        {
+            return false;
+        }
+
+        var share = HealthShare(main);
+        if (share >= LastResortBelow)
+        {
+            return false;
+        }
+
+        _healStimGiven = true;
+        var stim = Meds(her).OfType<Stimulator>().Select(i => (item: (Item)i, heals: Heals(i))).Where(x => x.heals > 0f)
+            .OrderByDescending(x => x.heals).Select(x => x.item).FirstOrDefault();
+        if (stim == null || !ApplyTo(main.ActiveHealthController, stim, EBodyPart.LeftArm, out var part))
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: you're at {share:P0} and she has no healing stim for it.");
+            return false;
+        }
+
+        CompanionsPlugin.Log.LogInfo($"{Tag}: she injects you with her {Localized(stim)} (last resort: {share:P0} health).");
+        return Apply(main, stim, part, "You're in bad shape. Stim going in.", "a healing stim");
+    }
+
+    // ---------- injectors on order ----------
+
+    /// <summary>The key: her injectors on screen, the first one picked.</summary>
+    private static void OpenPicker()
+    {
+        if (!Ready(out var her, out _))
+        {
+            return;
+        }
+
+        Picker.Clear();
+        Picker.AddRange(Stims(her).Take(9));
+        if (Picker.Count == 0)
+        {
+            Say("No stims on me.");
+            return;
+        }
+
+        _picked = 0;
+        _pickerUntil = Time.time + PickerFor;
+    }
+
+    internal static string StimRefusal()
+    {
+        if (!Ready(out _, out _))
+        {
+            return "she can't";
+        }
+
+        return Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim) ? "she's on it" : null;
+    }
+
+    /// <summary>"Stim me": she comes over and injects the player with that stim of hers.</summary>
+    internal static void StimMe(Item stim)
+    {
+        if (!Ready(out var her, out _) || stim == null)
+        {
+            return;
+        }
+
+        if (StimRefusal() != null)
+        {
+            Say("One thing at a time.");
+            return;
+        }
+
+        if (Current != null)
+        {
+            Done("a stim order instead");
+        }
+
+        Current = new Order { Kind = Kind.Stim, Asked = true, Since = Time.time, Stim = stim, What = Localized(stim) ?? "a stim" };
+        Used.Clear();
+        _effect = null;
+        _stimGiven = false;
+        _stepWhat = null;
+        _stepsLeft = new List<string>();
+        Arrived = false;
+        Voice(EPhraseTrigger.Roger);
+        Say($"{Current.What}. Coming.");
+        CompanionsPlugin.Log.LogInfo($"{Tag}: she comes to inject you with her {Current.What} (asked).");
+    }
+
+    /// <summary>Beside the player: the stim goes in; true when it is done (or can't be).</summary>
+    internal static bool StimStep(BotOwner her, Player main)
+    {
+        if (_effect != null)
+        {
+            if ((_effect.State == EEffectState.Added || _effect.State == EEffectState.Started) && Time.time - _effectFrom < StepAtMost)
+            {
+                return false;
+            }
+
+            Say("Done.");
+            return true;
+        }
+
+        if (_stimGiven)
+        {
+            return true;
+        }
+
+        _stimGiven = true;
+        var stim = Current?.Stim;
+        if (stim == null || stim.Parent?.GetOwnerOrNull() != her.GetPlayer.InventoryController)
+        {
+            Say("I don't have it anymore.");
+            return true;
+        }
+
+        if (!ApplyTo(main.ActiveHealthController, stim, EBodyPart.LeftArm, out var part))
+        {
+            Say("Can't use that on you now.");
+            CompanionsPlugin.Log.LogInfo($"{Tag}: the game won't take her {Current.What} on you now.");
+            return true;
+        }
+
+        CompanionsPlugin.Log.LogInfo($"{Tag}: she injects you with her {Current.What} (asked).");
+        return !Apply(main, stim, part, "Stim going in.", "as asked");
+    }
+
+    // ---------- what she looks like doing it ----------
+
+    /// <summary>Her rifle away while she works on the player, so it reads as treatment; back when she is done.</summary>
+    internal static void HandsAway(BotOwner her)
+    {
+        if (_handsAway)
+        {
+            return;
+        }
+
+        _handsAway = true;
+        try
+        {
+            her.GetPlayer.SetEmptyHands(result =>
+            {
+                if (result.Failed)
+                {
+                    CompanionsPlugin.Log.LogInfo($"{Tag}: her gun stayed out: {result.Error}");
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her gun stayed out: {ex.Message}");
+        }
+    }
+
+    private static void HandsBack()
+    {
+        if (!_handsAway)
+        {
+            return;
+        }
+
+        _handsAway = false;
+        try
+        {
+            var her = Along.Bot;
+            if (her != null && her.GetPlayer != null && her.GetPlayer.HealthController.IsAlive)
+            {
+                her.WeaponManager.Selector.TakePrevWeapon();
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: couldn't hand her gun back: {ex.Message}");
+        }
+    }
+
+    /// <summary>The game's "take item" reach with her hands, for each med on the player and each thing she picks up.</summary>
+    internal static void Gesture(bool on)
+    {
+        var her = Along.Bot?.GetPlayer;
+        if (on)
+        {
+            _gestureUntil = Time.time + 0.9f;
+        }
+        else if (_gestureUntil <= 0f)
+        {
+            return;
+        }
+        else
+        {
+            _gestureUntil = 0f;
+        }
+
+        try
+        {
+            her?.MovementContext?.SetPickupInHands(on);
+        }
+        catch
+        {
+            // A gesture is never worth an error
+        }
+    }
+
+    /// <summary>"That's enough": the player calls the treatment off.</summary>
+    internal static void StopTreating() => Interrupt("Alright.");
 
     /// <summary>The player walked off or the fight came back: the med under way stops, as when you move your own.</summary>
     internal static void Interrupt(string why)
@@ -527,7 +1130,7 @@ internal static class Support
             CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't stop the med under way: {ex.Message}");
         }
 
-        if (Current != null && Current.Kind == Kind.Heal)
+        if (Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim))
         {
             Say(Used.Count > 0 ? $"Stopped. Used {Join(Used)}." : why);
         }
@@ -551,6 +1154,29 @@ internal static class Support
     }
 
     internal const float BagReach = 3f;
+
+    /// <summary>
+    /// Whether an item (at this address) is in her gear. Her gear is open to the player as it is: nothing in it is
+    /// hidden, unsearched or unexamined to them (the game treats a live player's gear as off limits, and a body's as
+    /// to be searched and examined piece by piece).
+    /// </summary>
+    internal static bool IsHers(ItemAddress address)
+    {
+        var her = Along.Bot?.GetPlayer;
+        if (her == null || address == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return address.GetOwnerOrNull() == her.InventoryController;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     /// <summary>Her gear as the game's loot screen, as a body's would be: take from it and give to it. She stands still meanwhile.</summary>
     internal static void OpenBag()
@@ -624,12 +1250,11 @@ internal static class Support
             return false;
         }
 
-        for (var at = item; at != null; at = at.Parent?.Container?.ParentItem)
+        // The game's own walk up the parents: a top item's address is its owner itself, which points back at the
+        // item, so a plain loop up Parent.Container.ParentItem never ends (that froze the game).
+        if (item.GetAllParentItemsAndSelf().Any(at => at == hands))
         {
-            if (at == hands)
-            {
-                return true;
-            }
+            return true;
         }
 
         return item is CompoundItem compound && compound.GetAllItems().Contains(hands);
@@ -644,7 +1269,8 @@ internal static class Support
     {
         LootableContainer container = main.InteractableObject as LootableContainer;
         Corpse body = main.InteractableObject as Corpse;
-        if (container == null && body == null)
+        LootItem loose = body == null ? main.InteractableObject as LootItem : null;
+        if (container == null && body == null && loose == null)
         {
             try
             {
@@ -658,6 +1284,7 @@ internal static class Support
 
                     container = hit.collider.GetComponentInParent<LootableContainer>();
                     body = hit.collider.GetComponentInParent<Corpse>();
+                    loose = body == null ? hit.collider.GetComponentInParent<LootItem>() : null;
                     break;
                 }
             }
@@ -675,9 +1302,13 @@ internal static class Support
         {
             Search(null, body);
         }
+        else if (loose != null)
+        {
+            PickUp(loose);
+        }
         else
         {
-            Say("Search what? Look at a body or a container.");
+            Say("Search what? Look at a body, a container or something on the ground.");
         }
     }
 
@@ -735,6 +1366,232 @@ internal static class Support
         CompanionsPlugin.Log.LogInfo($"{Tag}: she goes to search {order.What}, {Vector3.Distance(her.Position, order.Where):0.0} m from her.");
     }
 
+    internal static string PickUpRefusal(LootItem loose)
+    {
+        if (!Ready(out _, out _))
+        {
+            return "she can't";
+        }
+
+        var item = loose?.Item;
+        if (item == null || item.QuestItem || item.Template.QuestItem)
+        {
+            return "no";
+        }
+
+        return Fits(Along.Bot, item) ? null : "no room in her bag";
+    }
+
+    /// <summary>Something on the ground: she goes over and puts it in her bag.</summary>
+    internal static void PickUp(LootItem loose)
+    {
+        if (!Ready(out var her, out var main))
+        {
+            return;
+        }
+
+        var refusal = PickUpRefusal(loose);
+        if (refusal == "no room in her bag")
+        {
+            Say("No room in my bag for that.");
+            return;
+        }
+
+        if (refusal != null)
+        {
+            return;
+        }
+
+        var order = new Order { Kind = Kind.Pickup, Asked = true, Since = Time.time, Loose = loose, What = Localized(loose.Item) ?? "that" };
+        if (Vector3.Distance(order.Where, main.Position) > SearchFrom)
+        {
+            Say("Too far. Get me closer.");
+            return;
+        }
+
+        if (Current?.Kind == Kind.Heal)
+        {
+            Interrupt("pick-up order");
+        }
+
+        Current = order;
+        Voice(EPhraseTrigger.Roger);
+        Say($"Getting the {order.What}.");
+        CompanionsPlugin.Log.LogInfo($"{Tag}: she goes to pick up {order.What}, {Vector3.Distance(her.Position, order.Where):0.0} m from her.");
+    }
+
+    /// <summary>At the thing: into her bag, or "no room".</summary>
+    internal static void PickedUp(BotOwner her, Order order)
+    {
+        var item = order.Loose?.Item;
+        if (item == null || order.Gone)
+        {
+            Say("Someone got there first.");
+            CompanionsPlugin.Log.LogInfo($"{Tag}: {order.What} was gone when she got there.");
+            return;
+        }
+
+        var count = item.StackObjectsCount;
+        if (Put(her, item))
+        {
+            Voice(EPhraseTrigger.LootGeneric);
+            Say(count > 1 ? $"Got it: {order.What} ({count})." : $"Got the {order.What}.");
+            CompanionsPlugin.Log.LogInfo($"{Tag}: she picked up {order.What}" + (count > 1 ? $" ({count})" : "") + ".");
+        }
+        else
+        {
+            Voice(EPhraseTrigger.LootNothing);
+            Say("No room in my bag for that.");
+            CompanionsPlugin.Log.LogInfo($"{Tag}: no room in her bag for {order.What}.");
+        }
+    }
+
+    private static List<CompoundItem> Bags(BotOwner her)
+    {
+        var equipment = her.GetPlayer.Inventory.Equipment;
+        return new[] { EquipmentSlot.Backpack, EquipmentSlot.TacticalVest, EquipmentSlot.Pockets }
+            .Select(slot => equipment.GetSlot(slot).ContainedItem as CompoundItem).Where(c => c != null).ToList();
+    }
+
+    // The game's own pick-up into a bot's gear, without equipping anything: stacks onto what she has, else a free spot
+    private const ItemManipulator.EMoveItemOrder IntoBags = ItemManipulator.EMoveItemOrder.Apply;
+
+    private static readonly Dictionary<string, float> RefusalLogged = new Dictionary<string, float>();
+    private static string _fitsFor;
+    private static bool _fitsWas;
+    private static float _fitsAt;
+
+    /// <summary>
+    /// Where an item would go in her gear, planned and not done (in this game a simulated move is already undone inside
+    /// the move itself: never roll a plan back again). The game's bot pick-up first (her equipment as the target, as
+    /// <c>BotItemTaker</c> does); if that refuses, her backpack, rig and pockets grid by grid, stacking first.
+    /// </summary>
+    private static OperationResult<IItemOperationResult> Plan(BotOwner her, Item item, out string why)
+    {
+        var controller = her.GetPlayer.InventoryController;
+        why = null;
+        try
+        {
+            var plan = ItemManipulator.QuickFindAppropriatePlace(item, controller, new CompoundItem[] { controller.Inventory.Equipment }, IntoBags, simulate: true);
+            if (plan.Succeeded && controller.CanExecute(plan.Value))
+            {
+                return plan;
+            }
+
+            why = plan.Failed ? $"{plan.Error?.GetType().Name}: {plan.Error}" : "the game won't run that move";
+        }
+        catch (Exception ex)
+        {
+            why = $"the game's pick-up threw: {ex.Message}";
+        }
+
+        foreach (var bag in Bags(her))
+        {
+            foreach (var grid in bag.Grids)
+            {
+                try
+                {
+                    if (item.StackMaxSize > 1)
+                    {
+                        foreach (var stack in grid.Items.Where(i => i != item && i.TemplateId == item.TemplateId && i.StackObjectsCount + item.StackObjectsCount <= i.StackMaxSize))
+                        {
+                            var merge = ItemManipulator.Merge(item, stack, controller, simulate: true);
+                            if (merge.Succeeded)
+                            {
+                                return merge.Cast<MergeResult, IItemOperationResult>();
+                            }
+
+                            why = $"{merge.Error?.GetType().Name}: {merge.Error}";
+                        }
+                    }
+
+                    var address = grid.FindLocationForItem(item);
+                    if (address == null)
+                    {
+                        continue;
+                    }
+
+                    var move = ItemManipulator.Move(item, address, controller, simulate: true);
+                    if (move.Succeeded)
+                    {
+                        return move.Cast<MoveResult, IItemOperationResult>();
+                    }
+
+                    why = $"{move.Error?.GetType().Name}: {move.Error}";
+                }
+                catch (Exception ex)
+                {
+                    why = $"{ex.GetType().Name}: {ex.Message}";
+                }
+            }
+        }
+
+        return new NoFreeSpaceError(item);
+    }
+
+    private static void LogRefusal(Item item, string why)
+    {
+        var key = item?.Id.ToString() ?? "?";
+        if (RefusalLogged.TryGetValue(key, out var at) && Time.time - at < 10f)
+        {
+            return;
+        }
+
+        RefusalLogged[key] = Time.time;
+        CompanionsPlugin.Log.LogInfo($"{Tag}: her bag refused the {Localized(item) ?? "item"}: {why ?? "no free spot in her backpack, rig or pockets"}.");
+    }
+
+    /// <summary>For the menu (asked every frame): whether it would fit, remembered for half a second.</summary>
+    private static bool Fits(BotOwner her, Item item)
+    {
+        var key = item.Id.ToString();
+        if (key == _fitsFor && Time.time - _fitsAt < 0.5f)
+        {
+            return _fitsWas;
+        }
+
+        var plan = Plan(her, item, out var why);
+        _fitsFor = key;
+        _fitsAt = Time.time;
+        _fitsWas = plan.Succeeded;
+        if (!_fitsWas)
+        {
+            LogRefusal(item, why);
+        }
+
+        return _fitsWas;
+    }
+
+    /// <summary>One item into her bags the way the game's own pick-up does it: a planned move run as her transaction.</summary>
+    private static bool Put(BotOwner her, Item item)
+    {
+        var controller = her.GetPlayer.InventoryController;
+        try
+        {
+            var plan = Plan(her, item, out var why);
+            if (plan.Failed)
+            {
+                LogRefusal(item, why);
+                return false;
+            }
+
+            _fitsFor = null;
+            controller.TryRunNetworkTransaction(plan);
+            Gesture(true);
+            if (item is Meds)
+            {
+                her.AITaskManager?.RegisterDelayedTask(her, 0.5f, her.Medecine.RefreshCurMeds);
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: putting {Localized(item)} in her bag threw: {ex}");
+            return false;
+        }
+    }
+
     private static string Localized(Item item)
     {
         try
@@ -778,9 +1635,16 @@ internal static class Support
     }
 
     /// <summary>What the search would turn up: loose things in the container's or the body's bags, by worth per cell.</summary>
+    // The best thing the last search saw, and how many it looked at, for the log
+    private static string _bestSeen;
+    private static int _looked;
+
     internal static List<Item> Candidates(Order order)
     {
         var found = new List<Item>();
+        _bestSeen = null;
+        _looked = 0;
+        var bestWorth = -1f;
         var root = order.Container != null ? order.Container.ItemOwner?.RootItem : order.Body?.ItemOwner?.RootItem;
         if (!(root is CompoundItem compound))
         {
@@ -810,7 +1674,15 @@ internal static class Support
                         continue;
                     }
 
-                    if (Worth(item) >= CompanionsPlugin.RaidLootWorth.Value)
+                    var worth = Worth(item);
+                    _looked++;
+                    if (worth > bestWorth)
+                    {
+                        bestWorth = worth;
+                        _bestSeen = $"{Localized(item)} at {worth:0} a cell";
+                    }
+
+                    if (worth >= CompanionsPlugin.RaidLootWorth.Value)
                     {
                         found.Add(item);
                     }
@@ -821,57 +1693,51 @@ internal static class Support
         return found.OrderByDescending(Worth).ToList();
     }
 
-    /// <summary>Roughly what an item is worth per cell it takes up, from the game's own base price.</summary>
+    /// <summary>
+    /// Roughly what an item is worth per cell it takes up: the game's handbook price of it and everything on it (the
+    /// item templates' own CreditsPrice is empty in this game's data).
+    /// </summary>
     internal static float Worth(Item item)
     {
         var size = item.CalculateCellSize();
         var cells = Mathf.Max(1, size.X * size.Y);
-        return (float)item.Template.CreditsPrice * Mathf.Max(1, item.StackObjectsCount) / cells;
+        var handbook = Singleton<EFT.HandBook.Handbook>.Instantiated ? Singleton<EFT.HandBook.Handbook>.Instance : null;
+        double price = 0;
+        foreach (var part in item.GetAllItems())
+        {
+            double each = 0;
+            try
+            {
+                each = handbook?.GetBasePrice(part.TemplateId) ?? 0;
+            }
+            catch
+            {
+                // Not in the handbook (a quest item, a mod's oddity)
+            }
+
+            if (each <= 0)
+            {
+                each = part.Template.CreditsPrice;
+            }
+
+            price += each * Mathf.Max(1, part.StackObjectsCount);
+        }
+
+        return (float)(price / cells);
     }
 
     /// <summary>Everything worth carrying that fits goes into her bag (backpack, then rig, then pockets), the best first.</summary>
     internal static void Take(BotOwner her, Order order)
     {
         var candidates = Candidates(order);
-        var controller = her.GetPlayer.InventoryController;
-        var equipment = her.GetPlayer.Inventory.Equipment;
-        var bags = new[] { EquipmentSlot.Backpack, EquipmentSlot.TacticalVest, EquipmentSlot.Pockets }
-            .Select(slot => equipment.GetSlot(slot).ContainedItem as CompoundItem).Where(c => c != null).ToList();
         var taken = new List<string>();
         var full = false;
         foreach (var item in candidates.Take(12))
         {
-            var placed = false;
-            foreach (var bag in bags)
+            var name = item.StackObjectsCount > 1 ? $"{item.ShortName.Localized()} ({item.StackObjectsCount})" : item.ShortName.Localized();
+            if (Put(her, item))
             {
-                foreach (var grid in bag.Grids)
-                {
-                    var address = grid.FindLocationForItem(item);
-                    if (address == null)
-                    {
-                        continue;
-                    }
-
-                    var move = ItemManipulator.Move(item, address, controller, false);
-                    if (move.Failed)
-                    {
-                        continue;
-                    }
-
-                    controller.TryRunNetworkTransaction(move);
-                    placed = true;
-                    break;
-                }
-
-                if (placed)
-                {
-                    break;
-                }
-            }
-
-            if (placed)
-            {
-                taken.Add(item.StackObjectsCount > 1 ? $"{item.ShortName.Localized()} ({item.StackObjectsCount})" : item.ShortName.Localized());
+                taken.Add(name);
             }
             else
             {
@@ -890,7 +1756,7 @@ internal static class Support
             Say($"Took {string.Join(", ", taken)}." + (full ? " My bag's full." : ""));
         }
 
-        CompanionsPlugin.Log.LogInfo($"{Tag}: she searched {order.What}: {candidates.Count} thing(s) worth it, took {taken.Count}" + (taken.Count > 0 ? $" ({string.Join(", ", taken)})" : "") + (full ? ", bag full" : "") + ".");
+        CompanionsPlugin.Log.LogInfo($"{Tag}: she searched {order.What}: looked at {_looked}, best {_bestSeen ?? "nothing"}; {candidates.Count} thing(s) worth {CompanionsPlugin.RaidLootWorth.Value}+ a cell, took {taken.Count}" + (taken.Count > 0 ? $" ({string.Join(", ", taken)})" : "") + (full ? ", bag full" : "") + ".");
     }
 
     // ---------- the menu on her ----------
@@ -921,9 +1787,28 @@ internal static class Support
         state.Actions.Add(new InteractionAction
         {
             Name = heal == null ? "Heal me" : $"Heal me ({heal})",
-            Disabled = heal != null || Current?.Kind == Kind.Heal,
+            Disabled = heal != null,
             Action = () => Heal(asked: true),
         });
+        if (Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim))
+        {
+            state.Actions.Add(new InteractionAction { Name = "That's enough", Disabled = false, Action = StopTreating });
+        }
+        else
+        {
+            var stimRefusal = StimRefusal();
+            foreach (var stim in Stims(her).Take(6))
+            {
+                var picked = stim;
+                state.Actions.Add(new InteractionAction
+                {
+                    Name = stimRefusal == null ? $"Stim me: {Localized(stim)}" : $"Stim me: {Localized(stim)} ({stimRefusal})",
+                    Disabled = stimRefusal != null,
+                    Action = () => StimMe(picked),
+                });
+            }
+        }
+
         state.Actions.Add(new InteractionAction
         {
             Name = bag == null ? $"Open {Along.Name}'s bag" : $"Open {Along.Name}'s bag ({bag})",
