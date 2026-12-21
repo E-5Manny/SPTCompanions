@@ -196,6 +196,14 @@ def main():
           f"{info.get('Nickname')} {info.get('Side')} {info.get('Settings', {}).get('Role')}")
     check("her look from card.json: head, body, hands, feet, voice",
           all(custom.get(k.capitalize()) == v for k, v in look.items()), json.dumps({k: custom.get(k.capitalize()) for k in look}))
+    rules = json.loads((root / "runs.json").read_text(encoding="utf-8")).get("along", {})
+    limb_health = rules.get("limbHealth", 0)
+    if limb_health:
+        parts = {k: v.get("Health", {}) for k, v in bot.get("Health", {}).get("BodyParts", {}).items()}
+        check(f"every limb but the head at {limb_health}, the head as the game has it",
+              len(parts) == 7 and all(h.get("Current") == h.get("Maximum") == limb_health for k, h in parts.items() if k != "Head")
+              and parts.get("Head", {}).get("Maximum") not in (None, limb_health),
+              json.dumps({k: h.get("Maximum") for k, h in parts.items()}))
     bot_items = bot.get("Inventory", {}).get("items", [])
     bot_eq = bot.get("Inventory", {}).get("equipment")
     worn = under(bot_items, bot_eq)
@@ -220,6 +228,17 @@ def main():
         # A reload leaves a stack under an id of the game's own making
         split = {**rounds, "_id": secrets.token_hex(12), "upd": {**(rounds.get("upd") or {}), "StackObjectsCount": 1}}
         report.append(split)
+    # Something she searched out (or was handed) lies loose in her bag: two of something she didn't have
+    bag = by_tpl(BACKPACK) or by_tpl(VEST)
+    looted = None
+    if bag:
+        loot_tpl = next(t for t in ("57347d7224597744596b4e72", "5448fee04bdc2dbc018b4567", "5673de654bdc2d180f8b456d")
+                        if all(i["_tpl"] != t for i in kit_before))  # beef stew, water, sardines: anything not in her kit
+        looted = {"_id": secrets.token_hex(12), "_tpl": loot_tpl, "parentId": bag["_id"],
+                  "slotId": "main" if kind(bag["_tpl"], BACKPACK) else next(iter(templates[bag["_tpl"]]["_props"]["Grids"]))["_name"],
+                  "location": {"x": 0, "y": 0, "r": "Horizontal"}, "upd": {"StackObjectsCount": 1}}
+        looted2 = {**looted, "_id": secrets.token_hex(12), "location": {"x": 1, "y": 0, "r": "Horizontal"}}
+        report += [looted, looted2]
     limbs = [{"part": p, "current": 50, "max": 50} for p in ("Head", "Chest", "Stomach", "LeftArm", "RightArm", "LeftLeg", "RightLeg")]
     posted = call("/companions/along/report", {"botId": got.get("botId"), "outcome": "out", "items": report, "limbs": limbs, "kills": 2})
     check("the game's report on her is taken", posted.get("ok"), json.dumps(posted))
@@ -228,7 +247,7 @@ def main():
     after = kit()
     after_ids = {i["_id"] for i in after}
     lost_id = next(k for k, v in zip([i["_id"] for i in kit_before], kit_before) if v["_tpl"] == used_med["_tpl"] and v["_id"] not in after_ids) if used_med else None
-    check("her kit is back under her own ids, less the med she used", after_ids - kit_ids <= ({split["_id"]} if split else set())
+    check("her kit is back under her own ids, less the med she used", after_ids - kit_ids <= ({split["_id"]} if split else set()) | ({looted["_id"], looted2["_id"]} if looted else set())
           and kit_ids - after_ids == ({lost_id} if lost_id else set()), f"{len(kit_ids)} before, {len(after_ids)} after")
     kit_gun = next(i for i in after if i["_id"] == gun["_id"])
     check("her gun came back worn", (kit_gun.get("upd") or {}).get("Repairable", {}).get("Durability") == gun_max - 7, json.dumps(kit_gun.get("upd")))
@@ -240,6 +259,9 @@ def main():
           and last.get("line") in along_rules["lines"]["out"], f"{page.get('status')} {last.get('type')} {last.get('outcome')}: {last.get('line')}")
     check("the report lists the med used and the gun worn", any(u["tpl"] == used_med["_tpl"] for u in last.get("used", []))
           and any(w["tpl"] == gun["_tpl"] for w in last.get("worn", [])), json.dumps({k: last.get(k) for k in ("used", "worn")}))
+    if looted:
+        check("what she brought home in her bag is listed as found", any(f["tpl"] == looted["_tpl"] and f.get("count") == 2 for f in last.get("found", [])),
+              json.dumps(last.get("found")))
     check("no 'back from a run' bubble: she came home with the player", call("/companions/attention").get("kind") != "run")
 
     # A scene owed on a fresh save (the first meeting) is played out, so the raid's note can be answered
@@ -254,6 +276,8 @@ def main():
     print(f"  note: {raid_note.get('text')}")
     check("her part is in the raid's own note", "Rhea walked out with you. She put down 2 herself." in raid_note.get("text", "")
           and "Used from her kit" in raid_note.get("text", "") and not raid_note.get("quiet"))
+    if looted:
+        check("the note says what she brought home", "Brought home in her kit" in raid_note.get("text", ""))
 
     # ---------- 2. she comes, and nothing is reported ----------
     print("\n== raid 2: she comes, and the game never reports on her")

@@ -29,6 +29,13 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> RaidOrbit;
     internal static ConfigEntry<bool> RaidFollow;
     internal static ConfigEntry<bool> RaidTrace;
+    internal static ConfigEntry<bool> RaidCallouts;
+    internal static ConfigEntry<Raid.HerAim> RaidAim;
+    internal static ConfigEntry<bool> RaidAutoHeal;
+    internal static ConfigEntry<KeyboardShortcut> RaidHealKey;
+    internal static ConfigEntry<KeyboardShortcut> RaidBagKey;
+    internal static ConfigEntry<KeyboardShortcut> RaidSearchKey;
+    internal static ConfigEntry<int> RaidLootWorth;
 
     /// <summary>Folder players drop their own portrait images into.</summary>
     internal static string PortraitFolder { get; private set; }
@@ -56,6 +63,22 @@ public class CompanionsPlugin : BaseUnityPlugin
             "Off (for testing): she doesn't follow you and acts as any PMC bot on your side.");
         RaidTrace = Config.Bind("Rhea in raid", "Detailed log", true,
             "Writes each step of her first 30 seconds in a raid to the log, to find out what went wrong if something does.");
+        RaidCallouts = Config.Bind("Rhea in raid", "She calls out contacts", true,
+            "When she spots an enemy she says where it is: a line on screen (direction from where you face, distance) and a voice line.");
+        RaidAim = Config.Bind("Rhea in raid", "Her aim", Raid.HerAim.Marksman,
+            "Marksman: a tight spread, quick aim, little recoil, sharp eyes, and she goes for the head or chest. "
+            + "Sharp: better than a PMC bot, aiming where SAIN would. SAIN: as any impossible PMC. Read as she comes in.");
+        RaidAutoHeal = Config.Bind("Rhea in raid", "She patches you up by herself", true,
+            "When you are bleeding, broken or hurt and it has been quiet for a while (no enemy, you standing still), she comes over and treats you with her own kit's meds.");
+        RaidHealKey = Config.Bind("Rhea in raid", "Key: heal me", new KeyboardShortcut(KeyCode.Insert),
+            "Asks her to come and patch you up now, with her own kit's meds. Also in the menu when you look at her.");
+        RaidBagKey = Config.Bind("Rhea in raid", "Key: open her bag", new KeyboardShortcut(KeyCode.Home),
+            "Opens her gear to you when she is within 3 m: take from it and give to it. What she carries comes home in her kit. Also in the menu when you look at her.");
+        RaidSearchKey = Config.Bind("Rhea in raid", "Key: search that", new KeyboardShortcut(KeyCode.PageUp),
+            "Sends her to search the body or container you are looking at (out to 35 m). She keeps what is worth carrying in her bag. Also in the body's or container's menu.");
+        RaidLootWorth = Config.Bind("Rhea in raid", "What she thinks worth carrying", 2000,
+            new ConfigDescription("When she searches, she takes only things worth at least this many roubles a cell (the game's base price).",
+                new AcceptableValueRange<int>(0, 100000)));
 
         var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
         PortraitFolder = Path.Combine(pluginFolder, "Portraits");
@@ -123,7 +146,15 @@ public class CompanionsPlugin : BaseUnityPlugin
         HookRaid(new Raid.AlongPreloadPatch(), "loading her while the raid loads");
         HookRaid(new Raid.AlongSharedEnemyPatch(), "your enemies are hers");
         HookRaid(new Raid.AlongKillCountPatch(), "her kill count");
+        HookRaid(new Raid.AlongHitCountPatch(), "her hit count");
+        HookRaid(new Raid.AlongAimPartPatch(), "her aiming for the head or chest");
+        HookRaid(new Raid.SupportMenuOnHerPatch(), "the menu when you look at her");
+        HookRaid(new Raid.SupportSearchBodyPatch(), "having her search a body");
+        HookRaid(new Raid.SupportSearchContainerPatch(), "having her search a container");
+        HookRaid(new Raid.SupportHandsGuardPatch(), "keeping the gun in her hands hers");
         HookRaid(new Raid.AlongHitErrorPatch(), "logging hits that throw");
+        HookRaid(new Raid.AlongDamageErrorPatch(), "catching her death throwing in the damage code");
+        HookRaid(new Raid.AlongGetHitErrorPatch(), "keeping a hit on her heard by SAIN even if her bot's reaction throws");
         HookRaid(new Raid.AlongGameEndTracePatch(), "logging the way back from a raid");
         HookRaid(new Raid.AlongSessionResultTracePatch(), "logging the results screens");
         HookRaid(new Raid.AlongMainMenuTracePatch(), "logging the return to the menu");

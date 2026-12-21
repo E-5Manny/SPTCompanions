@@ -32,8 +32,33 @@ public partial class RunService
             return null;
         }
 
-        var reason = LookMissing(run.Card) ?? (Away(run) ? "She is at the hideout. Ask her when you're home." : null);
+        var reason = LookMissing(run.Card) ?? AlongLocked(run) ?? (Away(run) ? "She is at the hideout. Ask her when you're home." : null);
         return new RunAlongView { Name = along.Name, Blurb = along.Blurb, Open = reason == null, Reason = reason };
+    }
+
+    /// <summary>
+    /// Why she doesn't come along yet, or null: she goes out on her own first, until she has done
+    /// <c>opensAfter</c> runs or the story reaches <c>orStage</c>, whichever comes first. The reason names no story beat.
+    /// </summary>
+    private string? AlongLocked(Run run)
+    {
+        var along = run.Rules.Along;
+        if (along == null || config.DebugUnlockRuns || (along.OpensAfter <= 0 && along.OrStage <= 0))
+        {
+            return null;
+        }
+
+        var byRuns = along.OpensAfter > 0 && run.Progress.Count >= along.OpensAfter;
+        var byStory = along.OrStage > 0 && run.Companion.StoryStage >= along.OrStage;
+        if (byRuns || byStory)
+        {
+            return null;
+        }
+
+        var more = Math.Max(1, along.OpensAfter - run.Progress.Count);
+        return along.OpensAfter > 0
+            ? $"Not yet: she goes out on her own first. {more} more run{(more == 1 ? "" : "s")}, or further along her story."
+            : "Not yet: she goes out on her own first, until further along her story.";
     }
 
     /// <summary>Asks her to come on the player's next raid. Her answer either way; a refusal changes nothing.</summary>
@@ -44,6 +69,11 @@ public partial class RunService
         if (!Unlocked(run) || kit == null)
         {
             throw new ChatException("She isn't going out yet.", "run_locked");
+        }
+
+        if (AlongLocked(run) is { } locked)
+        {
+            throw new ChatException(locked, "along_locked");
         }
 
         if (!view.Open)
@@ -104,7 +134,8 @@ public partial class RunService
             var bot = MakeBot(run, kit!, raid, request.Location);
             progress.Along = raid;
             scope.MarkDataDirty();
-            logger.Info($"[Companions] {card.Name} comes on this raid ({RaidReportService.MapName(raid.Map)}) as bot {raid.BotId}, {raid.Ids.Count} item(s) of her kit.");
+            logger.Info($"[Companions] {card.Name} comes on this raid ({RaidReportService.MapName(raid.Map)}) as bot {raid.BotId}, {raid.Ids.Count} item(s) of her kit"
+                + (run.Rules.Along?.LimbHealth > 0 ? $", limbs at {run.Rules.Along.LimbHealth} (head as the game has it)." : "."));
             return new AlongProfileResponse
             {
                 Along = true,
@@ -174,15 +205,17 @@ public partial class RunService
         var kills = 0;
         var health = 1.0;
         var withdrew = false;
+        List<Item>? before = null;
         if (posted != null && posted.BotId == along.BotId && kit != null && posted.Items is { } items)
         {
-            var before = kit.All;
+            before = kit.All;
             if (kits.ReplaceFromRaid(kit, items, along.Equipment, along.Ids))
             {
                 kits.Compare(before, kit, report);
             }
             else
             {
+                before = null;
                 logger.Warning($"[Companions] The report on her raid didn't hold her equipment ({along.Equipment}); her kit is as she left with it.");
             }
 
@@ -212,6 +245,12 @@ public partial class RunService
             kind = rules.Recovery.Injuries.FirstOrDefault(k => k.Id == lines.HurtInjury) ?? rules.Recovery.Injuries.OrderBy(k => k.Points).FirstOrDefault();
         }
 
+        if (before != null && kit != null)
+        {
+            // What came home in her bag that she didn't go out with: what she searched out, what the player gave her
+            kits.Gained(before, kit, report);
+        }
+
         if (report.Outcome != RunOutcomes.Out)
         {
             report.Injury = kind?.Name;
@@ -233,6 +272,7 @@ public partial class RunService
         };
         var headline = how
                        + (kills > 0 ? $" She put down {kills} herself." : "")
+                       + (report.Found.Count > 0 ? $" Brought home in her kit: {RunItem.Join(report.Found)}." : "")
                        + (report.Used.Count > 0 ? $" Used from her kit: {RunItem.Join(report.Used)}." : "")
                        + (report.Lost.Count > 0 ? $" Lost from her kit: {RunItem.Join(report.Lost)}." : "");
         logger.Info($"[Companions] Along ({RaidReportService.MapName(along.Map)}): {headline}");
@@ -286,6 +326,19 @@ public partial class RunService
         customization.Hands = Look(look.Hands, customization.Hands, "hands");
         customization.Feet = Look(look.Feet, customization.Feet, "feet");
         customization.Voice = Look(look.Voice, customization.Voice, "voice");
+
+        // Tougher than a PMC on every limb but the head (a headshot still takes her down)
+        var limbHealth = run.Rules.Along?.LimbHealth ?? 0;
+        if (limbHealth > 0 && bot.Health?.BodyParts is { } parts)
+        {
+            foreach (var (part, health) in parts)
+            {
+                if (part == "Head" || health?.Health is not { } value)
+                    continue;
+                value.Current = limbHealth;
+                value.Maximum = limbHealth;
+            }
+        }
 
         // What the generator gave her goes; her own kit takes its place, under fresh ids
         var inventory = bot.Inventory!;

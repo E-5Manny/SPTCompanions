@@ -1269,7 +1269,7 @@ def check_runs(runs, card, problems, notes):
     along = runs.get("along")
     if along is not None:
         label = "runs.json along"
-        for key in sorted(set(along) - {"name", "blurb", "ask", "away", "difficulty", "hurtBelow", "hurtInjury", "lines"}):
+        for key in sorted(set(along) - {"name", "blurb", "ask", "away", "difficulty", "hurtBelow", "hurtInjury", "lines", "opensAfter", "orStage", "limbHealth"}):
             problems.append(f"{label}: unknown key '{key}'")
         for key in ("name", "blurb", "away"):
             if not str(along.get(key, "")).strip():
@@ -1278,6 +1278,12 @@ def check_runs(runs, card, problems, notes):
             problems.append(f"{label}: no 'ask' lines (her answer when asked along)")
         if along.get("difficulty", "normal") not in ("easy", "normal", "hard", "impossible"):
             problems.append(f"{label}: difficulty must be easy, normal, hard or impossible")
+        if not isinstance(along.get("opensAfter", 0), int) or along.get("opensAfter", 0) < 0:
+            problems.append(f"{label}: opensAfter must be a whole number of runs, 0 or more")
+        if not isinstance(along.get("limbHealth", 0), int) or along.get("limbHealth", 0) < 0:
+            problems.append(f"{label}: limbHealth must be a whole number, 0 or more (0 = the game's own)")
+        if along.get("orStage", 0) not in range(0, 5):
+            problems.append(f"{label}: orStage must be a story stage from 0 to 4 (0: no story rule)")
         if not 0 <= along.get("hurtBelow", 0.4) <= 1:
             problems.append(f"{label}: hurtBelow is a share of her health, 0 to 1")
         injuries = {i.get("id") for i in recovery.get("injuries", [])}

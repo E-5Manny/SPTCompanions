@@ -347,6 +347,12 @@ public partial class RunService(
             return new RunsStateResponse { Available = true, Unlocked = unlocked, KitArea = RunKitService.KitArea, KitReady = kit != null, PortraitVersion = run.Companion.PortraitVersion };
         }
 
+        // Asked along in a save where taking her along isn't open yet (the rule came later): the asking ends
+        if (run.Progress.Pending == RunKinds.Along && AlongLocked(run) != null)
+        {
+            SetPending(run, null, null);
+        }
+
         var score = kits.Score(kit, run.Rules);
         var loyalty = Loyalty(run);
         var progress = run.Progress;

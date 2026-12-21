@@ -11,15 +11,19 @@ namespace SPTCompanions.Client.Raid;
 
 /// <summary>
 /// Her following, as BigBrain layers on the PMC brains, active only for her. Close: a layer just under
-/// SAIN's combat (20), so any fight wins and she stays near the player otherwise. Far: a layer above it
-/// (23, under SAIN's extract at 24), so she breaks off and catches up when the player has gone on.
+/// SAIN's combat (20), so any fight wins and she stays near the player otherwise. Overwatch (21, just over
+/// SAIN's combat): an enemy she knows of but doesn't see, and the player not pushing: she takes a spot near the
+/// player with a line of sight to where it was, and watches it; the moment she sees it SAIN's combat shoots.
+/// Far: a layer above them (23, under SAIN's extract at 24), so she breaks off and catches up when the player has gone on.
 /// BigBrain is needed: without it she isn't asked for at all. The numbers are first guesses, to tune in game.
 /// </summary>
 internal static class Follow
 {
     internal const string BigBrainGuid = "xyz.drakia.bigbrain";
     internal const int ClosePriority = 19;
+    internal const int OverwatchPriority = 21;
     internal const int FarPriority = 23;
+    internal const int TaskPriority = 26;
     internal const int RecoverPriority = 95;
 
     private static readonly List<string> Brains = new List<string> { "PmcUsec", "PmcBear", "PMC" };
@@ -41,7 +45,7 @@ internal static class Follow
             Layers.Add(Brains);
             Ready = true;
             Missing = null;
-            CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join(", ", Brains)} ({ClosePriority}, {FarPriority}, getting up {RecoverPriority}).");
+            CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join(", ", Brains)} ({ClosePriority}, overwatch {OverwatchPriority}, {FarPriority}, orders {TaskPriority}, getting up {RecoverPriority}).");
         }
         catch (Exception ex)
         {
@@ -96,11 +100,32 @@ internal static class Follow
         internal static void Add(List<string> brains)
         {
             BrainManager.AddCustomLayer(typeof(StayCloseLayer), brains, ClosePriority);
+            BrainManager.AddCustomLayer(typeof(OverwatchLayer), brains, OverwatchPriority);
             BrainManager.AddCustomLayer(typeof(CatchUpLayer), brains, FarPriority);
+            BrainManager.AddCustomLayer(typeof(TaskLayer), brains, TaskPriority);
             BrainManager.AddCustomLayer(typeof(RecoverLayer), brains, RecoverPriority);
         }
 
         internal static string Logic(BotOwner bot) => BrainManager.GetActiveLogic(bot)?.GetType().Name ?? "none";
+    }
+
+    /// <summary>
+    /// An enemy she knows of: where it is or was last known, if that was within the last <paramref name="within"/>
+    /// seconds and somewhere sensible (not the map's origin, not far across the map).
+    /// </summary>
+    internal static bool KnowsEnemy(BotOwner bot, float within, out Vector3 place, out float age)
+    {
+        place = default;
+        var known = Along.EnemyPlace(bot, out age);
+        var main = Along.Main;
+        if (!known.HasValue || main == null || age > within || known.Value == Vector3.zero
+            || Vector3.Distance(known.Value, main.Position) > 250f)
+        {
+            return false;
+        }
+
+        place = known.Value;
+        return true;
     }
 
     /// <summary>How far she is from the player, or infinity when either is gone.</summary>
@@ -208,13 +233,26 @@ internal class RecoverLogic : CustomLogic
 /// </summary>
 internal class CatchUpLayer : CustomLayer
 {
-    private const float StartAt = 45f;
-    private const float StopAt = 15f;
-    // She is the medic and stays at the player's back: a short leash whenever no enemy is in her sight
+    // Even in a fight she breaks off past this: she fights at the player's side, not on her own
+    private const float StartAt = 30f;
+    private const float StopAt = 12f;
+    // An enemy seen this recently still counts as in sight (sight flickers in a fight; she flipped between
+    // fighting and coming back every few frames)
+    private const float SeenFor = 3f;
+    private float _seenAt = -100f;
+    // She stays at the player's back: a short leash whenever no enemy is known
     private const float LeashAt = 10f;
     private const float LeashTo = 4f;
+    // With an enemy known (seen or not) she may fight about 20 m from the player (the user's number): only past
+    // this does she break off and come back
+    private const float FightAt = 25f;
+    private const float KnownFor = 30f;
+    // When the player falls back from a fight she goes with them, to their side
+    private const float BackAt = 6f;
+    private const float BackTo = 3f;
     private bool _far;
     private bool _leash;
+    private bool _back;
 
     public CatchUpLayer(BotOwner botOwner, int priority)
         : base(botOwner, priority)
@@ -237,15 +275,24 @@ internal class CatchUpLayer : CustomLayer
             return false;
         }
 
-        _far = _far ? distance > StopAt : distance > StartAt;
-
         // An enemy in sight is hers to fight where she stands; anything else, she comes back first
-        var engaged = Follow.SeesEnemy(BotOwner);
-        _leash = !engaged && (_leash ? distance > LeashTo : distance > LeashAt);
-        return _far || _leash;
+        if (Follow.SeesEnemy(BotOwner))
+        {
+            _seenAt = Time.time;
+        }
+
+        var engaged = Time.time - _seenAt < SeenFor;
+        var knows = Follow.KnowsEnemy(BotOwner, KnownFor, out var place, out _);
+        var known = engaged || knows;
+        _far = _far ? distance > StopAt : distance > (known ? FightAt : StartAt);
+        _leash = !known && (_leash ? distance > LeashTo : distance > LeashAt);
+        // The player pulling back from a fight takes her with them: in the Scav base the user fell back inside
+        // and she stayed out in the snow, crouched, taking a sniper's rounds
+        _back = knows && Along.PlayerFallsBack(place) && (_back ? distance > BackTo : distance > BackAt);
+        return _far || _leash || _back;
     }
 
-    public override Action GetNextAction() => new Action(typeof(FollowLogic), _far ? "catch up" : "leash");
+    public override Action GetNextAction() => new Action(typeof(FollowLogic), _far ? "catch up" : _back ? "fall back" : "leash");
 
     public override bool IsCurrentActionEnding() => false;
 }
@@ -259,11 +306,12 @@ internal class FollowLogic : CustomLogic
     private const float Arrive = 3f;
     private const float Leave = 5.5f;
     private const float RunFrom = 12f;
+    private const float KeepUpFrom = 15f;
+    private int _toppedUp;
 
     private const float WatchClear = 8f;
-
-    // Where she keeps watch, as angles from the way the player's body faces: behind and the flanks first
-    private static readonly float[] WatchAngles = { 180f, 145f, -145f, 110f, -110f, 70f, -70f };
+    private const float WatchFar = 150f;
+    private const int WatchDirections = 12;
 
     private bool _moving;
     private bool _traced;
@@ -458,13 +506,64 @@ internal class FollowLogic : CustomLogic
             _nextLine = now + 3f;
             CompanionsPlugin.Log.LogInfo($"Rhea in raid: following, {distance:0.0} m from you"
                 + (_route >= 0f ? $" ({_route:0} m on foot)" : "") + $", path {_path}, "
-                + $"{(BotOwner.Mover.IsMoving ? "moving" : "NOT MOVING")} ({covered:0.0} m/s since the last line).");
+                + $"{(BotOwner.Mover.IsMoving ? "moving" : "NOT MOVING")} ({covered:0.0} m/s since the last line), {Legs()}"
+                + (_toppedUp > 0 ? $", stamina topped up {_toppedUp} time(s)" : "") + ".");
+            _toppedUp = 0;
         }
 
         BotOwner.SetPose(1f);
         BotOwner.SetTargetMoveSpeed(1f);
-        BotOwner.Sprint(distance > RunFrom || (main.IsSprintEnabled && distance > Leave));
+        var sprint = distance > RunFrom || (main.IsSprintEnabled && distance > Leave);
+        if (sprint)
+        {
+            KeepUp(distance);
+        }
+
+        BotOwner.Sprint(sprint);
         BotOwner.Steering.LookToMovingDirection();
+    }
+
+    /// <summary>
+    /// Running to catch up, she doesn't run out of breath: a bot's stamina is the game's own, and with her kit's
+    /// weight it ran out, so she fell 37 m behind a sprinting player at a walk. Only when she is well behind.
+    /// </summary>
+    private void KeepUp(float distance)
+    {
+        if (distance < KeepUpFrom)
+        {
+            return;
+        }
+
+        try
+        {
+            var stamina = BotOwner.GetPlayer.Physical.Stamina;
+            if (stamina.NormalValue < 0.5f)
+            {
+                stamina.UpdateStamina(stamina.TotalCapacity);
+                _toppedUp++;
+            }
+        }
+        catch (Exception ex)
+        {
+            Along.TraceOnce($"couldn't keep her stamina up: {ex.Message}");
+        }
+    }
+
+    /// <summary>For the log: whether she is sprinting, her stamina and how her weight holds her back.</summary>
+    private string Legs()
+    {
+        try
+        {
+            var player = BotOwner.GetPlayer;
+            var physical = player.Physical;
+            return $"sprint {(BotOwner.Mover.Sprinting ? "wanted" : "not wanted")} and {(player.IsSprintEnabled ? "on" : "off")}, "
+                + $"stamina {physical.Stamina.Current:0}/{(float)physical.Stamina.TotalCapacity:0}, "
+                + $"overweight {physical.Overweight:0.00} (sprint {physical.SprintOverweight:0.00})";
+        }
+        catch (Exception ex)
+        {
+            return $"legs unknown ({ex.GetType().Name})";
+        }
     }
 
     /// <summary>
@@ -640,48 +739,80 @@ internal class FollowLogic : CustomLogic
 
         BotOwner.Sprint(false);
         BotOwner.SetPose(Mathf.Clamp(main.PoseLevel, 0.3f, 1f));
+
+        // An enemy she knows of (the player's fight, a shot heard) is where she looks first
+        if (Follow.KnowsEnemy(BotOwner, 30f, out var enemy, out _))
+        {
+            BotOwner.Steering.LookToPoint(enemy + Vector3.up * 1.2f);
+            return;
+        }
+
         if (_watch == Vector3.zero || Time.time >= _nextWatch)
         {
-            _watch = Watch(main);
-            _nextWatch = Time.time + UnityEngine.Random.Range(4f, 9f);
+            _watch = Watch(main, _watch);
+            _nextWatch = Time.time + UnityEngine.Random.Range(3f, 6f);
         }
 
         BotOwner.Steering.LookToPoint(BotOwner.Position + Vector3.up * 1.5f + _watch * 20f);
     }
 
-    /// <summary>A direction to watch: one of the angles behind or beside the player, at random among those with open ground.</summary>
-    private Vector3 Watch(Player main)
+    /// <summary>
+    /// A direction to watch, scouting for trouble: the long sightlines round her, where a threat far off shows up.
+    /// Twelve directions measured out to 150 m; the longer the view the likelier she looks down it; the way the
+    /// player is looking counts for less (they have it), and she doesn't look the same way twice running.
+    /// </summary>
+    private Vector3 Watch(Player main, Vector3 last)
     {
-        var facing = main.Transform.forward;
-        facing.y = 0f;
-        if (facing.sqrMagnitude < 0.01f)
+        var looking = main.LookDirection;
+        looking.y = 0f;
+        if (looking.sqrMagnitude < 0.01f)
         {
-            facing = Vector3.forward;
+            looking = main.Transform.forward;
+            looking.y = 0f;
         }
 
-        facing.Normalize();
+        looking = looking.sqrMagnitude < 0.01f ? Vector3.forward : looking.normalized;
         var eye = BotOwner.Position + Vector3.up * 1.5f;
-        // Two times in three behind first; otherwise from an angle at random
-        var start = UnityEngine.Random.value < 0.66f ? 0 : UnityEngine.Random.Range(0, WatchAngles.Length);
-        var best = Vector3.zero;
-        var bestRoom = -1f;
-        for (var i = 0; i < WatchAngles.Length; i++)
+        var weights = new float[WatchDirections];
+        var directions = new Vector3[WatchDirections];
+        var total = 0f;
+        var offset = UnityEngine.Random.Range(0f, 360f / WatchDirections);
+        for (var i = 0; i < WatchDirections; i++)
         {
-            var direction = Quaternion.Euler(0f, WatchAngles[(start + i) % WatchAngles.Length], 0f) * facing;
-            var room = Physics.Raycast(eye, direction, out var hit, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : 40f;
-            if (room >= WatchClear)
+            var direction = Quaternion.Euler(0f, offset + i * 360f / WatchDirections, 0f) * Vector3.forward;
+            var room = Physics.Raycast(eye, direction, out var hit, WatchFar, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : WatchFar;
+            var weight = room < WatchClear ? 0f : room * room;
+            if (Vector3.Angle(direction, looking) <= 40f)
             {
-                return direction;
+                weight *= 0.25f;
             }
 
-            if (room > bestRoom)
+            if (last != Vector3.zero && Vector3.Angle(direction, last) < 20f)
             {
-                bestRoom = room;
-                best = direction;
+                weight *= 0.2f;
+            }
+
+            directions[i] = direction;
+            weights[i] = weight;
+            total += weight;
+        }
+
+        if (total <= 0f)
+        {
+            return -looking;
+        }
+
+        var pick = UnityEngine.Random.value * total;
+        for (var i = 0; i < WatchDirections; i++)
+        {
+            pick -= weights[i];
+            if (pick <= 0f)
+            {
+                return directions[i];
             }
         }
 
-        return best == Vector3.zero ? -facing : best;
+        return directions[WatchDirections - 1];
     }
 
     /// <summary>
@@ -727,4 +858,355 @@ internal class FollowLogic : CustomLogic
 
         return length;
     }
+}
+
+/// <summary>
+/// Overwatch: an enemy she knows of but doesn't see (heard, or the player's fight), and the player isn't pushing
+/// toward it. She takes a spot near the player with a clear line to where it was, crouches and watches it, so she
+/// is the one who sees it first; SAIN's combat (20, under this) shoots the moment she does. Off when she has just
+/// been hit or is under fire (SAIN's cover takes her), and while the player pushes (she pushes with them).
+/// </summary>
+internal class OverwatchLayer : CustomLayer
+{
+    private const float KnownFor = 30f;
+    // Sight flickers in a fight: an enemy seen this recently is still SAIN's to shoot
+    private const float SeenFor = 2f;
+    // After a hit she is SAIN's to get to cover and patch up (its medical class now hears the hits): overwatch
+    // stays off this long
+    private const float HitFor = 15f;
+    private float _seenAt = -100f;
+    private bool _lined;
+    private float _nextLine;
+
+    public OverwatchLayer(BotOwner botOwner, int priority)
+        : base(botOwner, priority)
+    {
+    }
+
+    public override string GetName() => "RheaOverwatch";
+
+    public override bool IsActive()
+    {
+        var active = Check(out var why);
+        if (active != _lined && CompanionsPlugin.RaidTrace.Value && Along.IsHer(BotOwner) && Time.time >= _nextLine)
+        {
+            _lined = active;
+            _nextLine = Time.time + 1.5f;
+            CompanionsPlugin.Log.LogInfo($"Rhea in raid: overwatch {(active ? "on" : "off")}: {why}.");
+        }
+
+        return active;
+    }
+
+    private bool Check(out string why)
+    {
+        why = "";
+        if (!CompanionsPlugin.RaidFollow.Value || !Along.IsHer(BotOwner) || float.IsInfinity(Follow.Distance(BotOwner)))
+        {
+            why = "not following";
+            return false;
+        }
+
+        if (Follow.SeesEnemy(BotOwner))
+        {
+            _seenAt = Time.time;
+        }
+
+        if (Time.time - _seenAt < SeenFor)
+        {
+            why = "she sees the enemy; SAIN's fight shoots";
+            return false;
+        }
+
+        if (!Follow.KnowsEnemy(BotOwner, KnownFor, out var place, out var age))
+        {
+            why = "no enemy known";
+            return false;
+        }
+
+        try
+        {
+            var memory = BotOwner.Memory;
+            if (memory != null && ((memory.LastTimeHit > 0f && Time.time - memory.LastTimeHit < HitFor) || memory.IsUnderFire))
+            {
+                why = "she's been hit or is under fire; SAIN's cover";
+                return false;
+            }
+        }
+        catch
+        {
+            // No memory yet: carry on
+        }
+
+        if (Along.PlayerLeads(place))
+        {
+            why = "you're pushing; she goes with you";
+            return false;
+        }
+
+        why = $"enemy last known {Vector3.Distance(Along.Main.Position, place):0} m from you, {age:0} s ago";
+        return true;
+    }
+
+    public override Action GetNextAction() => new Action(typeof(OverwatchLogic), "overwatch");
+
+    public override bool IsCurrentActionEnding() => false;
+}
+
+/// <summary>Takes a spot near the player with a line of sight to the enemy's last known place, crouches and watches it.</summary>
+internal class OverwatchLogic : CustomLogic
+{
+    // How far from the player her post may be: near first, never past the fight range
+    private static readonly float[] Rings = { 3f, 5.5f, 8f, 12f };
+    private const int RingDirections = 12;
+    private const float MaxFromPlayer = 20f;
+    private const float RunFrom = 10f;
+
+    private Vector3 _post;
+    private bool _hasPost;
+    private bool _clear;
+    private bool _crouch;
+    private Vector3 _pickedFor;
+    private Vector3 _pickedAt;
+    private float _nextPick;
+    private float _nextPath;
+    private readonly NavMeshPath _path = new NavMeshPath();
+
+    public OverwatchLogic(BotOwner botOwner)
+        : base(botOwner)
+    {
+    }
+
+    public override void Start()
+    {
+        BotOwner.PatrollingData?.Pause();
+        _hasPost = false;
+        _nextPick = 0f;
+        _nextPath = 0f;
+    }
+
+    public override void Stop()
+    {
+        BotOwner.PatrollingData?.Unpause();
+        BotOwner.Sprint(false);
+    }
+
+    public override void Update(CustomLayer.ActionData data)
+    {
+        var main = Along.Main;
+        if (main == null || !Follow.KnowsEnemy(BotOwner, 30f, out var enemy, out _))
+        {
+            return;
+        }
+
+        SoftHooks.ReleaseSain(BotOwner);
+        var now = Time.time;
+        if (!_hasPost || now >= _nextPick || (main.Position - _pickedAt).sqrMagnitude > 25f || (enemy - _pickedFor).sqrMagnitude > 25f)
+        {
+            Pick(main, enemy);
+            _nextPick = now + 4f;
+            _nextPath = 0f;
+        }
+
+        var look = enemy + Vector3.up * 1.2f;
+        var away = Vector3.Distance(BotOwner.Position, _post);
+        if (away > 1f)
+        {
+            try
+            {
+                BotOwner.DoorOpener.UpdateDoorInteractionStatus();
+            }
+            catch
+            {
+                // As in her following: the door opener is the game's
+            }
+
+            if (Doors.Busy(BotOwner))
+            {
+                BotOwner.Sprint(false);
+                return;
+            }
+
+            if (now >= _nextPath)
+            {
+                _nextPath = now + 2f;
+                BotOwner.GoToPoint(_post, true, 0.8f, false, false);
+            }
+
+            var run = away > RunFrom;
+            BotOwner.SetPose(1f);
+            BotOwner.SetTargetMoveSpeed(1f);
+            BotOwner.Sprint(run);
+            if (run)
+            {
+                BotOwner.Steering.LookToMovingDirection();
+            }
+            else
+            {
+                // Walking the last few metres she keeps her eyes, and her gun, on where the enemy was
+                BotOwner.Steering.LookToPoint(look);
+            }
+
+            return;
+        }
+
+        if (BotOwner.Mover.HasPathAndNoComplete)
+        {
+            BotOwner.Mover.Stop();
+        }
+
+        BotOwner.Sprint(false);
+        BotOwner.SetPose(_clear && _crouch ? 0.6f : _clear ? 1f : 0.8f);
+        BotOwner.Steering.LookToPoint(look);
+    }
+
+    /// <summary>
+    /// Her post, near the player (within 12 m where she stands, or on rings of 3 to 12 m round them, on their floor and
+    /// their side of any wall): one that sees the enemy's place, best with something solid in front at waist height
+    /// (a rock, a wall, a car) so she crouches behind it and shoots over it, and close to where she is. With none that
+    /// sees, the spot whose view gets furthest toward it.
+    /// </summary>
+    // An open post (nothing solid in front) only against an enemy this near
+    private const float OpenWithin = 50f;
+
+    private void Pick(Player main, Vector3 enemy)
+    {
+        _pickedFor = enemy;
+        _pickedAt = main.Position;
+        var target = enemy + Vector3.up * 1.2f;
+        if (!NavMesh.SamplePosition(main.Position, out var mine, 2f, NavMesh.AllAreas))
+        {
+            _post = BotOwner.Position;
+            _hasPost = true;
+            _clear = false;
+            _crouch = false;
+            return;
+        }
+
+        var here = BotOwner.Position;
+        var candidates = new List<(Vector3 spot, float score, bool crouch, bool covered, string how)>();
+        var bestPartial = here;
+        var bestReach = -1f;
+
+        void Consider(Vector3 spot, float ring, string how)
+        {
+            var crouch = Sees(spot, 1.1f, target, out var reach);
+            var stand = crouch || Sees(spot, 1.5f, target, out reach);
+            if (!stand)
+            {
+                if (reach > bestReach)
+                {
+                    bestReach = reach;
+                    bestPartial = spot;
+                }
+
+                return;
+            }
+
+            var covered = Covered(spot, target);
+            if (!covered && Vector3.Distance(spot, enemy) > OpenWithin)
+            {
+                // A far rifle (a Scav marksman at 80 m) outshoots her in the open: watch from cover or not at all
+                return;
+            }
+
+            var score = Vector3.Distance(here, spot) + ring * 0.3f + (covered ? 0f : 6f) + (crouch ? 0f : 2f);
+            candidates.Add((spot, score, crouch, covered, how));
+        }
+
+        if (Vector3.Distance(here, main.Position) <= MaxFromPlayer * 0.6f)
+        {
+            Consider(here, Vector3.Distance(here, main.Position), "where she stands");
+        }
+
+        var offset = UnityEngine.Random.Range(0f, 360f / RingDirections);
+        foreach (var ring in Rings)
+        {
+            for (var i = 0; i < RingDirections; i++)
+            {
+                var spot = main.Position + Quaternion.Euler(0f, offset + i * 360f / RingDirections, 0f) * Vector3.forward * ring;
+                if (NavMesh.SamplePosition(spot, out var hit, 1.5f, NavMesh.AllAreas)
+                    && Mathf.Abs(hit.position.y - mine.position.y) <= 1f
+                    && Vector3.Distance(hit.position, main.Position) <= MaxFromPlayer)
+                {
+                    Consider(hit.position, ring, $"{ring:0.#} m ring");
+                }
+            }
+        }
+
+        // The path test is the costly one: only the best few are walked out
+        candidates.Sort((a, b) => a.score.CompareTo(b.score));
+        var tried = 0;
+        foreach (var c in candidates)
+        {
+            if (tried++ >= 8)
+            {
+                break;
+            }
+
+            if ((c.spot - here).sqrMagnitude < 1f || OnTheirSide(mine.position, c.spot))
+            {
+                _crouch = c.crouch;
+                Chosen(c.spot, true, main, c.how + (c.covered ? ", cover in front" : ", in the open") + (c.crouch ? "" : ", standing to see"));
+                return;
+            }
+        }
+
+        _crouch = false;
+        Chosen(bestPartial, false, main, "no clear line; the best view toward it");
+    }
+
+    private void Chosen(Vector3 post, bool clear, Player main, string how)
+    {
+        var moved = !_hasPost || (post - _post).sqrMagnitude > 1f || clear != _clear;
+        _post = post;
+        _clear = clear;
+        _hasPost = true;
+        if (moved && CompanionsPlugin.RaidTrace.Value)
+        {
+            CompanionsPlugin.Log.LogInfo($"Rhea in raid: overwatch: post {Vector3.Distance(post, main.Position):0.0} m from you "
+                + $"({how}), {(clear ? "sightline" : "no sightline")} to the enemy's last place {Vector3.Distance(post, _pickedFor):0} m off.");
+        }
+    }
+
+    /// <summary>
+    /// A clear line from that eye height at the spot to the target, and how far the view gets when not. A hit near
+    /// the place (the enemy's own cover, the building they are in) counts as clear: 1.5 m, or 6% of the way when far.
+    /// </summary>
+    private static bool Sees(Vector3 spot, float height, Vector3 target, out float reach)
+    {
+        var eye = spot + Vector3.up * height;
+        var toward = target - eye;
+        var length = toward.magnitude;
+        if (length < 0.5f)
+        {
+            reach = length;
+            return true;
+        }
+
+        if (Physics.Raycast(eye, toward / length, out var hit, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            reach = hit.distance;
+            return hit.distance >= length - Mathf.Max(1.5f, length * 0.06f);
+        }
+
+        reach = length;
+        return true;
+    }
+
+    /// <summary>Something solid between the spot and the enemy at waist height, within 2.5 m: cover to shoot over.</summary>
+    private static bool Covered(Vector3 spot, Vector3 target)
+    {
+        var low = spot + Vector3.up * 0.55f;
+        var toward = target - low;
+        toward.y = Mathf.Clamp(toward.y, -toward.magnitude * 0.3f, toward.magnitude * 0.3f);
+        return Physics.Raycast(low, toward.normalized, out var hit, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+               && hit.distance > 0.3f;
+    }
+
+    /// <summary>On the player's side of any wall: joined to where they stand by a path hardly longer than the straight line.</summary>
+    private bool OnTheirSide(Vector3 from, Vector3 spot) =>
+        NavMesh.CalculatePath(from, spot, NavMesh.AllAreas, _path)
+        && _path.status == NavMeshPathStatus.PathComplete
+        && Along.Length(_path) <= Vector3.Distance(from, spot) * 1.5f + 1f;
 }

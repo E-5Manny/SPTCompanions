@@ -65,8 +65,18 @@ public record RunAlong
     /// <summary>Her line when the player asks from away (she is at the hideout).</summary>
     [JsonPropertyName("away")] public string Away { get; set; } = "";
 
+    /// <summary>
+    /// When she first comes along: after this many runs of her own, or (<see cref="OrStage"/>) from that story
+    /// stage, whichever comes first. Until then she only goes out alone. 0 for either leaves it out.
+    /// </summary>
+    [JsonPropertyName("opensAfter")] public int OpensAfter { get; set; }
+    [JsonPropertyName("orStage")] public int OrStage { get; set; }
+
     /// <summary>The bot difficulty she is made with ("easy", "normal", "hard", "impossible").</summary>
     [JsonPropertyName("difficulty")] public string Difficulty { get; set; } = "normal";
+
+    /// <summary>Her health on every limb but the head, in raid (current and maximum). 0 leaves the game's own.</summary>
+    [JsonPropertyName("limbHealth")] public int LimbHealth { get; set; }
 
     /// <summary>Came out with less than this share of her health: hurt (the injury <see cref="HurtInjury"/>), though she walked.</summary>
     [JsonPropertyName("hurtBelow")] public double HurtBelow { get; set; } = 0.4;

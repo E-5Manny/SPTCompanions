@@ -707,6 +707,34 @@ public class RunKitService(
         report.Used = Counted(report.Used.Concat(used));
     }
 
+    /// <summary>
+    /// What is in her kit now that she didn't go out with, by template and count (a stack of rounds she picked up adds
+    /// its count): what she searched out in raid and what the player handed her.
+    /// </summary>
+    public void Gained(List<Item> before, Kit kit, RunReport report)
+    {
+        var had = before.GroupBy(i => i.Template).ToDictionary(g => g.Key, g => g.Sum(Stack));
+        var oldIds = before.Select(i => i.Id.ToString()).ToHashSet();
+        var found = new List<RunItem>();
+        foreach (var group in kit.All.Where(i => !oldIds.Contains(i.Id.ToString())).GroupBy(i => i.Template))
+        {
+            // Parts on a new gun or rounds in a new magazine come with it: only what lies loose counts
+            var loose = group.Where(i => i.SlotId != "cartridges" && !(i.SlotId?.StartsWith("mod_") ?? false) && i.SlotId != "patron_in_weapon").ToList();
+            if (loose.Count == 0)
+            {
+                continue;
+            }
+
+            var gain = kit.All.Where(i => i.Template == group.Key).Sum(Stack) - had.GetValueOrDefault(group.Key);
+            if (gain > 0)
+            {
+                found.Add(Entry(loose[0], Math.Min(gain, loose.Sum(Stack))));
+            }
+        }
+
+        report.Found = Counted(report.Found.Concat(found));
+    }
+
     // ---------- items ----------
 
     public string Name(Item item) => itemHelper.GetItemName(item.Template);

@@ -61,6 +61,9 @@ internal static class Along
 
     internal static int Kills;
 
+    /// <summary>Her hits on others this raid (not kills): how well her aim works, for the log.</summary>
+    internal static int Hits;
+
     /// <summary>Until when she lies where she was patched up, getting her breath back.</summary>
     internal static float RecoverUntil;
 
@@ -392,6 +395,37 @@ internal static class Along
         }
     }
 
+    /// <summary>A group that has turned on her (fired on, or a same-side PMC deciding she is fair game): hers to fight back.</summary>
+    internal static void FightBack(BotsGroup other)
+    {
+        var group = Group;
+        if (Bot == null || group == null || other == null || other == group)
+        {
+            return;
+        }
+
+        var added = 0;
+        for (var i = 0; i < other.MembersCount; i++)
+        {
+            var member = other.Member(i);
+            var player = member?.GetPlayer;
+            if (player == null || member.IsDead || IsHer(member) || IsMain(player))
+            {
+                continue;
+            }
+
+            if (!group.Enemies.ContainsKey(player) && group.AddEnemy(player, EBotEnemyCause.initial))
+            {
+                added++;
+            }
+        }
+
+        if (added > 0 && CompanionsPlugin.RaidTrace.Value)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: {added} bot(s) hostile to her are now her enemies too.");
+        }
+    }
+
     private static void ShareAllEnemies(BotSpawner spawner)
     {
         var groups = spawner?.BotGame?.BotsController?.Groups();
@@ -418,6 +452,25 @@ internal static class Along
             return;
         }
 
+        // What the spawner gives every bot it makes (ActivateBotCallback) and our path skips. Without it every
+        // hit on her threw in her memory's revenge check (AIData.IsBossOrFollowerRequireRevenge), which cut off
+        // the rest of the hit's listeners: SAIN's medical and enemy events never heard she was hit, so she
+        // stood in the open taking a sniper's rounds and never pulled back to heal; and her death threw too.
+        try
+        {
+            if (bot.SpawnProfileData == null)
+            {
+                var settings = bot.Profile.Info.Settings;
+                bot.SpawnProfileData = new GetProfileDataParams(EPlayerSide.Usec, settings.Role, settings.BotDifficulty,
+                    999f, new BotSpawnParams());
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't give her bot its spawn data: {ex.Message}");
+        }
+
+        SharpenAim(bot);
         Bot = bot;
         if (patchedUp)
         {
@@ -446,6 +499,51 @@ internal static class Along
         CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is {(patchedUp ? "back on her feet" : "in the raid")} (bot {bot.ProfileId}, {bot.Profile.Info.Settings.Role}, group of her own).");
         EFT.Communications.NotificationManager.DisplayMessageNotification(patchedUp ? $"{_name} is back up." : $"{_name} is with you.");
     }
+
+    /// <summary>
+    /// Her aim, the "Her aim" setting: one more of the game's own in-game modifiers on her bot's current
+    /// settings, next to the ones SAIN puts there for difficulty, personality and map. SAIN takes off only its
+    /// own when it updates, so this one stays for her life. A patched-up bot is a new one and gets it again.
+    /// Lower spread and aim time are better; higher precision, sight range and spotting speed are better.
+    /// </summary>
+    private static void SharpenAim(BotOwner bot)
+    {
+        var aim = CompanionsPlugin.RaidAim.Value;
+        Aim = aim;
+        if (aim == HerAim.SAIN)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her aim: as SAIN has it.");
+            return;
+        }
+
+        var marksman = aim == HerAim.Marksman;
+        var modif = new BotSettingsInGameModif
+        {
+            ScatteringCoef = marksman ? 0.35f : 0.6f,
+            PriorityScatteringCoef = marksman ? 0.35f : 0.6f,
+            AccuratySpeedCoef = marksman ? 0.5f : 0.75f,
+            PrecicingSpeedCoef = marksman ? 1.5f : 1.2f,
+            VisibleDistCoef = marksman ? 1.4f : 1.2f,
+            RuntimeVisionEffectK = marksman ? 1.5f : 1.2f,
+        };
+        try
+        {
+            bot.Settings.Current.Apply(modif);
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her aim: {aim} (spread x{modif.ScatteringCoef}, aim time x{modif.AccuratySpeedCoef}, "
+                                         + $"precision x{modif.PrecicingSpeedCoef}, sight x{modif.VisibleDistCoef}, spotting x{modif.RuntimeVisionEffectK}, "
+                                         + $"recoil x{RecoilFactor}{(marksman ? ", head or chest" : "")}).");
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't sharpen her aim: {ex.Message}");
+        }
+    }
+
+    /// <summary>The aim she came in with (the setting is read as she comes in).</summary>
+    internal static HerAim Aim = HerAim.Marksman;
+
+    /// <summary>How much of SAIN's recoil her shots keep.</summary>
+    internal static float RecoilFactor => Aim == HerAim.Marksman ? 0.4f : Aim == HerAim.Sharp ? 0.7f : 1f;
 
     /// <summary>A point on the walkable ground a couple of metres behind the player, or where they stand.</summary>
     /// <summary>
@@ -539,7 +637,511 @@ internal static class Along
         RecoverUntil = 0f;
         CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is down ({player.LastDamageType}), {_downs} time(s) this raid; "
                                      + $"{_down.Items?.Count ?? 0} item(s) on her, {Kills} kill(s){(_corpse == null ? "; the game made no body" : "")}.");
-        EFT.Communications.NotificationManager.DisplayWarningNotification($"{_name} is down. Get to her with a med kit and patch her up.");
+        EFT.Communications.NotificationManager.DisplayMessageNotification(_corpse != null
+            ? $"{_name} is down. Get to her with a med kit and patch her up."
+            : $"{_name} is down. She pulled out and is making her own way back.");
+    }
+
+    // The watchdog: she must never be left standing half-dead (the game counting her dead with its death steps never
+    // run: frozen in place, every hit ignored). Seen once, after a bot's hit on her threw in the game's damage code.
+    private static float _deadSince = -1f;
+    private static float _nextWatchdog;
+    private static float _hitThrewAt = -100f;
+
+    /// <summary>A hit on her threw in the game's damage code (the diagnostic patch): the watchdog looks at once.</summary>
+    internal static void HitThrew()
+    {
+        _hitThrewAt = Time.time;
+        _nextWatchdog = 0f;
+    }
+
+    private static void Watchdog()
+    {
+        var her = Bot;
+        if (her == null || _corpse != null || Time.time < _nextWatchdog)
+        {
+            return;
+        }
+
+        _nextWatchdog = Time.time + 0.5f;
+        Player player;
+        try
+        {
+            player = her.GetPlayer;
+            if (player == null || player.HealthController == null || player.HealthController.IsAlive)
+            {
+                _deadSince = -1f;
+                return;
+            }
+        }
+        catch
+        {
+            return;
+        }
+
+        if (_deadSince < 0f)
+        {
+            _deadSince = Time.time;
+            return;
+        }
+
+        // Right after a hit on her threw, at once; otherwise give the game a second to finish on its own
+        if (Time.time - _deadSince < (Time.time - _hitThrewAt < 10f ? 0.2f : 1f))
+        {
+            return;
+        }
+
+        CompanionsPlugin.Log.LogWarning($"{Tag}: {_name} died without the game finishing it"
+                                        + (Time.time - _hitThrewAt < 10f ? " (right after a hit on her threw)" : "")
+                                        + $"; finishing it now (body {(CorpseField?.GetValue(player) == null ? "none yet" : "there")}).");
+        _deadSince = -1f;
+        if (CorpseField?.GetValue(player) == null)
+        {
+            FinishDeath(player, her);
+        }
+
+        try
+        {
+            Fell(player);
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: noting her down failed: {ex}");
+        }
+        if (_corpse == null && _down != null)
+        {
+            // No body to patch up: she goes, as she used to, and what she had goes in her report as it was
+            try
+            {
+                her.LeaveData.RemoveFromMap();
+                CompanionsPlugin.Log.LogInfo($"{Tag}: no body was made, so {_name} is taken off the map; she made her own way out.");
+            }
+            catch (Exception ex)
+            {
+                CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't take her off the map: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The game's own death steps (LocalPlayer.OnDead and Player.OnDead, then the bot's), one at a time, each on its
+    /// own: a step that fails is logged by name and the rest still run, so she lies down as a body that can be
+    /// patched up. Calling the game's OnDead whole failed again in the same place the first time this was seen.
+    /// The death events other mods listen to aren't raised again here (some may have run before the error).
+    /// </summary>
+    private static void FinishDeath(Player player, BotOwner bot)
+    {
+        var failed = new List<string>();
+        var damageType = player.LastDamageType;
+
+        void Step(string name, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                var inner = ex is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
+                failed.Add(name);
+                CompanionsPlugin.Log.LogWarning($"{Tag}: her death step \"{name}\" failed: {inner}");
+            }
+        }
+
+        // Plain reflection up the type's bases: AccessTools logs a warning for every member it doesn't find,
+        // and some of these are fields on one build and properties on another
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        MemberInfo Find(Type type, string name)
+        {
+            for (var t = type; t != null; t = t.BaseType)
+            {
+                var property = t.GetProperty(name, all | BindingFlags.DeclaredOnly);
+                if (property != null)
+                {
+                    return property;
+                }
+
+                var field = t.GetField(name, all | BindingFlags.DeclaredOnly);
+                if (field != null)
+                {
+                    return field;
+                }
+            }
+
+            return null;
+        }
+
+        object Get(object on, string name)
+        {
+            switch (Find(on.GetType(), name))
+            {
+                case PropertyInfo property: return property.GetValue(on);
+                case FieldInfo field: return field.GetValue(on);
+                default: throw new MissingMemberException(on.GetType().Name, name);
+            }
+        }
+
+        void Set(object on, string name, Func<Type, object> value)
+        {
+            switch (Find(on.GetType(), name))
+            {
+                case PropertyInfo property when property.CanWrite: property.SetValue(on, value(property.PropertyType)); break;
+                case FieldInfo field: field.SetValue(on, value(field.FieldType)); break;
+            }
+        }
+
+        object Call(object on, string name, params object[] args)
+        {
+            if (on == null)
+            {
+                return null;
+            }
+
+            var types = args.Select(a => a.GetType()).ToArray();
+            var method = AccessTools.Method(on.GetType(), name, types) ?? AccessTools.Method(on.GetType(), name);
+            if (method == null)
+            {
+                throw new MissingMethodException(on.GetType().Name, name);
+            }
+
+            return method.Invoke(on, args);
+        }
+
+        Step("culling", () => Call(Get(player, "botPlayerCulling"), "DisableCullingOnDead"));
+        Step("door", () => Call(player.MovementContext, "ReleaseDoorIfInteractingWithOne"));
+        Step("inventory view", () => Call(Get(player, "InventoryController"), "UnregisterView", player));
+        Step("animators", () =>
+        {
+            Set(player, "EnabledAnimators", type => Enum.ToObject(type, 0));
+            if (Get(player, "BodyAnimatorCommon") is Behaviour body)
+            {
+                body.enabled = false;
+            }
+
+            if (Get(player, "ArmsAnimatorCommon") is Behaviour arms)
+            {
+                arms.enabled = false;
+            }
+        });
+        Step("character controller", () =>
+        {
+            var controller = Get(player, "_characterController");
+            Set(controller, "isEnabled", _ => false);
+        });
+        Step("skills", () => Call(Get(player, "Skills"), "Terminate"));
+        Step("physical", () => Call(Get(player, "Physical"), "Unsubscribe"));
+        Step("hands", () => Call(Get(player, "HandsController"), "OnPlayerDead"));
+        Step("operations", () => Call(player, "FastForwardCurrentOperations"));
+        Step("body", () =>
+        {
+            var create = AccessTools.Method(typeof(Player), "CreateCorpse", Type.EmptyTypes);
+            var corpse = create.Invoke(player, null) as Corpse;
+            if (corpse == null)
+            {
+                throw new InvalidOperationException("the game made no body");
+            }
+
+            CorpseField.SetValue(player, corpse);
+            Set(corpse, "IsZombieCorpse", _ => false);
+        });
+        var made = CorpseField?.GetValue(player) as Corpse;
+        if (made != null)
+        {
+            Step("impulse", () => Call(player, "ApplyCorpseImpulse"));
+            Step("hands loot", () =>
+            {
+                var release = AccessTools.Method(typeof(Player), "ReleaseHand");
+                var callback = (Action)Delegate.CreateDelegate(typeof(Action), player, release);
+                Call(made, "SetItemInHandsLootedCallback", callback);
+            });
+            Step("drop and unregister", () =>
+            {
+                if (Call(player, "OnDeadCoroutine") is System.Collections.IEnumerator routine)
+                {
+                    player.StartCoroutine(routine);
+                }
+            });
+        }
+
+        Step("the bot's death", () => Call(bot, "OnDied", damageType));
+        CompanionsPlugin.Log.LogInfo($"{Tag}: her death finished by hand: {(made != null ? "she lies where she fell" : "no body")}"
+                                     + (failed.Count == 0 ? ", every step ran." : $"; failed: {string.Join(", ", failed)}."));
+    }
+
+    // The player's lead: where they were each second for the last few, so a push toward the enemy can be told
+    private static readonly Vector3[] PlayerTrail = new Vector3[6];
+    private static int _trailAt;
+    private static int _trailCount;
+    private static float _nextTrail;
+    private static bool _leading;
+    private static float _nextLeadLine;
+
+    private static void TrackPlayer()
+    {
+        if (Main == null || Time.time < _nextTrail)
+        {
+            return;
+        }
+
+        _nextTrail = Time.time + 1f;
+        PlayerTrail[_trailAt] = Main.Position;
+        _trailAt = (_trailAt + 1) % PlayerTrail.Length;
+        _trailCount = Math.Min(_trailCount + 1, PlayerTrail.Length);
+    }
+
+    // A push is only a push at close range: at 140 m, being a few metres nearer the enemy than her (taking cover on
+    // the rocks a step ahead of her) sent her walking out into the open field toward Raiders. Being ahead of her
+    // isn't leading either: she follows a few metres behind, so the player is always nearer an enemy in front of
+    // them (in the Scav base that sent her out after a Scav). Leading is moving toward it. Once leading, it
+    // holds a few seconds, so a step sideways doesn't flip her between pushing and holding.
+    private const float LeadWithin = 50f;
+    private const float LeadMoved = 6f;
+    private const float LeadHold = 5f;
+    private static float _leadUntil;
+    // She never takes point: a push stops before she is this much nearer the enemy than the player
+    private const float PointMargin = 2f;
+    // Falling back: the player has moved this far away from the enemy in the last five seconds
+    private const float BackMoved = 4f;
+    private const float BackHold = 6f;
+    private static float _backUntil;
+    private static bool _fallingBack;
+    private static float _nextBackLine;
+
+    /// <summary>
+    /// The player is leading toward that spot (an enemy's last known place, within 50 m of them): they have moved
+    /// toward it in the last five seconds. Then she pushes in with them, behind them; otherwise she holds and covers.
+    /// </summary>
+    internal static bool PlayerLeads(Vector3 target)
+    {
+        var her = Bot;
+        if (Main == null || her == null)
+        {
+            return false;
+        }
+
+        var now = Vector3.Distance(Main.Position, target);
+        var leads = false;
+        if (now <= LeadWithin && _trailCount == PlayerTrail.Length)
+        {
+            // The oldest sample is about five seconds ago
+            var then = Vector3.Distance(PlayerTrail[_trailAt], target);
+            leads = then - now >= LeadMoved;
+        }
+
+        if (leads)
+        {
+            _leadUntil = Time.time + LeadHold;
+        }
+        else if (_leading && now <= LeadWithin && Time.time < _leadUntil)
+        {
+            leads = true;
+        }
+
+        if (leads != _leading)
+        {
+            _leading = leads;
+            if (CompanionsPlugin.RaidTrace.Value && Time.time >= _nextLeadLine)
+            {
+                _nextLeadLine = Time.time + 2f;
+                CompanionsPlugin.Log.LogInfo($"{Tag}: {(leads ? "you're leading; she pushes with you" : "you've stopped pushing; she holds and covers")} "
+                                             + $"(you {now:0} m from the enemy's last place, she {Vector3.Distance(her.Position, target):0} m).");
+            }
+        }
+
+        return leads;
+    }
+
+    /// <summary>
+    /// A push toward that spot would put her ahead of the player: she is already about as near it as they are.
+    /// The player always takes point (the user's rule for her: support, never the one going in first).
+    /// </summary>
+    internal static bool TakesPoint(Vector3 target)
+    {
+        var her = Bot;
+        if (Main == null || her == null)
+        {
+            return false;
+        }
+
+        return Vector3.Distance(her.Position, target) < Vector3.Distance(Main.Position, target) + PointMargin;
+    }
+
+    /// <summary>
+    /// The player is falling back from that spot: they have moved 4 m or more away from it in the last five
+    /// seconds. Then she goes with them instead of holding where she is (holds a few seconds once on).
+    /// </summary>
+    internal static bool PlayerFallsBack(Vector3 target)
+    {
+        var her = Bot;
+        if (Main == null || her == null)
+        {
+            return false;
+        }
+
+        var back = false;
+        if (_trailCount == PlayerTrail.Length)
+        {
+            var then = Vector3.Distance(PlayerTrail[_trailAt], target);
+            back = Vector3.Distance(Main.Position, target) - then >= BackMoved;
+        }
+
+        if (back)
+        {
+            _backUntil = Time.time + BackHold;
+        }
+        else if (_fallingBack && Time.time < _backUntil)
+        {
+            back = true;
+        }
+
+        if (back != _fallingBack)
+        {
+            _fallingBack = back;
+            if (CompanionsPlugin.RaidTrace.Value && Time.time >= _nextBackLine)
+            {
+                _nextBackLine = Time.time + 2f;
+                CompanionsPlugin.Log.LogInfo($"{Tag}: {(back ? "you're falling back; she comes with you" : "you've stopped falling back")} "
+                                             + $"({Vector3.Distance(Main.Position, her.Position):0} m from you).");
+            }
+        }
+
+        return back;
+    }
+
+    /// <summary>She was hit in the last few seconds (by the game's memory of her being hit).</summary>
+    internal static bool HitRecently(BotOwner bot, float seconds)
+    {
+        try
+        {
+            var memory = bot?.Memory;
+            return memory != null && memory.LastTimeHit > 0f && Time.time - memory.LastTimeHit < seconds;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Where the enemy her brain is after was last known to be, or null with none.</summary>
+    internal static Vector3? EnemyPlace(BotOwner bot) => EnemyPlace(bot, out _);
+
+    /// <summary>
+    /// Where her enemy is or was last known to be, and how many seconds ago (0 when she sees them): SAIN's own
+    /// knowledge first (seen, heard, or told by the group), else the game's last sighting. Null with none.
+    /// </summary>
+    internal static Vector3? EnemyPlace(BotOwner bot, out float age)
+    {
+        age = float.MaxValue;
+        try
+        {
+            var enemy = bot?.Memory?.GoalEnemy;
+            if (enemy?.Person != null && enemy.IsVisible)
+            {
+                age = 0f;
+                return enemy.Person.Position;
+            }
+
+            if (SoftHooks.SainKnown(bot, out var known, out age))
+            {
+                return known;
+            }
+
+            if (enemy?.Person == null || !enemy.HaveSeen)
+            {
+                return null;
+            }
+
+            age = Time.time - enemy.TimeLastSeenReal;
+            return enemy.EnemyLastPositionReal;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // Callouts: when she spots someone, a note on screen and a line of hers, so the player knows where to look
+    private static readonly System.Collections.Generic.Dictionary<string, float> CalledOut = new System.Collections.Generic.Dictionary<string, float>();
+    private static float _nextCallout;
+    private static float _nextCalloutCheck;
+
+    private static void Callouts()
+    {
+        var her = Bot;
+        if (her == null || Main == null || !CompanionsPlugin.RaidCallouts.Value || Time.time < _nextCalloutCheck)
+        {
+            return;
+        }
+
+        _nextCalloutCheck = Time.time + 0.25f;
+        try
+        {
+            var enemy = her.Memory?.GoalEnemy;
+            var person = enemy?.Person;
+            if (person == null || !enemy.IsVisible || Time.time < _nextCallout)
+            {
+                return;
+            }
+
+            if (CalledOut.TryGetValue(person.ProfileId, out var at) && Time.time - at < 20f)
+            {
+                return;
+            }
+
+            CalledOut[person.ProfileId] = Time.time;
+            _nextCallout = Time.time + 4f;
+
+            var facing = Main.Transform.forward;
+            facing.y = 0f;
+            var toward = person.Position - Main.Position;
+            toward.y = 0f;
+            var angle = Vector3.SignedAngle(facing, toward, Vector3.up);
+            var side = angle > 0f ? "right" : "left";
+            var a = Mathf.Abs(angle);
+            var where = a <= 30f ? "front" : a <= 75f ? $"front-{side}" : a <= 120f ? side : a <= 150f ? $"behind-{side}" : "behind";
+            var metres = Mathf.Max(10, Mathf.RoundToInt(toward.magnitude / 10f) * 10);
+            var what = Kind(person.Profile?.Info?.Settings?.Role, person.Side);
+            EFT.Communications.NotificationManager.DisplayMessageNotification($"{_name}: {what}, {where}, {metres} m");
+            if (CompanionsPlugin.RaidTrace.Value)
+            {
+                CompanionsPlugin.Log.LogInfo($"{Tag}: contact called: {what}, {where}, {metres} m from you.");
+            }
+
+            var phrase = a <= 45f ? EPhraseTrigger.InTheFront
+                : a <= 150f ? (angle > 0f ? EPhraseTrigger.RightFlank : EPhraseTrigger.LeftFlank)
+                : EPhraseTrigger.OnFirstContact;
+            her.BotTalk?.Say(phrase, true);
+        }
+        catch (Exception ex)
+        {
+            TraceOnce($"couldn't call out a contact: {ex.Message}");
+        }
+    }
+
+    private static string Kind(WildSpawnType? role, EPlayerSide side)
+    {
+        var name = role?.ToString() ?? "";
+        if (name == "pmcBot")
+        {
+            return "Raider";
+        }
+
+        if (name == "exUsec")
+        {
+            return "Rogue";
+        }
+
+        if (name.StartsWith("pmc", StringComparison.OrdinalIgnoreCase) || side != EPlayerSide.Savage)
+        {
+            return "PMC";
+        }
+
+        if (name.StartsWith("boss", StringComparison.OrdinalIgnoreCase) || name.StartsWith("follower", StringComparison.OrdinalIgnoreCase))
+        {
+            return "boss's men";
+        }
+
+        return name.StartsWith("sectant", StringComparison.OrdinalIgnoreCase) ? "cultist" : "Scav";
     }
 
     /// <summary>The med kit the player would use on her: one with enough left for her, else the fullest one.</summary>
@@ -717,8 +1319,29 @@ internal static class Along
         }
     }
 
+    private static float _supportThrewAt = -100f;
+
     internal static void Tick()
     {
+        if (Active)
+        {
+            TrackPlayer();
+            Watchdog();
+            Callouts();
+            try
+            {
+                Support.Tick();
+            }
+            catch (Exception ex)
+            {
+                if (Time.time - _supportThrewAt > 10f)
+                {
+                    _supportThrewAt = Time.time;
+                    CompanionsPlugin.Log.LogWarning($"{Tag}: her support orders threw: {ex}");
+                }
+            }
+        }
+
         FightTrace();
         if (Time.time <= _traceUntil && Time.time >= _nextLook)
         {
@@ -808,6 +1431,7 @@ internal static class Along
         try
         {
             var report = _corpse != null ? BodyReport()
+                : _down != null ? DownReport()
                 : Bot != null ? Report("out", Bot.Profile.Inventory.Equipment, Bot.GetPlayer.HealthController)
                 : null;
             if (report == null)
@@ -818,7 +1442,7 @@ internal static class Along
 
             var sent = CompanionApi.AlongReportNow(report);
             CompanionsPlugin.Log.LogInfo($"{Tag}: report {(sent ? "sent" : "NOT sent")}: {report.Outcome}, {report.Items?.Count ?? 0} item(s), "
-                                         + $"{Math.Round(report.Limbs.Sum(l => l.Current))}/{Math.Round(report.Limbs.Sum(l => l.Max))} health, {report.Kills} kill(s).");
+                                         + $"{Math.Round(report.Limbs.Sum(l => l.Current))}/{Math.Round(report.Limbs.Sum(l => l.Max))} health, {report.Kills} kill(s), {Hits} hit(s).");
         }
         catch (Exception ex)
         {
@@ -864,13 +1488,33 @@ internal static class Along
         return report;
     }
 
+    /// <summary>Down with no body left to read: what she had as she fell.</summary>
+    private static AlongReportRequest DownReport()
+    {
+        _down.Kills = Kills;
+        return _down;
+    }
+
     private static void Reset()
     {
+        Support.Reset();
+        _deadSince = -1f;
+        _hitThrewAt = -100f;
+        _trailCount = 0;
+        _trailAt = 0;
+        _fallingBack = false;
+        _backUntil = 0f;
+        _leading = false;
+        _leadUntil = 0f;
+        CalledOut.Clear();
+        _nextCallout = 0f;
         ProfileId = null;
         Bot = null;
         Group = null;
         Main = null;
         Kills = 0;
+        Hits = 0;
+        AlongAimPartPatch.Clear();
         _botId = null;
         _profile = null;
         _down = null;
@@ -883,4 +1527,12 @@ internal static class Along
         _lastAction = null;
         RecoverUntil = 0f;
     }
+}
+
+/// <summary>How well she shoots: the "Her aim" setting.</summary>
+public enum HerAim
+{
+    Marksman,
+    Sharp,
+    SAIN,
 }
