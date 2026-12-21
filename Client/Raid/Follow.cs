@@ -118,6 +118,16 @@ internal static class Follow
         place = default;
         var known = Along.EnemyPlace(bot, out age);
         var main = Along.Main;
+
+        // An enemy the player marked counts as known while the mark is fresh, unless she knows of one more lately
+        if (Command.FreshMark(out var marked, out var markAge) && markAge <= within
+            && (!known.HasValue || known.Value == Vector3.zero || age > markAge))
+        {
+            place = marked;
+            age = markAge;
+            return true;
+        }
+
         if (!known.HasValue || main == null || age > within || known.Value == Vector3.zero
             || Vector3.Distance(known.Value, main.Position) > 250f)
         {
@@ -126,6 +136,48 @@ internal static class Follow
 
         place = known.Value;
         return true;
+    }
+
+    /// <summary>
+    /// What overwatch keeps her eyes on: an enemy she knows of (within 30 s), or else the spot the player told her to
+    /// watch. <paramref name="enemy"/> says which.
+    /// </summary>
+    internal static bool WatchPlace(BotOwner bot, out Vector3 place, out float age, out bool enemy)
+    {
+        enemy = KnowsEnemy(bot, 30f, out place, out age);
+        if (enemy)
+        {
+            return true;
+        }
+
+        if (Command.Watching)
+        {
+            place = Command.Spot;
+            age = 0f;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Where to point her eyes and gun to watch a place: along the direction to it, well out (20 m at least), and not
+    /// steeply up or down. Aiming at a point a metre or two away she twitched up and down: each small turn of her
+    /// body moved where she aims from enough to swing the angle back (seen with Watch there, 2026-12-21).
+    /// </summary>
+    internal static Vector3 LookOut(BotOwner bot, Vector3 place)
+    {
+        var eye = bot.Position + Vector3.up * 1.5f;
+        var toward = place - eye;
+        var distance = toward.magnitude;
+        if (distance < 0.1f)
+        {
+            return place;
+        }
+
+        toward /= distance;
+        toward.y = Mathf.Clamp(toward.y, -0.45f, 0.45f);
+        return eye + toward.normalized * Mathf.Max(distance, 20f);
     }
 
     /// <summary>How far she is from the player, or infinity when either is gone.</summary>
@@ -250,6 +302,9 @@ internal class CatchUpLayer : CustomLayer
     // When the player falls back from a fight she goes with them, to their side
     private const float BackAt = 6f;
     private const float BackTo = 3f;
+    // Holding a spot she fights within about 10 m of it (the user's choice): past this she goes back to it
+    private const float SpotAt = 12f;
+    private const float SpotBackTo = 4f;
     private bool _far;
     private bool _leash;
     private bool _back;
@@ -281,9 +336,27 @@ internal class CatchUpLayer : CustomLayer
             _seenAt = Time.time;
         }
 
+        // Regroup: back to the player whatever is going on (23 is over SAIN's fight, 20)
+        if (Command.Regrouping)
+        {
+            _far = true;
+            _leash = _back = false;
+            return true;
+        }
+
+        // Holding a spot: back to it when a fight has drawn her off it, never to the player
+        if (Command.Holding)
+        {
+            var fromSpot = Vector3.Distance(BotOwner.Position, Command.Spot);
+            _far = _far ? fromSpot > SpotBackTo : fromSpot > SpotAt;
+            _leash = _back = false;
+            return _far;
+        }
+
         var engaged = Time.time - _seenAt < SeenFor;
         var knows = Follow.KnowsEnemy(BotOwner, KnownFor, out var place, out _);
-        var known = engaged || knows;
+        // Told to watch a spot she may take a post further out than the quiet leash allows
+        var known = engaged || knows || Command.Watching;
         _far = _far ? distance > StopAt : distance > (known ? FightAt : StartAt);
         _leash = !known && (_leash ? distance > LeashTo : distance > LeashAt);
         // The player pulling back from a fight takes her with them: in the Scav base the user fell back inside
@@ -292,7 +365,8 @@ internal class CatchUpLayer : CustomLayer
         return _far || _leash || _back;
     }
 
-    public override Action GetNextAction() => new Action(typeof(FollowLogic), _far ? "catch up" : _back ? "fall back" : "leash");
+    public override Action GetNextAction() => new Action(typeof(FollowLogic),
+        Command.Regrouping ? "regroup" : Command.Holding ? "back to her spot" : _far ? "catch up" : _back ? "fall back" : "leash");
 
     public override bool IsCurrentActionEnding() => false;
 }
@@ -305,10 +379,16 @@ internal class FollowLogic : CustomLogic
 {
     private const float Arrive = 3f;
     private const float Leave = 5.5f;
+    private const float SpotArrive = 1.2f;
+    private const float SpotLeave = 3f;
+    // Regrouping she runs the whole way, and doesn't run out of breath doing it
+    private const float RegroupRun = 4f;
+    private const float RegroupKeepUp = 6f;
     private const float RunFrom = 12f;
     private const float KeepUpFrom = 15f;
     private int _toppedUp;
 
+    private const float HoldPose = 0.7f;
     private const float WatchClear = 8f;
     private const float WatchFar = 150f;
     private const int WatchDirections = 12;
@@ -389,8 +469,10 @@ internal class FollowLogic : CustomLogic
         }
 
         SoftHooks.ReleaseSain(BotOwner);
-        var distance = Vector3.Distance(BotOwner.Position, main.Position);
-        _moving = _moving ? distance > Arrive : distance > Leave;
+        // Holding a spot, the spot is where she goes and stays; otherwise the player
+        var hold = Command.Holding;
+        var distance = hold ? Vector3.Distance(BotOwner.Position, Command.Spot) : Vector3.Distance(BotOwner.Position, main.Position);
+        _moving = _moving ? distance > (hold ? SpotArrive : Arrive) : distance > (hold ? SpotLeave : Leave);
         if (!_traced)
         {
             _traced = true;
@@ -470,7 +552,7 @@ internal class FollowLogic : CustomLogic
             return;
         }
 
-        if (WaitHere(main, distance, now))
+        if (!Command.Holding && !Command.Regrouping && WaitHere(main, distance, now))
         {
             Hold(main);
             return;
@@ -488,7 +570,7 @@ internal class FollowLogic : CustomLogic
             _nextPath = 0f;
         }
 
-        var target = Behind(main);
+        var target = Command.Holding ? Command.Spot : Behind(main);
         if (now >= _nextPath || (target - _lastTarget).sqrMagnitude > 4f)
         {
             _nextPath = now + 2f;
@@ -504,7 +586,7 @@ internal class FollowLogic : CustomLogic
             _linePos = BotOwner.Position;
             _lineAt = now;
             _nextLine = now + 3f;
-            CompanionsPlugin.Log.LogInfo($"Rhea in raid: following, {distance:0.0} m from you"
+            CompanionsPlugin.Log.LogInfo($"Rhea in raid: {(Command.Holding ? $"going to her spot, {distance:0.0} m off" : $"{(Command.Regrouping ? "regrouping" : "following")}, {distance:0.0} m from you")}"
                 + (_route >= 0f ? $" ({_route:0} m on foot)" : "") + $", path {_path}, "
                 + $"{(BotOwner.Mover.IsMoving ? "moving" : "NOT MOVING")} ({covered:0.0} m/s since the last line), {Legs()}"
                 + (_toppedUp > 0 ? $", stamina topped up {_toppedUp} time(s)" : "") + ".");
@@ -513,10 +595,12 @@ internal class FollowLogic : CustomLogic
 
         BotOwner.SetPose(1f);
         BotOwner.SetTargetMoveSpeed(1f);
-        var sprint = distance > RunFrom || (main.IsSprintEnabled && distance > Leave);
+        var sprint = Command.Regrouping ? distance > RegroupRun
+            : Command.Holding ? distance > RunFrom
+            : distance > RunFrom || (main.IsSprintEnabled && distance > Leave);
         if (sprint)
         {
-            KeepUp(distance);
+            KeepUp(distance, Command.Regrouping ? RegroupKeepUp : KeepUpFrom);
         }
 
         BotOwner.Sprint(sprint);
@@ -527,9 +611,9 @@ internal class FollowLogic : CustomLogic
     /// Running to catch up, she doesn't run out of breath: a bot's stamina is the game's own, and with her kit's
     /// weight it ran out, so she fell 37 m behind a sprinting player at a walk. Only when she is well behind.
     /// </summary>
-    private void KeepUp(float distance)
+    private void KeepUp(float distance, float from)
     {
-        if (distance < KeepUpFrom)
+        if (distance < from)
         {
             return;
         }
@@ -738,12 +822,14 @@ internal class FollowLogic : CustomLogic
         }
 
         BotOwner.Sprint(false);
-        BotOwner.SetPose(Mathf.Clamp(main.PoseLevel, 0.3f, 1f));
+        // Holding a spot on her own she keeps low; with the player she matches their pose
+        BotOwner.SetPose(Command.Holding ? HoldPose : Mathf.Clamp(main.PoseLevel, 0.3f, 1f));
 
-        // An enemy she knows of (the player's fight, a shot heard) is where she looks first
-        if (Follow.KnowsEnemy(BotOwner, 30f, out var enemy, out _))
+        // An enemy she knows of (the player's fight, a shot heard) is where she looks first; then a spot she was
+        // told to watch
+        if (Follow.WatchPlace(BotOwner, out var enemy, out _, out _))
         {
-            BotOwner.Steering.LookToPoint(enemy + Vector3.up * 1.2f);
+            BotOwner.Steering.LookToPoint(Follow.LookOut(BotOwner, enemy + Vector3.up * 1.2f));
             return;
         }
 
@@ -763,6 +849,7 @@ internal class FollowLogic : CustomLogic
     /// </summary>
     private Vector3 Watch(Player main, Vector3 last)
     {
+        var holding = Command.Holding;
         var looking = main.LookDirection;
         looking.y = 0f;
         if (looking.sqrMagnitude < 0.01f)
@@ -782,7 +869,16 @@ internal class FollowLogic : CustomLogic
             var direction = Quaternion.Euler(0f, offset + i * 360f / WatchDirections, 0f) * Vector3.forward;
             var room = Physics.Raycast(eye, direction, out var hit, WatchFar, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : WatchFar;
             var weight = room < WatchClear ? 0f : room * room;
-            if (Vector3.Angle(direction, looking) <= 40f)
+            if (holding)
+            {
+                // On a spot of her own: mostly the way she was set to face (away from the player, or the way they
+                // faced when they sent her), the rest of the time any long view round her
+                if (Vector3.Angle(direction, Command.Facing) <= 60f)
+                {
+                    weight *= 3f;
+                }
+            }
+            else if (Vector3.Angle(direction, looking) <= 40f)
             {
                 weight *= 0.25f;
             }
@@ -799,7 +895,7 @@ internal class FollowLogic : CustomLogic
 
         if (total <= 0f)
         {
-            return -looking;
+            return holding ? Command.Facing : -looking;
         }
 
         var pick = UnityEngine.Random.value * total;
@@ -907,6 +1003,12 @@ internal class OverwatchLayer : CustomLayer
             return false;
         }
 
+        if (Command.Holding || Command.Regrouping)
+        {
+            why = Command.Holding ? "she holds her spot" : "she is regrouping on you";
+            return false;
+        }
+
         if (Follow.SeesEnemy(BotOwner))
         {
             _seenAt = Time.time;
@@ -920,6 +1022,12 @@ internal class OverwatchLayer : CustomLayer
 
         if (!Follow.KnowsEnemy(BotOwner, KnownFor, out var place, out var age))
         {
+            if (Command.Watching)
+            {
+                why = $"you told her to watch a spot {Vector3.Distance(Along.Main.Position, Command.Spot):0} m from you";
+                return !HitLately();
+            }
+
             why = "no enemy known";
             return false;
         }
@@ -938,7 +1046,7 @@ internal class OverwatchLayer : CustomLayer
             // No memory yet: carry on
         }
 
-        if (Along.PlayerLeads(place))
+        if (!Command.Watching && Along.PlayerLeads(place))
         {
             why = "you're pushing; she goes with you";
             return false;
@@ -946,6 +1054,19 @@ internal class OverwatchLayer : CustomLayer
 
         why = $"enemy last known {Vector3.Distance(Along.Main.Position, place):0} m from you, {age:0} s ago";
         return true;
+    }
+
+    private bool HitLately()
+    {
+        try
+        {
+            var memory = BotOwner.Memory;
+            return memory != null && ((memory.LastTimeHit > 0f && Time.time - memory.LastTimeHit < HitFor) || memory.IsUnderFire);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public override Action GetNextAction() => new Action(typeof(OverwatchLogic), "overwatch");
@@ -963,6 +1084,8 @@ internal class OverwatchLogic : CustomLogic
     private const float RunFrom = 10f;
 
     private Vector3 _post;
+    // Watching a real enemy's place, not only a spot the player pointed at
+    private bool _real = true;
     private bool _hasPost;
     private bool _clear;
     private bool _crouch;
@@ -994,10 +1117,12 @@ internal class OverwatchLogic : CustomLogic
     public override void Update(CustomLayer.ActionData data)
     {
         var main = Along.Main;
-        if (main == null || !Follow.KnowsEnemy(BotOwner, 30f, out var enemy, out _))
+        if (main == null || !Follow.WatchPlace(BotOwner, out var enemy, out _, out var real))
         {
             return;
         }
+
+        _real = real;
 
         SoftHooks.ReleaseSain(BotOwner);
         var now = Time.time;
@@ -1008,7 +1133,7 @@ internal class OverwatchLogic : CustomLogic
             _nextPath = 0f;
         }
 
-        var look = enemy + Vector3.up * 1.2f;
+        var look = Follow.LookOut(BotOwner, enemy + Vector3.up * 1.2f);
         var away = Vector3.Distance(BotOwner.Position, _post);
         if (away > 1f)
         {
@@ -1104,7 +1229,7 @@ internal class OverwatchLogic : CustomLogic
             }
 
             var covered = Covered(spot, target);
-            if (!covered && Vector3.Distance(spot, enemy) > OpenWithin)
+            if (_real && !covered && Vector3.Distance(spot, enemy) > OpenWithin)
             {
                 // A far rifle (a Scav marksman at 80 m) outshoots her in the open: watch from cover or not at all
                 return;
@@ -1165,7 +1290,7 @@ internal class OverwatchLogic : CustomLogic
         if (moved && CompanionsPlugin.RaidTrace.Value)
         {
             CompanionsPlugin.Log.LogInfo($"Rhea in raid: overwatch: post {Vector3.Distance(post, main.Position):0.0} m from you "
-                + $"({how}), {(clear ? "sightline" : "no sightline")} to the enemy's last place {Vector3.Distance(post, _pickedFor):0} m off.");
+                + $"({how}), {(clear ? "sightline" : "no sightline")} to {(_real ? "the enemy's last place" : "the spot you pointed at")} {Vector3.Distance(post, _pickedFor):0} m off.");
         }
     }
 

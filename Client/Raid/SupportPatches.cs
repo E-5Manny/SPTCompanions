@@ -47,6 +47,8 @@ public class SupportMenuOnHerPatch : ModulePatch
 /// <summary>"Have her search it" on a body's menu (not her own), "Have her take it" on something lying on the ground.</summary>
 public class SupportSearchBodyPatch : ModulePatch
 {
+    private static bool _sawBodyOnHer;
+
     protected override MethodBase GetTargetMethod() =>
         AccessTools.Method(typeof(InteractionContextHelper), nameof(InteractionContextHelper.GetAvailableActions), new[] { typeof(GamePlayerOwner), typeof(LootItem) });
 
@@ -80,6 +82,19 @@ public class SupportSearchBodyPatch : ModulePatch
 
             if (Along.IsHerBody(body))
             {
+                return;
+            }
+
+            // A body left on the object her living bot now wears (see Along.NoOldBody): not loot
+            if (Along.IsHer(body.GetComponent<Player>()))
+            {
+                __result = null;
+                if (!_sawBodyOnHer)
+                {
+                    _sawBodyOnHer = true;
+                    CompanionsPlugin.Log.LogWarning("Rhea in raid: you looked at her and the game saw a body; its menu is left out.");
+                }
+
                 return;
             }
 

@@ -253,7 +253,7 @@ public static class TaskBarHooks
     private static Sprite _orderIcon;
 
     /// <summary>A white 48 px glyph from a coverage function (0 to 1 per pixel centre), tinted by the tab like the other icons.</summary>
-    private static Sprite Glyph(string name, Func<float, float, float> coverage)
+    internal static Sprite Glyph(string name, Func<float, float, float> coverage)
     {
         const int size = 48;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)

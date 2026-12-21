@@ -1264,12 +1264,68 @@ internal static class Support
 
     internal const float SearchFrom = 35f;
 
-    /// <summary>The key: the body or container the player is looking at (out to <see cref="SearchFrom"/> m).</summary>
-    private static void SearchWhatYouLookAt(Player main)
+    /// <summary>The key (or the wheel): the body or container the player is looking at (out to <see cref="SearchFrom"/> m).</summary>
+    internal static void SearchWhatYouLookAt(Player main)
     {
-        LootableContainer container = main.InteractableObject as LootableContainer;
-        Corpse body = main.InteractableObject as Corpse;
-        LootItem loose = body == null ? main.InteractableObject as LootItem : null;
+        LookingAt(main, out var container, out var body, out var loose);
+        if (container != null)
+        {
+            Search(container, null);
+        }
+        else if (body != null)
+        {
+            Search(null, body);
+        }
+        else if (loose != null)
+        {
+            PickUp(loose);
+        }
+        else
+        {
+            Say("Search what? Look at a body, a container or something on the ground.");
+        }
+    }
+
+    /// <summary>
+    /// For the wheel: what the search slice would do now ("Search that", "Take that") and why it can't (or null).
+    /// </summary>
+    internal static string LookTarget(Player main, out string label)
+    {
+        label = "Search that";
+        if (!Ready(out _, out _))
+        {
+            return "she can't";
+        }
+
+        LookingAt(main, out var container, out var body, out var loose);
+        if (loose != null)
+        {
+            label = "Take that";
+            return PickUpRefusal(loose);
+        }
+
+        if (container == null && body == null)
+        {
+            return "nothing in your sights";
+        }
+
+        var where = container != null ? container.transform.position : BodyPosition(body);
+        if (Vector3.Distance(where, main.Position) > SearchFrom)
+        {
+            return $"too far: {SearchFrom:0} m at most";
+        }
+
+        return SearchRefusal(container, body);
+    }
+
+    /// <summary>Whether she can be handed an order at all (in the raid, up, the player alive).</summary>
+    internal static bool CanTakeOrders => Ready(out _, out _);
+
+    private static void LookingAt(Player main, out LootableContainer container, out Corpse body, out LootItem loose)
+    {
+        container = main.InteractableObject as LootableContainer;
+        body = main.InteractableObject as Corpse;
+        loose = body == null ? main.InteractableObject as LootItem : null;
         if (container == null && body == null && loose == null)
         {
             try
@@ -1292,23 +1348,6 @@ internal static class Support
             {
                 CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't see what you point at: {ex.Message}");
             }
-        }
-
-        if (container != null)
-        {
-            Search(container, null);
-        }
-        else if (body != null)
-        {
-            Search(null, body);
-        }
-        else if (loose != null)
-        {
-            PickUp(loose);
-        }
-        else
-        {
-            Say("Search what? Look at a body, a container or something on the ground.");
         }
     }
 

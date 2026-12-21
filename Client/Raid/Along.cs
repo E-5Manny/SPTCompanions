@@ -378,13 +378,13 @@ internal static class Along
                 continue;
             }
 
-            if (!group.Enemies.ContainsKey(player) && group.AddEnemy(player, EBotEnemyCause.initial))
+            if (!Has(group, member) && group.AddEnemy(player, EBotEnemyCause.initial))
             {
                 added++;
             }
         }
 
-        if (!other.Enemies.ContainsKey(her))
+        if (!Has(other, her))
         {
             other.AddEnemy(her, EBotEnemyCause.initial);
         }
@@ -414,7 +414,7 @@ internal static class Along
                 continue;
             }
 
-            if (!group.Enemies.ContainsKey(player) && group.AddEnemy(player, EBotEnemyCause.initial))
+            if (!Has(group, member) && group.AddEnemy(player, EBotEnemyCause.initial))
             {
                 added++;
             }
@@ -423,6 +423,113 @@ internal static class Along
         if (added > 0 && CompanionsPlugin.RaidTrace.Value)
         {
             CompanionsPlugin.Log.LogInfo($"{Tag}: {added} bot(s) hostile to her are now her enemies too.");
+        }
+    }
+
+    /// <summary>
+    /// A bot and her, by the game's own rules: hostile one way is hostile both ways (a bot that would shoot her
+    /// is hers to fight, and one she would shoot learns so the moment she fires anyway), and a group hostile to
+    /// the player is hers too. True when the two of them weren't already enemies both ways.
+    /// </summary>
+    internal static bool Pair(BotsGroup other, BotOwner bot, string why)
+    {
+        var her = Bot;
+        var group = Group;
+        if (her == null || group == null || other == null || bot == null || other == group || IsHer(bot) || bot.IsDead)
+        {
+            return false;
+        }
+
+        // Santa: his group refuses any AI as an enemy (the game's own rule), so pairing never took on his side
+        // and every sweep added him to hers again. He is nobody's enemy; one already hers is let go.
+        if (bot.Profile?.Info?.Settings?.Role == WildSpawnType.gifter)
+        {
+            if (Has(group, bot))
+            {
+                group.RemoveEnemy(bot);
+                if (bot.GetPlayer != null)
+                {
+                    group.RemoveEnemy(bot.GetPlayer);
+                }
+            }
+
+            return false;
+        }
+
+        var before = Has(group, bot);
+        var mine = before || group.IsPlayerEnemy(bot);
+        var theirs = Has(other, her) || other.IsPlayerEnemy(her);
+        if (mine || theirs)
+        {
+            // Bots go in by their BotOwner, as the game's own spawner adds them
+            if (!Has(other, her))
+            {
+                other.AddEnemy(her, EBotEnemyCause.initial);
+            }
+
+            // A group that won't take her as its enemy, and that she isn't hostile to by the game's rules, stays
+            // out of hers: she doesn't start a fight with bots that would never fight her
+            if (!Has(group, bot) && (mine || Has(other, her)))
+            {
+                group.AddEnemy(bot, EBotEnemyCause.initial);
+            }
+        }
+
+        ShareEnemies(other, why);
+        return !before && Has(group, bot);
+    }
+
+    /// <summary>A bot in a group's enemies, under either key the game uses for one (its BotOwner or its Player).</summary>
+    internal static bool Has(BotsGroup group, BotOwner bot) =>
+        group.Enemies.ContainsKey(bot) || (bot.GetPlayer != null && group.Enemies.ContainsKey(bot.GetPlayer));
+
+    private static float _nextSweep;
+
+    /// <summary>
+    /// Every two seconds, every bot in the raid, however it came in. Bots another mod spawns by a path of its
+    /// own never pass the spawner's group step (where <see cref="AlongNewGroupPatch"/> pairs them with her):
+    /// the RUAF squads at Customs' checkpoints spawned after her that way, and she watched them across the
+    /// lake as no enemies of hers until they opened fire.
+    /// </summary>
+    private static void Sweep()
+    {
+        if (Bot == null || Group == null || Main == null || Time.time < _nextSweep)
+        {
+            return;
+        }
+
+        _nextSweep = Time.time + 2f;
+        try
+        {
+            var bots = Singleton<IBotGame>.Instance?.BotsController?.Bots?.BotOwners;
+            if (bots == null)
+            {
+                return;
+            }
+
+            List<string> found = null;
+            foreach (var bot in bots.ToList())
+            {
+                if (bot == null || bot.IsDead || IsHer(bot) || bot.BotsGroup == null || bot.BotsGroup == Group)
+                {
+                    continue;
+                }
+
+                if (Pair(bot.BotsGroup, bot, "found in a sweep"))
+                {
+                    (found ??= new List<string>()).Add(bot.Profile?.Info?.Settings?.Role.ToString() ?? "bot");
+                }
+            }
+
+            if (found != null && CompanionsPlugin.RaidTrace.Value)
+            {
+                var named = string.Join(", ", found.GroupBy(r => r).Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key));
+                CompanionsPlugin.Log.LogInfo($"{Tag}: the sweep found {found.Count} bot(s) she didn't know were enemies ({named}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            TraceOnce($"couldn't sweep the raid's bots: {ex.Message}");
         }
     }
 
@@ -471,6 +578,7 @@ internal static class Along
         }
 
         SharpenAim(bot);
+        NoOldBody(bot);
         Bot = bot;
         if (patchedUp)
         {
@@ -498,6 +606,45 @@ internal static class Along
         SoftHooks.KeepAwake(bot);
         CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is {(patchedUp ? "back on her feet" : "in the raid")} (bot {bot.ProfileId}, {bot.Profile.Info.Settings.Role}, group of her own).");
         EFT.Communications.NotificationManager.DisplayMessageNotification(patchedUp ? $"{_name} is back up." : $"{_name} is with you.");
+    }
+
+    /// <summary>
+    /// A player object taken from the game's pool can still carry the body of whoever had it last (the game
+    /// sends a body's object back to the pool with the body on it). On her, that body would answer the
+    /// crosshair in her place: anything of the kind on her new object goes.
+    /// </summary>
+    private static void NoOldBody(BotOwner bot)
+    {
+        try
+        {
+            var player = bot.GetPlayer;
+            if (player == null)
+            {
+                return;
+            }
+
+            var removed = 0;
+            foreach (var stale in player.GetComponentsInParent<InteractableObject>(true))
+            {
+                UnityEngine.Object.DestroyImmediate(stale);
+                removed++;
+            }
+
+            foreach (var stale in player.GetComponentsInChildren<Corpse>(true))
+            {
+                UnityEngine.Object.DestroyImmediate(stale);
+                removed++;
+            }
+
+            if (removed > 0)
+            {
+                CompanionsPlugin.Log.LogInfo($"{Tag}: her new body came with an old corpse's loot on it ({removed}); removed.");
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't check her new body for an old corpse: {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -529,9 +676,19 @@ internal static class Along
         try
         {
             bot.Settings.Current.Apply(modif);
+            // Her own copy of the difficulty file (the game copies it for every bot): no shots thrown wide on
+            // purpose at a new target (a USEC's file leaves the game's default, three or four at 200-300 m),
+            // the aim settling as tight as BirdEye's once she has held it, and spread growing less with range.
+            var aiming = bot.Settings.FileSettings.Aiming;
+            aiming.BAD_SHOOTS_MIN = 0;
+            aiming.BAD_SHOOTS_MAX = 0;
+            aiming.BAD_SHOOTS_MAIN_COEF = marksman ? 0f : 0.39f;
+            aiming.MAX_AIMING_UPGRADE_BY_TIME = Mathf.Min(aiming.MAX_AIMING_UPGRADE_BY_TIME, marksman ? 0.12f : 0.18f);
+            aiming.SCATTERING_DIST_MODIF = Mathf.Min(aiming.SCATTERING_DIST_MODIF, marksman ? 0.58f : 0.62f);
             CompanionsPlugin.Log.LogInfo($"{Tag}: her aim: {aim} (spread x{modif.ScatteringCoef}, aim time x{modif.AccuratySpeedCoef}, "
                                          + $"precision x{modif.PrecicingSpeedCoef}, sight x{modif.VisibleDistCoef}, spotting x{modif.RuntimeVisionEffectK}, "
-                                         + $"recoil x{RecoilFactor}{(marksman ? ", head or chest" : "")}).");
+                                         + $"recoil x{RecoilFactor}, swing x{SwingFactor}, no shots wide on purpose, settles to x{aiming.MAX_AIMING_UPGRADE_BY_TIME:0.00}"
+                                         + $"{(marksman ? ", head or chest" : "")}).");
         }
         catch (Exception ex)
         {
@@ -544,6 +701,13 @@ internal static class Along
 
     /// <summary>How much of SAIN's recoil her shots keep.</summary>
     internal static float RecoilFactor => Aim == HerAim.Marksman ? 0.4f : Aim == HerAim.Sharp ? 0.7f : 1f;
+
+    /// <summary>
+    /// How much of the turn she made onto a target counts against her first shots. The game widens a bot's
+    /// aim by the angle it swung through: at 200 m a 10° swing adds up to 14 m either way, more than any
+    /// spread, and that was most of her misses at range.
+    /// </summary>
+    internal static float SwingFactor => Aim == HerAim.Marksman ? 0.25f : Aim == HerAim.Sharp ? 0.5f : 1f;
 
     /// <summary>A point on the walkable ground a couple of metres behind the player, or where they stand.</summary>
     /// <summary>
@@ -914,7 +1078,8 @@ internal static class Along
     internal static bool PlayerLeads(Vector3 target)
     {
         var her = Bot;
-        if (Main == null || her == null)
+        // Holding a spot she fights from it: nobody's push takes her off it
+        if (Main == null || her == null || Command.Holding)
         {
             return false;
         }
@@ -973,7 +1138,7 @@ internal static class Along
     internal static bool PlayerFallsBack(Vector3 target)
     {
         var her = Bot;
-        if (Main == null || her == null)
+        if (Main == null || her == null || Command.Holding)
         {
             return false;
         }
@@ -1118,9 +1283,43 @@ internal static class Along
         }
     }
 
-    private static string Kind(WildSpawnType? role, EPlayerSide side)
+    internal static string Kind(WildSpawnType? role, EPlayerSide side)
     {
         var name = role?.ToString() ?? "";
+        bool Holds(string part) => name.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+        bool Starts(string part) => name.StartsWith(part, StringComparison.OrdinalIgnoreCase);
+
+        // Other mods' factions first: their roles would otherwise read as PMCs or Scavs
+        if (Starts("ruaf") || Starts("remnant"))
+        {
+            return "Russian soldier";
+        }
+
+        if (Holds("untar"))
+        {
+            return "UN soldier";
+        }
+
+        if (Starts("blackDiv"))
+        {
+            return "Black Division";
+        }
+
+        if (Starts("ISB"))
+        {
+            return "special forces";
+        }
+
+        if (name == "bossKnight" || name == "followerBigPipe" || name == "followerBirdEye")
+        {
+            return "Goons";
+        }
+
+        if (name == "marksman")
+        {
+            return "Scav sniper";
+        }
+
         if (name == "pmcBot")
         {
             return "Raider";
@@ -1209,8 +1408,11 @@ internal static class Along
                 Trace($"couldn't clear the weapon off her body: {ex.Message}");
             }
 
+            // The game puts a body on the dead player's own object and, once the body is taken away, sends that
+            // object back to its pool with the body still on it. Her new bot is built from the pool, often on that
+            // same object, and the crosshair then found "a body" on her living self (SEARCH, and no menu of hers).
             world.DestroyLoot(corpse);
-            corpse.gameObject.SetActive(false);
+            UnityEngine.Object.DestroyImmediate(corpse);
             _corpse = null;
             _down = null;
             await Bring(world, main, json, where, raid, true);
@@ -1327,9 +1529,12 @@ internal static class Along
         {
             TrackPlayer();
             Watchdog();
+            Sweep();
             Callouts();
             try
             {
+                Command.Tick();
+                CommandWheel.Tick();
                 Support.Tick();
             }
             catch (Exception ex)
@@ -1340,6 +1545,10 @@ internal static class Along
                     CompanionsPlugin.Log.LogWarning($"{Tag}: her support orders threw: {ex}");
                 }
             }
+        }
+        else
+        {
+            CommandWheel.Close();
         }
 
         FightTrace();
@@ -1404,7 +1613,10 @@ internal static class Along
             }
 
             CompanionsPlugin.Log.LogInfo($"{Tag}: {(changed ? "now" : "still")} {layer} / {action}, "
-                                         + $"{Vector3.Distance(her.Position, Main.Position):0.0} m from you, {who}, {rounds}.");
+                                         + $"{Vector3.Distance(her.Position, Main.Position):0.0} m from you, {who}, {rounds}"
+                                         + (Command.Current == Command.Stance.Follow ? "" : $", told to {Command.Current.ToString().ToLowerInvariant()}"
+                                            + (Command.Holding ? $" ({Vector3.Distance(her.Position, Command.Spot):0.0} m from her spot)" : ""))
+                                         + ".");
         }
         catch (Exception ex)
         {
@@ -1498,6 +1710,8 @@ internal static class Along
     private static void Reset()
     {
         Support.Reset();
+        Command.Reset();
+        CommandWheel.Close();
         _deadSince = -1f;
         _hitThrewAt = -100f;
         _trailCount = 0;
@@ -1508,6 +1722,7 @@ internal static class Along
         _leadUntil = 0f;
         CalledOut.Clear();
         _nextCallout = 0f;
+        _nextSweep = 0f;
         ProfileId = null;
         Bot = null;
         Group = null;

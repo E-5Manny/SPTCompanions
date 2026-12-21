@@ -209,26 +209,7 @@ public class AlongNewGroupPatch : ModulePatch
                 return;
             }
 
-            var mine = group.Enemies.ContainsKey(bot) || group.IsPlayerEnemy(bot);
-            var theirs = __result.Enemies.ContainsKey(her) || __result.IsPlayerEnemy(her);
-
-            // Hostile one way is hostile both ways: a bot that would shoot her is hers to fight, and one she
-            // would shoot learns so the moment she fires anyway
-            if (mine || theirs)
-            {
-                if (!group.Enemies.ContainsKey(bot))
-                {
-                    group.AddEnemy(bot, EBotEnemyCause.initial);
-                }
-
-                if (!__result.Enemies.ContainsKey(her))
-                {
-                    __result.AddEnemy(her, EBotEnemyCause.initial);
-                }
-            }
-
-            // Hostile to the player (a same-side PMC included): hers too
-            Along.ShareEnemies(__result, "came in");
+            Along.Pair(__result, bot, "came in");
 
             if (CompanionsPlugin.RaidTrace.Value)
             {
@@ -635,4 +616,31 @@ public class AlongAimPartPatch : ModulePatch
     }
 
     internal static void Clear() => Picks.Clear();
+}
+
+/// <summary>
+/// How wide her shot lands, with "Her aim" on Marksman or Sharp. The game adds to a bot's aim offset the angle
+/// it swung through onto the target (2 × distance × sin(angle / 2), before spread): at 200 m a 10° turn alone
+/// throws a shot up to 14 m either way, and holding the aim only brings that down to a quarter. Her swing
+/// counts for <see cref="Along.SwingFactor"/> of that. Spread itself is set as she comes in.
+/// </summary>
+public class AlongAimSwingPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CalcTargetOffset));
+
+    [PatchPrefix]
+    public static void Prefix(BotAimingData __instance, ref float __1)
+    {
+        try
+        {
+            if (Along.Active && Along.Aim != HerAim.SAIN && Along.IsHer(__instance._owner))
+            {
+                __1 *= Along.SwingFactor;
+            }
+        }
+        catch
+        {
+            // The game's offset stands
+        }
+    }
 }

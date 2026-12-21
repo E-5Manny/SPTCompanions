@@ -37,6 +37,7 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyboardShortcut> RaidSearchKey;
     internal static ConfigEntry<int> RaidLootWorth;
     internal static ConfigEntry<KeyboardShortcut> RaidStimKey;
+    internal static ConfigEntry<KeyboardShortcut> RaidWheelKey;
     internal static ConfigEntry<bool> RaidStims;
     internal static ConfigEntry<bool> RaidHealPanel;
 
@@ -86,6 +87,11 @@ public class CompanionsPlugin : BaseUnityPlugin
             "Shows the injectors she carries: press it again to move down the list, and the heal key to have her inject you with the one picked. Also in the menu when you look at her.");
         RaidStims = Config.Bind("Rhea in raid", "She uses injectors on you", true,
             "While treating you she may use her stims: one for poison (Perfotoran), one for a bleed she has nothing else for, and a healing stim as a last resort when you are still under half health. Off: only when you ask (Stim me).");
+        RaidWheelKey = Config.Bind("Rhea in raid", "Key: order wheel", new KeyboardShortcut(KeyCode.Mouse3),
+            "Hold to open the order wheel, move the mouse toward an order, let go to give it; let go in the middle to cancel. "
+            + "Wait here / Follow me, Go there, Watch there, Regroup on me, Heal me, Stim me (then click one of her injectors), "
+            + "Open her bag, Search or take what you look at. Tap it instead to mark the enemy in your sights: she treats them as hostile "
+            + "and engages. Mouse3 is the mouse's back side button. Clear it to switch the wheel off.");
         RaidHealPanel = Config.Bind("Rhea in raid", "Healing panel", true,
             "A small panel at the bottom of the screen while she treats you: what she is doing, with what, how far along, and what is next.");
 
@@ -157,6 +163,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         HookRaid(new Raid.AlongKillCountPatch(), "her kill count");
         HookRaid(new Raid.AlongHitCountPatch(), "her hit count");
         HookRaid(new Raid.AlongAimPartPatch(), "her aiming for the head or chest");
+        HookRaid(new Raid.AlongAimSwingPatch(), "her aim not thrown off by turning onto a target");
         HookRaid(new Raid.SupportMenuOnHerPatch(), "the menu when you look at her");
         HookRaid(new Raid.SupportSearchBodyPatch(), "having her search a body");
         HookRaid(new Raid.SupportSearchContainerPatch(), "having her search a container");

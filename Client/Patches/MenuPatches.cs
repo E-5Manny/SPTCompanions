@@ -268,11 +268,17 @@ public class InputBlockPatch : ModulePatch
         AccessTools.Method(AccessTools.TypeByName("EFT.InputSystem.InputNodeAbstract"), "TranslateInput");
 
     [PatchPrefix]
-    public static void Prefix(object __instance, List<ECommand> commands)
+    public static void Prefix(object __instance, List<ECommand> commands, ref float[] axes)
     {
         if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput || OrderWindow.BlocksInput) && commands != null && IsInputTree(__instance))
         {
             commands.Clear();
+        }
+        else if (Raid.CommandWheel.BlocksInput && IsInputTree(__instance))
+        {
+            // Rhea's order wheel: the mouse picks an order, so the camera stays still and the gun doesn't fire; the
+            // player can still walk
+            Raid.CommandWheel.Filter(commands, axes);
         }
     }
 

@@ -30,7 +30,7 @@ internal static class SoftHooks
     private static MethodInfo _orbitSleep;
 
     // SAIN's combat decisions, as numbers (its enum isn't ours to name)
-    private static int _search = -1, _rush = -1, _engage = -1, _stand = -1, _distant = -1, _cover = -1;
+    private static int _search = -1, _rush = -1, _engage = -1, _stand = -1, _distant = -1, _cover = -1, _none = -1, _freeze = -1, _shift = -1;
     private static PropertyInfo _decisionBot;
     private static PropertyInfo _enemyVisible;
     private static PropertyInfo _enemyCanShoot;
@@ -116,9 +116,12 @@ internal static class SoftHooks
             _stand = Value("StandAndShoot");
             _distant = Value("ShootDistantEnemy");
             _cover = Value("SeekCover");
+            _none = Value("None");
+            _freeze = Value("Freeze");
+            _shift = Value("ShiftCover");
             _decisionBot = AccessTools.Property(type, "BotOwner");
             Harmony.Patch(target, postfix: new HarmonyMethod(AccessTools.Method(typeof(SoftHooks), nameof(DecisionPostfix))));
-            CompanionsPlugin.Log.LogInfo($"{Tag}: hooked {type.FullName}.GetDecision (she pushes only when you lead).");
+            CompanionsPlugin.Log.LogInfo($"{Tag}: hooked {type.FullName}.GetDecision (she shoots from where she is and never runs at the enemy).");
         }
         catch (Exception ex)
         {
@@ -130,9 +133,11 @@ internal static class SoftHooks
     // Cover near the player: SAIN takes cover from any collider within 35 m of the bot, which took her 20-40 m off
     // against a far sniper. She fights within about 20 m of the player (the user's number), so cover past that is
     // left out; with none that near, the one nearest the player (up to CoverLast) is kept rather than none.
-    private const float CoverNear = 20f;
-    private const float CoverKeep = 24f;
-    private const float CoverLast = 30f;
+    // Holding a spot (the order wheel) the same is measured from the spot, closer: she fights from about there
+    private static float CoverNear => Command.Holding ? 10f : 20f;
+    private static float CoverKeep => Command.Holding ? 12f : 24f;
+    private static float CoverLast => Command.Holding ? 14f : 30f;
+    private static string FromWhom => Command.Holding ? "her spot" : "you";
 
     // What SAIN's cover finder last left her near the player, and when: at range she fights from that cover
     private static float _coverSeenAt = -100f;
@@ -298,7 +303,7 @@ internal static class SoftHooks
             _coverPosition = AccessTools.Property(point.GetType(), "Position");
         }
 
-        return _coverPosition?.GetValue(point) is UnityEngine.Vector3 position ? UnityEngine.Vector3.Distance(position, main.Position) : 0f;
+        return _coverPosition?.GetValue(point) is UnityEngine.Vector3 position ? UnityEngine.Vector3.Distance(position, Command.Anchor(main)) : 0f;
     }
 
     // CoverFinderComponent.sort(int coverCount, List<CoverPoint> points), after each search: her list keeps only
@@ -352,7 +357,7 @@ internal static class SoftHooks
 
             if (CompanionsPlugin.RaidTrace.Value && _coverDropped > 0 && UnityEngine.Time.time >= _nextCoverLine)
             {
-                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN's cover: {_coverDropped} point(s) more than {CoverNear:0} m from you left out; {__1.Count} near you.");
+                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN's cover: {_coverDropped} point(s) more than {CoverNear:0} m from {FromWhom} left out; {__1.Count} near {FromWhom}.");
                 _nextCoverLine = UnityEngine.Time.time + 5f;
                 _coverDropped = 0;
             }
@@ -389,7 +394,7 @@ internal static class SoftHooks
                     if (CompanionsPlugin.RaidTrace.Value && !ReferenceEquals(point, _coverGivenUp))
                     {
                         _coverGivenUp = point;
-                        CompanionsPlugin.Log.LogInfo($"{Tag}: she gives up cover {far:0} m from you, to stay near you.");
+                        CompanionsPlugin.Log.LogInfo($"{Tag}: she gives up cover {far:0} m from {FromWhom}, to stay near {FromWhom}.");
                     }
                 }
             }
@@ -430,14 +435,21 @@ internal static class SoftHooks
     }
 
     // GetDecision(out ECombatDecision result, Enemy enemy, EnemyList knownEnemies): the enum is an int underneath.
-    // While the player pushes toward a close enemy, SAIN's choice stands (she pushes with them). Otherwise:
-    // close up (25 m) and able to shoot, she shoots from where she is; further off she fights from cover near the
-    // player (SAIN's cover action shoots any enemy in sight, leans and takes a pose behind the cover), and only
-    // with no cover near them does she stand and shoot (SAIN's long-range fire past 60 m). Never freeze. Standing
-    // in the open trading shots with Raiders at 140 m is what got her killed in the raid of 2026-12-17.
+    // A marksman in support, like BirdEye (the user, 2026-12-21: "snipe enemies from afar", not run at them):
+    // - an enemy in sight she can shoot: she shoots from where she is, SAIN's long-range fire past 60 m (aimed down
+    //   the sights, held for as long as she has the shot, where SAIN alone fires two seconds in six). Only hit in
+    //   the last few seconds and under half her health does she go behind cover near the player first. Sent to
+    //   cover with a target in sight (the build before) she walked off and fired on the move, which read as
+    //   suppressing fire, and a marked Scav sniper at 218 m never got an aimed shot.
+    // - no shot: never SAIN's search, rush or move-up, which walked her at the enemy in odd lines. Hit lately, she
+    //   gets to cover; with the player pushing, her following takes her along behind them; otherwise cover near
+    //   the player, or with none, no fight decision at all: her overwatch and her following take over.
     private const float CloseFight = 25f;
-    // Hit this recently, a fight beyond close range is fought from cover
+    // Hit this recently and with no shot, she gets to cover
     private const float HitFor = 10f;
+    // Hit this recently and under this share of her health, she gets to cover even with a shot
+    private const float HurtFor = 4f;
+    private const float HurtBelow = 0.5f;
 
     private static void DecisionPostfix(object __instance, ref int result, object enemy)
     {
@@ -448,7 +460,8 @@ internal static class SoftHooks
 
         var pushes = result == _search || result == _rush || result == _engage;
         var holds = result == _stand || result == _distant;
-        if (!pushes && !holds)
+        var waits = result == _cover || result == _freeze || result == _shift;
+        if (!pushes && !holds && !waits)
         {
             return;
         }
@@ -459,19 +472,6 @@ internal static class SoftHooks
             if (!Along.IsHer(bot))
             {
                 return;
-            }
-
-            var place = Along.EnemyPlace(bot);
-            var ahead = false;
-            if (place.HasValue && Along.PlayerLeads(place.Value))
-            {
-                // She pushes with the player, behind them: never past them toward the enemy
-                if (!pushes || !Along.TakesPoint(place.Value))
-                {
-                    return;
-                }
-
-                ahead = true;
             }
 
             if (enemy != null && (_enemyVisible == null || _enemyVisible.DeclaringType != enemy.GetType()))
@@ -487,32 +487,51 @@ internal static class SoftHooks
             var distance = enemy != null && _enemyDistance?.GetValue(enemy) is float d ? d : 0f;
             int choice;
             string now;
-            // Shot at from range: get behind something, whatever cover there is, never stand there trading
-            var hit = Along.HitRecently(bot, HitFor);
-            if (shoots && distance <= CloseFight)
+            if (shoots)
             {
-                choice = _stand;
-                now = "shoots from where she is";
+                if (Along.HitRecently(bot, HurtFor) && distance > CloseFight && HealthShare(bot) < HurtBelow && CoverNearYou)
+                {
+                    choice = _cover;
+                    now = $"gets behind cover first: she's hit and hurt ({distance:0} m)";
+                }
+                else if (distance > DistantFrom)
+                {
+                    choice = _distant;
+                    now = $"takes the long shot from where she is ({distance:0} m)";
+                }
+                else
+                {
+                    choice = _stand;
+                    now = $"shoots from where she is ({distance:0} m)";
+                }
             }
-            else if (hit)
+            else if (pushes)
             {
-                choice = _cover;
-                now = "gets to cover: she's been hit";
-            }
-            else if (CoverNearYou)
-            {
-                choice = _cover;
-                now = shoots ? $"fights from cover near you ({distance:0} m)" : "takes cover near you";
-            }
-            else if (shoots)
-            {
-                choice = distance > DistantFrom ? _distant : _stand;
-                now = distance > DistantFrom ? "shoots at long range (no cover near you)" : "shoots from where she is (no cover near you)";
+                var place = Along.EnemyPlace(bot);
+                if (Along.HitRecently(bot, HitFor))
+                {
+                    choice = _cover;
+                    now = "gets to cover: she's been hit";
+                }
+                else if (place.HasValue && Along.PlayerLeads(place.Value))
+                {
+                    choice = _none;
+                    now = "comes along behind you instead";
+                }
+                else if (CoverNearYou)
+                {
+                    choice = _cover;
+                    now = "takes cover near you";
+                }
+                else
+                {
+                    choice = _none;
+                    now = "keeps watch near you";
+                }
             }
             else
             {
-                choice = _cover;
-                now = "takes cover near you";
+                return;
             }
 
             if (choice == result)
@@ -521,19 +540,33 @@ internal static class SoftHooks
             }
 
             var was = result == _search ? "search" : result == _rush ? "rush" : result == _engage ? "move up"
-                : result == _stand ? "stand and shoot" : "shoot at long range";
+                : result == _stand ? "stand and shoot" : result == _distant ? "shoot at long range"
+                : result == _freeze ? "freeze" : result == _shift ? "shift cover" : "take cover";
             result = choice;
             var swap = $"{was} -> {choice}";
             if (CompanionsPlugin.RaidTrace.Value && swap != _lastSwap)
             {
                 _lastSwap = swap;
-                var why = ahead ? "you're pushing, but that would take her past you, so" : pushes ? "you aren't pushing, so" : "at this range";
-                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN wanted her to {was}; {why} she {now}.");
+                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN wanted her to {was}; she {now}.");
             }
         }
         catch (Exception ex)
         {
             CompanionsPlugin.Log.LogWarning($"{Tag}: her fight decision: {ex.Message}");
+        }
+    }
+
+    /// <summary>Her health now as a share of its most (1 when it can't be read).</summary>
+    private static float HealthShare(BotOwner bot)
+    {
+        try
+        {
+            var health = bot.GetPlayer.ActiveHealthController.GetBodyPartHealth(EBodyPart.Common, true);
+            return health.Maximum > 0f ? health.Current / health.Maximum : 1f;
+        }
+        catch
+        {
+            return 1f;
         }
     }
 
@@ -607,6 +640,62 @@ internal static class SoftHooks
         {
             _sainGoal = null;
             CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't read SAIN's enemy knowledge: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static bool _markLooked;
+    private static System.Reflection.PropertyInfo _sainEnemies;
+    private static System.Reflection.MethodInfo _sainCheckAdd;
+    private static System.Reflection.PropertyInfo _sainKnownPlaces;
+    private static System.Reflection.MethodInfo _sainSeenPlace;
+
+    /// <summary>
+    /// A mark of the player's, told to SAIN: the target goes into her enemy list and its place is her last
+    /// sighting of it, so SAIN counts it as known (its known checker wants a last known place updated within
+    /// its forget time) and her fight turns her toward it. False without SAIN, or if SAIN wouldn't take it.
+    /// </summary>
+    internal static bool SainMark(BotOwner bot, IPlayer target, UnityEngine.Vector3 place)
+    {
+        try
+        {
+            if (!_markLooked)
+            {
+                _markLooked = true;
+                var component = AccessTools.TypeByName("SAIN.Components.BotComponent");
+                var controller = AccessTools.TypeByName("SAIN.SAINComponent.Classes.EnemyClasses.SAINEnemyController");
+                var enemy = AccessTools.TypeByName("SAIN.SAINComponent.Classes.EnemyClasses.Enemy");
+                var places = AccessTools.TypeByName("SAIN.SAINComponent.Classes.EnemyClasses.EnemyKnownPlaces");
+                _sainEnemies = component == null ? null : AccessTools.Property(component, "EnemyController");
+                _sainCheckAdd = controller == null ? null : AccessTools.Method(controller, "CheckAddEnemy", new[] { typeof(IPlayer) });
+                _sainKnownPlaces = enemy == null ? null : AccessTools.Property(enemy, "KnownPlaces");
+                _sainSeenPlace = places == null ? null : AccessTools.Method(places, "UpdateSeenPlace", new[] { typeof(UnityEngine.Vector3), typeof(float) });
+                if (_sainEnemies == null || _sainCheckAdd == null || _sainKnownPlaces == null || _sainSeenPlace == null)
+                {
+                    CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN's enemy list not found; a mark only makes the target her enemy.");
+                }
+            }
+
+            if (_sainEnemies == null || _sainCheckAdd == null || _sainKnownPlaces == null || _sainSeenPlace == null)
+            {
+                return false;
+            }
+
+            var sain = SainOf(bot);
+            var enemies = sain == null ? null : _sainEnemies.GetValue(sain);
+            var known = enemies == null ? null : _sainCheckAdd.Invoke(enemies, new object[] { target });
+            var where = known == null ? null : _sainKnownPlaces.GetValue(known);
+            if (where == null)
+            {
+                return false;
+            }
+
+            _sainSeenPlace.Invoke(where, new object[] { place, UnityEngine.Time.time });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't tell SAIN about your mark: {ex.Message}");
             return false;
         }
     }
