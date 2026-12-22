@@ -1078,9 +1078,9 @@ internal class OverwatchLayer : CustomLayer
 internal class OverwatchLogic : CustomLogic
 {
     // How far from the player her post may be: near first, never past the fight range
-    private static readonly float[] Rings = { 3f, 5.5f, 8f, 12f };
+    private static readonly float[] Rings = { 3f, 6f, 9f, 12f };
     private const int RingDirections = 12;
-    private const float MaxFromPlayer = 20f;
+    private const float MaxFromPlayer = 15f;
     private const float RunFrom = 10f;
 
     private Vector3 _post;

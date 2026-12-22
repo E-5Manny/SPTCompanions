@@ -66,6 +66,7 @@ internal static class SoftHooks
         HookDecisions();
         HookCover();
         HookShooting();
+        HookGrenades();
 
         var orbit = AccessTools.TypeByName("Orbit.Api.OrbitBotControl");
         _orbitExclude = orbit == null ? null : AccessTools.Method(orbit, "ExcludeBot");
@@ -134,9 +135,10 @@ internal static class SoftHooks
     // against a far sniper. She fights within about 20 m of the player (the user's number), so cover past that is
     // left out; with none that near, the one nearest the player (up to CoverLast) is kept rather than none.
     // Holding a spot (the order wheel) the same is measured from the spot, closer: she fights from about there
-    private static float CoverNear => Command.Holding ? 10f : 20f;
-    private static float CoverKeep => Command.Holding ? 12f : 24f;
-    private static float CoverLast => Command.Holding ? 14f : 30f;
+    // 2026-12-22, the user: her running off "to get an angle" looks bad, so following it is 15/18/20 m (was 20/24/30; 12/15/16 was too close, the user)
+    private static float CoverNear => Command.Holding ? 10f : 15f;
+    private static float CoverKeep => Command.Holding ? 12f : 18f;
+    private static float CoverLast => Command.Holding ? 14f : 20f;
     private static string FromWhom => Command.Holding ? "her spot" : "you";
 
     // What SAIN's cover finder last left her near the player, and when: at range she fights from that cover
@@ -175,6 +177,138 @@ internal static class SoftHooks
     private static float _nextHoldLine;
     private static int _holds;
     private static bool _coverLined;
+
+    // Grenades (2026-12-22, the user: her running off to dodge one looks bad). SAIN's AvoidGrenadeAction picks a
+    // spot 14-22 m away from the grenade, then picks another from where she is every 1.5 s and on arriving, for as
+    // long as the grenade is within 18 m: one grenade took her 8 -> 17 -> 39 m from the player. For her: one move
+    // per grenade, leaning toward the player when the player is on the safe side, and none at all when she is
+    // already GrenadeSafe m from it (her limbs are 750).
+    private const float GrenadeSafe = 10f;
+    private static FieldInfo _grenadeDestination;
+    private static FieldInfo _grenadeCommitted;
+    private static PropertyInfo _grenadeDanger;
+    private static int _grenadeHeld;
+    private static float _nextGrenadeLine;
+
+    private static void HookGrenades()
+    {
+        var action = AccessTools.TypeByName("SAIN.Layers.Combat.Solo.AvoidGrenadeAction");
+        _grenadeDestination = action == null ? null : AccessTools.Field(action, "_destination");
+        _grenadeCommitted = action == null ? null : AccessTools.Field(action, "_committedDanger");
+        if (_grenadeDestination != null && _grenadeCommitted != null)
+        {
+            Hook("SAIN.Layers.Combat.Solo.AvoidGrenadeAction", "ShallPickNewDestination", nameof(GrenadePickPrefix), prefix: true,
+                "SAIN's grenade dodging (she may run far from you, picking a new spot every second and a half)");
+        }
+        else
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: not hooked: SAIN's grenade dodging (its fields weren't found).");
+        }
+
+        var reaction = AccessTools.TypeByName("SAIN.SAINComponent.Classes.WeaponFunction.GrenadeReactionClass");
+        _grenadeDanger = reaction == null ? null : AccessTools.Property(reaction, "GrenadeDangerPoint");
+        Hook("SAIN.SAINComponent.Classes.WeaponFunction.GrenadeReactionClass", "GetEscapeDirection", nameof(GrenadeEscapePrefix), prefix: true,
+            "SAIN's grenade escape direction (she may dodge away from you)");
+    }
+
+    // AvoidGrenadeAction.ShallPickNewDestination(Vector3 dangerPoint): for her, a new spot only for a new grenade
+    // (SAIN's own 4 m test), and none when she is already far enough from it.
+    private static bool GrenadePickPrefix(object __instance, UnityEngine.Vector3 dangerPoint, ref bool __result)
+    {
+        if (!Along.Active || !CompanionsPlugin.RaidFollow.Value)
+        {
+            return true;
+        }
+
+        try
+        {
+            var bot = BotOf(__instance);
+            if (!Along.IsHer(bot))
+            {
+                return true;
+            }
+
+            var destination = _grenadeDestination.GetValue(__instance) as UnityEngine.Vector3?;
+            var committed = (UnityEngine.Vector3)_grenadeCommitted.GetValue(__instance);
+            var sameGrenade = (dangerPoint - committed).sqrMagnitude <= 16f;
+            if (destination.HasValue && sameGrenade)
+            {
+                __result = false;
+                return false;
+            }
+
+            var away = UnityEngine.Vector3.Distance(bot.Position, dangerPoint);
+            if (away >= GrenadeSafe)
+            {
+                __result = false;
+                _grenadeHeld++;
+                if (CompanionsPlugin.RaidTrace.Value && UnityEngine.Time.time >= _nextGrenadeLine)
+                {
+                    _nextGrenadeLine = UnityEngine.Time.time + 5f;
+                    CompanionsPlugin.Log.LogInfo($"{Tag}: a grenade {away:0} m from her; far enough, she stays put ({_grenadeHeld} time(s)).");
+                    _grenadeHeld = 0;
+                }
+
+                return false;
+            }
+
+            if (CompanionsPlugin.RaidTrace.Value && !sameGrenade)
+            {
+                CompanionsPlugin.Log.LogInfo($"{Tag}: a grenade {away:0} m from her; she moves once and stays there.");
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: SAIN's grenade dodging: {ex.Message}");
+            return true;
+        }
+    }
+
+    // GrenadeReactionClass.GetEscapeDirection(): straight away from the grenade. For her, when the player is on the
+    // safe side (further from the grenade than she is), it leans toward the player, so the dodge brings her to them.
+    private static bool GrenadeEscapePrefix(object __instance, ref UnityEngine.Vector3 __result)
+    {
+        if (!Along.Active || !CompanionsPlugin.RaidFollow.Value || _grenadeDanger == null)
+        {
+            return true;
+        }
+
+        try
+        {
+            var bot = BotOf(__instance);
+            var main = Along.Main;
+            if (!Along.IsHer(bot) || main == null || !(_grenadeDanger.GetValue(__instance) is UnityEngine.Vector3 danger))
+            {
+                return true;
+            }
+
+            var away = bot.Position - danger;
+            var toPlayer = main.Position - bot.Position;
+            away.y = 0f;
+            toPlayer.y = 0f;
+            if (away.sqrMagnitude < 0.01f || toPlayer.magnitude < 2f
+                || UnityEngine.Vector3.Distance(main.Position, danger) < away.magnitude + 2f)
+            {
+                return true;
+            }
+
+            var lean = (away.normalized + toPlayer.normalized).normalized;
+            if (UnityEngine.Vector3.Dot(lean, away.normalized) < 0.2f)
+            {
+                return true;
+            }
+
+            __result = lean;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: SAIN's grenade escape: {ex.Message}");
+            return true;
+        }
+    }
 
     private static void HookShooting()
     {
