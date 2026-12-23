@@ -758,6 +758,7 @@ internal static class Support
         _antidoteAt = -100f;
         _healStimGiven = false;
         _effect = null;
+        _effectFrom = Time.time; // a med of the patient's own still running (SAIN's on her) is waited for, not taken as "nothing for it"
         _lastStep = null;
         _stepWhat = null;
         _stepsLeft = hurts.Select(h => h.What).ToList();
@@ -974,6 +975,7 @@ internal static class Support
         _yoursUsed = 0;
         _antidoteAt = -100f;
         _effect = null;
+        _effectFrom = Time.time;
         _lastStep = null;
         _stepWhat = null;
         _stepsLeft = hurts.Select(h => h.What).ToList();

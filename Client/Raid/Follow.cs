@@ -434,6 +434,17 @@ internal class FollowLogic : CustomLogic
     private const float RoundExtra = 12f;
     private const float WaitAtMost = 20f;
 
+    // Cut off: no way at all from her to the player on the bots' map (she spawned with them inside a Factory boiler
+    // whose hole the bots' map has no way through, 2026-12-22). After a while she joins them, out of their sight if she
+    // can be; while they watch her, only after longer. Static, so a switch between her two follow layers keeps the count.
+    private const float CutOffFrom = 4f;
+    private const float CutOffShort = 2.5f;
+    private const float CutOffWait = 6f;
+    private const float CutOffWaitSeen = 20f;
+    private static float _cutOffFrom = -1f;
+    private bool _routeShort;
+    private float _shortBy;
+
     public FollowLogic(BotOwner botOwner)
         : base(botOwner)
     {
@@ -552,6 +563,15 @@ internal class FollowLogic : CustomLogic
             return;
         }
 
+        if (!Command.Holding)
+        {
+            Route(main, now);
+            if (CutOff(main, distance, now))
+            {
+                return;
+            }
+        }
+
         if (!Command.Holding && !Command.Regrouping && WaitHere(main, distance, now))
         {
             Hold(main);
@@ -657,18 +677,6 @@ internal class FollowLogic : CustomLogic
     /// </summary>
     private bool WaitHere(Player main, float distance, float now)
     {
-        if (now >= _nextRoute)
-        {
-            _nextRoute = now + 2f;
-            _route = -1f;
-            // The game's own first try at her path (what GoToPoint walks; Waypoints patches it), so this
-            // measures the way she would really take, doors included, not a path of our own.
-            if (BotPathFinderCorePoints.FindPath(BotOwner.Position, Behind(main), out var corners) && corners != null)
-            {
-                _route = Length(corners);
-            }
-        }
-
         var straight = Vector3.Distance(BotOwner.Position, Behind(main));
         var roundabout = _route >= 0f && distance < WaitWithin
             && _route > Mathf.Max(straight * RoundFactor, straight + RoundExtra);
@@ -707,6 +715,97 @@ internal class FollowLogic : CustomLogic
         _waiting = false;
         _goingRound = true;
         return false;
+    }
+
+    /// <summary>
+    /// Her way to the spot she walks to, every 2 s: its length, and whether it ends short of the spot (the game's
+    /// path finder gives a partial path when the spot can't be reached; Waypoints makes it accept those).
+    /// </summary>
+    private void Route(Player main, float now)
+    {
+        if (now < _nextRoute)
+        {
+            return;
+        }
+
+        _nextRoute = now + 2f;
+        _route = -1f;
+        var target = Behind(main);
+        // The game's own first try at her path (what GoToPoint walks; Waypoints patches it), so this
+        // measures the way she would really take, doors included, not a path of our own.
+        if (BotPathFinderCorePoints.FindPath(BotOwner.Position, target, out var corners) && corners != null && corners.Length > 0)
+        {
+            _route = Length(corners);
+            _shortBy = Vector3.Distance(corners[corners.Length - 1], target);
+            _routeShort = _shortBy > CutOffShort;
+        }
+        else
+        {
+            _shortBy = Vector3.Distance(BotOwner.Position, target);
+            _routeShort = true;
+        }
+    }
+
+    /// <summary>
+    /// When there is no way to the player at all, she joins them: put beside them (the spot she is brought in at),
+    /// after <see cref="CutOffWait"/> s out of their sight, or after <see cref="CutOffWaitSeen"/> s if they keep her
+    /// in view. A long way round is not cut off: that is <see cref="WaitHere"/>'s.
+    /// </summary>
+    private bool CutOff(Player main, float distance, float now)
+    {
+        if (!_routeShort || distance < CutOffFrom)
+        {
+            if (_cutOffFrom >= 0f)
+            {
+                Doors.Line(BotOwner, $"there is a way to you again ({distance:0.0} m)", always: true);
+            }
+
+            _cutOffFrom = -1f;
+            return false;
+        }
+
+        if (_cutOffFrom < 0f)
+        {
+            _cutOffFrom = now;
+            Doors.Line(BotOwner, $"no way from her to you on the bots' map (her path ends {_shortBy:0.0} m short, "
+                + $"{distance:0.0} m from you); she joins you if it stays so", always: true);
+        }
+
+        var waited = now - _cutOffFrom;
+        if (waited < CutOffWait)
+        {
+            return false;
+        }
+
+        var seen = Along.SeenBy(main, BotOwner.GetPlayer);
+        if (seen && waited < CutOffWaitSeen)
+        {
+            return false;
+        }
+
+        try
+        {
+            var to = Along.Beside(main);
+            var from = BotOwner.Position;
+            BotOwner.Mover.Stop();
+            BotOwner.Mover.Teleport(to);
+            _cutOffFrom = -1f;
+            _routeShort = false;
+            _nextPath = 0f;
+            _nextRoute = 0f;
+            _through.Clear();
+            _progressAt = now;
+            _progressPos = to;
+            Doors.Line(BotOwner, $"cut off for {waited:0} s: she joins you ({Vector3.Distance(from, to):0.0} m, "
+                + $"{(seen ? "while you could see her" : "out of your sight")}), {Vector3.Distance(to, main.Position):0.0} m from you", always: true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _cutOffFrom = now;
+            Along.TraceOnce($"couldn't bring her to you: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>

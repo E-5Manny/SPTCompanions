@@ -715,7 +715,7 @@ internal static class Along
     /// floor (a roof or a balcony right above them is on the walkable surface too, but out of her reach),
     /// joined to the player's own spot by a path not much longer than the straight line. Behind them first.
     /// </summary>
-    private static Vector3 Beside(Player main)
+    internal static Vector3 Beside(Player main)
     {
         if (!NavMesh.SamplePosition(main.Position, out var mine, 2f, NavMesh.AllAreas))
         {
@@ -746,6 +746,26 @@ internal static class Along
 
         // Nowhere to the side: on the player's own spot, which she can at least walk away from
         return mine.position;
+    }
+
+    /// <summary>Whether the player could see her now: in front of their camera and nothing solid between.</summary>
+    internal static bool SeenBy(Player main, Player her)
+    {
+        var camera = Camera.main;
+        if (camera == null || her == null)
+        {
+            return false;
+        }
+
+        var eye = camera.transform.position;
+        var head = her.Position + Vector3.up * 1.5f;
+        var to = head - eye;
+        if (to.magnitude > 120f || Vector3.Angle(camera.transform.forward, to) > 65f)
+        {
+            return false;
+        }
+
+        return !Physics.Linecast(eye, head, LayerMask.GetMask("HighPolyCollider", "Terrain"), QueryTriggerInteraction.Ignore);
     }
 
     internal static float Length(NavMeshPath path)
