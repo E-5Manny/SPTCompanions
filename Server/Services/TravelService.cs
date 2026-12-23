@@ -134,6 +134,24 @@ public class TravelService(
         lines.Add($"{{{{char}}}} is away from the bunker with {{{{user}}}}, in person: they are {where}. "
                   + "She came out with {{user}} from the bunker and stays with them, raid after raid and road after road, until they are both home. "
                   + "There is no hideout, stash or bed of her own out here: only what the two of them carry.");
+        if (Rules?.Road?.Camp?.Lines is { } campLines)
+        {
+            if (campLines.AwayTold.Length > 0)
+            {
+                lines.Add(campLines.AwayTold);
+            }
+
+            var atCamp = CampService.Here(travel, true) || travel.Road is { Camp: true } night && travel.Camp is { } c && string.Equals(c.Place, night.To, StringComparison.OrdinalIgnoreCase);
+            if (atCamp && travel.Camp is { } pitched && campLines.CampTold.Length > 0)
+            {
+                lines.Add(campLines.CampTold.Replace("{{place}}", PlaceName(pitched.Place)));
+            }
+
+            if ((atCamp || travel.Road is { Camp: true }) && travel.Talked && campLines.FireTold.Length > 0)
+            {
+                lines.Add(campLines.FireTold);
+            }
+        }
 
         var raids = travel.Legs.Select(id => scope.Data.Raids.FirstOrDefault(r => r.Id == id)).OfType<RaidReport>().ToList();
         var withHer = raids.Count(r => r.Along != null);
@@ -364,6 +382,15 @@ public class TravelService(
                 : Math.Min(road.Fatigue.Max, state.Fatigue + road.Fatigue.Raid);
         }
 
+        // What a camp night earned was for this raid (a death too); the evening's talk is over
+        if (!report.AsScav)
+        {
+            state.Conditions.Clear();
+        }
+
+        state.Talk = 0;
+        state.Talked = false;
+
         state.Legs.Add(report.Id);
         var legs = state.Legs.ToList();
         var started = state.TripStartedAt;
@@ -552,6 +579,11 @@ public class TravelService(
                     : [],
                 Together = TripState.Together(scope, Enabled),
                 TogetherName = TripState.Name(scope, Enabled),
+                CampHere = CampService.Here(scope.Data.Travel, RoadOn && Rules?.Road?.Camp != null),
+                CampAt = RoadOn && Rules?.Road?.Camp != null && scope.Data.Travel?.Camp is { } pitched ? PlaceName(pitched.Place) : null,
+                CampMaps = RoadOn && Rules?.Road?.Camp != null && scope.Data.Travel?.Camp is { } pitchedAt
+                    && Rules.Places.TryGetValue(pitchedAt.Place, out var campPlace) ? campPlace.Maps : [],
+                Conditions = Enabled ? CampService.Views(Rules?.Road?.Camp, scope.Data.Travel?.Conditions ?? []) : [],
             };
         });
 

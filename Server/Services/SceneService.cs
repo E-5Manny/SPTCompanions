@@ -51,7 +51,8 @@ public class SceneService(CharacterCatalog characters)
         Companion companion,
         ChatLog chat,
         PlayerContext player,
-        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+        IReadOnlyDictionary<string, QuestStatusEnum> quests,
+        bool together = false)
     {
         var card = characters.Get(companion.BuiltIn);
         if (card == null || card.Scenes.Count == 0)
@@ -65,7 +66,7 @@ public class SceneService(CharacterCatalog characters)
             return false;
         }
 
-        var scene = Due(scope, card, progress, chat, quests);
+        var scene = Due(scope, card, progress, chat, quests, together);
         if (scene == null)
         {
             return false;
@@ -86,7 +87,8 @@ public class SceneService(CharacterCatalog characters)
         CompanionStore.ProfileScope scope,
         Companion companion,
         ChatLog chat,
-        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+        IReadOnlyDictionary<string, QuestStatusEnum> quests,
+        bool together = false)
     {
         if (Current(scope, companion) is { } open)
         {
@@ -94,7 +96,7 @@ public class SceneService(CharacterCatalog characters)
         }
 
         var card = characters.Get(companion.BuiltIn);
-        return card == null || card.Scenes.Count == 0 ? null : Due(scope, card, Progress(scope, card), chat, quests)?.Id;
+        return card == null || card.Scenes.Count == 0 ? null : Due(scope, card, Progress(scope, card), chat, quests, together)?.Id;
     }
 
     /// <summary>The scene that starts the next time the chat is opened, or null.</summary>
@@ -103,8 +105,16 @@ public class SceneService(CharacterCatalog characters)
         CharacterCard card,
         StoryProgress progress,
         ChatLog chat,
-        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+        IReadOnlyDictionary<string, QuestStatusEnum> quests,
+        bool together = false)
     {
+        // Out on a trip together only a talk by the fire plays; the rest wait for home
+        if (together)
+        {
+            progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
+            return progress.Queued.Select(id => card.Scenes[id]).FirstOrDefault(s => s.Trigger.On == SceneTriggers.Fire);
+        }
+
         // A scene that was added after its quest had already been turned in is still owed
         Queue(scope, card, s => s.Trigger.On == SceneTriggers.QuestCompleted
                                 && s.Trigger.Quest != null
@@ -179,6 +189,31 @@ public class SceneService(CharacterCatalog characters)
     /// <summary>Something with no details of its own happened (the hideout cat turned up): line up the scenes that answer it.</summary>
     public void QueueFor(CompanionStore.ProfileScope scope, CharacterCard card, string trigger) =>
         Queue(scope, card, s => s.Trigger.On == trigger);
+
+    /// <summary>
+    /// Lines up the next talk by the fire that fits her stage and hasn't been played, in the order the scenes
+    /// sort by id. Returns its id, or null when none is left (or one is already lined up or under way).
+    /// </summary>
+    public string? QueueFire(CompanionStore.ProfileScope scope, CharacterCard card, int stage)
+    {
+        var progress = Progress(scope, card);
+        var fires = card.Scenes.Values.Where(s => s.Trigger.On == SceneTriggers.Fire).ToList();
+        if (fires.Any(s => progress.Queued.Contains(s.Id) || progress.ActiveScene == s.Id))
+        {
+            return null;
+        }
+
+        var next = fires.Where(s => !progress.Done.Contains(s.Id) && (s.Trigger.Stage ?? 0) <= stage && stage <= (s.Trigger.Until ?? 99))
+            .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
+        if (next == null)
+        {
+            return null;
+        }
+
+        progress.Queued.Add(next.Id);
+        scope.MarkDataDirty();
+        return next.Id;
+    }
 
     /// <summary>True when a scene with that trigger has been played to its end, or is under way or lined up.</summary>
     public bool Reached(CompanionStore.ProfileScope scope, CharacterCard card, string trigger, bool finished = true)

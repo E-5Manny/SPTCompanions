@@ -58,6 +58,9 @@ public static class SceneTriggers
 
     /// <summary>The first Scav run that comes back: one of Fence's Scavs knocks at the door with the bag.</summary>
     public const string ScavRun = "scavRun";
+
+    /// <summary>A talk by the fire at the player's camp, with her there (road.json camp): one played per evening asked for, in the order listed, by her stage.</summary>
+    public const string Fire = "fire";
 }
 
 public record SceneTrigger
@@ -70,6 +73,10 @@ public record SceneTrigger
 
     /// <summary>For hideoutArea: the level the area has to reach. 1 (built) when left out.</summary>
     [JsonPropertyName("level")] public int? Level { get; set; }
+
+    /// <summary>For fire: the lowest and highest relationship stage it fits.</summary>
+    [JsonPropertyName("stage")] public int? Stage { get; set; }
+    [JsonPropertyName("until")] public int? Until { get; set; }
 }
 
 public record SceneNode

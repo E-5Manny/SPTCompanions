@@ -163,6 +163,8 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new QuestHandoverMoneyButtonPatch(), "a task's money hand-in button");
         Hook(new FleaSearchAwayPatch(), "the flea market's searches");
         Hook(new FleaOfferAwayPatch(), "an item's flea market offer");
+        Hook(new CarryLimitAwayPatch(), "the carry limit of figurines away");
+        Hook(new RaidItemLimitAwayPatch(), "the raid item limit away");
         Hook(new TraderTasksOnlyPatch(), "a trader open for tasks only");
         Hook(new QuestHandoverElsewherePatch(), "hand-ins with a trader who isn't here");
         Hook(new InsurersTasksOnlyPatch(), "the insurers list");

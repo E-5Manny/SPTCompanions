@@ -1,0 +1,43 @@
+{
+  "id": "fire-dmitri",
+  "trigger": {
+    "on": "fire",
+    "stage": 3,
+    "until": 3
+  },
+  "start": "fire",
+  "nodes": {
+    "fire": {
+      "text": "*She has the blank cigarette pack out, turning it over in the firelight. She doesn't put it away when she sees you looking.* \"He'd have loved this. Dmitri. Camping.\" *She almost laughs.* \"He thought the army was camping with guns. Marcus never told him otherwise.\"",
+      "choices": [
+        {
+          "text": "\"What would he have done out here?\"",
+          "next": "done"
+        },
+        {
+          "text": "\"You can say his name now.\"",
+          "next": "name"
+        },
+        {
+          "text": "*Sit closer, so your shoulder is against hers.*",
+          "next": "close"
+        }
+      ]
+    },
+    "done": {
+      "text": "\"Talked. All night. About Seattle, about boats, about a girl in the village who didn't know he existed.\" *She turns the pack once more.* \"I'd have told him to shut up and sleep. I'd give a lot to tell him that again.\"",
+      "next": "end"
+    },
+    "name": {
+      "text": "*She's quiet a moment.* \"Getting easier.\" *She says it again, under her breath, like checking a dressing.* \"Dmitri.\" *She nods to herself.*",
+      "next": "end"
+    },
+    "close": {
+      "text": "*She doesn't move away. After a while she leans, just slightly, and her voice is lower.* \"Don't make it a thing.\" *It's already a thing. Neither of you says so.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She puts the pack back inside her vest, with the photograph, and pulls her cap down.* \"First watch is mine. Get some sleep.\""
+    }
+  }
+}

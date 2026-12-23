@@ -183,6 +183,7 @@ public static class Travel
     private static GameObject _setOut;
     private static TMPro.TextMeshProUGUI _setOutLabel;
     private static GameObject _order;
+    private static GameObject _camp;
 
     /// <summary>The last answer from the server; null until there is one (nothing is locked then).</summary>
     internal static TravelStateResponse State;
@@ -206,6 +207,16 @@ public static class Travel
 
     /// <summary>Rhea is out with the player on this trip (away or on a road): her chat opens in person, and she can be sent home.</summary>
     internal static bool Together => State != null && State.Enabled && State.Together;
+
+    /// <summary>The player is at their camp (away): the character screen shows its storage where the stash would be.</summary>
+    internal static bool CampHere => Away && State.CampHere;
+
+    /// <summary>The camp's key under the inventory's hideout area stashes (her kit is 9401).</summary>
+    internal const int CampArea = 9402;
+
+    /// <summary>The camp's storage in this inventory; null when the save has none.</summary>
+    internal static CompoundItem CampStorage(Inventory inventory) =>
+        inventory?.HideoutAreaStashes?.FirstOrDefault(area => Convert.ToInt32(area.Key) == CampArea).Value;
 
     /// <summary>The Companions screen opens: at home, with the radio, or with her beside the player.</summary>
     internal static bool CompanionsOpen => !Away || RadioOpen || Together;
@@ -308,7 +319,15 @@ public static class Travel
             _order.SetActive(order);
         }
 
+        // The camp page (make camp, your camp, a bed), away and off the road, whether or not the player is tired
+        var camp = Away && State is { Road: true, OnRoad: false };
+        if (_camp != null && _camp.activeSelf != camp)
+        {
+            _camp.SetActive(camp);
+        }
+
         HoldWidth(_setOut);
+        HoldWidth(_camp);
         HoldWidth(_order);
     }
 
@@ -381,6 +400,18 @@ public static class Travel
             _setOut = setOut.Tab;
             _setOutLabel = setOut.Label;
             _setOut.SetActive(false);
+        }
+
+        if (TaskBarHooks.CloneTab(holder.transform, -1, "TravelCamp", "CAMP", TaskBarHooks.CampIcon, () =>
+            {
+                if (Away && State is { Road: true, OnRoad: false })
+                {
+                    RoadScreen.OpenCamp();
+                }
+            }) is { } campTab)
+        {
+            _camp = campTab.Tab;
+            _camp.SetActive(false);
         }
 
         if (TaskBarHooks.CloneTab(holder.transform, -1, "TravelOrder", "ORDER", TaskBarHooks.OrderIcon, () =>
@@ -655,7 +686,10 @@ public class ScavSidePatch : ModulePatch
     }
 }
 
-/// <summary>Away from home the character screen (and the gear screen before a raid) shows no stash: the player has what they carry.</summary>
+/// <summary>
+/// Away from home the character screen (and the gear screen before a raid) shows no stash: the player has
+/// what they carry. At their camp it shows the camp's storage in its place.
+/// </summary>
 public class NoStashAwayPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
@@ -666,7 +700,7 @@ public class NoStashAwayPatch : ModulePatch
     {
         if (Travel.Away && lootItem != null && ReferenceEquals(lootItem, controller?.Inventory?.Stash))
         {
-            lootItem = null;
+            lootItem = Travel.CampHere ? Travel.CampStorage(controller.Inventory) : null;
         }
     }
 }
@@ -1160,6 +1194,51 @@ public class FleaSearchAwayPatch : ModulePatch
 
     [PatchPrefix]
     public static bool Prefix() => Travel.AllowFlea();
+}
+
+/// <summary>
+/// Items the game caps in the menus (`RestrictionsInRaid` MaxInLobby: the four boss figurines are 0)
+/// can't be moved into the player's gear there; at home they live in the stash. Away there is no stash,
+/// so one left in the camp's storage could never come out again (seen 2026-12-23: "Exceeded the limit of
+/// item Tagilla figurine in the inventory (0 max)"). Away, a move in the menus doesn't count the cap: the
+/// player can carry it to a trader or send it home. Going into a raid with it is still refused by the
+/// game's own check at Ready (see <see cref="RaidItemLimitAwayPatch"/>).
+/// </summary>
+public class CarryLimitAwayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ItemManipulator), nameof(ItemManipulator.CheckItemCountLimit));
+
+    [PatchPrefix]
+    public static bool Prefix(ItemController itemController, ref ItemManipulator.CountLimitError limitError, ref bool __result)
+    {
+        if (!Travel.Carrying || !(itemController is BackEndInventoryController)) return true;
+        limitError = null;
+        __result = true;
+        return false;
+    }
+}
+
+/// <summary>
+/// The game's check at Ready (a PMC raid with an item over its menus cap) stays; away, its warning says
+/// where such a thing can go.
+/// </summary>
+public class RaidItemLimitAwayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(InventoryController), nameof(InventoryController.CheckInRaidItemsRestrictions));
+
+    [PatchPostfix]
+    public static void Postfix(ref Comfort.Common.IResult __result)
+    {
+        try
+        {
+            if (!Travel.Away || __result == null || __result.Succeed) return;
+            __result = new Comfort.Common.FailedResult(__result.Error + ". Leave it at your camp, sell it, or send it home.");
+        }
+        catch (Exception e)
+        {
+            CompanionsPlugin.Log.LogWarning("Travel: the raid item limit's warning: " + e.Message);
+        }
+    }
 }
 
 /// <summary>An item's "Add offer" (selling it on the flea market from the character screen) away from home: refused the same way.</summary>

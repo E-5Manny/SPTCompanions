@@ -1,0 +1,43 @@
+{
+  "id": "fire-first",
+  "trigger": {
+    "on": "fire",
+    "stage": 2,
+    "until": 2
+  },
+  "start": "fire",
+  "nodes": {
+    "fire": {
+      "text": "*She builds the fire small, the way you build one when you don't know who's watching: a cut-down tin, the flame below the rim. She sits close enough to feel it and far enough to see past it.* \"Marcus used to say a fire's the only TV worth watching.\" *She pokes it.* \"He also said that about rain. And once about a goat.\"",
+      "choices": [
+        {
+          "text": "\"Tell me about the goat.\"",
+          "next": "goat"
+        },
+        {
+          "text": "\"You talk about him more out here.\"",
+          "next": "more"
+        },
+        {
+          "text": "*Pass her the canteen and watch the fire with her.*",
+          "next": "quiet"
+        }
+      ]
+    },
+    "goat": {
+      "text": "\"Village outside the resort. It got into our truck and ate half a map.\" *The corner of her mouth goes.* \"Marcus sat on the tailgate and watched it for an hour. Said it was the most honest thing he'd seen all deployment.\"",
+      "next": "end"
+    },
+    "more": {
+      "text": "*She thinks about it.* \"The bunker's got walls. Out here it's just the dark and whoever's at the fire.\" *A shrug.* \"Used to be them.\"",
+      "next": "end"
+    },
+    "quiet": {
+      "text": "*She drinks, hands it back, and doesn't say anything for a long time. It isn't an awkward silence. It's the first one in a while that isn't.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*Later she banks the fire with the side of her boot and lies down with her back to it, facing out.* \"Night, {{user}}.\""
+    }
+  }
+}

@@ -583,6 +583,16 @@ namespace SPTCompanions.Client.Net
         // Rhea is out with the player on this trip (away or on a road): her chat opens in person, and she can be sent home
         [JsonProperty("together")] public bool Together;
         [JsonProperty("togetherName")] public string TogetherName;
+
+        // At the player's camp: the character screen shows its storage where the stash would be
+        [JsonProperty("campHere")] public bool CampHere;
+
+        // Where the camp is pitched (its name and the game's location ids), for the map select; null and empty when none
+        [JsonProperty("campAt")] public string CampAt;
+        [JsonProperty("campMaps")] public List<string> CampMaps = new List<string>();
+
+        // What the last camp night earned for the next PMC raid, put on the player at its start
+        [JsonProperty("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
     }
 
     // The story clock as the player sees it: "Day 3 · 22:10", and whether it is night on the road
@@ -724,6 +734,68 @@ namespace SPTCompanions.Client.Net
 
         // The road walked was a night road: its line
         [JsonProperty("nightLine")] public string NightLine;
+
+        // The camp page; null at home, on a road, or with no camp rules
+        [JsonProperty("camp")] public CampView Camp;
+    }
+
+    public class CampView
+    {
+        // Where the camp is pitched (its name), and whether the player is at it
+        [JsonProperty("pitched")] public string Pitched;
+        [JsonProperty("here")] public bool Here;
+        [JsonProperty("canPitch")] public bool CanPitch;
+        [JsonProperty("pitchReason")] public string PitchReason;
+        [JsonProperty("canStrike")] public bool CanStrike;
+        [JsonProperty("strikeReason")] public string StrikeReason;
+        [JsonProperty("stored")] public int Stored;
+        [JsonProperty("storageLine")] public string StorageLine = "";
+
+        [JsonProperty("fire")] public CampNeed Fire = new CampNeed();
+        [JsonProperty("bedding")] public CampNeed Bedding = new CampNeed();
+
+        [JsonProperty("together")] public bool Together;
+        [JsonProperty("herName")] public string HerName;
+        [JsonProperty("herLine")] public string HerLine;
+
+        [JsonProperty("shares")] public List<CampItem> Shares = new List<CampItem>();
+        [JsonProperty("meals")] public List<CampItem> Meals = new List<CampItem>();
+        [JsonProperty("talked")] public bool Talked;
+
+        [JsonProperty("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
+        [JsonProperty("earned")] public List<CampCondition> Earned = new List<CampCondition>();
+    }
+
+    public class CampNeed
+    {
+        [JsonProperty("ok")] public bool Ok;
+        [JsonProperty("line")] public string Line = "";
+    }
+
+    public class CampItem
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("tpl")] public string Tpl = "";
+        [JsonProperty("name")] public string Name = "";
+
+        // "drink", "smoke" or "food"; "carried" or "camp"
+        [JsonProperty("kind")] public string Kind = "";
+        [JsonProperty("where")] public string Where = "";
+    }
+
+    public class CampCondition
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("blurb")] public string Blurb = "";
+
+        // The buff set's name in the game's globals
+        [JsonProperty("buff")] public string Buff = "";
+
+        // "comfort" or "her"; the night as it stands earns it, else why not
+        [JsonProperty("needs")] public string Needs = "";
+        [JsonProperty("ready")] public bool Ready;
+        [JsonProperty("why")] public string Why;
     }
 
     public class RoadTaxi

@@ -161,6 +161,9 @@ you are away from home, those traders stay switched off in that save. Set `enabl
 in the config and start the game once before removing the mod: that switches every one of them back on.
 The Roadside Post is a trader of this mod's; SPT removes it from the save with the rest of the mod
 (see `removeInvalidTradersFromProfile` above).
+Take everything out of your camp's storage first (go to the camp, open the character screen): with
+travel off the game starts once with the storage still in the save and tells the server log it holds
+things; once it is empty, the next start with travel off removes it.
 
 Her own data (chat, memory, your profile, portraits) is in `SPT_Runtime\user\profiles\companions\`;
 delete that folder too if you don't want to keep it.
@@ -356,6 +359,19 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      vision or thermal goggles make a night road better than a day one: you slip past most of the
      trouble. Only what you wear counts, not what's in your bag. Lights and goggles from other mods
      count too.
+   - **Your camp.** On the road's page, **MAKE CAMP OR SLEEP ›** opens the camp page. **Pitch camp**
+     where you are (away from home, off the road) and it stays there: whenever you are at that place,
+     the character screen shows its **storage** (10×10) where the stash would be, so you can leave
+     things there, raid, and come back to them. A death sends you home, but the camp and what is in it
+     wait. One camp at a time: empty it before you pitch another, or strike it.
+     A night at your camp can give your **next PMC raid** a condition that lasts the whole raid:
+     **Rested** (+2 stamina a second, +20 max stamina) with a fire (matches or a lighter, and dry
+     fuel) and bedding (two fleece fabrics); and, when Rhea is travelling with you, **Medic's Watch**
+     (5 HP every 10 seconds) after a talk by the fire or a drink or cigarettes shared with her. Matches,
+     fuel, food, drinks and cigarettes are used up; lighters and fleece are kept. With her along you
+     choose who keeps watch (her watch: nothing bothers you in the night; yours: she rests and heals),
+     and can eat a meal from what you carry. The conditions are spent at the end of that raid, or by
+     dying. A trader's or a post's bed gives none.
    - **Send it home.** At the trader who lives where you are (Skier at Customs, Ragman at
      Interchange...; not Fence or the Roadside Post), **SEND HOME** above your gear on the trade
      screen lists what's in your bags. Pick what to send, pay the BTR driver's own price (500 roubles

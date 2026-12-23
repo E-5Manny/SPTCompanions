@@ -576,6 +576,23 @@ public partial class RunService(
         }
     }
 
+    /// <summary>
+    /// A night at camp she slept through while the player kept watch: her injury heals as by one raid sat out.
+    /// Inside the profile's scope. True when she had one.
+    /// </summary>
+    public bool RestAtCamp(CompanionStore.ProfileScope scope, string sessionId)
+    {
+        var card = kits.Owner;
+        var companion = card == null ? null : scope.Data.Companions.FirstOrDefault(c => c.BuiltIn == card.Id);
+        if (card?.Runs == null || companion == null || !scope.Data.Runs.TryGetValue(card.Id, out var progress) || progress.Injury == null)
+        {
+            return false;
+        }
+
+        Heal(new Run(scope, sessionId, companion, card, Effective(scope, companion, card.Runs), progress));
+        return true;
+    }
+
     private void Heal(Run run)
     {
         run.Progress.Injury!.Healed += run.Rules.Recovery.PerRaid * HideoutFactor(run);

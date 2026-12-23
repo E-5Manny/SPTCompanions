@@ -199,6 +199,7 @@ public class CompanionScreen : MonoBehaviour
         _canvasRoot.SetActive(false);
         _closedFrame = Time.frameCount;
         Patches.RoadMap.ChatClosed();
+        RoadScreen.ChatClosed();
     }
 
     private void Update()

@@ -93,6 +93,163 @@
     "post": { "minutes": 480, "fatigue": 0, "price": 3000, "told": "{{user}} slept the night at the post, by the fire." },
     "trader": { "minutes": 480, "fatigue": 0, "priceByLoyalty": [ 6000, 4500, 3000, 1500 ], "told": "{{user}} paid {{trader}} for a bed on {{to}} and slept the night." }
   },
+  "camp": {
+    "storage": {
+      "id": "1c6450ed50f58c97da22850b",
+      "copyOf": "59fb042886f7746c5005a7b2",
+      "cellsH": 10,
+      "cellsV": 10,
+      "name": "Camp storage",
+      "shortName": "Camp",
+      "description": "A tarp-covered pile of your things, wedged out of sight and out of the rain. It stays where you pitched it."
+    },
+    "fire": {
+      "kept": [
+        "56742c284bdc2d98058b456d",
+        "56742c2e4bdc2d95058b456d",
+        "5939a00786f7742fe8132936",
+        "5e2af37686f774755a234b65"
+      ],
+      "usedUp": [
+        "57347b8b24597737dd42e192",
+        "5e2af2bc86f7746d3f3c33fc"
+      ],
+      "fuel": [
+        "590a373286f774287540368b"
+      ]
+    },
+    "bedding": {
+      "tpl": [
+        "5e2af47786f7746d404f3aaa"
+      ],
+      "count": 2
+    },
+    "share": [
+      {
+        "kind": "drink",
+        "tpl": [
+          "5d403f9186f7743cac3f229b",
+          "5d40407c86f774318526545a",
+          "614451b71e5874611e2c7ae5",
+          "5d1b376e86f774252519444e",
+          "62a09f32621468534a797acb"
+        ],
+        "her": [
+          "\"One.\" She takes a long pull, hands it back, and takes it again before you've had yours.",
+          "She reads the label by the fire, snorts, and drinks anyway. \"To bad ideas.\"",
+          "\"Medicinal.\" She doesn't believe it either. She drinks."
+        ],
+        "told": "{{user}} shared a {{item}} with {{char}} by the fire."
+      },
+      {
+        "kind": "smoke",
+        "tpl": [
+          "573475fb24597737fb1379e1",
+          "573476d324597737da2adc13",
+          "5734770f24597738025ee254",
+          "573476f124597737e04bf328"
+        ],
+        "her": [
+          "She takes one, turns it in her fingers, and lights it off the fire. She doesn't usually let anyone watch.",
+          "\"Don't tell anyone.\" She smokes it down to her fingers, slowly, looking at the flames and not at you."
+        ],
+        "told": "{{user}} shared cigarettes with {{char}} by the fire, and she smoked one in front of them."
+      }
+    ],
+    "meal": {
+      "parents": [
+        "5448e8d04bdc2ddf718b4569"
+      ],
+      "bars": {
+        "energy": 15,
+        "hydration": 0
+      }
+    },
+    "conditions": [
+      {
+        "id": "rested",
+        "name": "Rested",
+        "needs": "comfort",
+        "buff": "BuffsRheaRested",
+        "blurb": "+2 stamina a second and +20 max stamina, all of your next raid.",
+        "buffs": [
+          {
+            "type": "StaminaRate",
+            "value": 2
+          },
+          {
+            "type": "MaxStamina",
+            "value": 20
+          }
+        ],
+        "morning": "Rested: a warm night, a dry bed. Your next raid starts with fresh legs.",
+        "told": "{{user}} slept warm and dry by a fire, and woke rested."
+      },
+      {
+        "id": "medics-watch",
+        "name": "Medic's Watch",
+        "needs": "her",
+        "buff": "BuffsRheaMedicsWatch",
+        "blurb": "Your wounds close slowly, 5 HP every 10 seconds, all of your next raid.",
+        "buffs": [
+          {
+            "type": "HealthRate",
+            "value": 0.5
+          }
+        ],
+        "morning": "Medic's Watch: she checked you over before you slept. Your wounds close slowly all of your next raid.",
+        "told": "Before they slept {{char}} checked {{user}} over like a patient, without asking, and fixed what she found."
+      }
+    ],
+    "talkMessages": 3,
+    "talks": [
+      {
+        "you": "\"Can't sleep?\"",
+        "her": "\"Never could, the first night somewhere new.\" *She feeds the fire one stick.* \"Give it an hour. I'll get bored of listening.\""
+      },
+      {
+        "you": "\"What are you thinking about?\"",
+        "her": "*A long pause.* \"Rations. How many days we've got.\" *She doesn't look at you.* \"And whether I'd rather be here or at the bunker. Here, it turns out.\""
+      },
+      {
+        "you": "*Sit beside her and say nothing.*",
+        "her": "*She lets the quiet go on a long while. Then she leans, very slightly, until her shoulder touches yours, and stays there.*"
+      },
+      {
+        "you": "\"You ever miss it? Before all this?\"",
+        "her": "\"Hot showers.\" *She thinks about it.* \"Mostly hot showers. Ask me again when I've had one.\""
+      }
+    ],
+    "lines": {
+      "pitched": "You pitch camp at {{to}}: a dry corner, a tarp, somewhere to leave what you don't need to carry.",
+      "struck": "You pack up your camp at {{to}}.",
+      "storage": "Your camp's storage is on the character screen while you're here.",
+      "her": [
+        "\"This'll do. Wall at our backs, two ways out.\"",
+        "She's already checking the corners. \"I'll take the first look round.\"",
+        "\"Get the fire going. I'll find us something to sit on.\"",
+        "She drops her pack, sits on it, and rolls her shoulder until it clicks. \"Long day.\""
+      ],
+      "herWatch": [
+        "\"Sleep. I'll wake you if it matters.\" She sits with her back to the wall and the rifle across her knees.",
+        "\"Go on. I've done more nights awake than you've had hot dinners.\""
+      ],
+      "yourWatch": [
+        "She argues for about a minute, then she's asleep sitting up, her pistol in her lap.",
+        "\"Wake me at four.\" You don't, and in the morning she pretends to be annoyed."
+      ],
+      "morningWithHer": [
+        "You wake to the fire built back up and Rhea already kitted, eating cold out of a tin. \"Morning. Nobody came.\"",
+        "Grey light. Rhea's crouched at the fire's edge with her hands round a tin cup. \"You snore,\" she says. \"Not a complaint. A threat assessment.\"",
+        "The night passes in pieces: the fire, the wind, Rhea shifting when you do. In the morning she's up first, as always."
+      ],
+      "herWatchTold": "{{char}} kept the watch that night while {{user}} slept, and nothing came near.",
+      "yourWatchTold": "{{user}} kept the watch that night so {{char}} could sleep, and she slept the night through.",
+      "awayTold": "Nothing of the bunker is out here: no steel door, no shelves, no chairs, no stove, no generator, no kettle. They have only what the two of them carried. When {{char}} describes where they are, it is the ground, the weather, the dark, their packs and the fire if they have one, never the hideout.",
+      "campTold": "They have a camp of their own at {{place}}: a dry corner out of the wind with a tarp strung over it, their packs and the things they don't need to carry stacked underneath. It is the only place out here that is theirs.",
+      "fireTold": "Right now the two of them are sitting by a small fire at the camp, made with what they carried, the evening's talk under way. Nobody else is near."
+    }
+  },
   "quiet": [
     { "text": "The road is empty. Crows on the wires, a bus on its side, wind through the broken windows. Nobody stops you." },
     { "text": "Rain most of the way. You keep to the ditches and the tree lines, see nobody, and nobody sees you." },

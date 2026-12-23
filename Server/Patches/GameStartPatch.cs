@@ -23,9 +23,11 @@ public class GameStartPatch : AbstractPatch
     private static PresenceService? _presence;
     private static TravelService? _travel;
     private static OrderService? _orders;
+    private static CampService? _camps;
 
-    public GameStartPatch(RunKitService kits, QuestReportService quests, PresenceService presence, TravelService travel, OrderService orders)
+    public GameStartPatch(RunKitService kits, QuestReportService quests, PresenceService presence, TravelService travel, OrderService orders, CampService camps)
     {
+        _camps = camps;
         _kits = kits;
         _quests = quests;
         _presence = presence;
@@ -40,6 +42,7 @@ public class GameStartPatch : AbstractPatch
     public static void Prefix(MongoId sessionId)
     {
         _kits?.Ensure(sessionId);
+        _camps?.Ensure(sessionId);
         _quests?.ReplaceLostItems(sessionId);
 
         // Before the game catches up the hideout's timers for the time the player was away

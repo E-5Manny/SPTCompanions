@@ -300,7 +300,7 @@ def check(character):
         if scene.get("start") not in nodes:
             problems.append(f"{label}: start node '{scene.get('start')}' doesn't exist")
         trigger = scene.get("trigger", {})
-        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun"):
+        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire"):
             problems.append(f"{label}: unknown trigger '{trigger.get('on')}'")
         if trigger.get("on") in ("cat", "catPetted"):
             cat_scenes.append(trigger["on"])
@@ -308,6 +308,14 @@ def check(character):
                 problems.append(f"{label}: triggers on the hideout cat, but card.json has no \"cat\"")
         if trigger.get("on") == "scavRun":
             scav_scenes += 1
+        if trigger.get("on") == "fire":
+            lo, hi = trigger.get("stage", 0), trigger.get("until", 99)
+            if not isinstance(lo, int) or not isinstance(hi, int) or lo > hi:
+                problems.append(f"{label}: a fire scene's 'stage' and 'until' should be whole numbers, lowest first")
+            if scene.get("at"):
+                problems.append(f"{label}: a fire scene plays in the evening it is asked for; it takes no 'at'")
+        elif "stage" in trigger or "until" in trigger:
+            problems.append(f"{label}: 'stage' and 'until' are only for fire scenes")
         if trigger.get("on") == "questCompleted" and trigger.get("quest") not in quests:
             problems.append(f"{label}: triggers on a quest that isn't in quests.json")
         if "at" in scene and scene["at"] not in DAY_PARTS:
@@ -416,6 +424,7 @@ def check(character):
             check_road(road, travel, folder, problems, card)
             check_road_perks(road, card, problems)
             check_road_rest(road, problems)
+            check_road_camp(road.get("camp"), problems, notes)
     return problems, notes
 
 
@@ -966,6 +975,87 @@ def check_road_perks(road, card, problems):
 
 ROAD_NIGHT_TIER_KEYS = {"id", "name", "parents", "nightVisionProps", "slots", "minutes", "kindWeight", "quiet", "fatigue", "line", "effect", "told"}
 ROAD_SLEEP_KEYS = {"minutes", "fatigue", "bars", "price", "priceByLoyalty", "quietChance", "title", "texts", "line", "told"}
+
+
+def check_road_camp(camp, problems, notes):
+    """road.json camp: the storage, a fire and bedding, what can be shared, and the raid-long conditions."""
+    if camp is None:
+        return
+    known = {"storage", "fire", "bedding", "share", "meal", "conditions", "talks", "lines", "talkMessages"}
+    for key in camp:
+        if key not in known:
+            problems.append(f"road.json camp: unknown key '{key}'")
+    items = load(pathlib.Path(DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "items.json")
+
+    def item(tpl, where, kinds=None):
+        if not isinstance(tpl, str) or not re.fullmatch(r"[0-9a-f]{24}", tpl):
+            problems.append(f"{where}: '{tpl}' isn't an item id")
+        elif items is not None and tpl not in items:
+            problems.append(f"{where}: no game item {tpl}")
+
+    storage = camp.get("storage") or {}
+    if not re.fullmatch(r"[0-9a-f]{24}", str(storage.get("id", ""))):
+        problems.append("road.json camp storage: 'id' should be a 24-character id (story.py id item/camp-storage)")
+    item(storage.get("copyOf"), "road.json camp storage copyOf")
+    for key in ("cellsH", "cellsV"):
+        if not isinstance(storage.get(key), int) or not 1 <= storage[key] <= 30:
+            problems.append(f"road.json camp storage: '{key}' should be a whole number from 1 to 30")
+    for key in ("name", "shortName", "description"):
+        if not str(storage.get(key) or "").strip():
+            problems.append(f"road.json camp storage: no '{key}'")
+    fire = camp.get("fire") or {}
+    for key in ("kept", "usedUp", "fuel"):
+        for tpl in fire.get(key) or []:
+            item(tpl, f"road.json camp fire {key}")
+    if not (fire.get("kept") or fire.get("usedUp")) or not fire.get("fuel"):
+        problems.append("road.json camp fire: needs something to light it with and something to burn")
+    bedding = camp.get("bedding") or {}
+    for tpl in bedding.get("tpl") or []:
+        item(tpl, "road.json camp bedding")
+    if not bedding.get("tpl") or not isinstance(bedding.get("count", 1), int) or bedding.get("count", 1) < 1:
+        problems.append("road.json camp bedding: needs items and a count of 1 or more")
+    for i, share in enumerate(camp.get("share") or []):
+        where = f"road.json camp share {i + 1}"
+        if share.get("kind") not in ("drink", "smoke"):
+            problems.append(f"{where}: 'kind' should be drink or smoke")
+        for tpl in share.get("tpl") or []:
+            item(tpl, where)
+        if "{{" in " ".join(share.get("her") or []):
+            problems.append(f"{where}: her lines go on the card as they are; no placeholders")
+    meal = camp.get("meal")
+    if meal is not None:
+        for tpl in meal.get("parents") or []:
+            item(tpl, "road.json camp meal parents")
+    ids = set()
+    for i, condition in enumerate(camp.get("conditions") or []):
+        where = f"road.json camp condition {i + 1}"
+        if condition.get("needs") not in ("comfort", "her"):
+            problems.append(f"{where}: 'needs' should be comfort or her")
+        if not str(condition.get("buff") or "").startswith("Buffs"):
+            problems.append(f"{where}: 'buff' should be a buff set name starting with Buffs")
+        if condition.get("id") in ids:
+            problems.append(f"{where}: id '{condition.get('id')}' is used twice")
+        ids.add(condition.get("id"))
+        for buff in condition.get("buffs") or []:
+            if buff.get("type") not in ("StaminaRate", "MaxStamina", "HealthRate", "EnergyRate", "HydrationRate", "WeightLimit", "DamageModifier"):
+                problems.append(f"{where}: buff type '{buff.get('type')}' isn't one the camp knows")
+        if not condition.get("buffs"):
+            problems.append(f"{where}: no buffs")
+        for key in ("name", "blurb", "morning"):
+            if not str(condition.get(key) or "").strip():
+                problems.append(f"{where}: no '{key}'")
+    for i, talk in enumerate(camp.get("talks") or []):
+        if not talk.get("you") or not talk.get("her"):
+            problems.append(f"road.json camp talk {i + 1}: needs 'you' and 'her'")
+    lines = camp.get("lines") or {}
+    for key in ("pitched", "struck", "storage", "her", "herWatch", "yourWatch", "morningWithHer", "herWatchTold", "yourWatchTold", "awayTold", "campTold", "fireTold"):
+        if not lines.get(key):
+            problems.append(f"road.json camp lines: no '{key}'")
+    for key in ("her", "herWatch", "yourWatch"):
+        if "{{" in " ".join(lines.get(key) or []):
+            problems.append(f"road.json camp lines {key}: her lines go on the page as they are; no placeholders")
+    notes.append(f"road.json camp: storage {storage.get('cellsH')}×{storage.get('cellsV')}, "
+                 f"{len(camp.get('conditions') or [])} condition(s), {len(camp.get('share') or [])} kinds to share, {len(camp.get('talks') or [])} written talks")
 
 
 def check_road_rest(road, problems):

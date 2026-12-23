@@ -86,7 +86,7 @@ public class CompanionService(
             var awake = scope.Data.Companions.Where(c => c.BuiltIn != null && !presence.IsResting(scope, c)).ToList();
             foreach (var companion in awake)
             {
-                if (scenes.Waiting(scope, companion, scope.Chat(companion.Id), questStates) is { } scene)
+                if (scenes.Waiting(scope, companion, scope.Chat(companion.Id), questStates, TripState.Together(scope, config.EnableTravel)) is { } scene)
                 {
                     // On a new save this can be asked before the screen was ever opened
                     avatars.GiveDefaultPortrait(scope, companion);

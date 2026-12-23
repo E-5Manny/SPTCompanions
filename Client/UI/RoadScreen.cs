@@ -53,6 +53,16 @@ public class RoadScreen : MonoBehaviour
 
     public static void Open() => Open(null);
 
+    /// <summary>Opens on the camp page (the map select's MAKE CAMP OR FIND A BED).</summary>
+    public static void OpenCamp()
+    {
+        Open(null);
+        if (Instance != null)
+        {
+            Instance._page = Page.Camp;
+        }
+    }
+
     /// <summary>Opens the road and sets out for a place at once (the map select's WALK, LONG WAY and TAXI buttons).</summary>
     public static void SetOut(string place, bool taxi = false, bool detour = false) => Open(place, taxi, detour);
 
@@ -72,6 +82,7 @@ public class RoadScreen : MonoBehaviour
         }
 
         Instance._canvasRoot.SetActive(true);
+        Instance._page = Page.Where;
         if (setOut == null)
         {
             Instance.Load();
@@ -244,6 +255,10 @@ public class RoadScreen : MonoBehaviour
         {
             RenderWoke(state);
         }
+        else if (_page == Page.Camp && state.At != null)
+        {
+            RenderCamp(state);
+        }
         else
         {
             RenderWhere(state);
@@ -358,31 +373,35 @@ public class RoadScreen : MonoBehaviour
 
     private void RenderWhere(RoadStateResponse state)
     {
+        _page = Page.Where;
         _route.text = state.At == null ? "from home" : $"from {state.AtName}";
         Picture(state.At == null ? "Home" : state.AtName, null, state.Here, null);
         if (!state.Enabled || state.Destinations.Count == 0)
         {
             UIKit.Text(_body, state.Reason ?? "The road isn't open.", Theme.FontM, Theme.Text);
+            CampButtonRow(state);
             return;
         }
 
-        UIKit.Text(_body, "Where to? Anything can be on the road.", Theme.FontS, Theme.TextDim);
-        if (Travel.Together)
-        {
-            WithHer();
-        }
-
+        // How the player is: one strip of bars, and who walks with them
         var bars = UIKit.Node("Bars", _body);
         UIKit.HStack(bars, 16, expandHeight: false);
         Bar(bars, "ENERGY", state.Energy, state.EnergyMax);
         Bar(bars, "HYDRATION", state.Hydration, state.HydrationMax);
         TiredBar(bars, state);
-        UIKit.Text(_body, $"Each road costs {Math.Round(state.Cost.Energy)} energy and {Math.Round(state.Cost.Hydration)} hydration. Eat and drink from what you carry, or stop at a trader. "
-                          + "Roads and raids tire you; sleep takes it away, whatever the hour.",
-            Theme.FontXS, Theme.TextDim);
+        if (Travel.Together)
+        {
+            WithHer();
+        }
+
+        var cost = $"A road costs {Math.Round(state.Cost.Energy)} energy and {Math.Round(state.Cost.Hydration)} water.";
         if (state.Destinations.Any(d => d.Night) && state.NightGear != null)
         {
-            UIKit.Text(_body, $"A night road. {state.NightGear.Effect}", Theme.FontXS, state.NightGear.Tier == "none" ? Theme.Danger : Theme.AccentBright);
+            UIKit.Text(_body, $"{cost} A night road: {state.NightGear.Effect}", Theme.FontXS, state.NightGear.Tier == "none" ? Theme.Danger : Theme.TextDim);
+        }
+        else
+        {
+            UIKit.Text(_body, cost, Theme.FontXS, Theme.TextDim);
         }
 
         if (!state.CanSetOut && !string.IsNullOrEmpty(state.Reason))
@@ -390,48 +409,286 @@ public class RoadScreen : MonoBehaviour
             UIKit.Text(_body, state.Reason, Theme.FontS, Theme.Danger);
         }
 
+        Heading("Where to");
         var row = UIKit.Node("Places", _body);
         UIKit.HStack(row, 10, expandHeight: false, align: TextAnchor.UpperLeft);
         foreach (var place in state.Destinations)
         {
             var key = place.Key;
-            var cell = UIKit.Node(place.Key, row);
-            UIKit.VStack(cell, 4);
-            var button = UIKit.Button(cell, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadSetOut(key)),
-                place.Home ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 44);
+            var cell = UIKit.Box(row, place.Key, Theme.InputBg);
+            UIKit.VStack(cell, 4, UIKit.Pad(10, 10, 10, 10));
+            UIKit.Layout(cell, flexibleWidth: 1);
+            var button = UIKit.Button(cell.transform, place.Home ? "HOME" : place.Name.ToUpperInvariant(), () => _ = Run(() => CompanionApi.RoadSetOut(key)),
+                place.Home ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 42);
             button.interactable = state.CanSetOut;
             if (!string.IsNullOrEmpty(place.Arrive))
             {
-                UIKit.Text(cell, $"{(place.WalkMinutes > 0 ? $"about {Duration(place.WalkMinutes)} · " : "")}arrive {place.Arrive}{(place.Night ? " · night" : "")}",
+                UIKit.Text(cell.transform, $"{(place.WalkMinutes > 0 ? $"about {Duration(place.WalkMinutes)} · " : "")}arrive {place.Arrive}{(place.Night ? " · night" : "")}",
                     Theme.FontXS, Theme.TextDim);
             }
 
             if (ScoutLine(place.Scouted) is { } scouted)
             {
-                UIKit.Text(cell, scouted, Theme.FontXS, place.Scouted == "trouble" ? Theme.Danger : Theme.TextDim);
+                UIKit.Text(cell.transform, scouted, Theme.FontXS, place.Scouted == "trouble" ? Theme.Danger : Theme.TextDim);
             }
 
             if (place.Detour is { } detour)
             {
-                var longWay = UIKit.Button(cell, "THE LONG WAY", () => _ = Run(() => CompanionApi.RoadSetOut(key, detour: true)), ButtonStyle.Secondary, height: 34);
+                var longWay = UIKit.Button(cell.transform, "or the long way round", () => _ = Run(() => CompanionApi.RoadSetOut(key, detour: true)), ButtonStyle.Ghost, height: 30);
                 longWay.interactable = state.CanSetOut && string.IsNullOrEmpty(detour.Reason);
-                UIKit.Text(cell, LongWayLine(detour), Theme.FontXS, Theme.TextDim);
+                UIKit.Text(cell.transform, LongWayLine(detour), Theme.FontXS, Theme.TextDim);
                 if (state.CanSetOut && !string.IsNullOrEmpty(detour.Reason))
                 {
-                    UIKit.Text(cell, detour.Reason, Theme.FontXS, Theme.Danger);
+                    UIKit.Text(cell.transform, detour.Reason, Theme.FontXS, Theme.Danger);
                 }
             }
         }
 
-        if (state.Destinations.Any(d => d.Detour != null))
+        RenderTaxis(state);
+        CampButtonRow(state);
+    }
+
+    /// <summary>The foot of the road page: the camp page (sleep, the camp, the evening) and what helps on the road.</summary>
+    private void CampButtonRow(RoadStateResponse state)
+    {
+        var hasSleep = state.Sleeps != null && state.Sleeps.Count > 0;
+        if (!hasSleep && state.Camp == null && (state.Perks == null || state.Perks.Count == 0))
         {
-            UIKit.Text(_body, "Trouble you've scouted can be gone round the long way, or walked into with a way past it already picked out.",
-                Theme.FontXS, Theme.TextDim);
+            return;
         }
 
-        RenderSleeps(state);
-        RenderTaxis(state);
-        RenderPerksButton(state);
+        UIKit.Rule(_body);
+        var row = UIKit.Node("Foot", _body);
+        UIKit.HStack(row, 10, expandHeight: false, align: TextAnchor.MiddleLeft);
+        if (hasSleep || state.Camp != null)
+        {
+            var label = state.Camp?.Here == true ? "YOUR CAMP  ›" : "MAKE CAMP OR SLEEP  ›";
+            var tired = state.Fatigue >= state.Tired;
+            UIKit.Button(row, label, () =>
+            {
+                _page = Page.Camp;
+                Render();
+            }, tired ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 42, width: 300);
+        }
+
+        if (state.Perks != null && state.Perks.Count > 0)
+        {
+            UIKit.Button(row, $"ON YOUR SIDE  ({state.Perks.Count(p => p.Earned)})  ›", RenderPerks, ButtonStyle.Ghost, height: 42);
+        }
+    }
+
+    private void Heading(string text)
+    {
+        var heading = UIKit.Text(_body, text, Theme.FontXS, Theme.AccentBright, style: FontStyles.UpperCase, wrap: false);
+        heading.characterSpacing = 3f;
+    }
+
+    // ---------- the camp ----------
+
+    private enum Page { Where, Camp }
+
+    private Page _page = Page.Where;
+
+    // The evening as the player has set it up on the camp page
+    private string _watch = "her";
+    private string _share;
+    private string _meal;
+    private static bool _reopenCamp;
+
+    /// <summary>
+    /// The camp page: the player's camp (pitch, strike, its storage), what the night has (a fire, bedding, a
+    /// meal), the evening with her (who keeps watch, something shared, a talk by the fire), what the night
+    /// will give for the next raid, and the beds.
+    /// </summary>
+    private void RenderCamp(RoadStateResponse state)
+    {
+        var camp = state.Camp;
+        _route.text = $"at {state.AtName}";
+        Picture("Camp", null, state.Here, null);
+        if (camp == null)
+        {
+            UIKit.Text(_body, "Sleep first. The tiredness goes, and the clock moves on.", Theme.FontS, Theme.TextDim);
+            SleepButtons(_body, state.Sleeps);
+            UIKit.Button(_body, "BACK", BackToRoad, ButtonStyle.Ghost, height: 36);
+            return;
+        }
+
+        if (camp.Together && !string.IsNullOrEmpty(camp.HerLine))
+        {
+            var name = camp.HerName is { Length: > 0 } full ? full.Split(' ')[0] : "Rhea";
+            UIKit.Text(_body, $"<b>{name}:</b> {camp.HerLine}", Theme.FontS, Theme.AccentBright, style: FontStyles.Italic);
+        }
+
+        // Your camp
+        Heading("Your camp");
+        var campRow = UIKit.Node("Camp", _body);
+        UIKit.HStack(campRow, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
+        var where = camp.Here
+            ? $"Pitched here.{(camp.Stored > 0 ? $" {camp.Stored} thing{(camp.Stored == 1 ? "" : "s")} in its storage." : " Its storage is empty.")} {camp.StorageLine}"
+            : camp.Pitched != null ? $"Your camp is at {camp.Pitched}{(camp.Stored > 0 ? $", with {camp.Stored} thing{(camp.Stored == 1 ? "" : "s")} in it" : "")}."
+            : "No camp. Pitch one to leave things here while you raid; they wait for you.";
+        var whereText = UIKit.Text(campRow, where, Theme.FontXS, Theme.Text);
+        UIKit.Layout(whereText, flexibleWidth: 1);
+        if (camp.Here)
+        {
+            var strike = UIKit.Button(campRow, "STRIKE CAMP", () => _ = Run(CompanionApi.CampStrike), ButtonStyle.Ghost, height: 36, width: 200);
+            strike.interactable = camp.CanStrike;
+        }
+        else
+        {
+            var pitch = UIKit.Button(campRow, "PITCH CAMP HERE", () => _ = Run(CompanionApi.CampPitch), ButtonStyle.Secondary, height: 36, width: 220);
+            pitch.interactable = camp.CanPitch;
+            if (!camp.CanPitch)
+            {
+                // The button's dark box hardly changes when disabled; its label has to say so too
+                pitch.gameObject.AddComponent<CanvasGroup>().alpha = 0.4f;
+            }
+        }
+
+        var refusal = camp.Here ? (camp.CanStrike ? null : camp.StrikeReason) : (camp.CanPitch ? null : camp.PitchReason);
+        if (!string.IsNullOrEmpty(refusal) && !(camp.Here && camp.Stored > 0))
+        {
+            UIKit.Text(_body, refusal, Theme.FontXS, Theme.TextDim);
+        }
+
+        // The night: what it has
+        Heading("For the night");
+        Need("Fire", camp.Fire);
+        Need("Bedding", camp.Bedding);
+        if (camp.Meals.Count > 0)
+        {
+            Chips("A meal first", camp.Meals, _meal, id =>
+            {
+                _meal = id;
+                Render();
+            });
+        }
+
+        // The evening with her
+        if (camp.Together)
+        {
+            var name = camp.HerName is { Length: > 0 } full ? full.Split(' ')[0] : "Rhea";
+            Heading($"The evening, with {name}");
+            var watch = UIKit.Node("Watch", _body);
+            UIKit.HStack(watch, 8, expandHeight: false, align: TextAnchor.MiddleLeft);
+            UIKit.Text(watch, "Watch", Theme.FontXS, Theme.TextDim, wrap: false);
+            UIKit.Button(watch, "SHE KEEPS WATCH", () => { _watch = "her"; Render(); }, _watch == "her" ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 32, width: 220);
+            UIKit.Button(watch, "YOU KEEP WATCH", () => { _watch = "you"; Render(); }, _watch == "you" ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 32, width: 220);
+            UIKit.Text(_body, _watch == "her" ? "Nothing gets near the camp while she watches." : "She sleeps the night through; a wound of hers mends a little.",
+                Theme.FontXS, Theme.TextDim);
+            if (camp.Shares.Count > 0)
+            {
+                Chips("Share with her", camp.Shares, _share, id =>
+                {
+                    _share = id;
+                    Render();
+                });
+            }
+
+            var talk = UIKit.Node("Talk", _body);
+            UIKit.HStack(talk, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
+            if (camp.Talked)
+            {
+                UIKit.Text(talk, "✓  You've talked by the fire.", Theme.FontXS, Theme.Good);
+            }
+            else
+            {
+                UIKit.Button(talk, "TALK BY THE FIRE  ›", () => _ = TalkByTheFire(), ButtonStyle.Secondary, height: 34, width: 260);
+                UIKit.Text(talk, "Opens her chat.", Theme.FontXS, Theme.TextDim);
+            }
+        }
+
+        // What the night will give
+        Heading("For your next raid");
+        foreach (var condition in camp.Conditions)
+        {
+            var ready = condition.Ready || (condition.Needs == "her" && camp.Together && !string.IsNullOrEmpty(_share));
+            var mark = ready ? $"<color=#{Theme.ToHex(Theme.Good)}>✓</color>" : $"<color=#{Theme.ToHex(Theme.TextDim)}>✗</color>";
+            var why = ready ? condition.Blurb : condition.Why ?? condition.Blurb;
+            UIKit.Text(_body, $"{mark}  <b>{condition.Name.ToUpperInvariant()}</b>   {why}", Theme.FontXS, ready ? Theme.Text : Theme.TextDim);
+        }
+
+        if (camp.Earned.Count > 0)
+        {
+            UIKit.Text(_body, $"Already earned: {string.Join(" · ", camp.Earned.Select(c => c.Name))}. A night here replaces it.", Theme.FontXS, Theme.AccentBright);
+        }
+
+        UIKit.Rule(_body);
+        SleepButtons(_body, state.Sleeps);
+        UIKit.Button(_body, "BACK TO THE ROAD", BackToRoad, ButtonStyle.Ghost, height: 36);
+    }
+
+    private void BackToRoad()
+    {
+        _page = Page.Where;
+        Render();
+    }
+
+    private void Need(string label, CampNeed need)
+    {
+        var mark = need.Ok ? $"<color=#{Theme.ToHex(Theme.Good)}>✓</color>" : $"<color=#{Theme.ToHex(Theme.Danger)}>✗</color>";
+        UIKit.Text(_body, $"{mark}  <b>{label.ToUpperInvariant()}</b>   {need.Line}", Theme.FontXS, need.Ok ? Theme.Text : Theme.TextDim);
+    }
+
+    /// <summary>A row of picks, "nothing" first; the picked one lit.</summary>
+    private void Chips(string label, List<CampItem> items, string picked, Action<string> pick)
+    {
+        UIKit.Text(_body, label, Theme.FontXS, Theme.TextDim);
+        var row = UIKit.Node(label, _body);
+        var grid = row.gameObject.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(224, 32);
+        grid.spacing = new Vector2(8, 8);
+        var shown = items.Take(11).ToList();
+        UIKit.Layout(row, preferredHeight: 40 * ((shown.Count + 1 + 3) / 4));
+        UIKit.Button(row, "NOTHING", () => pick(null), picked == null ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 32);
+        foreach (var item in shown)
+        {
+            var id = item.Id;
+            var text = item.Name.Length > 22 ? item.Name.Substring(0, 21) + "…" : item.Name;
+            UIKit.Button(row, item.Where == "camp" ? $"{text} (camp)" : text, () => pick(id), picked == id ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 32);
+        }
+    }
+
+    /// <summary>A talk by the fire: the server lines up the fire scene (or a written exchange), and her chat opens; closing it brings the camp page back.</summary>
+    private async Task TalkByTheFire()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await CompanionApi.CampTalk();
+            _reopenCamp = true;
+            Close();
+            CompanionScreen.Open();
+        }
+        catch (ApiException ex)
+        {
+            _toast.Show(ex.Message, error: true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Her chat closed: back to the camp page if it was opened from there.</summary>
+    internal static void ChatClosed()
+    {
+        if (!_reopenCamp)
+        {
+            return;
+        }
+
+        _reopenCamp = false;
+        Open();
+        if (Instance != null)
+        {
+            Instance._page = Page.Camp;
+        }
     }
 
     /// <summary>Tiredness as a bar that warns as it fills: dim, then amber past tired, red past exhausted.</summary>
@@ -454,19 +711,6 @@ public class RoadScreen : MonoBehaviour
         rt.offsetMin = rt.offsetMax = Vector2.zero;
     }
 
-    /// <summary>Away from home: make camp, or pay the trader here for a bed.</summary>
-    private void RenderSleeps(RoadStateResponse state)
-    {
-        if (state.Sleeps == null || state.Sleeps.Count == 0)
-        {
-            return;
-        }
-
-        UIKit.Rule(_body);
-        UIKit.Text(_body, "Or sleep first. The tiredness goes, and the clock moves on.", Theme.FontXS, Theme.TextDim);
-        SleepButtons(_body, state.Sleeps);
-    }
-
     private void SleepButtons(RectTransform parent, List<RoadSleep> sleeps)
     {
         var row = UIKit.Node("Sleeps", parent);
@@ -477,7 +721,10 @@ public class RoadScreen : MonoBehaviour
             var cell = UIKit.Node(kind, row);
             UIKit.VStack(cell, 4);
             var label = $"{sleep.Label.ToUpperInvariant()} · {Duration((long)Math.Round(sleep.Hours * 60))}{(sleep.Price > 0 ? $" · {sleep.Price:N0} ₽" : "")}";
-            var button = UIKit.Button(cell, label, () => _ = Run(() => CompanionApi.RoadSleep(kind)), ButtonStyle.Secondary, height: 40);
+            var button = UIKit.Button(cell, label, () => _ = Run(() => kind == "camp"
+                    ? CompanionApi.RoadSleep(kind, _state?.Camp?.Together == true ? _watch : null, _share, _meal)
+                    : CompanionApi.RoadSleep(kind)),
+                kind == "camp" ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 40);
             button.interactable = sleep.Open;
             if (!sleep.Open && !string.IsNullOrEmpty(sleep.Reason))
             {
@@ -485,7 +732,7 @@ public class RoadScreen : MonoBehaviour
             }
             else if (kind == "camp")
             {
-                UIKit.Text(cell, "Free, cold, and you're not the only one out there.", Theme.FontXS, Theme.TextDim);
+                UIKit.Text(cell, _state?.Camp?.Together == true ? "Under the stars, the two of you." : "Free, and you're not the only one out there.", Theme.FontXS, Theme.TextDim);
             }
         }
     }
@@ -548,18 +795,6 @@ public class RoadScreen : MonoBehaviour
         "camp" => "Scouted: a camp",
         _ => "Scouted: something",
     };
-
-    /// <summary>A way to the page of what helps on the road, with how much of it is earned.</summary>
-    private void RenderPerksButton(RoadStateResponse state)
-    {
-        if (state.Perks == null || state.Perks.Count == 0)
-        {
-            return;
-        }
-
-        var earned = state.Perks.Count(p => p.Earned);
-        UIKit.Button(_body, $"ON YOUR SIDE  ({earned})  ›", RenderPerks, ButtonStyle.Ghost, height: 36);
-    }
 
     /// <summary>What helps on the road: earned perks first, then what the hideout, Fence and the story could still give.</summary>
     private void RenderPerks()
@@ -745,10 +980,22 @@ public class RoadScreen : MonoBehaviour
         UIKit.Text(_body, $"You wake at {state.AtName}.", Theme.FontL, Theme.AccentBright);
         Elapsed(state, null);
         UIKit.Text(_body, $"Tiredness {Math.Round(state.Fatigue)}/{Math.Round(state.FatigueMax)}.", Theme.FontS, Theme.TextDim);
+        if (state.Camp?.Earned is { Count: > 0 } earned)
+        {
+            UIKit.Text(_body, $"For your next raid: {string.Join(" · ", earned.Select(c => c.Name))}", Theme.FontM, Theme.Good, TextAlignmentOptions.Center);
+            foreach (var condition in earned)
+            {
+                UIKit.Text(_body, condition.Blurb, Theme.FontXS, Theme.TextDim, TextAlignmentOptions.Center);
+            }
+        }
+
         UIKit.Button(_body, "BACK TO THE ROAD", () =>
         {
             _state.Slept = 0;
             _state.ArrivedAt = null;
+            _page = Page.Where;
+            _share = null;
+            _meal = null;
             Render();
         }, ButtonStyle.Primary, height: 46);
     }

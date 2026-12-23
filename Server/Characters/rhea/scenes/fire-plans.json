@@ -1,0 +1,42 @@
+{
+  "id": "fire-plans",
+  "trigger": {
+    "on": "fire",
+    "stage": 4
+  },
+  "start": "fire",
+  "nodes": {
+    "fire": {
+      "text": "*She has her boots off and her feet to the fire, which you have never seen her do outside the bunker. She's drinking something hot out of a tin cup and, for once, finishing it while it's hot.* \"I've been thinking. Which is your fault.\" *She doesn't look at you.* \"When this place opens up. When there's a way out. What do you do first?\"",
+      "choices": [
+        {
+          "text": "\"Find a bed that isn't on a pallet.\"",
+          "next": "bed"
+        },
+        {
+          "text": "\"Go to Seattle. With you.\"",
+          "next": "seattle"
+        },
+        {
+          "text": "\"I don't know yet. What about you?\"",
+          "next": "you"
+        }
+      ]
+    },
+    "bed": {
+      "text": "\"Ambitious.\" *She grins into her cup.* \"I'll hold you to a real mattress. Springs and everything.\"",
+      "next": "end"
+    },
+    "seattle": {
+      "text": "*She goes still. Then she nods, once, the way she agrees to a plan.* \"Postcard first. Then the rest of it.\" *Her voice is rough.* \"Yeah. With me.\"",
+      "next": "end"
+    },
+    "you": {
+      "text": "\"A long shower. Then a long sleep. Then I find out what I'm like when nobody's shooting.\" *She shrugs.* \"Might be boring. Might like it.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She sets the cup down by the fire, empty.* \"Go to sleep. I'll take the first watch, and you'll take the second, and in the morning we'll both lie about how well we slept.\""
+    }
+  }
+}

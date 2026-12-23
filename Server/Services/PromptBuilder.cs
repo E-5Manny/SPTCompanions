@@ -233,12 +233,17 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         }
 
         var hideoutSection = DescribeHideout(card?.Hideout, world.Hideout);
-        if (hideoutSection.Length > 0)
+        if (hideoutSection.Length > 0 && !string.IsNullOrWhiteSpace(world.Road))
+        {
+            // Away together: the bunker's furniture is left out, or she borrows it for wherever they are
+            sb.AppendLine();
+            sb.AppendLine("## The hideout, back home");
+            sb.AppendLine("They are away together; neither of them is there, and nothing of the bunker is around them now.");
+        }
+        else if (hideoutSection.Length > 0)
         {
             sb.AppendLine();
-            sb.AppendLine(!string.IsNullOrWhiteSpace(world.Road)
-                ? "## The hideout, back home (neither of them is there: they are away together)"
-                : string.IsNullOrWhiteSpace(world.Radio)
+            sb.AppendLine(string.IsNullOrWhiteSpace(world.Radio)
                 ? "## The hideout right now (this is where the two of you are talking)"
                 : "## The hideout right now ({{char}} is here; {{user}} is away and on the radio)");
             sb.AppendLine("Each area is exactly as its line says at its current level, and no better equipped. Never give an area furniture, tools or comforts its line doesn't mention.");

@@ -98,6 +98,9 @@ public record RoadRules
 
     /// <summary>Sleeping away from home: a camp, a bed at a post, a bed at the trader's. Null: no sleeping away.</summary>
     [JsonPropertyName("sleep")] public RoadSleepRules? Sleep { get; set; }
+
+    /// <summary>A camp of the player's own: its storage, what makes a night comfortable, and the raid-long conditions a good night gives. Null: none.</summary>
+    [JsonPropertyName("camp")] public CampRules? Camp { get; set; }
 }
 
 /// <summary>
@@ -656,6 +659,18 @@ public record TravelState
 
     /// <summary>How tired the player is (road.json "fatigue"): roads and raids fill it, sleep empties it.</summary>
     [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
+
+    /// <summary>The player's camp, pitched at one place; null when none.</summary>
+    [JsonPropertyName("camp")] public CampState? Camp { get; set; }
+
+    /// <summary>The conditions (road.json camp.conditions ids) a camp night earned for the next PMC raid.</summary>
+    [JsonPropertyName("conditions")] public List<string> Conditions { get; set; } = [];
+
+    /// <summary>Messages exchanged with her in person since the last night, raid or road: a talk by the fire counts from three.</summary>
+    [JsonPropertyName("talk")] public int Talk { get; set; }
+
+    /// <summary>A talk by the fire was had this evening (a fire scene, or the written one).</summary>
+    [JsonPropertyName("talked")] public bool Talked { get; set; }
 }
 
 /// <summary>An order from a trader away: paid, and sent home by their messenger once it is due.</summary>

@@ -249,6 +249,15 @@ public static class TaskBarHooks
         return Mathf.Max(outer * (1f - inner), Mathf.Max(strap, lid));
     });
 
+    /// <summary>A tent with its door open, for CAMP.</summary>
+    internal static Sprite CampIcon => _campIcon ??= Glyph("CampTabIcon", (x, y) =>
+    {
+        var tent = Mathf.Clamp01(Mathf.Min(y - 11f, ((37f - y) * 0.62f - Mathf.Abs(x - 24f)) * 0.85f) + 0.5f);
+        var door = Mathf.Clamp01(Mathf.Min(y - 10f, ((23f - y) * 0.4f - Mathf.Abs(x - 24f)) * 0.93f) + 0.5f);
+        return tent * (1f - door);
+    });
+
+    private static Sprite _campIcon;
     private static Sprite _setOutIcon;
     private static Sprite _orderIcon;
 

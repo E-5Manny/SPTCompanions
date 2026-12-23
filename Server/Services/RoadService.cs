@@ -34,6 +34,7 @@ public class RoadService(
     PresenceService presence,
     RoadPerks perks,
     NightGear nightGear,
+    CampService camps,
     PaymentService payment,
     ProfileHelper profileHelper,
     ItemHelper itemHelper,
@@ -371,6 +372,8 @@ public class RoadService(
                 At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             });
             state.Road = null;
+            state.Talk = 0;
+            state.Talked = false;
             var fatigue = Rules!.Fatigue;
             state.Fatigue = Math.Clamp((road.Camp ? camp?.Fatigue ?? 0 : state.Fatigue) + road.Fatigue, 0, fatigue.Max);
             if (!road.Camp)
@@ -420,7 +423,7 @@ public class RoadService(
     /// the night), a bed at the trader's on this map, or a bed at the post the road has stopped at. Sleep
     /// takes the tiredness away whatever the hour, and her clock moves by the night.
     /// </summary>
-    public Task<RoadStateResponse> SleepAsync(string sessionId, string kind) =>
+    public Task<RoadStateResponse> SleepAsync(string sessionId, string kind, string? watch = null, string? share = null, string? meal = null) =>
         store.WithProfileAsync(sessionId, scope =>
         {
             var pmc = Pmc(sessionId);
@@ -446,7 +449,12 @@ public class RoadService(
                     var camp = rules.Camp!;
                     var seed = Seed(scope.ProfileId, scope.Data.Raids.Count, state.RoadsWalked, $"camp@{state.At}@{now}");
                     var random = new Random(seed);
-                    var encounter = RollCamp(scope, random, state.At!, pmc);
+
+                    // The evening first (it can still refuse, before anything changes): a fire, a drink, her watch
+                    var evening = camps.Evening(scope, new MongoId(sessionId), pmc, watch, share, meal, output);
+
+                    // With her on watch nothing gets near the camp
+                    var encounter = evening.HerWatch ? null : RollCamp(scope, random, state.At!, pmc);
                     var road = new RoadTrip
                     {
                         From = state.At,
@@ -459,15 +467,20 @@ public class RoadService(
                         Encounter = encounter?.Id,
                         Node = encounter?.Start,
                         Quiet = encounter != null ? null
+                            : TripState.Together(scope, true) && camps.Rules?.Lines.MorningWithHer is { Count: > 0 } withHer
+                                ? withHer[random.Next(withHer.Count)].Replace("{{to}}", Name(state.At!))
                             : camp.Texts.Count > 0 ? camp.Texts[random.Next(camp.Texts.Count)].Text.Replace("{{to}}", Name(state.At!))
                             : "The night is quiet.",
                     };
                     state.Road = road;
 
-                    // The night's cost in food and water, then whatever the first node does (a dog at the tent flap)
-                    var results = new List<RoadResultLine>();
+                    // The evening, then the night's cost in food and water (a meal pays it and more), then
+                    // whatever the first node does (a dog at the tent flap), then what the night earned
+                    var results = new List<RoadResultLine>(evening.Lines);
+                    road.Told.AddRange(evening.Told);
                     var health = false;
-                    if (camp.Bars != null && Bars(pmc, camp.Bars) is { } bars)
+                    var nightBars = evening.Meal && camps.Rules?.Meal is { } eaten ? eaten.Bars : camp.Bars;
+                    if (nightBars != null && Bars(pmc, nightBars) is { } bars)
                     {
                         results.Add(bars);
                         health = true;
@@ -478,6 +491,7 @@ public class RoadService(
                         health |= Apply(sessionId, pmc, road, encounter, first, new Random(SeedFor(road.Seed, encounter.Start, -1)), results, output);
                     }
 
+                    results.AddRange(camps.Morning(state));
                     road.Results = results;
                     scope.MarkDataDirty();
                     logger.Info($"[Companions] Road: camp at {Name(state.At!)}: {encounter?.Id ?? "quiet"}");
@@ -545,6 +559,27 @@ public class RoadService(
                         notice: $"You ate, drank and slept {bed.Minutes / 60.0:0.#} hours at the post.{(option.Price > 0 ? $" Paid {option.Price:N0} roubles." : "")}");
                 }
             }
+        });
+
+    /// <summary>Pitches the player's camp where they are, or strikes it ("pitch", "strike"). Answers with the page.</summary>
+    public Task<RoadStateResponse> CampAsync(string sessionId, string action) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            var place = Name(scope.Data.Travel?.At ?? Home);
+            string? notice;
+            if (action == "pitch")
+            {
+                camps.Pitch(scope, pmc);
+                notice = (camps.Rules?.Lines.Pitched is { Length: > 0 } p ? p : "You pitch camp at {{to}}.").Replace("{{to}}", place);
+            }
+            else
+            {
+                camps.Strike(scope, pmc);
+                notice = (camps.Rules?.Lines.Struck is { Length: > 0 } t ? t : "You strike camp at {{to}}.").Replace("{{to}}", place);
+            }
+
+            return View(scope, pmc, notice: notice);
         });
 
     // ---------- time, tiredness and the night ----------
@@ -1480,6 +1515,7 @@ public class RoadService(
             ArrivedAt = arrivedAt,
             Slept = slept,
             NightLine = nightLine,
+            Camp = state.Road == null ? camps.View(scope, pmc) : null,
         };
     }
 

@@ -142,9 +142,23 @@ internal static class SoftHooks
     // left out; with none that near, the one nearest the player (up to CoverLast) is kept rather than none.
     // Holding a spot (the order wheel) the same is measured from the spot, closer: she fights from about there
     // 2026-12-22, the user: her running off "to get an angle" looks bad, so following it is 15/18/20 m (was 20/24/30; 12/15/16 was too close, the user)
-    private static float CoverNear => Command.Holding ? 10f : 15f;
-    private static float CoverKeep => Command.Holding ? 12f : 18f;
-    private static float CoverLast => Command.Holding ? 14f : 20f;
+    // 2026-12-23, the user: in a close fight with RUAF she ran 13 m back to cover while they fought it out at 24 m.
+    // With her enemy within CloseFightRange of the player, cover (to reload or patch up) must be right by them.
+    private static float CoverNear(BotOwner bot) => Command.Holding ? 10f : CloseFightNow(bot) ? 6f : 15f;
+    private static float CoverKeep(BotOwner bot) => Command.Holding ? 12f : CloseFightNow(bot) ? 8f : 18f;
+    private static float CoverLast(BotOwner bot) => Command.Holding ? 14f : CloseFightNow(bot) ? 9f : 20f;
+
+    // A close fight: her enemy is, or was in the last few seconds, this near the player
+    internal const float CloseFightRange = 35f;
+
+    /// <summary>Her enemy is (or was in the last 8 s) within <see cref="CloseFightRange"/> of the player.</summary>
+    internal static bool CloseFightNow(BotOwner bot)
+    {
+        var main = Along.Main;
+        var place = Along.EnemyPlace(bot, out var age);
+        return main != null && place.HasValue && age <= 8f && place.Value != UnityEngine.Vector3.zero
+               && UnityEngine.Vector3.Distance(place.Value, main.Position) <= CloseFightRange;
+    }
     private static string FromWhom => Command.Holding ? "her spot" : "you";
 
     // What SAIN's cover finder last left her near the player, and when: at range she fights from that cover
@@ -170,6 +184,8 @@ internal static class SoftHooks
             "SAIN's cover keeping (she may stay in cover after you have moved on)");
         Hook("SAIN.SAINComponent.Classes.Mover.DogFight", "DogFightMove", nameof(DogFightPrefix), prefix: true,
             "SAIN's close fighting (she may walk up to the enemy when there is no cover)");
+        Hook("SAIN.SAINComponent.Classes.Decision.BotDecisionManager", "ContinueMoveToCover", nameof(KeepRunningPrefix), prefix: true,
+            "SAIN's run to cover (she may run on to cover with an enemy in her sights)");
         var cover = AccessTools.TypeByName("SAIN.SAINComponent.Classes.SAINCoverClass");
         _coverInUse = cover == null ? null : AccessTools.Property(cover, "CoverInUse");
         _coverMovingTo = cover == null ? null : AccessTools.Property(cover, "CoverPoint_MovingTo");
@@ -469,12 +485,14 @@ internal static class SoftHooks
                 return;
             }
 
+            var bot = BotOf(__instance);
+            var near = CoverNear(bot);
             object nearest = null;
             var best = float.MaxValue;
             for (var i = __1.Count - 1; i >= 0; i--)
             {
                 var far = FromPlayer(__1[i]);
-                if (far > CoverNear)
+                if (far > near)
                 {
                     if (far < best)
                     {
@@ -487,7 +505,7 @@ internal static class SoftHooks
                 }
             }
 
-            if (__1.Count == 0 && nearest != null && best <= CoverLast)
+            if (__1.Count == 0 && nearest != null && best <= CoverLast(bot))
             {
                 __1.Add(nearest);
                 _coverDropped--;
@@ -497,7 +515,7 @@ internal static class SoftHooks
 
             if (CompanionsPlugin.RaidTrace.Value && _coverDropped > 0 && UnityEngine.Time.time >= _nextCoverLine)
             {
-                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN's cover: {_coverDropped} point(s) more than {CoverNear:0} m from {FromWhom} left out; {__1.Count} near {FromWhom}.");
+                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN's cover: {_coverDropped} point(s) more than {near:0} m from {FromWhom} left out; {__1.Count} near {FromWhom}.");
                 _nextCoverLine = UnityEngine.Time.time + 5f;
                 _coverDropped = 0;
             }
@@ -519,16 +537,18 @@ internal static class SoftHooks
 
         try
         {
-            if (!Along.IsHer(BotOf(__instance)))
+            var bot = BotOf(__instance);
+            if (!Along.IsHer(bot))
             {
                 return;
             }
 
+            var keep = CoverKeep(bot);
             foreach (var property in new[] { _coverInUse, _coverMovingTo })
             {
                 var point = property?.GetValue(__instance);
                 var far = FromPlayer(point);
-                if (point != null && far > CoverKeep)
+                if (point != null && far > keep)
                 {
                     property.SetValue(__instance, null);
                     if (CompanionsPlugin.RaidTrace.Value && !ReferenceEquals(point, _coverGivenUp))
@@ -542,6 +562,54 @@ internal static class SoftHooks
         catch (Exception ex)
         {
             CompanionsPlugin.Log.LogWarning($"{Tag}: SAIN's cover keeping: {ex.Message}");
+        }
+    }
+
+    // BotDecisionManager.ContinueMoveToCover(): once SAIN sends her to a cover spot it keeps her running there
+    // without asking its fight decisions again, so our "shoot from where she is" never had a say: in a close fight
+    // (RUAF at 24 m, 2026-12-23) she ran off to cover with them in her sights. For her, with her enemy in sight, in
+    // range of her gun and within CloseFightRange, she stops there and SAIN decides again (she shoots).
+    private static float _nextRunLine;
+
+    private static bool KeepRunningPrefix(object __instance, ref bool __result)
+    {
+        if (!Along.Active || !CompanionsPlugin.RaidFollow.Value)
+        {
+            return true;
+        }
+
+        try
+        {
+            var bot = BotOf(__instance);
+            if (!Along.IsHer(bot))
+            {
+                return true;
+            }
+
+            var enemy = bot.Memory?.GoalEnemy;
+            if (enemy?.Person == null || !enemy.IsVisible || !enemy.CanShoot)
+            {
+                return true;
+            }
+
+            var distance = UnityEngine.Vector3.Distance(bot.Position, enemy.Person.Position);
+            if (distance > CloseFightRange)
+            {
+                return true;
+            }
+
+            __result = false;
+            if (CompanionsPlugin.RaidTrace.Value && UnityEngine.Time.time >= _nextRunLine)
+            {
+                _nextRunLine = UnityEngine.Time.time + 5f;
+                CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN was running her on to cover with the enemy in her sights {distance:0} m off; she stops and shoots.");
+            }
+
+            return false;
+        }
+        catch
+        {
+            return true;
         }
     }
 
@@ -656,7 +724,7 @@ internal static class SoftHooks
                 else if (place.HasValue && Along.PlayerLeads(place.Value))
                 {
                     choice = _none;
-                    now = "comes along behind you instead";
+                    now = "moves up beside you instead";
                 }
                 else if (CoverNearYou)
                 {

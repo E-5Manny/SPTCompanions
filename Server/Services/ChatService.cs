@@ -28,6 +28,7 @@ public partial class ChatService(
     PresenceService presence,
     TravelService travel,
     CatService cat,
+    CampService camps,
     CharacterCatalog characters,
     ProfileHelper profileHelper)
 {
@@ -110,7 +111,7 @@ public partial class ChatService(
             var away = travel.IsAway(scope) && !together;
             var resting = presence.IsResting(scope, companion) || away;
             cat.Check(scope);
-            if (!resting && !together && scenes.Waiting(scope, companion, chat, questStates) is { } due
+            if (!resting && scenes.Waiting(scope, companion, chat, questStates, together) is { } due
                 && characters.Get(companion.BuiltIn)?.Scenes.GetValueOrDefault(due) is { } dueScene
                 && scenes.Current(scope, companion) == null)
             {
@@ -118,7 +119,8 @@ public partial class ChatService(
                 presence.BeforeScene(scope, companion, dueScene);
             }
 
-            var sceneStarted = !resting && !together && scenes.Begin(scope, companion, chat, player, questStates);
+            // Together, only a talk by the fire the camp lined up
+            var sceneStarted = !resting && scenes.Begin(scope, companion, chat, player, questStates, together);
 
             // Otherwise, character-card style: a conversation opens with the greeting. Notes may
             // already be there (a raid before the first visit), so the greeting goes in front of them.
@@ -237,6 +239,13 @@ public partial class ChatService(
             chat.Messages.Add(message);
             scope.MarkChatDirty(companionId);
             presence.Advance(scope, companion, MinutesPerExchange);
+
+            // Talking with her in person, out on the trip: enough of it is a talk by the fire (road.json camp)
+            if (!radio && travel.Together(scope) && scope.Data.Travel is { } trip)
+            {
+                trip.Talk++;
+                scope.MarkDataDirty();
+            }
 
             var created = new Job { SessionId = sessionId, CompanionId = companionId, ClientMessageId = clientId, UserMessage = message };
             _activeByCompanion[Key(sessionId, companionId)] = created;
@@ -495,6 +504,35 @@ public partial class ChatService(
 
             scope.MarkChatDirty(companionId);
             return new RadioCheckInResponse { Messages = added };
+        });
+    }
+
+    /// <summary>
+    /// A talk by the fire at camp, with her there: the next fire scene for her stage is lined up (it plays when
+    /// her chat is opened), or, when none is left, a written exchange is posted. The evening counts as talked.
+    /// </summary>
+    public async Task<OkResponse> FireTalkAsync(string sessionId)
+    {
+        var player = await GetPlayerAsync(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Data.Companions.FirstOrDefault(c => c.BuiltIn != null && TripState.Together(scope, travel.Enabled, c.BuiltIn))
+                            ?? throw new ChatException("She isn't here with you.", "not_together");
+            RequireNoScene(scope, companion);
+            camps.Talk(scope, talk =>
+            {
+                var chat = scope.Chat(companion.Id);
+                var you = NewMessage(ChatRoles.User, PromptBuilder.Fill(talk.You, companion, player));
+                you.Scripted = true;
+                var her = NewMessage(ChatRoles.Companion, PromptBuilder.Fill(talk.Her, companion, player));
+                her.Scripted = true;
+                chat.Messages.Add(you);
+                chat.Messages.Add(her);
+                scope.MarkChatDirty(companion.Id);
+                presence.Advance(scope, companion, MinutesPerExchange);
+                return true;
+            });
+            return new OkResponse();
         });
     }
 

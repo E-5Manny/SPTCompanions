@@ -54,7 +54,14 @@ public static class CompanionApi
 
     public static Task<RoadStateResponse> RoadFinish() => Post<RoadStateResponse>("/companions/road/finish", new { });
 
-    public static Task<RoadStateResponse> RoadSleep(string kind) => Post<RoadStateResponse>("/companions/road/sleep", new { kind });
+    public static Task<RoadStateResponse> RoadSleep(string kind, string watch = null, string share = null, string meal = null) =>
+        Post<RoadStateResponse>("/companions/road/sleep", new { kind, watch, share, meal });
+
+    public static Task<RoadStateResponse> CampPitch() => Post<RoadStateResponse>("/companions/camp/pitch", new { });
+
+    public static Task<RoadStateResponse> CampStrike() => Post<RoadStateResponse>("/companions/camp/strike", new { });
+
+    public static Task<ApiResult> CampTalk() => Post<ApiResult>("/companions/camp/talk", new { });
 
     public static Task<RadioCheckInResponse> RadioCheckIn(string companionId) =>
         Post<RadioCheckInResponse>("/companions/radio/checkin", new { companionId });

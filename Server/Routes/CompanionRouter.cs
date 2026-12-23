@@ -186,7 +186,16 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.FinishAsync(sessionId))),
 
             new RouteAction<RoadSleepRequest>("/companions/road/sleep",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SleepAsync(sessionId, info.Kind ?? ""))),
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SleepAsync(sessionId, info.Kind ?? "", info.Watch, info.Share, info.Meal))),
+
+            new RouteAction<EmptyRequestData>("/companions/camp/pitch",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.CampAsync(sessionId, "pitch"))),
+
+            new RouteAction<EmptyRequestData>("/companions/camp/strike",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.CampAsync(sessionId, "strike"))),
+
+            new RouteAction<EmptyRequestData>("/companions/camp/talk",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Chat.FireTalkAsync(sessionId))),
 
             new RouteAction<EmptyRequestData>("/companions/road/nightgear",
                 async (_, _, _, _, _) => await cb.Run(() => Task.FromResult(cb.Road.NightGearList()))),

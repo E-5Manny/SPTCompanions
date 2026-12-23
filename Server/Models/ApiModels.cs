@@ -189,6 +189,13 @@ public record RoadSleepRequest : IRequestData
 {
     /// <summary>"camp", "trader" or "post".</summary>
     [JsonPropertyName("kind")] public string? Kind { get; set; }
+
+    /// <summary>A camp with her: who keeps watch, "her" or "you"; null alone.</summary>
+    [JsonPropertyName("watch")] public string? Watch { get; set; }
+
+    /// <summary>A camp: the id of a drink or cigarettes shared with her, and of the food eaten; null for none.</summary>
+    [JsonPropertyName("share")] public string? Share { get; set; }
+    [JsonPropertyName("meal")] public string? Meal { get; set; }
 }
 
 public record RoadPictureRequest : IRequestData
@@ -767,6 +774,16 @@ public record TravelStateResponse
     /// </summary>
     [JsonPropertyName("together")] public bool Together { get; init; }
     [JsonPropertyName("togetherName")] public string? TogetherName { get; init; }
+
+    /// <summary>The player is at their camp: the character screen shows its storage where the stash would be.</summary>
+    [JsonPropertyName("campHere")] public bool CampHere { get; init; }
+
+    /// <summary>Where the player's camp is pitched (its name and the game's location ids), for the map select; null and empty when none.</summary>
+    [JsonPropertyName("campAt")] public string? CampAt { get; init; }
+    [JsonPropertyName("campMaps")] public List<string> CampMaps { get; init; } = [];
+
+    /// <summary>What the last camp night earned for the next PMC raid: applied at its start (the buff set by name).</summary>
+    [JsonPropertyName("conditions")] public List<CampConditionView> Conditions { get; init; } = [];
 }
 
 /// <summary>What can be sent home with a trader, and what it costs.</summary>
@@ -992,6 +1009,86 @@ public record RoadStateResponse
 
     /// <summary>The road walked was a night road ("Night fell on the way"), its gear's line.</summary>
     [JsonPropertyName("nightLine")] public string? NightLine { get; init; }
+
+    /// <summary>The camp page: null at home, on a road, or with no camp rules.</summary>
+    [JsonPropertyName("camp")] public CampView? Camp { get; init; }
+}
+
+/// <summary>The camp page: the player's camp, what the night needs and what it will give.</summary>
+public record CampView
+{
+    /// <summary>The place the camp is pitched at, its name; null when none.</summary>
+    [JsonPropertyName("pitched")] public string? Pitched { get; init; }
+
+    /// <summary>The player is at it: its storage is on the character screen.</summary>
+    [JsonPropertyName("here")] public bool Here { get; init; }
+
+    [JsonPropertyName("canPitch")] public bool CanPitch { get; init; }
+    [JsonPropertyName("pitchReason")] public string? PitchReason { get; init; }
+    [JsonPropertyName("canStrike")] public bool CanStrike { get; init; }
+    [JsonPropertyName("strikeReason")] public string? StrikeReason { get; init; }
+
+    /// <summary>Things left in its storage.</summary>
+    [JsonPropertyName("stored")] public int Stored { get; init; }
+    [JsonPropertyName("storageLine")] public string StorageLine { get; init; } = "";
+
+    /// <summary>A fire and a bed: found or not, and with what and where.</summary>
+    [JsonPropertyName("fire")] public CampNeedView Fire { get; init; } = new();
+    [JsonPropertyName("bedding")] public CampNeedView Bedding { get; init; } = new();
+
+    /// <summary>She is here with the player, her name, her line.</summary>
+    [JsonPropertyName("together")] public bool Together { get; init; }
+    [JsonPropertyName("herName")] public string? HerName { get; init; }
+    [JsonPropertyName("herLine")] public string? HerLine { get; init; }
+
+    /// <summary>What can be shared with her (drinks, cigarettes) and eaten, carried or in the camp.</summary>
+    [JsonPropertyName("shares")] public List<CampItemView> Shares { get; init; } = [];
+    [JsonPropertyName("meals")] public List<CampItemView> Meals { get; init; } = [];
+
+    /// <summary>They have talked by the fire this evening.</summary>
+    [JsonPropertyName("talked")] public bool Talked { get; init; }
+
+    /// <summary>The conditions, with whether the night as it stands earns them (Medic's Watch also with a share picked).</summary>
+    [JsonPropertyName("conditions")] public List<CampConditionView> Conditions { get; init; } = [];
+
+    /// <summary>What the last night earned, for the next raid.</summary>
+    [JsonPropertyName("earned")] public List<CampConditionView> Earned { get; init; } = [];
+}
+
+public record CampNeedView
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; }
+    [JsonPropertyName("line")] public string Line { get; init; } = "";
+}
+
+public record CampItemView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("tpl")] public string Tpl { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>"drink", "smoke" or "food".</summary>
+    [JsonPropertyName("kind")] public string Kind { get; init; } = "";
+
+    /// <summary>"carried" or "camp".</summary>
+    [JsonPropertyName("where")] public string Where { get; init; } = "";
+}
+
+public record CampConditionView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("blurb")] public string Blurb { get; init; } = "";
+
+    /// <summary>The buff set's name in the game's globals.</summary>
+    [JsonPropertyName("buff")] public string Buff { get; init; } = "";
+
+    /// <summary>"comfort" or "her".</summary>
+    [JsonPropertyName("needs")] public string Needs { get; init; } = "";
+
+    /// <summary>The night as it stands earns it; else why not.</summary>
+    [JsonPropertyName("ready")] public bool Ready { get; init; }
+    [JsonPropertyName("why")] public string? Why { get; init; }
 }
 
 /// <summary>A place a taxi goes to from here.</summary>

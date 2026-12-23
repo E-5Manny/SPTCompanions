@@ -251,6 +251,14 @@ public static class RoadMap
                 _line.text += $"\n{TiredLine()}";
             }
 
+            // What the last camp night gave, for the raid on whatever map is picked
+            if (Pmc(screen) && road == null && Travel.State?.Conditions is { Count: > 0 } conditions)
+            {
+                var gives = $"<color=#{Theme.ToHex(Theme.Good)}>Your next raid: {string.Join(" · ", conditions.Select(c => c.Name))}</color>";
+                _line.gameObject.SetActive(true);
+                _line.text = string.IsNullOrEmpty(_line.text) || !(show || sleep) ? gives : $"{_line.text}\n{gives}";
+            }
+
             MakeRoom();
         }
         catch (Exception ex)
@@ -389,7 +397,7 @@ public static class RoadMap
         }
     }
 
-    /// <summary>Away: the road's page, where the camp and the beds are. At home: her chat, where "The next morning" is.</summary>
+    /// <summary>Away: the camp page, where the camp and the beds are. At home: her chat, where "The next morning" is.</summary>
     private static void SleepClick()
     {
         if (_clickedFrame == Time.frameCount || !Live || State == null || State.Road != null)
@@ -400,7 +408,7 @@ public static class RoadMap
         _clickedFrame = Time.frameCount;
         if (State.At != null)
         {
-            RoadScreen.Open();
+            RoadScreen.OpenCamp();
             return;
         }
 
@@ -485,9 +493,20 @@ public static class RoadMap
             // Where the player is: "YOU ARE HERE" (home is two maps; each says HOME)
             if (buttons != null)
             {
+                // and where the camp is pitched: beside "YOU ARE HERE" when it is here, else a tag of its own
+                var campMaps = Travel.State?.CampMaps ?? new List<string>();
+                var campHere = !State.Here.Home && here.Any(l => campMaps.Contains(l.Id, StringComparer.OrdinalIgnoreCase));
                 foreach (var map in here.GroupBy(l => l.RelativeMapPos).Select(g => g.First()))
                 {
-                    Drawn.Add(Mark(buttons, map.RelativeMapPos, State.Here.Home ? "HOME" : "YOU ARE HERE"));
+                    Drawn.Add(Mark(buttons, map.RelativeMapPos, State.Here.Home ? "HOME" : campHere ? "YOU ARE HERE  ·  YOUR CAMP" : "YOU ARE HERE"));
+                }
+
+                if (!campHere)
+                {
+                    foreach (var map in campMaps.Select(Find).Where(l => l != null).GroupBy(l => l.RelativeMapPos).Select(g => g.First()))
+                    {
+                        Drawn.Add(Mark(buttons, map.RelativeMapPos, "YOUR CAMP"));
+                    }
                 }
 
                 // A place the road reaches but no raid starts on (Factory from home) keeps the game's lock for raids;

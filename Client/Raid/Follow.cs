@@ -1145,13 +1145,13 @@ internal class OverwatchLayer : CustomLayer
             // No memory yet: carry on
         }
 
-        if (!Command.Watching && Along.PlayerLeads(place))
-        {
-            why = "you're pushing; she goes with you";
-            return false;
-        }
-
-        why = $"enemy last known {Vector3.Distance(Along.Main.Position, place):0} m from you, {age:0} s ago";
+        // 2026-12-23, the user: pushing a RUAF squad she trailed 5 m behind, saw nothing and never fired. While the
+        // player pushes she moves up beside them (never past them) to a spot that sees the enemy; once she sees
+        // them, SAIN's fight shoots.
+        OverwatchLogic.Pushing = !Command.Watching && Along.PlayerLeads(place);
+        why = OverwatchLogic.Pushing
+            ? $"you're pushing; she moves up beside you to get a line on them ({Vector3.Distance(Along.Main.Position, place):0} m from you)"
+            : $"enemy last known {Vector3.Distance(Along.Main.Position, place):0} m from you, {age:0} s ago";
         return true;
     }
 
@@ -1182,6 +1182,12 @@ internal class OverwatchLogic : CustomLogic
     private const float MaxFromPlayer = 15f;
     private const float RunFrom = 10f;
 
+    // While the player pushes: beside them, level or behind, never nearer the enemy than they are
+    internal static bool Pushing;
+    private static readonly float[] PushRings = { 2.5f, 4f, 6f };
+    private const float PushMaxFromPlayer = 7f;
+    private const float PushRunFrom = 4f;
+
     private Vector3 _post;
     // Watching a real enemy's place, not only a spot the player pointed at
     private bool _real = true;
@@ -1190,6 +1196,7 @@ internal class OverwatchLogic : CustomLogic
     private bool _crouch;
     private Vector3 _pickedFor;
     private Vector3 _pickedAt;
+    private bool _pickedPushing;
     private float _nextPick;
     private float _nextPath;
     private readonly NavMeshPath _path = new NavMeshPath();
@@ -1225,10 +1232,14 @@ internal class OverwatchLogic : CustomLogic
 
         SoftHooks.ReleaseSain(BotOwner);
         var now = Time.time;
-        if (!_hasPost || now >= _nextPick || (main.Position - _pickedAt).sqrMagnitude > 25f || (enemy - _pickedFor).sqrMagnitude > 25f)
+        var pushing = Pushing && real;
+        var moved = pushing ? 6f : 25f;
+        if (!_hasPost || pushing != _pickedPushing || now >= _nextPick || (main.Position - _pickedAt).sqrMagnitude > moved
+            || (enemy - _pickedFor).sqrMagnitude > 25f)
         {
+            _pickedPushing = pushing;
             Pick(main, enemy);
-            _nextPick = now + 4f;
+            _nextPick = now + (pushing ? 1.5f : 4f);
             _nextPath = 0f;
         }
 
@@ -1253,11 +1264,11 @@ internal class OverwatchLogic : CustomLogic
 
             if (now >= _nextPath)
             {
-                _nextPath = now + 2f;
+                _nextPath = now + (pushing ? 1f : 2f);
                 BotOwner.GoToPoint(_post, true, 0.8f, false, false);
             }
 
-            var run = away > RunFrom;
+            var run = away > (pushing ? PushRunFrom : RunFrom);
             BotOwner.SetPose(1f);
             BotOwner.SetTargetMoveSpeed(1f);
             BotOwner.Sprint(run);
@@ -1280,7 +1291,8 @@ internal class OverwatchLogic : CustomLogic
         }
 
         BotOwner.Sprint(false);
-        BotOwner.SetPose(_clear && _crouch ? 0.6f : _clear ? 1f : 0.8f);
+        // Pushing she stays on her feet, ready to move on with the player
+        BotOwner.SetPose(pushing ? 1f : _clear && _crouch ? 0.6f : _clear ? 1f : 0.8f);
         BotOwner.Steering.LookToPoint(look);
     }
 
@@ -1308,12 +1320,27 @@ internal class OverwatchLogic : CustomLogic
         }
 
         var here = BotOwner.Position;
+        var pushing = _pickedPushing;
+        var rings = pushing ? PushRings : Rings;
+        var maxFrom = pushing ? PushMaxFromPlayer : MaxFromPlayer;
+        var playerToEnemy = Vector3.Distance(main.Position, enemy);
         var candidates = new List<(Vector3 spot, float score, bool crouch, bool covered, string how)>();
         var bestPartial = here;
         var bestReach = -1f;
+        if (pushing)
+        {
+            // With no spot that sees them, the fallback is beside the player, not wherever she stands
+            bestPartial = Beside(main, enemy, mine.position) ?? here;
+        }
 
         void Consider(Vector3 spot, float ring, string how)
         {
+            if (pushing && Vector3.Distance(spot, enemy) < playerToEnemy - 0.5f)
+            {
+                // Never nearer the enemy than the player: they take point
+                return;
+            }
+
             var crouch = Sees(spot, 1.1f, target, out var reach);
             var stand = crouch || Sees(spot, 1.5f, target, out reach);
             if (!stand)
@@ -1328,7 +1355,7 @@ internal class OverwatchLogic : CustomLogic
             }
 
             var covered = Covered(spot, target);
-            if (_real && !covered && Vector3.Distance(spot, enemy) > OpenWithin)
+            if (_real && !pushing && !covered && Vector3.Distance(spot, enemy) > OpenWithin)
             {
                 // A far rifle (a Scav marksman at 80 m) outshoots her in the open: watch from cover or not at all
                 return;
@@ -1338,20 +1365,20 @@ internal class OverwatchLogic : CustomLogic
             candidates.Add((spot, score, crouch, covered, how));
         }
 
-        if (Vector3.Distance(here, main.Position) <= MaxFromPlayer * 0.6f)
+        if (Vector3.Distance(here, main.Position) <= (pushing ? PushMaxFromPlayer : MaxFromPlayer * 0.6f))
         {
             Consider(here, Vector3.Distance(here, main.Position), "where she stands");
         }
 
         var offset = UnityEngine.Random.Range(0f, 360f / RingDirections);
-        foreach (var ring in Rings)
+        foreach (var ring in rings)
         {
             for (var i = 0; i < RingDirections; i++)
             {
                 var spot = main.Position + Quaternion.Euler(0f, offset + i * 360f / RingDirections, 0f) * Vector3.forward * ring;
                 if (NavMesh.SamplePosition(spot, out var hit, 1.5f, NavMesh.AllAreas)
                     && Mathf.Abs(hit.position.y - mine.position.y) <= 1f
-                    && Vector3.Distance(hit.position, main.Position) <= MaxFromPlayer)
+                    && Vector3.Distance(hit.position, main.Position) <= maxFrom)
                 {
                     Consider(hit.position, ring, $"{ring:0.#} m ring");
                 }
@@ -1377,7 +1404,36 @@ internal class OverwatchLogic : CustomLogic
         }
 
         _crouch = false;
-        Chosen(bestPartial, false, main, "no clear line; the best view toward it");
+        Chosen(bestPartial, false, main, pushing ? "no clear line yet; beside you" : "no clear line; the best view toward it");
+    }
+
+    /// <summary>A NavMesh spot 3 m to one side of the player, square to the enemy, on their floor and their side of walls.</summary>
+    private Vector3? Beside(Player main, Vector3 enemy, Vector3 mine)
+    {
+        var toward = enemy - main.Position;
+        toward.y = 0f;
+        if (toward.sqrMagnitude < 0.01f)
+        {
+            return null;
+        }
+
+        var side = Vector3.Cross(Vector3.up, toward.normalized);
+        // Her own side of the player first, so she doesn't cross their line of fire
+        if (Vector3.Dot(BotOwner.Position - main.Position, side) < 0f)
+        {
+            side = -side;
+        }
+
+        foreach (var s in new[] { side, -side })
+        {
+            if (NavMesh.SamplePosition(main.Position + s * 3f, out var hit, 1.5f, NavMesh.AllAreas)
+                && Mathf.Abs(hit.position.y - mine.y) <= 1f && OnTheirSide(mine, hit.position))
+            {
+                return hit.position;
+            }
+        }
+
+        return null;
     }
 
     private void Chosen(Vector3 post, bool clear, Player main, string how)

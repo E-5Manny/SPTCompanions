@@ -27,6 +27,8 @@ public class RaidStartedPatch : ModulePatch
             CompanionsPlugin.Log.LogError($"Raid start: {ex}");
         }
 
+        Raid.CampBuffs.RaidStarted(__instance);
+
         try
         {
             Raid.SoftHooks.EnsureHooked();
