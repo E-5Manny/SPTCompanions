@@ -40,6 +40,7 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyboardShortcut> RaidWheelKey;
     internal static ConfigEntry<bool> RaidStims;
     internal static ConfigEntry<bool> RaidHealPanel;
+    internal static ConfigEntry<bool> HangDumps;
 
     /// <summary>Folder players drop their own portrait images into.</summary>
     internal static string PortraitFolder { get; private set; }
@@ -95,10 +96,27 @@ public class CompanionsPlugin : BaseUnityPlugin
         RaidHealPanel = Config.Bind("Rhea in raid", "Healing panel", true,
             "A small panel at the bottom of the screen while she treats you: what she is doing, with what, how far along, and what is next.");
 
+        HangDumps = Config.Bind("Debug", "Dump threads when the game hangs", true,
+            "When the game draws no frame for 20 seconds, ask Mono to write every thread's stack to BepInEx/RheaHangDumps "
+            + "(at most three times a session). Changes nothing in the game; for finding freezes. Read at game start.");
+        if (HangDumps.Value)
+        {
+            try
+            {
+                Util.HangWatch.Start(BepInEx.Paths.BepInExRootPath);
+                Log.LogInfo($"Hang watch: on; a freeze of 20 s writes thread dumps into {Util.HangWatch.Folder}");
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning($"Hang watch: couldn't start: {ex.Message}");
+            }
+        }
+
         var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
         PortraitFolder = Path.Combine(pluginFolder, "Portraits");
         Directory.CreateDirectory(PortraitFolder);
 
+        WinterDecalFix.Init();
         new MenuScreenAwakePatch().Enable();
         new MenuTaskBarAwakePatch().Enable();
         new InputBlockPatch().Enable();
@@ -214,6 +232,7 @@ public class CompanionsPlugin : BaseUnityPlugin
 
     private void Update()
     {
+        Util.HangWatch.Beat();
         MenuHooks.SyncWithMenu();
         TaskBarHooks.Sync();
         AttentionBubble.Tick();

@@ -91,6 +91,7 @@ internal class TaskLogic : CustomLogic
         {
             case Support.Kind.Heal:
             case Support.Kind.Stim:
+            case Support.Kind.Treat:
                 Heal(order, main);
                 break;
             case Support.Kind.Bag:
@@ -151,7 +152,7 @@ internal class TaskLogic : CustomLogic
         BotOwner.Steering.LookToPoint(main.Position + Vector3.up * 0.8f);
         if (order.Kind == Support.Kind.Stim ? Support.StimStep(BotOwner, main) : Support.TreatStep(BotOwner, main))
         {
-            Support.Done(order.Kind == Support.Kind.Stim ? "stim given" : "treatment over");
+            Support.Done(order.Kind == Support.Kind.Stim ? "stim given" : order.Kind == Support.Kind.Treat ? "you treated her" : "treatment over");
         }
     }
 

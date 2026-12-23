@@ -16,7 +16,8 @@ namespace SPTCompanions.Client.Raid;
 /// <summary>
 /// The order wheel: hold its key, move the mouse toward an order, let go to give it (let go in the middle to cancel).
 /// Eight orders in a ring with the picked one's name in the middle and, greyed, why it can't be given now. "Stim me"
-/// turns the ring into her injectors, with their pictures: click one and she injects you. While it is up the camera
+/// turns the ring into her injectors, with their pictures: click one and she injects you. "Meds" turns it into Heal me
+/// (That's enough while a treatment is under way) and Treat Rhea, given with a click. While it is up the camera
 /// stays still and the gun doesn't fire (<see cref="Patches.InputBlockPatch"/>); the player can still walk.
 /// Its own overlay canvas, made the first time it is needed, kept across raids. Also draws the marker of a
 /// Go there / Watch there spot.
@@ -33,13 +34,18 @@ internal static class CommandWheel
     private const float Sensitivity = 6f;
     private const float RefreshEvery = 0.2f;
     private const int StimSlot = 5;
+    private const int MedsSlot = 4;
 
     private enum Mode
     {
         Closed,
         Orders,
         Stims,
+        Meds,
     }
+
+    // The Meds ring: Heal me (or That's enough), Treat Rhea
+    private static int _medsCount;
 
     private static Mode _mode = Mode.Closed;
     private static Vector2 _cursor;
@@ -190,10 +196,22 @@ internal static class CommandWheel
             }
             else
             {
+                if (_mode == Mode.Meds && Time.time >= _nextRefresh)
+                {
+                    FillMeds();
+                }
+
                 Show();
                 if (Input.GetMouseButtonDown(0))
                 {
-                    Inject();
+                    if (_mode == Mode.Meds)
+                    {
+                        GiveMed();
+                    }
+                    else
+                    {
+                        Inject();
+                    }
                 }
                 else if (Input.GetMouseButtonDown(1) || KeyDown(key))
                 {
@@ -299,7 +317,7 @@ internal static class CommandWheel
             angle += 360f;
         }
 
-        var count = _mode == Mode.Stims ? StimList.Count : Slots;
+        var count = _mode == Mode.Stims ? StimList.Count : _mode == Mode.Meds ? _medsCount : Slots;
         var slot = Mathf.RoundToInt(angle / 45f) % Slots;
         _picked = slot < count ? slot : -1;
     }
@@ -324,15 +342,7 @@ internal static class CommandWheel
         Set(2, "Watch there", Command.WatchRefusal(out _), Icons.Watch, Command.WatchThere);
         Set(3, "Regroup on me", Command.Current == Command.Stance.Follow && distance < 3f ? "she's with you" : null, Icons.Regroup, Command.Regroup);
 
-        var treating = Support.Current != null && (Support.Current.Kind == Support.Kind.Heal || Support.Current.Kind == Support.Kind.Stim);
-        if (treating)
-        {
-            Set(4, "That's enough", null, Icons.Enough, Support.StopTreating);
-        }
-        else
-        {
-            Set(4, "Heal me", Support.HealRefusal(), Icons.Heal, () => Support.Heal(asked: true));
-        }
+        Set(MedsSlot, "Meds  ›", null, Icons.Heal, OpenMeds);
 
         var stimWhy = Support.StimRefusal() ?? (Support.Stims(her).Count == 0 ? "she has no injectors" : null);
         Set(StimSlot, "Stim me  ›", stimWhy, Icons.Stim, OpenStims);
@@ -385,6 +395,65 @@ internal static class CommandWheel
             return;
         }
 
+        if (picked == MedsSlot)
+        {
+            OpenMeds();
+            return;
+        }
+
+        Close();
+        give?.Invoke();
+    }
+
+    // ---------- the meds ----------
+
+    private static void OpenMeds()
+    {
+        _mode = Mode.Meds;
+        _cursor = Vector2.zero;
+        _picked = -1;
+        FillMeds();
+    }
+
+    /// <summary>The Meds ring's entries as they stand now: Heal me (That's enough while a treatment is under way), Treat Rhea.</summary>
+    private static void FillMeds()
+    {
+        _nextRefresh = Time.time + RefreshEvery;
+        if (Support.Treating)
+        {
+            Set(0, "That's enough", null, Icons.Enough, Support.StopTreating);
+        }
+        else
+        {
+            Set(0, "Heal me", Support.HealRefusal(), Icons.Heal, () => Support.Heal(asked: true));
+        }
+
+        Set(1, $"Treat {Along.Name}", Support.TreatRefusal(), Icons.Heal, Support.TreatRhea);
+        _medsCount = 2;
+    }
+
+    private static void GiveMed()
+    {
+        if (_picked < 0 || _picked >= _medsCount)
+        {
+            return;
+        }
+
+        FillMeds();
+        var slot = Current[_picked];
+        if (slot.Why != null)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: wheel: {slot.Label} not given ({slot.Why}).");
+            Close();
+            return;
+        }
+
+        if (CompanionsPlugin.RaidTrace.Value)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: wheel: {slot.Label}.");
+        }
+
+        var give = slot.Give;
         Close();
         give?.Invoke();
     }
@@ -464,9 +533,10 @@ internal static class CommandWheel
     private static void Show()
     {
         var stims = _mode == Mode.Stims;
+        var meds = _mode == Mode.Meds;
         for (var i = 0; i < Slots; i++)
         {
-            var used = !stims || i < StimList.Count;
+            var used = stims ? i < StimList.Count : !meds || i < _medsCount;
             SlotBack[i].gameObject.SetActive(used);
             if (!used)
             {
@@ -486,7 +556,7 @@ internal static class CommandWheel
             SlotText[i].color = greyed ? Theme.TextFaint : picked ? Theme.AccentBright : Theme.TextDim;
         }
 
-        _title.text = stims ? $"{Along.Name.ToUpperInvariant()}'S INJECTORS" : Along.Name.ToUpperInvariant();
+        _title.text = stims ? $"{Along.Name.ToUpperInvariant()}'S INJECTORS" : meds ? "MEDS" : Along.Name.ToUpperInvariant();
         if (_picked >= 0)
         {
             _name.text = Current[_picked].Label;
@@ -494,11 +564,11 @@ internal static class CommandWheel
         }
         else
         {
-            _name.text = stims ? "Pick one" : "";
+            _name.text = stims || meds ? "Pick one" : "";
             _why.text = "";
         }
 
-        _hint.text = stims ? "Click to inject  ·  right-click to close" : "Let go to give it  ·  let go in the middle to cancel";
+        _hint.text = stims ? "Click to inject  ·  right-click to close" : meds ? "Click to give it  ·  right-click to close" : "Let go to give it  ·  let go in the middle to cancel";
         _dot.anchoredPosition = _cursor / CursorMax * (Radius - SlotSize * 0.5f - 12f);
     }
 

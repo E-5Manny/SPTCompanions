@@ -30,6 +30,7 @@ internal static class Support
         Search,
         Pickup,
         Stim,
+        Treat,
     }
 
     /// <summary>An order she is carrying out, or null.</summary>
@@ -60,6 +61,14 @@ internal static class Support
     private const int StepsAtMost = 16;
     private static string _lastStep;
     private static readonly List<string> Used = new List<string>();
+
+    // Treating her (the player's order): her own meds first, then the player's; her wounds only under 90% (her limbs
+    // are 750, a scratch would use up every kit)
+    private const float HerWoundsBelow = 0.9f;
+    private static int _yoursUsed;
+
+    /// <summary>A treatment under way: her on the player (Heal, Stim) or the player on her (Treat).</summary>
+    internal static bool Treating => Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim || Current.Kind == Kind.Treat);
 
     // What the panel and the step lines show: the step under way, how long its med takes, what is left
     private static string _stepWhat;
@@ -214,16 +223,17 @@ internal static class Support
             return;
         }
 
-        if (Current == null || (Current.Kind != Kind.Heal && Current.Kind != Kind.Stim))
+        if (!Treating)
         {
             HealPanel.Hide();
             return;
         }
 
-        var title = $"{Along.Name.ToUpperInvariant()} IS TREATING YOU";
+        var onHer = Current.Kind == Kind.Treat;
+        var title = onHer ? $"TREATING {Along.Name.ToUpperInvariant()}" : $"{Along.Name.ToUpperInvariant()} IS TREATING YOU";
         if (!Arrived)
         {
-            HealPanel.Show(title, "On my way.", -1f, Current.Kind == Kind.Stim ? $"Injecting: {Current.What}" : Current.What);
+            HealPanel.Show(title, onHer ? "Coming over." : "On my way.", -1f, Current.Kind == Kind.Stim ? $"Injecting: {Current.What}" : Current.What);
             return;
         }
 
@@ -234,7 +244,7 @@ internal static class Support
         }
 
         var next = _stepsLeft.Count > 0 ? "Next: " + string.Join(", ", _stepsLeft.Take(4)) + (_stepsLeft.Count > 4 ? ", ..." : "") : "";
-        var count = Current.Kind == Kind.Heal && Used.Count > 0 ? $"Step {Used.Count}" + (next.Length > 0 ? "   ·   " : "") : "";
+        var count = Current.Kind != Kind.Stim && Used.Count > 0 ? $"Step {Used.Count}" + (next.Length > 0 ? "   ·   " : "") : "";
         HealPanel.Show(title, _stepWhat ?? "Having a look.", progress, count + next);
     }
 
@@ -345,7 +355,7 @@ internal static class Support
     }
 
     /// <summary>What is wrong with the player, the worst first: heavy bleeds, light bleeds, breaks, blacked-out limbs, then lost health.</summary>
-    internal static IEnumerable<Hurt> Hurts(Player main)
+    internal static IEnumerable<Hurt> Hurts(Player main, float woundsBelow = 1f)
     {
         var health = main.ActiveHealthController;
         if (health == null)
@@ -399,7 +409,7 @@ internal static class Support
         foreach (var part in Limbs.OrderBy(p => health.GetBodyPartHealth(p).Current - health.GetBodyPartHealth(p).Maximum))
         {
             var value = health.GetBodyPartHealth(part);
-            if (!health.IsBodyPartDestroyed(part) && value.Maximum - value.Current >= 1f)
+            if (!health.IsBodyPartDestroyed(part) && value.Maximum - value.Current >= 1f && value.Current < woundsBelow * value.Maximum)
             {
                 yield return new Hurt { Part = part, Effect = null, What = $"wounds ({Name(part)})" };
             }
@@ -418,6 +428,15 @@ internal static class Support
     /// <summary>Her meds: everything she carries that the game treats with (no stimulators, no painkillers).</summary>
     private static IEnumerable<Item> Meds(BotOwner her) =>
         her.GetPlayer.Inventory.Equipment.GetAllItems().Where(i => (i is MedKit || i is Medical || i is Stimulator) && i.GetItemComponent<HealthEffectsComponent>() != null);
+
+    /// <summary>The player's meds, for treating her once hers run out: what they carry, not their secure container.</summary>
+    private static IEnumerable<Item> PlayerMeds(Player main)
+    {
+        var secure = main.Inventory.Equipment.GetSlot(EquipmentSlot.SecuredContainer).ContainedItem;
+        return main.Inventory.Equipment.GetAllItems().Where(i => (i is MedKit || i is Medical || i is Stimulator)
+            && i.GetItemComponent<HealthEffectsComponent>() != null
+            && (secure == null || !i.GetAllParentItems().Contains(secure)));
+    }
 
     /// <summary>Her injectors, one of each kind, for the "Stim me" order.</summary>
     internal static List<Item> Stims(BotOwner her) =>
@@ -529,13 +548,13 @@ internal static class Support
     private const string AntidoteId = "5fca138c2a7b221b2852a5c6";
 
     /// <summary>What she would use on this: a dedicated item before a med kit, the least used up first.</summary>
-    private static Item Pick(BotOwner her, Player main, Hurt hurt, out EBodyPart applyTo)
+    private static Item Pick(IEnumerable<Item> meds, Player main, Hurt hurt, out EBodyPart applyTo)
     {
         var health = main.ActiveHealthController;
         Item best = null;
         var bestScore = float.MaxValue;
         applyTo = hurt.Part;
-        foreach (var item in Meds(her))
+        foreach (var item in meds)
         {
             var effects = item.GetItemComponent<HealthEffectsComponent>();
             var kit = item.GetItemComponent<MedKitComponent>();
@@ -603,14 +622,20 @@ internal static class Support
 
     /// <summary>The next thing she can treat, with what, or nothing. <paramref name="lacking"/>: what she has nothing for.</summary>
     internal static bool NextStep(BotOwner her, Player main, out Hurt hurt, out Item item, out List<string> lacking) =>
-        NextStep(her, main, out hurt, out item, out _, out lacking);
+        NextStep(her, main, false, out hurt, out item, out _, out lacking, out _);
 
-    private static bool NextStep(BotOwner her, Player main, out Hurt hurt, out Item item, out EBodyPart applyTo, out List<string> lacking)
+    /// <summary>
+    /// The next thing to treat and with what. On the player (<paramref name="forHer"/> false): her meds. On her: her
+    /// own meds first, then the player's (<paramref name="yours"/>).
+    /// </summary>
+    private static bool NextStep(BotOwner her, Player main, bool forHer, out Hurt hurt, out Item item, out EBodyPart applyTo, out List<string> lacking, out bool yours)
     {
         lacking = new List<string>();
         applyTo = default;
+        yours = false;
         var poisoned = false;
-        foreach (var h in Hurts(main))
+        var patient = forHer ? her.GetPlayer : main;
+        foreach (var h in Hurts(patient, forHer ? HerWoundsBelow : 1f))
         {
             if (h.Effect == null && (poisoned || WoundsDone.TryGetValue(h.Part, out var times) && times >= WoundsAtMost))
             {
@@ -623,12 +648,20 @@ internal static class Support
                 continue;
             }
 
-            var with = Pick(her, main, h, out var part);
+            var with = Pick(Meds(her), patient, h, out var part);
+            var theirs = false;
+            if (with == null && forHer)
+            {
+                with = Pick(PlayerMeds(main), patient, h, out part);
+                theirs = with != null;
+            }
+
             if (with != null)
             {
                 hurt = h;
                 item = with;
                 applyTo = part;
+                yours = theirs;
                 return true;
             }
 
@@ -656,10 +689,10 @@ internal static class Support
             return "she can't";
         }
 
-        if (Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim))
+        if (Treating)
         {
             // Her med is busy on the player mid-treatment, so the game would refuse it: she isn't out of meds
-            return "she's on it";
+            return Current.Kind == Kind.Treat ? "you're treating her" : "she's on it";
         }
 
         if (!Hurts(main).Any())
@@ -667,7 +700,7 @@ internal static class Support
             return "you're fine";
         }
 
-        return NextStep(her, main, out _, out _, out _) ? null : "she has nothing for it";
+        return NextStep(her, main, out _, out _, out List<string> _) ? null : "she has nothing for it";
     }
 
     /// <summary>Asked (key or menu) or by herself: she comes over and treats the player with her own meds.</summary>
@@ -680,7 +713,7 @@ internal static class Support
 
         if (Current != null)
         {
-            if (Current.Kind == Kind.Heal)
+            if (Current.Kind == Kind.Heal || Current.Kind == Kind.Treat)
             {
                 return;
             }
@@ -740,6 +773,8 @@ internal static class Support
     /// </summary>
     internal static bool TreatStep(BotOwner her, Player main)
     {
+        var forHer = Current?.Kind == Kind.Treat;
+        var patient = forHer ? her.GetPlayer : main;
         if (_effect != null)
         {
             if ((_effect.State == EEffectState.Added || _effect.State == EEffectState.Started) && Time.time - _effectFrom < StepAtMost)
@@ -751,20 +786,20 @@ internal static class Support
             _effectFrom = Time.time;
         }
 
-        // Not over the player's own med (they are treating themselves), nor over the tail of hers
-        if (main.ActiveHealthController.GetAllActiveEffects().Any(e => e is IMedEffect) && Time.time - _effectFrom < StepAtMost)
+        // Not over the patient's own med (the player treating themselves, or her SAIN healing), nor over the tail of one
+        if (patient.ActiveHealthController.GetAllActiveEffects().Any(e => e is IMedEffect) && Time.time - _effectFrom < StepAtMost)
         {
             return false;
         }
 
         if (Used.Count >= StepsAtMost)
         {
-            Say($"That's enough for now. Used {Join(Used)}.");
-            CompanionsPlugin.Log.LogInfo($"{Tag}: she stops after {Used.Count} meds on you: {Join(Used)}.");
+            Say(forHer ? $"That'll do. {UsedLine()}" : $"That's enough for now. Used {Join(Used)}.");
+            CompanionsPlugin.Log.LogInfo(forHer ? $"{Tag}: you stop after {Used.Count} meds on her: {UsedLine()}" : $"{Tag}: she stops after {Used.Count} meds on you: {Join(Used)}.");
             return true;
         }
 
-        if (!NextStep(her, main, out var hurt, out var item, out var applyTo, out var lacking))
+        if (!NextStep(her, main, forHer, out var hurt, out var item, out var applyTo, out var lacking, out var yours))
         {
             // The antidote is in and the poison not gone yet: wait for it, then the wounds will hold
             if (Time.time - _antidoteAt < AntidoteWait && lacking.Contains("poison"))
@@ -774,9 +809,24 @@ internal static class Support
             }
 
             // Nothing more she can use: a healing stim, once, if the player is still badly hurt
-            if (LastResort(her, main))
+            if (!forHer && LastResort(her, main))
             {
                 return false;
+            }
+
+            if (forHer)
+            {
+                var stillHurt = Hurts(patient, HerWoundsBelow).Any();
+                Say(Used.Count == 0 ? (stillHurt ? $"Nothing between us for {string.Join(", ", lacking)}." : "I'm fine.")
+                    : stillHurt ? $"That's all we've got for it. {UsedLine()} Still {string.Join(", ", lacking)}."
+                    : _yoursUsed > 0 ? $"Thanks. Don't make it a habit. {UsedLine()}" : $"That'll hold. {UsedLine()}");
+                if (Used.Count > 0)
+                {
+                    Voice(EPhraseTrigger.GoodWork);
+                }
+
+                CompanionsPlugin.Log.LogInfo($"{Tag}: treated; used {Join(Used)} ({_yoursUsed} of yours)" + (stillHurt ? $"; nothing for {string.Join(", ", lacking)}" : "") + ".");
+                return true;
             }
 
             var left = Hurts(main).Any();
@@ -810,13 +860,18 @@ internal static class Support
             WoundsDone[hurt.Part] = WoundsDone.TryGetValue(hurt.Part, out var times) ? times + 1 : 1;
         }
 
-        var line = StepLine(hurt, item);
-        if (!Apply(main, item, applyTo, line, $"{hurt.What}"))
+        var line = forHer ? HerStepLine(hurt, yours) : StepLine(hurt, item);
+        if (!Apply(patient, item, applyTo, line, $"{hurt.What}", yours))
         {
             return true;
         }
 
-        _stepsLeft = Hurts(main).Select(h => h.What).Where(w => w != hurt.What).Distinct().ToList();
+        if (yours)
+        {
+            _yoursUsed++;
+        }
+
+        _stepsLeft = Hurts(patient, forHer ? HerWoundsBelow : 1f).Select(h => h.What).Where(w => w != hurt.What).Distinct().ToList();
         if (Used.Count == 1)
         {
             Voice(EPhraseTrigger.StartHeal);
@@ -826,34 +881,106 @@ internal static class Support
     }
 
     /// <summary>One med from her kit on the player, as the game's own med effect: the step line, the gesture, the panel.</summary>
-    private static bool Apply(Player main, Item item, EBodyPart part, string line, string what)
+    private static bool Apply(Player patient, Item item, EBodyPart part, string line, string what, bool yours = false)
     {
+        var onHer = patient != Along.Main;
         try
         {
             var name = item.ShortName.Localized();
             _effectFrom = Time.time;
-            _effect = main.ActiveHealthController.DoMedEffect(item, part);
+            _effect = patient.ActiveHealthController.DoMedEffect(item, part);
             if (_effect == null)
             {
-                CompanionsPlugin.Log.LogWarning($"{Tag}: the game wouldn't take her {name} for {what}.");
+                CompanionsPlugin.Log.LogWarning($"{Tag}: the game wouldn't take {(yours ? "your" : "her")} {name} for {what}{(onHer ? " on her" : "")}.");
                 Say("Can't do it here.");
                 return false;
             }
 
             Used.Add(name);
             _stepTakes = Takes(item, part);
-            _stepWhat = $"{Capital(what)}   ·   {name}";
+            _stepWhat = onHer ? $"{Capital(what)}   ·   {name} ({(yours ? "yours" : "hers")})" : $"{Capital(what)}   ·   {name}";
             Say(line);
             Gesture(true);
-            CompanionsPlugin.Log.LogInfo(item is Stimulator ? $"{Tag}: she injects her {name} into your {part} ({what})." : $"{Tag}: she treats {what} with her {name} ({part}).");
+            CompanionsPlugin.Log.LogInfo(onHer ? $"{Tag}: {(yours ? "your" : "her")} {name} on her {what} ({part})."
+                : item is Stimulator ? $"{Tag}: she injects her {name} into your {part} ({what})." : $"{Tag}: she treats {what} with her {name} ({part}).");
             return true;
         }
         catch (Exception ex)
         {
-            CompanionsPlugin.Log.LogWarning($"{Tag}: treating you threw: {ex}");
+            CompanionsPlugin.Log.LogWarning($"{Tag}: treating {(onHer ? "her" : "you")} threw: {ex}");
             Say("Can't do it here.");
             return false;
         }
+    }
+
+    /// <summary>What she says as the player treats her: whose med it is, in her words.</summary>
+    private static string HerStepLine(Hurt hurt, bool yours)
+    {
+        var what = hurt.Effect switch
+        {
+            EDamageEffectType.HeavyBleeding => "the bleed first",
+            EDamageEffectType.LightBleeding => "that bleed",
+            EDamageEffectType.Fracture => $"the {Name(hurt.Part)}. Splint it",
+            EDamageEffectType.DestroyedPart => $"my {Name(hurt.Part)}",
+            EDamageEffectType.Intoxication or EDamageEffectType.LethalIntoxication => "the poison",
+            _ => $"my {Name(hurt.Part)}",
+        };
+        return yours ? $"Out of mine. Use yours on {what}." : $"Mine's in the rig. {Capital(what)}.";
+    }
+
+    private static string UsedLine() =>
+        _yoursUsed > 0 ? $"Used {Join(Used)}, {_yoursUsed} of yours." : $"Used {Join(Used)}.";
+
+    /// <summary>For the wheel and her menu: whether the player can treat her now, and why not.</summary>
+    internal static string TreatRefusal()
+    {
+        if (!Ready(out var her, out var main))
+        {
+            return Along.IsDown ? "she's down: patch her up" : "she can't";
+        }
+
+        if (Treating)
+        {
+            return Current.Kind == Kind.Treat ? "you're on it" : "she's treating you";
+        }
+
+        if (!Hurts(her.GetPlayer, HerWoundsBelow).Any())
+        {
+            return "she's fine";
+        }
+
+        return NextStep(her, main, true, out _, out _, out _, out var lacking, out _) ? null : $"nothing for {string.Join(", ", lacking)}";
+    }
+
+    /// <summary>The player treats her: she comes over and holds still; her own meds first, then the player's.</summary>
+    internal static void TreatRhea()
+    {
+        var why = TreatRefusal();
+        if (why != null || !Ready(out var her, out _))
+        {
+            if (why != null && why != "you're on it")
+            {
+                Say(why == "she's fine" ? "I'm fine. Save it." : why.StartsWith("nothing") ? $"Nothing between us for {why.Substring(12)}." : $"Not now: {why}.");
+            }
+
+            return;
+        }
+
+        var hurts = Hurts(her.GetPlayer, HerWoundsBelow).ToList();
+        Current = new Order { Kind = Kind.Treat, Asked = true, Since = Time.time, What = string.Join(", ", hurts.Select(h => h.What)) };
+        Used.Clear();
+        StimTried.Clear();
+        WoundsDone.Clear();
+        _yoursUsed = 0;
+        _antidoteAt = -100f;
+        _effect = null;
+        _lastStep = null;
+        _stepWhat = null;
+        _stepsLeft = hurts.Select(h => h.What).ToList();
+        Arrived = false;
+        Voice(EPhraseTrigger.Roger);
+        Say(UnityEngine.Random.value < 0.5f ? "Fine. Make it quick." : "My kit first.");
+        CompanionsPlugin.Log.LogInfo($"{Tag}: you treat her (asked): {Current.What}.");
     }
 
     /// <summary>How long a med takes on a limb, for the panel's bar (it ends early when the game's effect does).</summary>
@@ -964,7 +1091,7 @@ internal static class Support
             return "she can't";
         }
 
-        return Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim) ? "she's on it" : null;
+        return Treating ? (Current.Kind == Kind.Treat ? "you're treating her" : "she's on it") : null;
     }
 
     /// <summary>"Stim me": she comes over and injects the player with that stim of hers.</summary>
@@ -1130,9 +1257,9 @@ internal static class Support
             CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't stop the med under way: {ex.Message}");
         }
 
-        if (Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim))
+        if (Treating)
         {
-            Say(Used.Count > 0 ? $"Stopped. Used {Join(Used)}." : why);
+            Say(Used.Count > 0 ? (Current.Kind == Kind.Treat ? $"Stopped. {UsedLine()}" : $"Stopped. Used {Join(Used)}.") : why);
         }
 
         Done(why);
@@ -1394,7 +1521,7 @@ internal static class Support
             return;
         }
 
-        if (Current?.Kind == Kind.Heal)
+        if (Current?.Kind == Kind.Heal || Current?.Kind == Kind.Treat)
         {
             Interrupt("search order");
         }
@@ -1448,7 +1575,7 @@ internal static class Support
             return;
         }
 
-        if (Current?.Kind == Kind.Heal)
+        if (Current?.Kind == Kind.Heal || Current?.Kind == Kind.Treat)
         {
             Interrupt("pick-up order");
         }
@@ -1829,7 +1956,18 @@ internal static class Support
             Disabled = heal != null,
             Action = () => Heal(asked: true),
         });
-        if (Current != null && (Current.Kind == Kind.Heal || Current.Kind == Kind.Stim))
+        var treat = TreatRefusal();
+        if (!(Current?.Kind == Kind.Treat))
+        {
+            state.Actions.Add(new InteractionAction
+            {
+                Name = treat == null ? $"Treat {Along.Name}" : $"Treat {Along.Name} ({treat})",
+                Disabled = treat != null,
+                Action = TreatRhea,
+            });
+        }
+
+        if (Treating)
         {
             state.Actions.Add(new InteractionAction { Name = "That's enough", Disabled = false, Action = StopTreating });
         }
