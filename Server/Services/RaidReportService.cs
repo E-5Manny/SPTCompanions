@@ -127,8 +127,9 @@ public class RaidReportService(
                     presence.RaidEnded(scope, home, report, trip);
                 }
 
-                // A raid that ended away is the player's record only: she hears of it when they're home
-                var quiet = trip.Enabled && !trip.Home;
+                // A raid that ended away is the player's record only: she hears of it when they're home. Unless
+                // she is out with them: then she was there, or waiting nearby, and has her say in person.
+                var quiet = trip.Enabled && !trip.Home && !TripState.Together(scope, config.EnableTravel);
                 if (report.AsScav && Unknown(scope, data.ActiveCompanionId) is { } card)
                 {
                     // She learns about Fence's Scavs at the door, the first time one comes back with the

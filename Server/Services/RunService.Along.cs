@@ -121,7 +121,7 @@ public partial class RunService
             var reason = request.Scav ? "She comes on your own raids, not on a Scav run. She waits for the next one."
                 : AlongView(run) is not { } view ? "Taking her along is switched off."
                 : !view.Open ? view.Reason
-                : Refused(run, request.Location) is { } refused ? refused
+                : RefusedAlong(run, request.Location) is { } refused ? refused
                 : kit == null ? "Her kit isn't in this save."
                 : Blocker(run, kits.Score(kit, run.Rules));
             if (reason != null)
@@ -135,7 +135,8 @@ public partial class RunService
             progress.Along = raid;
             scope.MarkDataDirty();
             logger.Info($"[Companions] {card.Name} comes on this raid ({RaidReportService.MapName(raid.Map)}) as bot {raid.BotId}, {raid.Ids.Count} item(s) of her kit"
-                + (run.Rules.Along?.LimbHealth > 0 ? $", limbs at {run.Rules.Along.LimbHealth} (head as the game has it)." : "."));
+                + (run.Rules.Along?.LimbHealth > 0 ? $", limbs at {run.Rules.Along.LimbHealth}" : "")
+                + (run.Rules.Along?.HeadHealth > 0 ? $", head at {run.Rules.Along.HeadHealth}." : (run.Rules.Along?.LimbHealth > 0 ? " (head as the game has it)." : ".")));
             return new AlongProfileResponse
             {
                 Along = true,
@@ -144,6 +145,31 @@ public partial class RunService
                 Profile = JsonNode.Parse(jsonUtil.Serialize(bot) ?? "null"),
             };
         });
+
+    /// <summary>
+    /// Away from home, the player sends her back to the bunker: the trip ends for her, she walks home on her
+    /// own and is at the hideout again (a note in her chat, her answer as the page's notice).
+    /// </summary>
+    public Task<RunsStateResponse> SendHomeAsync(string sessionId, string companionId) =>
+        With(sessionId, companionId, SendHome);
+
+    private string SendHome(Run run)
+    {
+        if (!TripState.Together(run.Scope, config.EnableTravel, run.Card.Id))
+        {
+            throw new ChatException(Away(run) ? "She is at the hideout already." : "You're home: she is here with you.", "not_away");
+        }
+
+        var lines = run.Rules.Along ?? new RunAlong();
+        SetPending(run, null, null);
+        if (lines.SentHome.Length > 0)
+        {
+            Note(run, lines.SentHome);
+        }
+
+        logger.Info($"[Companions] {run.Card.Name} was sent home from the road; she walks back to the bunker.");
+        return lines.GoesHome.Count > 0 ? Pick(lines.GoesHome, Random.Shared) : "Heading back.";
+    }
 
     /// <summary>
     /// The game's report on her as the raid ends, sent before the raid's own end. Kept until that end
@@ -198,7 +224,6 @@ public partial class RunService
         var progress = run.Progress;
         var lines = rules.Along ?? new RunAlong();
         progress.Along = null;
-        SetPending(run, null, null);
 
         var report = new RunReport { Type = RunKinds.Along, Place = along.Map, At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Outcome = RunOutcomes.Out };
         var kit = kits.Open(run.SessionId, run.Card);
@@ -257,6 +282,20 @@ public partial class RunService
             progress.Injury = new RunInjury { Kind = kind?.Id ?? "", Points = kind?.Points ?? 100 };
         }
 
+        // With travel on she stays with the player for the rest of the trip, unless she went down: then she
+        // makes her own way home. Where the raid left the player is settled when it is recorded: home, and the
+        // trip (and her asking) ends there (TripState.EndAtHome).
+        var stays = config.EnableTravel && !withdrew;
+        if (stays)
+        {
+            progress.AlongOut = true;
+            run.Scope.MarkDataDirty();
+        }
+        else
+        {
+            SetPending(run, null, null);
+        }
+
         report.Line = Pick(lines.Lines.GetValueOrDefault(report.Outcome) ?? [], rng);
         progress.Last = report;
         progress.Count++;
@@ -272,7 +311,7 @@ public partial class RunService
         };
         var headline = how
                        + (kills > 0 ? $" She put down {kills} herself." : "")
-                       + (report.Found.Count > 0 ? $" Brought home in her kit: {RunItem.Join(report.Found)}." : "")
+                       + (report.Found.Count > 0 ? $" {(stays ? "Picked up for her kit" : "Brought home in her kit")}: {RunItem.Join(report.Found)}." : "")
                        + (report.Used.Count > 0 ? $" Used from her kit: {RunItem.Join(report.Used)}." : "")
                        + (report.Lost.Count > 0 ? $" Lost from her kit: {RunItem.Join(report.Lost)}." : "");
         logger.Info($"[Companions] Along ({RaidReportService.MapName(along.Map)}): {headline}");
@@ -282,6 +321,7 @@ public partial class RunService
             Hurt = report.Outcome == RunOutcomes.Hurt,
             Kills = kills,
             Headline = headline,
+            Stays = stays ? true : null,
         };
     }
 
@@ -327,16 +367,18 @@ public partial class RunService
         customization.Feet = Look(look.Feet, customization.Feet, "feet");
         customization.Voice = Look(look.Voice, customization.Voice, "voice");
 
-        // Tougher than a PMC on every limb but the head (a headshot still takes her down)
+        // Tougher than a PMC: every limb, and the head by its own number (so one stray round to it doesn't take her down)
         var limbHealth = run.Rules.Along?.LimbHealth ?? 0;
-        if (limbHealth > 0 && bot.Health?.BodyParts is { } parts)
+        var headHealth = run.Rules.Along?.HeadHealth ?? 0;
+        if ((limbHealth > 0 || headHealth > 0) && bot.Health?.BodyParts is { } parts)
         {
             foreach (var (part, health) in parts)
             {
-                if (part == "Head" || health?.Health is not { } value)
+                var set = part == "Head" ? headHealth : limbHealth;
+                if (set <= 0 || health?.Health is not { } value)
                     continue;
-                value.Current = limbHealth;
-                value.Maximum = limbHealth;
+                value.Current = set;
+                value.Maximum = set;
             }
         }
 
@@ -396,6 +438,27 @@ public partial class RunService
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Her refusal of a raid on a map her runs won't go to (Woods). Travelling with the player she waits for them
+    /// instead (her <c>waits</c> line), and once the scene named by <c>refusesUntil</c> has played she comes.
+    /// </summary>
+    private string? RefusedAlong(Run run, string? location)
+    {
+        if (Refused(run, location) is not { } refused)
+        {
+            return null;
+        }
+
+        var along = run.Rules.Along;
+        if (along != null && along.RefusesUntil.Length > 0
+            && run.Scope.Data.Story.TryGetValue(run.Card.Id, out var story) && story.Done.Contains(along.RefusesUntil))
+        {
+            return null;
+        }
+
+        return run.Progress.AlongOut && !string.IsNullOrEmpty(along?.Waits) ? along!.Waits : refused;
     }
 
     /// <summary>Her refusal when the raid is on a map her runs won't go to (Woods): she stays home and waits for the next raid.</summary>

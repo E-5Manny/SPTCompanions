@@ -90,7 +90,7 @@ public static class TaskBarHooks
         if (show && _tabGroup != null && _hideoutGroup != null)
         {
             // Away from home HIDEOUT is locked, but with the radio our tab opens her chat on the net
-            var radio = Travel.RadioOpen;
+            var radio = Travel.RadioOpen || Travel.Together;
             _tabGroup.alpha = radio ? 1f : _hideoutGroup.alpha;
             _tabGroup.interactable = radio || _hideoutGroup.interactable;
             _tabGroup.blocksRaycasts = radio || _hideoutGroup.blocksRaycasts;

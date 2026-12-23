@@ -21,7 +21,8 @@ public record WorldState(
     long? Clock = null,
     string Radio = "",
     string Cat = "",
-    string Scav = "");
+    string Scav = "",
+    string Road = "");
 
 /// <summary>
 /// Turns a companion's character card + memory + what they saw of the player's raids + chat history
@@ -235,7 +236,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         if (hideoutSection.Length > 0)
         {
             sb.AppendLine();
-            sb.AppendLine(string.IsNullOrWhiteSpace(world.Radio)
+            sb.AppendLine(!string.IsNullOrWhiteSpace(world.Road)
+                ? "## The hideout, back home (neither of them is there: they are away together)"
+                : string.IsNullOrWhiteSpace(world.Radio)
                 ? "## The hideout right now (this is where the two of you are talking)"
                 : "## The hideout right now ({{char}} is here; {{user}} is away and on the radio)");
             sb.AppendLine("Each area is exactly as its line says at its current level, and no better equipped. Never give an area furniture, tools or comforts its line doesn't mention.");
@@ -267,6 +270,13 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             sb.AppendLine(world.Radio);
         }
 
+        if (!string.IsNullOrWhiteSpace(world.Road))
+        {
+            sb.AppendLine();
+            sb.AppendLine("## On the road with {{user}} (this is where the two of you are talking, face to face)");
+            sb.AppendLine(world.Road);
+        }
+
         if (!string.IsNullOrWhiteSpace(world.Runs))
         {
             sb.AppendLine();
@@ -285,7 +295,9 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         if (recentRaids.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("## {{user}}'s raids, as {{char}} saw them from the hideout (newest first; this is all {{char}} knows of them unless {{user}} has told more)");
+            sb.AppendLine(recentRaids.Any(r => r.Along != null)
+                ? "## {{user}}'s raids, as {{char}} knows them: from the hideout, or out there beside {{user}} when she came along (newest first; this is all {{char}} knows of them unless {{user}} has told more)"
+                : "## {{user}}'s raids, as {{char}} saw them from the hideout (newest first; this is all {{char}} knows of them unless {{user}} has told more)");
             foreach (var raid in recentRaids)
             {
                 // Dated by the story's clock; reports from before it by the real one
@@ -533,16 +545,21 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         });
 
         var ending = Ending(raid);
+        var stays = along.Stays == true;
         if (along.Withdrew)
         {
-            sb.Append(" Partway through {{char}} was hit and went down; she pulled out hurt and made her own way home, and {{user}} went on without her.");
+            sb.Append(" Partway through, {{char}} was hit and went down; the last she saw, {{user}} was still on their feet."
+                      + " She came to hurt, got herself out and made her own way back to the bunker on her own, and doesn't remember much of the middle.");
             sb.Append(ending switch
             {
-                RaidEndings.Killed or RaidEndings.Missing when raid.Woke is { Length: > 0 } woke => " " + woke,
-                RaidEndings.Killed => " {{user}} did not make it out either: they came back hurt and without the gear they left with.",
-                RaidEndings.Missing => " {{user}} did not get out in time, and came back much later without the gear they left with.",
-                RaidEndings.Transit => " {{user}} went straight on from there to the next place.",
-                _ when raid.Away == true => " {{user}} got out there and went on with their trip.",
+                RaidEndings.Killed or RaidEndings.Missing =>
+                    " {{user}} did not make it out either: it went wrong for both of them in the same fight."
+                    + (raid.Woke is { Length: > 0 } woke
+                        ? " " + woke.Replace("It went badly. ", "")
+                        : " {{user}} came back hurt and without the gear they left with.")
+                    + " They are both home now, both the worse for it, and neither saw how the other got back.",
+                RaidEndings.Transit => " {{user}} went on without her, straight through to the next place.",
+                _ when raid.Away == true => " {{user}} got out there without her and went on with their trip alone.",
                 _ => " {{user}} made it back on their own.",
             });
         }
@@ -552,10 +569,12 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
             {
                 RaidEndings.Killed or RaidEndings.Missing => " {{user}} went down out there and {{char}} could not get to them; she made her own way home."
                                                             + (raid.Woke is { Length: > 0 } woke ? " " + woke : " {{user}} came back hurt and without the gear they left with."),
+                RaidEndings.Transit when stays => " They got through to the next place together and went straight on; {{char}} is still with {{user}}.",
                 RaidEndings.Transit => " They got through to the next place; {{user}} went straight on from there, and {{char}} made her own way back to the bunker.",
+                _ when raid.Away == true && stays => $" They got out together at {raid.Map} and are still out there together: {{{{char}}}} did not go home, she stays with {{{{user}}}} for the rest of the trip and comes home only with them.",
                 _ when raid.Away == true => " They got out together on the far side; {{user}} went on from there, and {{char}} made her own way back to the bunker.",
                 RaidEndings.Left => " They broke it off and came back early together.",
-                _ => " They got out together and walked back in.",
+                _ => " They got out together and walked home side by side.",
             });
             if (along.Hurt)
             {
@@ -660,13 +679,15 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
         }
 
         var seen = Seen(raid);
-        if (!answering || raid.Away == true || raid.Hidden == true || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
+        if (answering && raid.Along is { } came)
         {
-            return seen;
-        }
+            var end = Ending(raid);
+            if (end is RaidEndings.Killed or RaidEndings.Missing || came.Withdrew)
+            {
+                // Home, one or both of them hurt, and the first time they have seen each other since it went wrong
+                return $"{seen} This is the first {{{{char}}}} and {{{{user}}}} have seen of each other since. {{{{char}}}} looks {{{{user}}}} over before anything else, and keeps her own part short.";
+            }
 
-        if (raid.Along != null)
-        {
             // She was there: no homecoming to greet, a raid to look back on together
             var alongTakes = new[]
             {
@@ -675,7 +696,15 @@ public partial class PromptBuilder(CompanionConfig config, TraitCatalog traits, 
                 "This time {{char}} says once what she would do differently next time, and leaves it there.",
                 "This time {{char}} is quiet about the fight and talks about something small from out there instead.",
             };
-            return $"{seen} {alongTakes[Pick(raid.Id, alongTakes.Length)]}";
+            var where = came.Stays == true && (raid.Away == true || end == RaidEndings.Transit)
+                ? " There is no door and no homecoming: they are still out there together, stopped somewhere near where they got out, catching their breath. {{char}} was beside {{user}} the whole raid; nothing needs telling her."
+                : "";
+            return $"{seen}{where} {alongTakes[Pick(raid.Id, alongTakes.Length)]}";
+        }
+
+        if (!answering || raid.Away == true || raid.Hidden == true || Ending(raid) is RaidEndings.Killed or RaidEndings.Missing or RaidEndings.Transit)
+        {
+            return seen;
         }
 
         if (raid.AsScav)

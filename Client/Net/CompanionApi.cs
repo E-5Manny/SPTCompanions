@@ -106,6 +106,10 @@ public static class CompanionApi
     public static Task<RunsStateResponse> RunsCancel(string companionId) =>
         Post<RunsStateResponse>("/companions/runs/cancel", new { companionId });
 
+    /// <summary>Sends her home from a trip; refused at home or when she isn't with the player.</summary>
+    public static Task<RunsStateResponse> AlongSendHome(string companionId) =>
+        Post<RunsStateResponse>("/companions/along/sendhome", new { companionId });
+
     public static Task<RunMedsResponse> RunsMeds(string companionId) =>
         Post<RunMedsResponse>("/companions/runs/meds", new { companionId });
 

@@ -816,7 +816,7 @@ def check_road(road, travel, folder, problems, card):
 
 
 ROAD_PERK_KEYS = {"id", "name", "blurb", "group", "needs", "needsText", "energy", "hydration", "kindWeight", "restPrice", "scout", "taxi", "orders", "tasks"}
-ROAD_NEEDS_KEYS = {"area", "level", "fence", "unlock", "stage", "quest", "awake", "anyOf"}
+ROAD_NEEDS_KEYS = {"area", "level", "fence", "unlock", "stage", "quest", "awake", "together", "anyOf"}
 
 
 def area_levels(area):
@@ -880,8 +880,10 @@ def check_road_needs(label, needs, card, problems):
         for other in needs.get("anyOf") or []:
             check_road_needs(label, other, card, problems)
         return
-    if not set(needs) & {"area", "fence", "unlock", "stage", "quest", "awake"}:
-        problems.append(f"{label}: needs nothing (give 'area', 'fence', 'unlock', 'stage', 'quest' or 'awake')")
+    if not set(needs) & {"area", "fence", "unlock", "stage", "quest", "awake", "together"}:
+        problems.append(f"{label}: needs nothing (give 'area', 'fence', 'unlock', 'stage', 'quest', 'awake' or 'together')")
+    if "together" in needs and not isinstance(needs["together"], bool):
+        problems.append(f"{label}: 'together' is true (she is out with the player) or false (she is at the hideout)")
     if "stage" in needs and not 0 <= needs["stage"] < len(card.get("stages") or []):
         problems.append(f"{label}: stage {needs['stage']} isn't one of the card's stages")
     quest = needs.get("quest")
@@ -1269,7 +1271,8 @@ def check_runs(runs, card, problems, notes):
     along = runs.get("along")
     if along is not None:
         label = "runs.json along"
-        for key in sorted(set(along) - {"name", "blurb", "ask", "away", "difficulty", "hurtBelow", "hurtInjury", "lines", "opensAfter", "orStage", "limbHealth"}):
+        for key in sorted(set(along) - {"name", "blurb", "ask", "away", "difficulty", "hurtBelow", "hurtInjury", "lines", "opensAfter", "orStage", "limbHealth", "headHealth",
+                                         "refusesUntil", "waits", "sentHome", "goesHome"}):
             problems.append(f"{label}: unknown key '{key}'")
         for key in ("name", "blurb", "away"):
             if not str(along.get(key, "")).strip():
@@ -1282,6 +1285,8 @@ def check_runs(runs, card, problems, notes):
             problems.append(f"{label}: opensAfter must be a whole number of runs, 0 or more")
         if not isinstance(along.get("limbHealth", 0), int) or along.get("limbHealth", 0) < 0:
             problems.append(f"{label}: limbHealth must be a whole number, 0 or more (0 = the game's own)")
+        if not isinstance(along.get("headHealth", 0), int) or along.get("headHealth", 0) < 0:
+            problems.append(f"{label}: headHealth must be a whole number, 0 or more (0 = the game's own 35)")
         if along.get("orStage", 0) not in range(0, 5):
             problems.append(f"{label}: orStage must be a story stage from 0 to 4 (0: no story rule)")
         if not 0 <= along.get("hurtBelow", 0.4) <= 1:
@@ -1294,7 +1299,16 @@ def check_runs(runs, card, problems, notes):
                 problems.append(f"{label}.lines: nothing for '{outcome}'")
         for outcome in sorted(set(along.get("lines") or {}) - {"out", "hurt", "withdrew"}):
             problems.append(f"{label}.lines: unknown outcome '{outcome}' (use out, hurt, withdrew)")
+        until = along.get("refusesUntil")
+        if until and not (pathlib.Path(__file__).resolve().parent.parent / "Server" / "Characters" / "rhea" / "scenes" / f"{until}.json").exists():
+            problems.append(f"{label}: refusesUntil '{until}' isn't one of her scenes")
+        if until and not along.get("waits"):
+            problems.append(f"{label}: refusesUntil without 'waits' (what she says when she waits out a raid there)")
+        if not along.get("sentHome") or not along.get("goesHome"):
+            problems.append(f"{label}: 'sentHome' (the note) and 'goesHome' (her lines) say what happens when she is sent home from a trip")
         spoken += [("along ask", line) for line in along.get("ask", [])] + [("along away", along.get("away", ""))]
+        refusals += [("along waits", along.get("waits", ""))]
+        spoken += [("along goesHome", line) for line in along.get("goesHome", [])]
         spoken += [(f"along.{outcome}", line) for outcome, said in (along.get("lines") or {}).items() for line in said]
         if not card.get("appearance"):
             problems.append(f"{label}: card.json has no 'appearance', so she has no look to come along in")

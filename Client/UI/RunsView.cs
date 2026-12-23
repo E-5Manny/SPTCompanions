@@ -87,6 +87,39 @@ public class RunsView
     }
 
     /// <summary>Sends one of the page's actions and draws the state that comes back.</summary>
+    /// <summary>Sends her home from the trip; the screen then follows where she is (the radio, or shut).</summary>
+    private async void SendHome()
+    {
+        if (_busy || _loaded == null)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var state = await CompanionApi.AlongSendHome(_loaded.Id);
+            _screen.OnPortraitVersion(_loaded.Id, state.PortraitVersion);
+            if ((state.Said ?? state.Notice) is { Length: > 0 } said)
+            {
+                _screen.ShowToast(said);
+            }
+
+            await Patches.Travel.RefreshAsync();
+        }
+        catch (ApiException ex)
+        {
+            _screen.ShowToast(ex.Message, error: true);
+            return;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        _screen.AfterSentHome();
+    }
+
     private async void Act(Func<string, Task<RunsStateResponse>> action)
     {
         if (_busy || _loaded == null)
@@ -172,6 +205,16 @@ public class RunsView
                        + (injury.HideoutBonus > 0 ? $" (your hideout has her healing {injury.HideoutBonus}% faster)." : ".");
             // Never greyed out: when meds can do no more, the dialog is where she says so
             action = UIKit.Button(strip, "Treat her", OpenMeds, ButtonStyle.Secondary, height: 44, width: 170);
+        }
+        else if (_state.Status == RunStatuses.Asked && _state.Pending == AlongKind && _screen.Together)
+        {
+            Badge(strip, "With you on the road", Theme.Accent).SetAsFirstSibling();
+            headline = $"{name} is out with you, raid after raid and road after road, until you're both home.";
+            action = UIKit.Button(strip, "Send her home", () => _screen.Modal.Show("Send her home",
+                    $"{name} walks back to the bunker on her own and waits for you there. She won't come on your raids or roads for the rest of this trip.", 640,
+                    ("Keep her with you", ButtonStyle.Ghost, null),
+                    ("Send her home", ButtonStyle.Primary, SendHome)),
+                ButtonStyle.Secondary, height: 44, width: 170);
         }
         else if (_state.Status == RunStatuses.Asked && _state.Pending == AlongKind)
         {

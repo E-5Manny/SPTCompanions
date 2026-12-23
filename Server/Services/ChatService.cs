@@ -104,10 +104,13 @@ public partial class ChatService(
             // A scripted scene that is due goes first: the first meeting, or one a quest or the hideout
             // lined up. While she sleeps nothing starts; it waits until she is up. Away from home (the
             // radio) nothing starts either: scenes, the greeting and her comments wait for home.
-            var away = travel.IsAway(scope);
+            // Out with her on a trip, they talk in person: she can bring things up, but scenes still wait for
+            // home (the hideout's, and the story's, which are written for the bunker)
+            var together = travel.Together(scope);
+            var away = travel.IsAway(scope) && !together;
             var resting = presence.IsResting(scope, companion) || away;
             cat.Check(scope);
-            if (!resting && scenes.Waiting(scope, companion, chat, questStates) is { } due
+            if (!resting && !together && scenes.Waiting(scope, companion, chat, questStates) is { } due
                 && characters.Get(companion.BuiltIn)?.Scenes.GetValueOrDefault(due) is { } dueScene
                 && scenes.Current(scope, companion) == null)
             {
@@ -115,7 +118,7 @@ public partial class ChatService(
                 presence.BeforeScene(scope, companion, dueScene);
             }
 
-            var sceneStarted = !resting && scenes.Begin(scope, companion, chat, player, questStates);
+            var sceneStarted = !resting && !together && scenes.Begin(scope, companion, chat, player, questStates);
 
             // Otherwise, character-card style: a conversation opens with the greeting. Notes may
             // already be there (a raid before the first visit), so the greeting goes in front of them.
@@ -408,7 +411,7 @@ public partial class ChatService(
     /// </summary>
     private bool RequireRadio(CompanionStore.ProfileScope scope, Companion companion)
     {
-        if (!travel.IsAway(scope))
+        if (!travel.IsAway(scope) || travel.Together(scope))
         {
             return false;
         }
@@ -551,13 +554,15 @@ public partial class ChatService(
             {
                 var companion = scope.Find(job.CompanionId) ?? throw new CompanionNotFoundException();
                 snapshot = companion with { };
-                onRadio = travel.RadioOpen(scope);
+                var together = travel.Together(scope);
+                onRadio = !together && travel.RadioOpen(scope);
                 world = world with
                 {
                     Runs = runs.Describe(scope, job.SessionId, companion),
                     Presence = presence.Describe(scope, companion, onRadio),
                     Clock = presence.ClockOf(scope, companion),
-                    Radio = travel.RadioPrompt(scope),
+                    Radio = onRadio ? travel.RadioPrompt(scope) : "",
+                    Road = together ? travel.TogetherPrompt(scope) : "",
                     Cat = cat.Describe(scope, companion),
                     Scav = ScavAbout(scope, companion),
                 };

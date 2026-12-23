@@ -101,6 +101,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<CompanionIdRequest>("/companions/runs/cancel",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.CancelAsync(sessionId, info.CompanionId ?? ""))),
 
+            new RouteAction<CompanionIdRequest>("/companions/along/sendhome",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.SendHomeAsync(sessionId, info.CompanionId ?? ""))),
+
             new RouteAction<CompanionIdRequest>("/companions/runs/meds",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.MedsAsync(sessionId, info.CompanionId ?? ""))),
 

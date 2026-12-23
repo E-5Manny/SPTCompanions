@@ -171,6 +171,18 @@ public record Presence
 
     /// <summary>How many times the player has petted the hideout cat.</summary>
     [JsonPropertyName("catPets")] public int CatPets { get; set; }
+
+    /// <summary>
+    /// Where she is while out with the player on a trip ("at Customs", "on the road to Interchange"); null
+    /// at the hideout. Her own hours and her work wait meanwhile (her work in <see cref="ResumeArea"/>).
+    /// </summary>
+    [JsonPropertyName("with")] public string? With { get; set; }
+
+    /// <summary>
+    /// Just home with the player from this place, the two of them through the door together, until the part
+    /// of the day changes or a button is pressed. Null otherwise.
+    /// </summary>
+    [JsonPropertyName("cameHome")] public string? CameHome { get; set; }
 }
 
 public record HeldUpgrade
@@ -260,6 +272,12 @@ public record RaidAlong
 
     /// <summary>Her part as the player reads it, added to the raid's note.</summary>
     [JsonPropertyName("headline")] public string Headline { get; set; } = "";
+
+    /// <summary>
+    /// With travel on: she stays with the player wherever the raid leaves them (travelling together), and
+    /// comes home only with them. Null on raids from before she did.
+    /// </summary>
+    [JsonPropertyName("stays")] public bool? Stays { get; set; }
 }
 
 /// <summary>

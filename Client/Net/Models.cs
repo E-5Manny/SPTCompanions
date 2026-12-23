@@ -579,6 +579,10 @@ namespace SPTCompanions.Client.Net
 
         // The story clock, for the taskbar; null with travel off
         [JsonProperty("clock")] public StoryClockView Clock;
+
+        // Rhea is out with the player on this trip (away or on a road): her chat opens in person, and she can be sent home
+        [JsonProperty("together")] public bool Together;
+        [JsonProperty("togetherName")] public string TogetherName;
     }
 
     // The story clock as the player sees it: "Day 3 · 22:10", and whether it is night on the road

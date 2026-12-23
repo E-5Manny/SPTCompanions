@@ -78,12 +78,30 @@ public record RunAlong
     /// <summary>Her health on every limb but the head, in raid (current and maximum). 0 leaves the game's own.</summary>
     [JsonPropertyName("limbHealth")] public int LimbHealth { get; set; }
 
+    /// <summary>Her head's health in raid (current and maximum). 0 leaves the game's own (35).</summary>
+    [JsonPropertyName("headHealth")] public int HeadHealth { get; set; }
+
     /// <summary>Came out with less than this share of her health: hurt (the injury <see cref="HurtInjury"/>), though she walked.</summary>
     [JsonPropertyName("hurtBelow")] public double HurtBelow { get; set; } = 0.4;
     [JsonPropertyName("hurtInjury")] public string HurtInjury { get; set; } = "";
 
     /// <summary>What she says afterwards, by outcome: "out", "hurt", "withdrew".</summary>
     [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
+
+    /// <summary>
+    /// With travel on, a place her own runs refuse (Woods) she also refuses with the player until this scene has
+    /// been played (the squad laid to rest); then she comes. Empty: she refuses it with the player as on her runs.
+    /// </summary>
+    [JsonPropertyName("refusesUntil")] public string RefusesUntil { get; set; } = "";
+
+    /// <summary>Her line when she sits out a raid on such a place while travelling with the player: she waits for them.</summary>
+    [JsonPropertyName("waits")] public string Waits { get; set; } = "";
+
+    /// <summary>The note in her chat when the player sends her home from the road.</summary>
+    [JsonPropertyName("sentHome")] public string SentHome { get; set; } = "";
+
+    /// <summary>Her answer when sent home, one picked at random.</summary>
+    [JsonPropertyName("goesHome")] public List<string> GoesHome { get; set; } = [];
 }
 
 /// <summary>What a run is, besides the run types of runs.json.</summary>
@@ -426,8 +444,10 @@ public record RunProgress
     [JsonPropertyName("along")] public AlongRaid? Along { get; set; }
 
     /// <summary>
-    /// Asked along at home, she set out on the road with the player: the next raid away may take her.
-    /// Cleared when the asking ends and at every raid's end.
+    /// She is out with the player on this trip, away from home: set when she sets out on a road with them
+    /// or comes out of a raid with them that ended away. She comes on every PMC raid of the trip, and the
+    /// chat is in person. Cleared when the player is home (a raid or a road), when she is sent home, when
+    /// she goes down, and when the asking ends.
     /// </summary>
     [JsonPropertyName("alongOut")] public bool AlongOut { get; set; }
 }

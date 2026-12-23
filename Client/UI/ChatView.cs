@@ -50,6 +50,7 @@ public class ChatView
     private Button _workButton;
     private Button _skipButton;
     private Button _checkInButton;
+    private Button _sendHomeButton;
     private PresenceResponse _presence;
 
     // Open as the radio: the player is away from home, she is at the hideout
@@ -118,6 +119,8 @@ public class ChatView
         UIKit.Layout(_presenceText, flexibleWidth: 1);
         _checkInButton = UIKit.Button(presence.transform, "Check in", CheckIn, ButtonStyle.Secondary, height: 30);
         _checkInButton.gameObject.SetActive(false);
+        _sendHomeButton = UIKit.Button(presence.transform, "Send her home", AskSendHome, ButtonStyle.Ghost, height: 30);
+        _sendHomeButton.gameObject.SetActive(false);
         _debriefButton = UIKit.Button(presence.transform, "Debrief her", Debrief, ButtonStyle.Secondary, height: 30);
         _restButton = UIKit.Button(presence.transform, "Let her rest", ToggleRest, ButtonStyle.Ghost, height: 30);
         _workButton = UIKit.Button(presence.transform, "Put her to work", ToggleWork, ButtonStyle.Ghost, height: 30);
@@ -445,7 +448,33 @@ public class ChatView
     {
         _presence = presence;
         CraftSpeed.Apply(presence);
-        if (presence != null && _radio)
+        _sendHomeButton.gameObject.SetActive(false);
+        if (presence != null && _screen.Together)
+        {
+            // Out on the trip together: where they are, and what she is up to beside the player
+            var name = Escape(FirstName());
+            var faint = Theme.ToHex(Theme.TextFaint);
+            var asleep = presence.State == PresenceStates.Resting;
+            var clock = presence.Day > 0 ? $"<color=#{Theme.ToHex(Theme.Accent)}>DAY {presence.Day} · {Escape(presence.Time)}</color>   " : "";
+            var where = Patches.Travel.State is { OnRoad: true } ? "ON THE ROAD"
+                : Patches.Travel.Away ? $"AT {Escape((Patches.Travel.State?.AtName ?? "").ToUpperInvariant())}" : "SETTING OUT";
+            _presenceText.text = clock + $"<b>WITH YOU</b> <color=#{faint}>·</color> {where}   " +
+                                 (asleep ? $"<b>{name} is asleep.</b>"
+                                  : !string.IsNullOrEmpty(presence.IdleLine) ? $"{name} is {Escape(presence.IdleLine)}."
+                                  : $"{name} is with you.");
+            _checkInButton.gameObject.SetActive(false);
+            _debriefButton.gameObject.SetActive(false);
+            _workButton.gameObject.SetActive(false);
+            _skipButton.gameObject.SetActive(false);
+            _restButton.gameObject.SetActive(true);
+            UIKit.SetLabel(_restButton, asleep ? "Wake her" : "Let her rest");
+            _sendHomeButton.gameObject.SetActive(true);
+            if (_input.placeholder is TextMeshProUGUI togetherPlaceholder)
+            {
+                togetherPlaceholder.text = asleep ? $"{name} is asleep. Say something anyway..." : "Say something...";
+            }
+        }
+        else if (presence != null && _radio)
         {
             // On the radio: where the player is, whether she can answer, and the one thing to do
             var name = Escape(FirstName());
@@ -573,6 +602,50 @@ public class ChatView
     private void Skip(string kind) => ChangePresence(id => CompanionApi.PresenceSkip(id, kind), reload: true);
 
     // Telling her starts her answer, and any hideout scene that waited for the news: the chat is read again
+    /// <summary>Sends her back to the bunker from the trip, after asking: the screen then follows where she is.</summary>
+    private void AskSendHome()
+    {
+        if (_companion == null || _busy)
+        {
+            return;
+        }
+
+        var name = Escape(FirstName());
+        _screen.Modal.Show("Send her home", $"{name} walks back to the bunker on her own and waits for you there. " +
+                                            "She won't come on your raids or roads for the rest of this trip.", 640,
+            ("Keep her with you", ButtonStyle.Ghost, null),
+            ("Send her home", ButtonStyle.Primary, SendHome));
+    }
+
+    private async void SendHome()
+    {
+        var companion = _companion;
+        if (companion == null || _busy)
+        {
+            return;
+        }
+
+        SetBusy(true);
+        try
+        {
+            var state = await CompanionApi.AlongSendHome(companion.Id);
+            _screen.OnPortraitVersion(companion.Id, state.PortraitVersion);
+            if ((state.Said ?? state.Notice) is { Length: > 0 } said)
+            {
+                _screen.ShowToast($"{FirstName()}: {said}");
+            }
+
+            await Patches.Travel.RefreshAsync();
+            SetBusy(false);
+            _screen.AfterSentHome();
+        }
+        catch (ApiException ex)
+        {
+            SetBusy(false);
+            ShowError(ex.Message, canRetry: false);
+        }
+    }
+
     private void Debrief() => ChangePresence(id => CompanionApi.PresenceDebrief(id), reload: true);
 
     /// <summary>A written check-in on the radio: the player's call and her answer (or silence, asleep).</summary>
@@ -1368,6 +1441,7 @@ public class ChatView
         _skipButton.interactable = !busy;
         _debriefButton.interactable = !busy;
         _checkInButton.interactable = !busy;
+        _sendHomeButton.interactable = !busy;
     }
 
     private void SetTyping(bool on)

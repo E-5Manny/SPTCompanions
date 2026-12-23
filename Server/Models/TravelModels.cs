@@ -335,6 +335,9 @@ public record RoadNeeds
     /// <summary>She is awake (not resting or asleep at the hideout).</summary>
     [JsonPropertyName("awake")] public bool Awake { get; set; }
 
+    /// <summary>She is out with the player (true), or isn't (false: at the hideout). Null: either.</summary>
+    [JsonPropertyName("together")] public bool? Together { get; set; }
+
     /// <summary>Any one of these will do (in place of the keys above).</summary>
     [JsonPropertyName("anyOf")] public List<RoadNeeds>? AnyOf { get; set; }
 }
@@ -754,6 +757,9 @@ public record RoadEvent
     [JsonPropertyName("told")] public string Told { get; set; } = "";
 
     [JsonPropertyName("at")] public long At { get; set; }
+
+    /// <summary>She walked it with the player: hers to know, not for a debrief.</summary>
+    [JsonPropertyName("withHer")] public bool? WithHer { get; set; }
 }
 
 /// <summary>What a raid's end (or a road's) did to the player's whereabouts.</summary>
@@ -761,4 +767,7 @@ public record TravelStep(bool Enabled, bool Home, List<string> Legs, long? TripS
 {
     /// <summary>At a homecoming: what happened on the trip's roads.</summary>
     public List<RoadEvent> Roads { get; init; } = [];
+
+    /// <summary>She walked this road with the player.</summary>
+    public bool WithHer { get; init; }
 }

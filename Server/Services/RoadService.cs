@@ -358,8 +358,10 @@ public class RoadService(
                 told = Texts(told, road, encounter, sessionId);
             }
 
+            var withHer = TripState.Together(scope, true);
             state.Roads.Add(new RoadEvent
             {
+                WithHer = withHer ? true : null,
                 From = road.From,
                 To = road.To,
                 Shown = road.Camp ? $"Camped at {toName}: {line}"
@@ -380,12 +382,16 @@ public class RoadService(
 
             // Home is a homecoming as a raid's is: the trip ends, and what happened on it is for the debrief
             var homecoming = place == null;
-            var step = new TravelStep(true, homecoming, state.Legs.ToList(), state.TripStartedAt) { Roads = state.Roads.ToList() };
+            var step = new TravelStep(true, homecoming, state.Legs.ToList(), state.TripStartedAt) { Roads = state.Roads.ToList(), WithHer = withHer };
             if (homecoming)
             {
                 state.Legs.Clear();
                 state.Roads.Clear();
                 state.TripStartedAt = null;
+                if (TripState.EndAtHome(scope) > 0)
+                {
+                    logger.Info("[Companions] Road: home, and she is home with you.");
+                }
             }
 
             if (scope.Find(scope.Data.ActiveCompanionId) is { } companion)

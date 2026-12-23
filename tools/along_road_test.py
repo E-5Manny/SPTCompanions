@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Taking her along with travel on: asked at home, she sets out on the road with the player and comes
-on the next raid away; after it she is at the hideout again and can't be asked away.
+on the next raid away and stays with them after it (tools/trip_test.py follows the rest of the trip).
 
     python3 tools/along_road_test.py --session <profileId> --server-dir <test server folder> [--base https://127.0.0.1:6970]
 
@@ -82,16 +82,14 @@ def main():
     call("/companions/along/report", {"botId": got.get("botId"), "outcome": "out", "items": report, "limbs": [], "kills": 0})
     check("raid end accepted (an extract at Interchange)", t.end_raid(server_id))
 
+    import time
+    time.sleep(1.5)
     page = state()
-    view = page.get("along") or {}
-    check("after it she is home, no longer asked", page.get("pending") is None and (page.get("last") or {}).get("type") == "along",
+    check("after it she is still with you, still asked", page.get("pending") == "along" and (page.get("last") or {}).get("type") == "along",
           f"{page.get('pending')} {(page.get('last') or {}).get('type')}")
-    check("and away she can't be asked: she is at the hideout", not view.get("open") and "hideout" in (view.get("reason") or ""),
-          json.dumps(view))
-    again = call("/companions/runs/start", {"companionId": companion, "type": "along"})
-    check("asked away she answers her away line", again.get("said") == away_line and again.get("pending") is None, again.get("said") or "")
-    refused = call("/companions/along/profile", {"location": "interchange", "scav": False})
-    check("and the next raid away doesn't take her", not refused.get("along"))
+    check("the travel state says together", call("/companions/travel/state").get("together") is True)
+    again = call("/companions/along/profile", {"location": "interchange", "scav": False})
+    check("and the next raid away takes her too", again.get("along") is True, again.get("reason") or "")
 
     print(f"\n{'ALL PASSED' if t.failures == 0 else f'{t.failures} FAILED'}")
     sys.exit(1 if t.failures else 0)

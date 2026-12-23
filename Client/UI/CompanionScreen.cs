@@ -83,6 +83,9 @@ public class CompanionScreen : MonoBehaviour
     /// <summary>True while the screen is open as the radio (the player away from home): only her chat.</summary>
     public bool Radio { get; private set; }
 
+    /// <summary>She is out with the player on this trip: the chat is in person, away from the hideout.</summary>
+    public bool Together { get; private set; }
+
     public static void Open()
     {
         if (IsOpen || Time.unscaledTime - _lastOpenTime < 0.3f)
@@ -91,7 +94,7 @@ public class CompanionScreen : MonoBehaviour
         }
 
         // Travel: she is at the hideout, and so is this screen, except for the radio once they have one
-        if (Patches.Travel.Away && !Patches.Travel.RadioOpen)
+        if (!Patches.Travel.CompanionsOpen)
         {
             EFT.Communications.NotificationManager.DisplayWarningNotification(Patches.Travel.AwayLine);
             return;
@@ -150,16 +153,32 @@ public class CompanionScreen : MonoBehaviour
             _tab = _openToRuns ? Tab.Runs : Tab.Talk;
         }
 
-        // Away from home only her chat is there, as the radio
-        Radio = Patches.Travel.RadioOpen;
-        _profileTab.gameObject.SetActive(!Radio);
-        if (Radio)
+        // Away from home only her chat is there, as the radio. With her out on the trip with the player they talk in person, and her runs page says she is with them
+        Together = Patches.Travel.Together;
+        Radio = Patches.Travel.RadioOpen && !Together;
+        _profileTab.gameObject.SetActive(!Radio && !Patches.Travel.Away);
+        _runsTab.gameObject.SetActive(!Radio);
+        if (Radio || (Patches.Travel.Away && _tab == Tab.Profile))
         {
-            _runsTab.gameObject.SetActive(false);
             _tab = Tab.Talk;
         }
 
         Refresh(_openTo ?? _selectedId);
+    }
+
+    /// <summary>
+    /// After she was sent home from a trip: away with no radio the screen shuts (she is at the hideout, and
+    /// so is it); otherwise it shows again as things now stand (the radio, or home).
+    /// </summary>
+    public void AfterSentHome()
+    {
+        if (!Patches.Travel.CompanionsOpen)
+        {
+            RequestClose(true);
+            return;
+        }
+
+        Show();
     }
 
     private void RequestClose(bool force)

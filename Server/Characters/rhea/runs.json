@@ -266,7 +266,7 @@
   "worth": { "c39d86abb6e092b3ac6ac46f": 120000 },
   "along": {
     "name": "With you",
-    "blurb": "Once she has proved herself on her own runs, ask her at home: she comes on your next raid, in her own kit, and covers you, down the road too if you set out together. She won't come to Woods. If she goes down she pulls out hurt, not dead, and is benched as after a bad run.",
+    "blurb": "Once she has proved herself on her own runs, ask her at home: she comes on your next raid, in her own kit, and covers you. Away from home she stays with you, raid after raid, road after road, until you're both home; you can send her back any time. Woods she won't set foot in until she has made her peace with it. If she goes down she pulls out hurt, not dead, and is benched as after a bad run.",
     "opensAfter": 6,
     "orStage": 3,
     "ask": [
@@ -277,6 +277,7 @@
     "away": "I'm at the hideout and you're not. Ask me when you're home.",
     "difficulty": "impossible",
     "limbHealth": 750,
+    "headHealth": 135,
     "hurtBelow": 0.4,
     "hurtInjury": "light",
     "lines": {
@@ -293,7 +294,15 @@
         "I went down and I got out. That's the order it happened in. You kept going, which was right. I'm benched.",
         "I was on the floor, then I was crawling, then I was home. Don't ask about the middle. I'll be off my feet a while."
       ]
-    }
+    },
+    "refusesUntil": "last-rites-done",
+    "waits": "Not Woods. Not yet. I'll be here when you're back.",
+    "sentHome": "Rhea headed back to the bunker on foot.",
+    "goesHome": [
+      "Copy. I'll take the long way and keep my head down. Stock list's waiting anyway.",
+      "Fine. Don't do anything I'd have to hear about. Bunker, then. Door sticks, I know.",
+      "Heading back. Eat something before your next one. I mean it."
+    ]
   },
 
   "lines": {

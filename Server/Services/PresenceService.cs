@@ -86,6 +86,11 @@ public partial class PresenceService(
                 throw new ChatException("She has no work here.", "work_off");
             }
 
+            if (here.Presence.With != null)
+            {
+                throw new ChatException($"{FirstName(here)} is out with you, not at the hideout.", "together");
+            }
+
             var view = Areas(here).FirstOrDefault(a => string.Equals(a.Area, area, StringComparison.OrdinalIgnoreCase))
                        ?? throw new ChatException("That isn't somewhere she works.", "work_area");
             if (!view.Open)
@@ -129,6 +134,11 @@ public partial class PresenceService(
     public Task<PresenceResponse> SkipAsync(string sessionId, string companionId, string kind) =>
         With(sessionId, companionId, here =>
         {
+            if (here.Presence.With != null)
+            {
+                throw new ChatException("Out here, time passes on the road: make camp or find a bed.", "together");
+            }
+
             var now = Clock(here.Presence);
 
             // Morning is when she is up: later while she is hurt and sleeps more
@@ -369,6 +379,7 @@ public partial class PresenceService(
         }
 
         var presence = Of(scope, companion.BuiltIn);
+        SyncTrip(scope, card, presence, companion.StoryStage);
         var now = Clock(presence);
         var minutes = Math.Max(1, report.Minutes);
         var home = presence.RaidAway ? now + 30 + minutes
@@ -397,6 +408,12 @@ public partial class PresenceService(
         }
 
         Arrive(card, presence, companion.StoryStage);
+        if (report.Along is { Withdrew: false } && report.Ending is RaidEndings.Survived or RaidEndings.RunThrough or RaidEndings.Left)
+        {
+            // They walked out of the raid and in through the door together
+            HomeWithYou(card, presence, companion.StoryStage, report.Map);
+        }
+
         Divider(scope, companion, home, null,
             $"Later: it is now {StoryClock.Words(StoryClock.Part(home))}, {StoryClock.Time(home)}."
             + (presence.State == PresenceStates.Resting ? " {{char}} went to bed while {{user}} was out and is asleep." : ""),
@@ -407,9 +424,10 @@ public partial class PresenceService(
         // raid of their own still untold stays to be told
         if (!report.AsScav)
         {
-            presence.LastRaid = report.Id;
-            presence.Trip = trip.Legs;
-            presence.Roads = trip.Roads;
+            // What she was there for herself (raids she came on, roads walked together) isn't told back to her
+            presence.LastRaid = report.Along == null ? report.Id : null;
+            presence.Trip = Untold(scope, trip.Legs);
+            presence.Roads = trip.Roads.Where(r => r.WithHer != true).ToList();
         }
 
         Refresh(scope, companion);
@@ -433,6 +451,7 @@ public partial class PresenceService(
         }
 
         var presence = Of(scope, companion.BuiltIn);
+        SyncTrip(scope, card, presence, companion.StoryStage);
         var home = Clock(presence) + Math.Max(1, minutes);
         presence.Clock = home;
         scope.MarkDataDirty();
@@ -443,22 +462,30 @@ public partial class PresenceService(
             return;
         }
 
+        if (trip.WithHer)
+        {
+            HomeWithYou(card, presence, companion.StoryStage, fromName);
+        }
+
         Divider(scope, companion, home, null,
             $"Later: it is now {StoryClock.Words(StoryClock.Part(home))}, {StoryClock.Time(home)}."
             + (presence.State == PresenceStates.Resting ? " {{char}} went to bed while {{user}} was out and is asleep." : ""),
             quiet: true);
         Deliver(scope, companion, before: trip.TripStartedAt ?? presence.RaidStartedAt);
-        presence.LastRaid = trip.Legs.LastOrDefault();
-        presence.Trip = trip.Legs;
-        presence.Roads = trip.Roads;
+        presence.Trip = Untold(scope, trip.Legs);
+        presence.LastRaid = presence.Trip.LastOrDefault();
+        presence.Roads = trip.Roads.Where(r => r.WithHer != true).ToList();
 
         var raids = trip.Legs.Count switch { 0 => "", 1 => ", after one raid away", var n => $", after a trip of {n} raids" };
         scope.Chat(companion.Id).Messages.Add(new ChatMessage
         {
             Id = Guid.NewGuid().ToString("N"),
             Role = ChatRoles.Event,
-            Text = $"You walked home from {fromName}.",
-            About = $"{{{{user}}}} has just walked in through the door, on foot from {fromName}{raids}. Nothing more is known yet: they can tell it in their own time.",
+            Text = trip.WithHer ? $"You and {card.Name.Split(' ')[0]} walked home from {fromName}." : $"You walked home from {fromName}.",
+            About = trip.WithHer
+                ? $"{{{{user}}}} and {{{{char}}}} have just come in through the door together, on foot from {fromName}, at the end of a trip they made side by side{raids}."
+                  + " {{char}} walked every road of it and was there for every raid: nothing about it needs telling her, and this is no homecoming to greet. They are home."
+                : $"{{{{user}}}} has just walked in through the door, on foot from {fromName}{raids}. Nothing more is known yet: they can tell it in their own time.",
             CreatedAt = Now(),
         });
         scope.MarkChatDirty(companion.Id);
@@ -584,6 +611,7 @@ public partial class PresenceService(
         }
 
         var presence = Of(scope, companion.BuiltIn);
+        SyncTrip(scope, card, presence, companion.StoryStage);
         if (Touch(card, presence, companion.StoryStage))
         {
             scope.MarkDataDirty();
@@ -596,8 +624,13 @@ public partial class PresenceService(
             PresenceStates.Resting =>
                 "{{char}} is asleep" + (presence.OwnHours ? ", gone to bed for the night" : ": {{user}} let {{char}} sleep") +
                 ", and nothing has woken {{char}} since. Whatever {{user}} says or does now, {{char}} does not wake up and does not answer in words: at most {{char}} stirs, mumbles something half-formed, turns over or settles again. Write only that, in a line or two, and never have {{char}} wake.",
+            _ when presence.CameHome != null =>
+                $"{{{{char}}}} has just come in through the door with {{{{user}}}}, home together from {presence.CameHome}: she was with {{{{user}}}} the whole way and is only now getting her kit off."
+                + (presence.State == PresenceStates.Working && presence.Area != null ? $" The {AreaName(presence.Area)} can wait a few minutes." : ""),
             PresenceStates.Working when presence.Area != null =>
                 $"{{{{char}}}} is at the {AreaName(presence.Area)}, working: {presence.Line}. {{{{char}}}} can talk while working and keeps at it.",
+            _ when presence.With != null =>
+                $"{{{{char}}}} is away from the hideout with {{{{user}}}}, {presence.With}, in person: the two of them are together, not on the radio.",
             _ when presence.Line.Length > 0 => radio
                 ? $"Until {{{{user}}}} called on the radio, {{{{char}}}} was {presence.Line}."
                 : $"Until {{{{user}}}} turned up, {{{{char}}}} was {presence.Line}.",
@@ -650,6 +683,7 @@ public partial class PresenceService(
             }
 
             var here = new Here(scope, sessionId, companion, card, Of(scope, card.Id));
+            SyncTrip(scope, card, here.Presence, companion.StoryStage);
             var message = act(here);
             Refresh(scope, companion);
             return State(here, message);
@@ -764,6 +798,7 @@ public partial class PresenceService(
 
     private static void Changed(Here here)
     {
+        here.Presence.CameHome = null;
         here.Presence.Since = Now();
         here.Scope.MarkDataDirty();
     }
@@ -793,6 +828,59 @@ public partial class PresenceService(
         return note;
     }
 
+    /// <summary>The raids of a trip she wasn't on (report ids, in order): those are for the debrief.</summary>
+    private static List<string> Untold(CompanionStore.ProfileScope scope, List<string> legs) =>
+        legs.Where(id => scope.Data.Raids.FirstOrDefault(r => r.Id == id) is not { Along: not null }).ToList();
+
+    /// <summary>
+    /// Keeps <see cref="Presence.With"/> in step with the trip: out with the player (travel on, asked along and
+    /// out of the door, the player away or on a road), she stops her hideout work (kept to resume) and is with
+    /// them; home again, she goes back to it, and her own hours apply from the next homecoming on.
+    /// </summary>
+    private void SyncTrip(CompanionStore.ProfileScope scope, CharacterCard card, Presence presence, int stage)
+    {
+        string? with = null;
+        if (TripState.Together(scope, config.EnableTravel, card.Id) && scope.Data.Travel is { } travel)
+        {
+            string Name(string? place) =>
+                place != null && card.Travel?.Places.TryGetValue(place, out var known) == true && known.Name.Length > 0 ? known.Name
+                : place ?? "home";
+            with = travel.Road is { } road && road.To != road.From ? $"on the road to {Name(road.To)}"
+                : travel.Road is { } camp ? $"camped at {Name(camp.To)}"
+                : $"at {Name(travel.At)}";
+        }
+
+        if (with == presence.With)
+        {
+            return;
+        }
+
+        if (with != null && presence.With == null)
+        {
+            if (presence.State == PresenceStates.Working)
+            {
+                presence.ResumeArea = presence.Area;
+            }
+
+            presence.State = PresenceStates.Awake;
+            presence.Area = null;
+            presence.OwnHours = false;
+            presence.Since = Now();
+        }
+        else if (with == null)
+        {
+            presence.State = presence.ResumeArea != null ? PresenceStates.Working : PresenceStates.Awake;
+            presence.Area = presence.ResumeArea;
+            presence.ResumeArea = null;
+            presence.OwnHours = false;
+            presence.Since = Now();
+        }
+
+        presence.With = with;
+        Touch(card, presence, stage, force: true);
+        scope.MarkDataDirty();
+    }
+
     /// <summary>
     /// Picks what she is doing for the part of the day the clock is in: at work, a line of her area's;
     /// otherwise one of her routine's. Only when the part of the day has changed, or <paramref name="force"/>.
@@ -803,13 +891,20 @@ public partial class PresenceService(
         var part = StoryClock.Part(Clock(presence));
 
         // A new part of the day, or a new stage of her story (on her feet now), is a new line
-        var key = $"{part}@{stage}";
+        var key = presence.With != null ? $"{part}@{stage}@{presence.With}" : $"{part}@{stage}";
         if (!force && presence.LinePart == key && (presence.Line.Length > 0 || presence.State == PresenceStates.Resting))
         {
             return false;
         }
 
         presence.LinePart = key;
+        presence.CameHome = null;
+        if (presence.With != null)
+        {
+            presence.Line = presence.State == PresenceStates.Resting ? "" : $"with you {presence.With}";
+            return true;
+        }
+
         presence.Line = presence.State switch
         {
             PresenceStates.Working => Pick(AreaLines(card, presence.Area, part), presence.Line) ?? "busy",
@@ -848,6 +943,13 @@ public partial class PresenceService(
     /// </summary>
     private static void Arrive(CharacterCard card, Presence presence, int stage)
     {
+        if (presence.With != null)
+        {
+            // Out with the player: she sleeps when they do, not by her own hours
+            Touch(card, presence, stage);
+            return;
+        }
+
         if (StoryClock.Asleep(Clock(presence), Window(card, stage)))
         {
             if (presence.State == PresenceStates.Working)
@@ -871,6 +973,21 @@ public partial class PresenceService(
         }
 
         Touch(card, presence, stage);
+    }
+
+    /// <summary>
+    /// Home with the player: they came in together, so she isn't found asleep or at something she has been
+    /// at for hours; she is getting her kit off by the door, until the part of the day changes.
+    /// </summary>
+    private static void HomeWithYou(CharacterCard card, Presence presence, int stage, string from)
+    {
+        if (presence.State == PresenceStates.Resting)
+        {
+            WakeUp(card, presence, stage);
+        }
+
+        presence.CameHome = from;
+        presence.Line = "just home with you, getting her kit off by the door";
     }
 
     private static void WakeUp(CharacterCard card, Presence presence, int stage)

@@ -178,6 +178,11 @@ public class RoadPerks(CompanionConfig config, CharacterCatalog characters, Scen
             return false;
         }
 
+        if (needs.Together is { } together && TripState.Together(scope, true) != together)
+        {
+            return false;
+        }
+
         return true;
     }
 

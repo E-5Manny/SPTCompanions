@@ -204,6 +204,12 @@ public static class Travel
     /// <summary>Away, with a radio at her end (the intelligence center, or "On the Net"): the Companions screen opens as the radio.</summary>
     internal static bool RadioOpen => Away && State.Radio;
 
+    /// <summary>Rhea is out with the player on this trip (away or on a road): her chat opens in person, and she can be sent home.</summary>
+    internal static bool Together => State != null && State.Enabled && State.Together;
+
+    /// <summary>The Companions screen opens: at home, with the radio, or with her beside the player.</summary>
+    internal static bool CompanionsOpen => !Away || RadioOpen || Together;
+
     /// <summary>What the locked things say.</summary>
     internal static string AwayLine => $"Away from home: you're at {State?.AtName ?? "somewhere else"}.";
 
@@ -476,7 +482,7 @@ public static class Travel
                 }
             }
 
-            SetInteractable(false, RadioOpen);
+            SetInteractable(false, RadioOpen || Together);
             _locked = true;
             return;
         }

@@ -299,6 +299,63 @@ public class RoadScreen : MonoBehaviour
         }
     }
 
+    // A click on "Send her home" asks first: the second click within a few seconds sends her
+    private float _sendHomeAsked = -10f;
+
+    /// <summary>The line that she is out with the player, and the way to send her home from the trip.</summary>
+    private void WithHer()
+    {
+        var name = Travel.State?.TogetherName is { Length: > 0 } full ? full.Split(' ')[0] : "Rhea";
+        var row = UIKit.Node("WithHer", _body);
+        UIKit.HStack(row, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
+        var text = UIKit.Text(row, $"<b>{name} is with you.</b> She walks the roads and comes on your raids until you're both home.", Theme.FontXS, Theme.AccentBright);
+        UIKit.Layout(text, flexibleWidth: 1);
+        var asking = Time.unscaledTime - _sendHomeAsked < 4f;
+        UIKit.Button(row, asking ? "Sure? Send her home" : "Send her home", () =>
+        {
+            if (Time.unscaledTime - _sendHomeAsked >= 4f)
+            {
+                _sendHomeAsked = Time.unscaledTime;
+                Render();
+                return;
+            }
+
+            _sendHomeAsked = -10f;
+            _ = SendHerHome();
+        }, ButtonStyle.Ghost, height: 32, width: 210);
+    }
+
+    private async Task SendHerHome()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            // No companion id: the server takes the story character
+            var sent = await CompanionApi.AlongSendHome("");
+            if ((sent.Said ?? sent.Notice) is { Length: > 0 } said)
+            {
+                _toast.Show($"{(Travel.State?.TogetherName ?? "Rhea").Split(' ')[0]}: {said}");
+            }
+
+            await Travel.RefreshAsync();
+        }
+        catch (ApiException ex)
+        {
+            _toast.Show(ex.Message, error: true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        Render();
+    }
+
     private void RenderWhere(RoadStateResponse state)
     {
         _route.text = state.At == null ? "from home" : $"from {state.AtName}";
@@ -310,6 +367,11 @@ public class RoadScreen : MonoBehaviour
         }
 
         UIKit.Text(_body, "Where to? Anything can be on the road.", Theme.FontS, Theme.TextDim);
+        if (Travel.Together)
+        {
+            WithHer();
+        }
+
         var bars = UIKit.Node("Bars", _body);
         UIKit.HStack(bars, 16, expandHeight: false);
         Bar(bars, "ENERGY", state.Energy, state.EnergyMax);

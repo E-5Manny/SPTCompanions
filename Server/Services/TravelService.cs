@@ -116,6 +116,54 @@ public class TravelService(
         return prompt.Replace("{{legs}}", legs == 1 ? "one raid" : $"{legs} raids");
     }
 
+    /// <summary>
+    /// What the model is told while she is out with the player: where they are, how far into the trip,
+    /// the raids she came on and the roads they walked together. Empty when she isn't with them.
+    /// </summary>
+    public string TogetherPrompt(CompanionStore.ProfileScope scope)
+    {
+        if (!Together(scope) || scope.Data.Travel is not { } travel)
+        {
+            return "";
+        }
+
+        var lines = new List<string>();
+        var where = travel.Road is { } road && road.To != road.From ? $"on the road from {PlaceName(road.From)} to {PlaceName(road.To)}"
+            : travel.Road is { } camp ? $"camped for the night at {PlaceName(camp.To)}"
+            : $"at {PlaceName(travel.At)}";
+        lines.Add($"{{{{char}}}} is away from the bunker with {{{{user}}}}, in person: they are {where}. "
+                  + "She came out with {{user}} from the bunker and stays with them, raid after raid and road after road, until they are both home. "
+                  + "There is no hideout, stash or bed of her own out here: only what the two of them carry.");
+
+        var raids = travel.Legs.Select(id => scope.Data.Raids.FirstOrDefault(r => r.Id == id)).OfType<RaidReport>().ToList();
+        var withHer = raids.Count(r => r.Along != null);
+        var roads = travel.Roads.Count(r => r.WithHer == true);
+        var parts = new List<string>();
+        if (withHer > 0)
+        {
+            parts.Add(withHer == 1 ? "one raid side by side" : $"{withHer} raids side by side");
+        }
+
+        if (raids.Count > withHer)
+        {
+            parts.Add(raids.Count - withHer == 1 ? "one raid {{user}} went on without her while she waited" : $"{raids.Count - withHer} raids {{{{user}}}} went on without her while she waited");
+        }
+
+        if (roads > 0)
+        {
+            parts.Add(roads == 1 ? "one road walked together" : $"{roads} roads walked together");
+        }
+
+        lines.Add(parts.Count == 0 ? "The trip has only just begun." : $"So far on this trip: {string.Join(", ", parts)}.");
+        var told = travel.Roads.Where(r => r.WithHer == true).TakeLast(3).Select(r => r.Told).Where(t => t.Length > 0).ToList();
+        if (told.Count > 0)
+        {
+            lines.Add("On the roads she walked with {{user}} (she was there): " + string.Join(" ", told));
+        }
+
+        return string.Join("\n", lines);
+    }
+
     /// <summary>The place a game location id belongs to; a map no place lists is a place of its own.</summary>
     public string PlaceOf(string? locationId)
     {
@@ -322,6 +370,12 @@ public class TravelService(
         var roads = new List<RoadEvent>();
         if (home)
         {
+            // Whoever was out with the player is home with them
+            if (TripState.EndAtHome(scope) > 0)
+            {
+                logger.Info("[Companions] Travel: home, and she is home with you.");
+            }
+
             roads = state.Roads.ToList();
             state.Legs.Clear();
             state.Roads.Clear();
@@ -496,6 +550,11 @@ public class TravelService(
                 SendHome = Enabled && at != null
                     ? listed.Where(t => string.Equals(Rules!.Traders[t], at, StringComparison.OrdinalIgnoreCase)).ToList()
                     : [],
+                Together = TripState.Together(scope, Enabled),
+                TogetherName = TripState.Name(scope, Enabled),
             };
         });
+
+    /// <summary>True while the story character is out with the player, away from home or on a road. Inside a store scope.</summary>
+    public bool Together(CompanionStore.ProfileScope scope) => TripState.Together(scope, Enabled);
 }

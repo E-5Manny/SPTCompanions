@@ -157,6 +157,12 @@ public partial class RunService(
     public Task<RunsStateResponse> CancelAsync(string sessionId, string companionId) =>
         With(sessionId, companionId, run =>
         {
+            // Called off while she is out on the road with the player: that is sending her home
+            if (TripState.Together(run.Scope, config.EnableTravel, run.Card.Id))
+            {
+                return SendHome(run);
+            }
+
             SetPending(run, null, null);
             return null;
         });
@@ -326,7 +332,10 @@ public partial class RunService(
     private Task<RunsStateResponse> With(string sessionId, string companionId, Func<Run, string?>? act) =>
         store.WithProfileAsync(sessionId, scope =>
         {
-            var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            // No id: the story character, whose runs these are (the road screen asks so)
+            characters.EnsureSeeded(scope);
+            var companion = (companionId.Length == 0 ? scope.Data.Companions.FirstOrDefault(c => c.BuiltIn != null && c.BuiltIn == kits.Owner?.Id) : scope.Find(companionId))
+                            ?? throw new CompanionNotFoundException();
             var card = characters.Get(companion.BuiltIn);
             if (!config.EnableLootRuns || card?.Runs == null || card.Id != kits.Owner?.Id)
             {
@@ -548,12 +557,8 @@ public partial class RunService(
 
                 var run = new Run(scope, sessionId.ToString(), companion, card, Effective(scope, companion, card.Runs), progress);
 
-                // She walked out with the player but didn't come on this raid: she has gone back to the hideout
-                if (progress.AlongOut)
-                {
-                    progress.AlongOut = false;
-                    scope.MarkDataDirty();
-                }
+                // Out with the player but not on this raid (Woods, benched, a Scav run): she is still with them.
+                // The trip ends for her when they are home (TripState.EndAtHome) or she is sent home.
 
                 if (progress.Injury != null)
                 {

@@ -198,11 +198,13 @@ def main():
           all(custom.get(k.capitalize()) == v for k, v in look.items()), json.dumps({k: custom.get(k.capitalize()) for k in look}))
     rules = json.loads((root / "runs.json").read_text(encoding="utf-8")).get("along", {})
     limb_health = rules.get("limbHealth", 0)
+    head_health = rules.get("headHealth", 0)
     if limb_health:
         parts = {k: v.get("Health", {}) for k, v in bot.get("Health", {}).get("BodyParts", {}).items()}
-        check(f"every limb but the head at {limb_health}, the head as the game has it",
+        head = parts.get("Head", {})
+        check(f"every limb but the head at {limb_health}, the head at {head_health or 'the game’s own'}",
               len(parts) == 7 and all(h.get("Current") == h.get("Maximum") == limb_health for k, h in parts.items() if k != "Head")
-              and parts.get("Head", {}).get("Maximum") not in (None, limb_health),
+              and (head.get("Current") == head.get("Maximum") == head_health if head_health else head.get("Maximum") not in (None, limb_health)),
               json.dumps({k: h.get("Maximum") for k, h in parts.items()}))
     bot_items = bot.get("Inventory", {}).get("items", [])
     bot_eq = bot.get("Inventory", {}).get("equipment")
@@ -336,9 +338,9 @@ def main():
         print(f"  the note she answers: {last_note[-500:]}")
         check("the raids she was on are told as raids she was on", len(seen) == 3, f"{len(seen)} line(s)")
         check("her kills are hers to know", any("put 2 down herself" in line for line in seen))
-        check("going down: hit, pulled out, made her own way home", any("went down; she pulled out hurt and made her own way home" in line for line in seen))
+        check("going down: hit, pulled out, made her own way home", any("went down;" in line and "made her own way back to the bunker" in line for line in seen))
         check("the note she answers is the raid she was on, with one way of taking it",
-              "went out to Customs with" in last_note and "This time " in last_note and "Raid on Customs" not in last_note)
+              "went out to Customs with" in last_note and ("This time " in last_note or "This is the first" in last_note) and "Raid on Customs" not in last_note)
         check("what her runs section says about the last time", "went with" in system and "on their raid to Customs" in system)
         check("no exit name reaches her", "Test extract" not in everything)
 

@@ -760,6 +760,13 @@ public record TravelStateResponse
     /// turn in; no buying, selling, services or hand-ins. They are in <see cref="Traders"/> too.
     /// </summary>
     [JsonPropertyName("tasksOnly")] public List<string> TasksOnly { get; init; } = [];
+
+    /// <summary>
+    /// Rhea is out with the player on this trip, away from home or on a road: her chat opens in person,
+    /// not as the radio, and she can be sent home. Her name in <see cref="TogetherName"/>.
+    /// </summary>
+    [JsonPropertyName("together")] public bool Together { get; init; }
+    [JsonPropertyName("togetherName")] public string? TogetherName { get; init; }
 }
 
 /// <summary>What can be sent home with a trader, and what it costs.</summary>

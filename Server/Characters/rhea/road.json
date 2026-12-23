@@ -867,7 +867,7 @@
       "line": "a call from Rook",
       "told": "On the road to {{to}}, {{char}} called {{user}} on the radio to warn them about movement on the road ahead.",
       "weight": 1.5,
-      "needs": { "unlock": "perk-comms", "awake": true },
+      "needs": { "unlock": "perk-comms", "awake": true, "together": false },
       "start": "start",
       "nodes": {
         "start": {
