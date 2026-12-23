@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using Newtonsoft.Json.Linq;
 
 namespace SPTCompanions.Client.Raid;
 
@@ -10,7 +15,8 @@ namespace SPTCompanions.Client.Raid;
 /// loaded by then). Each is optional: one that isn't there is logged and left out.
 /// - SAIN: its extract layer never takes her (she leaves with the player).
 /// - Fem Reshape Everything: her body is reshaped like another player's, so its "PMC bots" switch, off by
-///   default, doesn't decide it.
+///   default, doesn't decide it, and with a shape of her own: one of its saved presets ("Rhea"), given to her
+///   profile the way it keeps a Fika player's own shape. Otherwise she would get its one set of sliders.
 /// - ORBIT: she is kept out of its squads and never put to sleep far from the player.
 /// - SAIN's fight decisions: she covers, the player leads. When SAIN would send her to search for an enemy,
 ///   rush one or move up to engage, she does so only while the player is pushing toward them; otherwise she
@@ -900,6 +906,133 @@ internal static class SoftHooks
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Gives her profile its own shape in Fem Reshape: the saved preset named in the settings, read from its
+    /// presets file each time she comes in. Fem Reshape uses such a shape for a body sorted as another player
+    /// (which <see cref="FemPostfix"/> makes her), as it does for a Fika player who shares theirs.
+    /// </summary>
+    internal static void FemShape(string profileId)
+    {
+        if (!CompanionsPlugin.RaidReshape.Value || string.IsNullOrEmpty(profileId))
+        {
+            return;
+        }
+
+        var name = CompanionsPlugin.RaidReshapePreset.Value?.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her body: Fem Reshape's own sliders (no preset named in the settings).");
+            return;
+        }
+
+        try
+        {
+            var shapes = AccessTools.TypeByName("FemReshapeEverything.SharedShapes");
+            var shapeType = AccessTools.TypeByName("FemReshapeEverything.SharedShape");
+            var regions = AccessTools.TypeByName("FemReshapeEverything.Regions");
+            var set = shapes == null ? null : AccessTools.Method(shapes, "Set");
+            if (shapeType == null || regions == null || set == null)
+            {
+                if (shapes != null || AccessTools.TypeByName("FemReshapeEverything.Plugin") != null)
+                {
+                    CompanionsPlugin.Log.LogWarning($"{Tag}: her body: this Fem Reshape has no shape per character; she gets its own sliders.");
+                }
+
+                return;
+            }
+
+            var file = Path.Combine(BepInEx.Paths.ConfigPath, "com.trappuss.femreshapeeverything.presets.json");
+            var values = FemPreset(file, name);
+            if (values == null)
+            {
+                CompanionsPlugin.Log.LogWarning($"{Tag}: her body: no Fem Reshape preset named \"{name}\" (saved presets are in {file}); she gets its own sliders.");
+                return;
+            }
+
+            float Num(string key, float fallback) =>
+                values.TryGetValue(key, out var text) && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
+            var names = (string[])AccessTools.Field(regions, "Names").GetValue(null);
+            var looks = (string[])AccessTools.Field(regions, "LookNames").GetValue(null);
+            var shape = Activator.CreateInstance(shapeType, true);
+            AccessTools.Field(shapeType, "Enabled").SetValue(shape, true);
+            AccessTools.Field(shapeType, "Intensity").SetValue(shape, Num("1. General/Intensity", 1f));
+            var sliders = (float[])AccessTools.Field(shapeType, "Sliders").GetValue(shape);
+            var tuning = (float[])AccessTools.Field(shapeType, "Tuning").GetValue(shape);
+            var unlocked = values.TryGetValue("3. Body shape/Unlocked", out var u) && u.Equals("true", StringComparison.OrdinalIgnoreCase);
+            for (var i = 0; i < names.Length && i < sliders.Length; i++)
+            {
+                var v = Num("3. Body shape/" + names[i], 50f);
+                // Fem Reshape keeps the region sliders between 30 and 70 unless they are unlocked
+                sliders[i] = unlocked ? Math.Max(0f, Math.Min(100f, v)) : Math.Max(30f, Math.Min(70f, v));
+            }
+
+            for (var i = 0; i < looks.Length && names.Length + i < sliders.Length; i++)
+            {
+                sliders[names.Length + i] = Math.Max(0f, Math.Min(100f, Num("3. Body shape/" + looks[i], 50f)));
+            }
+
+            // How clothes sit over the bust, as the preset has it; what armour and rigs do stays Fem Reshape's (-1)
+            tuning[2] = Num("3. Body shape/Bust kept inside the torso sides (%)", -1f);
+            tuning[3] = Num("3. Body shape/Clothing bridges the cleavage (%)", -1f);
+            tuning[4] = Num("3. Body shape/Clothing hangs from the bust (%)", -1f);
+
+            set.Invoke(null, new[] { profileId, shape });
+
+            var why = FemWontUse();
+            var summary = string.Join(", ", new[] { 0, 2, 3, 11, 4, 10 }.Where(i => i < names.Length).Select(i => $"{names[i].ToLowerInvariant()} {sliders[i]:0}"));
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her body: Fem Reshape preset \"{name}\" ({summary}, intensity {Num("1. General/Intensity", 1f):0.##})"
+                + (why == null ? "." : $", but {why}."));
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: her body: couldn't give her the Fem Reshape preset \"{name}\": {ex.GetBaseException().Message}");
+        }
+    }
+
+    /// <summary>The values of the saved preset with that name (case ignored), or null.</summary>
+    private static Dictionary<string, string> FemPreset(string file, string name)
+    {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
+        var preset = JArray.Parse(File.ReadAllText(file)).OfType<JObject>()
+            .LastOrDefault(p => string.Equals(p.Value<string>("Name")?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        return (preset?["Values"] as JObject)?.Properties().ToDictionary(p => p.Name, p => p.Value.ToString());
+    }
+
+    /// <summary>A Fem Reshape setting that keeps her own shape from being used, or null.</summary>
+    private static string FemWontUse()
+    {
+        try
+        {
+            var plugin = AccessTools.TypeByName("FemReshapeEverything.Plugin");
+            if (AccessTools.Field(plugin, "Reshape")?.GetValue(null) is BepInEx.Configuration.ConfigEntry<bool> on && !on.Value)
+            {
+                return "Fem Reshape itself is switched off (its \"Reshape\" setting, F7), so nobody is reshaped";
+            }
+
+            if (AccessTools.Field(plugin, "UseSharedShapes")?.GetValue(null) is BepInEx.Configuration.ConfigEntry<bool> shared && !shared.Value)
+            {
+                return "Fem Reshape's \"Show Fika players with their own shape\" is off, so it uses its own sliders on her";
+            }
+
+            if (AccessTools.Field(plugin, "ReshapeGroups")?.GetValue(null) is Array groups && _femGroup != null
+                && groups.GetValue((int)Enum.Parse(_femGroup, "Players")) is BepInEx.Configuration.ConfigEntry<bool> players && !players.Value)
+            {
+                return "Fem Reshape's \"Other players (Fika)\" is off, so she isn't reshaped";
+            }
+        }
+        catch
+        {
+            // Only for the log line
+        }
+
+        return null;
     }
 
     private static void FemPostfix(object info)

@@ -26,6 +26,7 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> ShowTaskBarButton;
     internal static ConfigEntry<bool> ShowChatBubble;
     internal static ConfigEntry<bool> RaidReshape;
+    internal static ConfigEntry<string> RaidReshapePreset;
     internal static ConfigEntry<bool> RaidOrbit;
     internal static ConfigEntry<bool> RaidFollow;
     internal static ConfigEntry<bool> RaidTrace;
@@ -59,9 +60,12 @@ public class CompanionsPlugin : BaseUnityPlugin
         ShowChatBubble = Config.Bind("General", "Show chat bubble", true,
             "Shows a chat bubble over the menus when a story character is waiting to talk to you. Click it to open the conversation.");
 
-        RaidReshape = Config.Bind("Rhea in raid", "Fem Reshape her like a player", false,
-            "With Fem Reshape Everything: her body is reshaped like another player's. Off: Fem Reshape treats her as any PMC bot. "
-            + "On, the game crashed as she came in (2026-12-15), so it is off by default.");
+        RaidReshape = Config.Bind("Rhea in raid", "Fem Reshape her like a player", true,
+            "With Fem Reshape Everything: her body is reshaped like another player's, with the preset below. Off: Fem Reshape treats her as any PMC bot "
+            + "(reshaped only with its \"PMC bots\" switch on).");
+        RaidReshapePreset = Config.Bind("Rhea in raid", "Fem Reshape preset for her", "Rhea",
+            "With \"Fem Reshape her like a player\" on: the name of a preset saved in Fem Reshape's PRESETS page; her body takes its shape, "
+            + "whatever your own sliders are. Empty: she gets Fem Reshape's sliders, as your character does. Read each time she comes in.");
         RaidOrbit = Config.Bind("Rhea in raid", "Keep her out of ORBIT", true,
             "With ORBIT: she is kept out of its squads and never put to sleep. Off: ORBIT handles her as any bot.");
         RaidFollow = Config.Bind("Rhea in raid", "She follows you", true,

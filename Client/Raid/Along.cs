@@ -299,6 +299,7 @@ internal static class Along
         // Set before she exists, so the friendly-fire hooks already know her while her group is made
         ProfileId = profile.Id;
         TracedOnce.Clear();
+        SoftHooks.FemShape(profile.Id);
 
         // Loaded while the raid loaded, as a rule; patched up, her body's kit is what she came in with
         if (!_bundlesLoaded)
