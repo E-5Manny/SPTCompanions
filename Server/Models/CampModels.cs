@@ -74,7 +74,10 @@ public record CampShare
     [JsonPropertyName("kind")] public string Kind { get; set; } = "";
     [JsonPropertyName("tpl")] public List<string> Tpl { get; set; } = [];
 
-    /// <summary>What she says to it, one picked: plain speech.</summary>
+    /// <summary>The player handing it over, in her chat, with {{item}}.</summary>
+    [JsonPropertyName("give")] public string Give { get; set; } = "";
+
+    /// <summary>What she does with it, one picked, as a line of her chat (her actions in *italics*), with {{item}}.</summary>
     [JsonPropertyName("her")] public List<string> Her { get; set; } = [];
 
     /// <summary>What she is told about it, with {{user}}, {{char}} and {{item}}.</summary>
@@ -116,6 +119,8 @@ public record CampBuff
 
 public record CampTalk
 {
+    /// <summary>Its id, so each is had once on a save.</summary>
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("you")] public string You { get; set; } = "";
     [JsonPropertyName("her")] public string Her { get; set; } = "";
 
@@ -129,6 +134,10 @@ public record CampLines
     [JsonPropertyName("pitched")] public string Pitched { get; set; } = "";
     [JsonPropertyName("struck")] public string Struck { get; set; } = "";
     [JsonPropertyName("storage")] public string Storage { get; set; } = "";
+
+    /// <summary>By the fire: the option that starts her fire scene, and what shows with nothing left to talk about.</summary>
+    [JsonPropertyName("fireScene")] public string FireScene { get; set; } = "";
+    [JsonPropertyName("fireDone")] public string FireDone { get; set; } = "";
 
     /// <summary>Her line on the camp page, one picked by the day: plain speech.</summary>
     [JsonPropertyName("her")] public List<string> Her { get; set; } = [];

@@ -38,6 +38,12 @@ public class RoadScreen : MonoBehaviour
 
     private GameObject _canvasRoot;
     private RectTransform _body;
+    private ScrollRect _scroll;
+    private LayoutElement _scrollSize;
+
+    // The panel grows with its page; past this the page scrolls (the user, 2026-12-23: the camp page ran off the
+    // screen). The canvas is 1080 high; the panel's padding, header and rule take about 115 of it.
+    private const float MaxBody = 880f;
     private TextMeshProUGUI _route;
     private TextMeshProUGUI _clock;
     private TextMeshProUGUI _money;
@@ -127,9 +133,34 @@ public class RoadScreen : MonoBehaviour
         }
     }
 
+    /// <summary>The page's own height, up to MaxBody; a longer page scrolls. Checked every frame, so pages drawn
+    /// anywhere (and pictures or text that change size) are fitted.</summary>
+    private void FitBody()
+    {
+        if (_scrollSize == null || _body == null)
+        {
+            return;
+        }
+
+        var want = Mathf.Min(LayoutUtility.GetPreferredHeight(_body), MaxBody);
+        if (Mathf.Abs(_scrollSize.preferredHeight - want) > 0.5f)
+        {
+            _scrollSize.preferredHeight = want;
+            _scrollSize.minHeight = want;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (_canvasRoot != null && _canvasRoot.activeSelf)
+        {
+            FitBody();
+        }
+    }
+
     private void Update()
     {
-        if (IsOpen && Input.GetKeyDown(KeyCode.Escape))
+        if (IsOpen && !ShareWindow.BlocksInput && Input.GetKeyDown(KeyCode.Escape))
         {
             Close();
         }
@@ -162,8 +193,8 @@ public class RoadScreen : MonoBehaviour
         UIKit.VStack(panel, 14, UIKit.Pad(30, 30, 24, 26));
         var fitter = panel.gameObject.AddComponent<ContentSizeFitter>();
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        UIKit.Layout(panel, preferredWidth: 980);
-        panelRt.sizeDelta = new Vector2(980, 0);
+        UIKit.Layout(panel, preferredWidth: 992);
+        panelRt.sizeDelta = new Vector2(992, 0);
 
         var header = UIKit.Node("Header", panel.transform);
         UIKit.HStack(header, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
@@ -177,7 +208,8 @@ public class RoadScreen : MonoBehaviour
         UIKit.Button(header, "CLOSE", Close, ButtonStyle.Ghost, height: 34);
         UIKit.Rule(panel.transform);
 
-        _body = UIKit.Node("Body", panel.transform);
+        _scroll = UIKit.Scroll(panel.transform, out _body);
+        _scrollSize = UIKit.Layout(_scroll, preferredHeight: 200);
         UIKit.VStack(_body, 14);
 
         _toast = new Toast();
@@ -233,6 +265,28 @@ public class RoadScreen : MonoBehaviour
     // ---------- drawing ----------
 
     private void Render()
+    {
+        RenderPage();
+        Fitted();
+    }
+
+    /// <summary>After a page is drawn: its height now, and back to the top.</summary>
+    private void Fitted()
+    {
+        if (_body == null)
+        {
+            return;
+        }
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_body);
+        FitBody();
+        if (_scroll != null)
+        {
+            _scroll.verticalNormalizedPosition = 1f;
+        }
+    }
+
+    private void RenderPage()
     {
         UIKit.DestroyChildren(_body);
         var state = _state;
@@ -491,7 +545,6 @@ public class RoadScreen : MonoBehaviour
 
     // The evening as the player has set it up on the camp page
     private string _watch = "her";
-    private string _share;
     private string _meal;
     private static bool _reopenCamp;
 
@@ -504,7 +557,7 @@ public class RoadScreen : MonoBehaviour
     {
         var camp = state.Camp;
         _route.text = $"at {state.AtName}";
-        Picture("Camp", null, state.Here, null);
+        Picture("Camp", null, state.Here, null, 170);
         if (camp == null)
         {
             UIKit.Text(_body, "Sleep first. The tiredness goes, and the clock moves on.", Theme.FontS, Theme.TextDim);
@@ -576,33 +629,31 @@ public class RoadScreen : MonoBehaviour
             UIKit.Button(watch, "YOU KEEP WATCH", () => { _watch = "you"; Render(); }, _watch == "you" ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 32, width: 220);
             UIKit.Text(_body, _watch == "her" ? "Nothing gets near the camp while she watches." : "She sleeps the night through; a wound of hers mends a little.",
                 Theme.FontXS, Theme.TextDim);
-            if (camp.Shares.Count > 0)
+            var share = UIKit.Node("Share", _body);
+            UIKit.HStack(share, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
+            if (!string.IsNullOrEmpty(camp.Shared))
             {
-                Chips("Share with her", camp.Shares, _share, id =>
-                {
-                    _share = id;
-                    Render();
-                });
+                UIKit.Button(share, "WHAT YOU SHARED  ›", () => ShareWindow.Open(camp, Shared, () => _ = TalkByTheFire()), ButtonStyle.Secondary, height: 34, width: 260);
+                UIKit.Text(share, $"✓  You shared the {camp.Shared} with her tonight.", Theme.FontXS, Theme.Good);
+            }
+            else
+            {
+                var open = UIKit.Button(share, "SHARE SOMETHING WITH HER  ›", () => ShareWindow.Open(camp, Shared, () => _ = TalkByTheFire()), ButtonStyle.Secondary, height: 34, width: 320);
+                open.interactable = camp.Shares.Count > 0;
+                UIKit.Text(share, camp.Shares.Count > 0 ? "A drink or a smoke." : "Nothing on you to share: a bottle or cigarettes.", Theme.FontXS, Theme.TextDim);
             }
 
             var talk = UIKit.Node("Talk", _body);
             UIKit.HStack(talk, 12, expandHeight: false, align: TextAnchor.MiddleLeft);
-            if (camp.Talked)
-            {
-                UIKit.Text(talk, "✓  You've talked by the fire.", Theme.FontXS, Theme.Good);
-            }
-            else
-            {
-                UIKit.Button(talk, "TALK BY THE FIRE  ›", () => _ = TalkByTheFire(), ButtonStyle.Secondary, height: 34, width: 260);
-                UIKit.Text(talk, "Opens her chat.", Theme.FontXS, Theme.TextDim);
-            }
+            UIKit.Button(talk, "TALK BY THE FIRE  ›", () => _ = TalkByTheFire(), ButtonStyle.Secondary, height: 34, width: 320);
+            UIKit.Text(talk, camp.Talked ? "✓  You've talked by the fire tonight." : "Sit with her a while: her chat opens.", Theme.FontXS, camp.Talked ? Theme.Good : Theme.TextDim);
         }
 
         // What the night will give
         Heading("For your next raid");
         foreach (var condition in camp.Conditions)
         {
-            var ready = condition.Ready || (condition.Needs == "her" && camp.Together && !string.IsNullOrEmpty(_share));
+            var ready = condition.Ready;
             var mark = ready ? $"<color=#{Theme.ToHex(Theme.Good)}>✓</color>" : $"<color=#{Theme.ToHex(Theme.TextDim)}>✗</color>";
             var why = ready ? condition.Blurb : condition.Why ?? condition.Blurb;
             UIKit.Text(_body, $"{mark}  <b>{condition.Name.ToUpperInvariant()}</b>   {why}", Theme.FontXS, ready ? Theme.Text : Theme.TextDim);
@@ -649,7 +700,7 @@ public class RoadScreen : MonoBehaviour
         }
     }
 
-    /// <summary>A talk by the fire: the server lines up the fire scene (or a written exchange), and her chat opens; closing it brings the camp page back.</summary>
+    /// <summary>A talk by the fire: the server sits the player down with her, and her chat opens with what to talk about; closing it brings the camp page back.</summary>
     private async Task TalkByTheFire()
     {
         if (_busy)
@@ -660,7 +711,8 @@ public class RoadScreen : MonoBehaviour
         _busy = true;
         try
         {
-            await CompanionApi.CampTalk();
+            await RoadGame.Flush();
+            await CompanionApi.CampSit();
             _reopenCamp = true;
             Close();
             CompanionScreen.Open();
@@ -673,6 +725,14 @@ public class RoadScreen : MonoBehaviour
         {
             _busy = false;
         }
+    }
+
+    /// <summary>Something was shared in the share window: the camp page follows.</summary>
+    private void Shared(RoadStateResponse state)
+    {
+        RoadMap.Took(state);
+        _state = state;
+        Render();
     }
 
     /// <summary>Her chat closed: back to the camp page if it was opened from there.</summary>
@@ -722,7 +782,7 @@ public class RoadScreen : MonoBehaviour
             UIKit.VStack(cell, 4);
             var label = $"{sleep.Label.ToUpperInvariant()} · {Duration((long)Math.Round(sleep.Hours * 60))}{(sleep.Price > 0 ? $" · {sleep.Price:N0} ₽" : "")}";
             var button = UIKit.Button(cell, label, () => _ = Run(() => kind == "camp"
-                    ? CompanionApi.RoadSleep(kind, _state?.Camp?.Together == true ? _watch : null, _share, _meal)
+                    ? CompanionApi.RoadSleep(kind, _state?.Camp?.Together == true ? _watch : null, _meal)
                     : CompanionApi.RoadSleep(kind)),
                 kind == "camp" ? ButtonStyle.Primary : ButtonStyle.Secondary, height: 40);
             button.interactable = sleep.Open;
@@ -819,6 +879,7 @@ public class RoadScreen : MonoBehaviour
         }
 
         UIKit.Button(_body, "BACK", Render, ButtonStyle.Secondary, height: 40);
+        Fitted();
     }
 
     private void RenderCard(RoadCard card, long money)
@@ -901,9 +962,9 @@ public class RoadScreen : MonoBehaviour
     }
 
     /// <summary>The picture strip on top of the page.</summary>
-    private void Picture(string tag, string picture, RoadPlace place, string trader)
+    private void Picture(string tag, string picture, RoadPlace place, string trader, float height = 300)
     {
-        var strip = RoadPicture.Create(_body, 300);
+        var strip = RoadPicture.Create(_body, height);
         strip.Tag(tag);
         strip.Show(picture, place, trader);
     }
@@ -994,7 +1055,6 @@ public class RoadScreen : MonoBehaviour
             _state.Slept = 0;
             _state.ArrivedAt = null;
             _page = Page.Where;
-            _share = null;
             _meal = null;
             Render();
         }, ButtonStyle.Primary, height: 46);

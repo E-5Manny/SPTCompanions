@@ -186,7 +186,13 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.FinishAsync(sessionId))),
 
             new RouteAction<RoadSleepRequest>("/companions/road/sleep",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SleepAsync(sessionId, info.Kind ?? "", info.Watch, info.Share, info.Meal))),
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.SleepAsync(sessionId, info.Kind ?? "", info.Watch, info.Meal))),
+
+            new RouteAction<CampShareRequest>("/companions/camp/share",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Road.ShareAsync(sessionId, info.Item ?? ""))),
+
+            new RouteAction<EmptyRequestData>("/companions/camp/sit",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Chat.SitAsync(sessionId))),
 
             new RouteAction<EmptyRequestData>("/companions/camp/pitch",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.CampAsync(sessionId, "pitch"))),
@@ -194,8 +200,8 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<EmptyRequestData>("/companions/camp/strike",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Road.CampAsync(sessionId, "strike"))),
 
-            new RouteAction<EmptyRequestData>("/companions/camp/talk",
-                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Chat.FireTalkAsync(sessionId))),
+            new RouteAction<FireTalkRequest>("/companions/camp/talk",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.FireTalkAsync(sessionId, info.Id ?? ""))),
 
             new RouteAction<EmptyRequestData>("/companions/road/nightgear",
                 async (_, _, _, _, _) => await cb.Run(() => Task.FromResult(cb.Road.NightGearList()))),

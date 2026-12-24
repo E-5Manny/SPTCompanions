@@ -180,39 +180,147 @@ public class CampService(
     }
 
     /// <summary>
-    /// A talk by the fire: lines up the next fire scene for her stage (it plays when her chat opens), or, when
-    /// none is left, posts one written exchange. Either way the evening counts as talked. Returns the scene's
-    /// id, or null when the written one was posted.
+    /// Sitting down by the fire with her: from here her chat offers the fire talks (her fire scene when one is due
+    /// for her stage, then the written talks not had yet). Lasts the evening.
     /// </summary>
-    public string? Talk(CompanionStore.ProfileScope scope, Func<CampTalk, bool> post)
+    public void Sit(CompanionStore.ProfileScope scope)
     {
-        var state = scope.Data.Travel ??= new TravelState();
-        if (!TripState.Together(scope, travel.Enabled) || state.At == null || state.Road != null)
+        var state = Evening(scope, out _);
+        state.ByFire = true;
+        scope.MarkDataDirty();
+    }
+
+    /// <summary>By the fire, what can be talked about; null when not sitting by it with her.</summary>
+    public FireTalkView? Fire(CompanionStore.ProfileScope scope)
+    {
+        var state = scope.Data.Travel;
+        if (!On || Rules is not { } rules || state is not { ByFire: true } || state.At == null || state.Road != null
+            || !TripState.Together(scope, travel.Enabled) || Card(scope) is not { } found)
         {
-            throw new ChatException("She isn't here with you.", "not_together");
+            return null;
         }
 
-        var card = kits.Owner;
-        var companion = card == null ? null : scope.Data.Companions.FirstOrDefault(c => c.BuiltIn == card.Id);
-        if (card == null || companion == null)
+        var (card, companion) = found;
+        var options = new List<SceneChoiceView>();
+        if (scenes.NextFire(scope, card, companion.StoryStage) != null)
         {
-            throw new ChatException("She isn't here with you.", "not_together");
+            options.Add(new SceneChoiceView { Id = FireScene, Text = rules.Lines.FireScene });
         }
 
-        var stage = companion.StoryStage;
-        var scene = scenes.QueueFire(scope, card, stage);
-        if (scene == null && Rules is { } rules)
+        options.AddRange(Talks(rules, state, companion.StoryStage).Select(t => new SceneChoiceView { Id = t.Id, Text = t.You }));
+        return new FireTalkView { Options = options, Line = options.Count == 0 ? rules.Lines.FireDone : "" };
+    }
+
+    /// <summary>The option picked for a fire scene.</summary>
+    public const string FireScene = "scene";
+
+    /// <summary>
+    /// A talk by the fire: "scene" lines up her fire scene (the caller begins it), a written talk's id posts it
+    /// through <paramref name="post"/>. Either way the evening counts as talked. Returns the scene's id, or null.
+    /// </summary>
+    public string? Talk(CompanionStore.ProfileScope scope, string id, Action<CampTalk> post)
+    {
+        var state = Evening(scope, out var found);
+        var (card, companion) = found;
+        var rules = Rules!;
+        string? scene = null;
+        if (id == FireScene)
         {
-            var talks = rules.Talks.Where(t => t.Stage <= stage && stage <= t.Until).ToList();
-            if (talks.Count > 0)
-            {
-                post(talks[Stable($"{scope.ProfileId}/{state.RoadsWalked}/{scope.Data.Raids.Count}") % talks.Count]);
-            }
+            scene = scenes.QueueFire(scope, card, companion.StoryStage)
+                    ?? throw new ChatException("There's nothing more of that tonight.", "fire_gone");
+        }
+        else
+        {
+            var talk = Talks(rules, state, companion.StoryStage).FirstOrDefault(t => t.Id == id)
+                       ?? throw new ChatException("You've talked about that already.", "fire_gone");
+            state.TalksUsed.Add(talk.Id);
+            post(talk);
         }
 
+        state.ByFire = true;
         state.Talked = true;
         scope.MarkDataDirty();
         return scene;
+    }
+
+    /// <summary>
+    /// Shares a drink or cigarettes with her now, by the fire: one of it is used up, she answers in her chat (the
+    /// player handing it over, her line), and the night with her earns Medic's Watch. Once an evening.
+    /// </summary>
+    public void Share(CompanionStore.ProfileScope scope, MongoId sessionId, PmcData pmc, string itemId, ItemEventRouterResponse output)
+    {
+        var state = Evening(scope, out var found);
+        var (_, companion) = found;
+        var rules = Rules!;
+        if (state.Shared != null)
+        {
+            throw new ChatException($"You've already shared the {state.Shared} with her tonight.", "camp_share");
+        }
+
+        var around = Around(state, pmc);
+        var view = Shares(rules, around).FirstOrDefault(v => v.Id == itemId);
+        var item = view == null ? null : around.FirstOrDefault(a => a.Item.Id.ToString() == itemId).Item;
+        if (view == null || item == null)
+        {
+            throw new ChatException("You don't have that with you any more.", "camp_share");
+        }
+
+        var rule = rules.Share.First(r => In(r.Tpl, item));
+        Use(sessionId, pmc, item, output);
+        var random = new Random(Stable($"{scope.ProfileId}/{travel.Now(scope)}/{view.Tpl}"));
+        var line = rule.Her.Count > 0 ? rule.Her[random.Next(rule.Her.Count)].Replace("{{item}}", view.Name) : "";
+        state.Shared = view.Name;
+        state.SharedTpl = view.Tpl;
+        state.SharedLine = line;
+        state.SharedTold = rule.Told.Length > 0 ? rule.Told.Replace("{{item}}", view.Name) : null;
+
+        // In her chat, so she remembers it: the player handing it over, and what she did
+        var chat = scope.Chat(companion.Id);
+        var give = (rule.Give is { Length: > 0 } g ? g : "*Pass her the {{item}}.*").Replace("{{item}}", view.Name);
+        chat.Messages.Add(Scripted(ChatRoles.User, give));
+        if (line.Length > 0)
+        {
+            chat.Messages.Add(Scripted(ChatRoles.Companion, line));
+        }
+
+        scope.MarkChatDirty(companion.Id);
+        scope.MarkDataDirty();
+        logger.Info($"[Companions] Camp: shared the {view.Name} with her at {travel.PlaceName(state.At)}.");
+    }
+
+    private static ChatMessage Scripted(string role, string text) => new()
+    {
+        Id = Guid.NewGuid().ToString("N"),
+        Role = role,
+        Text = text,
+        Scripted = true,
+        CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+    };
+
+    /// <summary>The written talks for her stage not had yet on this save, in the order they are written.</summary>
+    private static List<CampTalk> Talks(CampRules rules, TravelState state, int stage) =>
+        rules.Talks.Where(t => t.Stage <= stage && stage <= t.Until && !state.TalksUsed.Contains(t.Id)).ToList();
+
+    /// <summary>The story character and her card, when she is the loot runs' character.</summary>
+    private (CharacterCard Card, Companion Companion)? Card(CompanionStore.ProfileScope scope)
+    {
+        var card = kits.Owner;
+        var companion = card == null ? null : scope.Data.Companions.FirstOrDefault(c => c.BuiltIn == card.Id);
+        return card == null || companion == null ? null : (card, companion);
+    }
+
+    /// <summary>The evening with her away, off the road: refused otherwise.</summary>
+    private TravelState Evening(CompanionStore.ProfileScope scope, out (CharacterCard Card, Companion Companion) found)
+    {
+        var state = scope.Data.Travel ??= new TravelState();
+        if (!On || Rules == null || !TripState.Together(scope, travel.Enabled) || state.At == null || state.Road != null
+            || Card(scope) is not { } card)
+        {
+            throw new ChatException("She isn't here with you.", "not_together");
+        }
+
+        found = card;
+        return state;
     }
 
     // ---------- the night ----------
@@ -339,16 +447,19 @@ public class CampService(
             Shares = shares,
             Meals = Meals(rules, around),
             Talked = state.Talked || state.Talk >= rules.TalkMessages,
-            Conditions = rules.Conditions.Select(c => Condition(c, Ready(c, fire.Ok && bedding.Ok, together, state, rules, shared: false), together, fire.Ok, bedding.Ok)).ToList(),
+            Shared = together ? state.Shared : null,
+            SharedTpl = together ? state.SharedTpl : null,
+            SharedLine = together ? state.SharedLine : null,
+            Conditions = rules.Conditions.Select(c => Condition(c, Ready(c, fire.Ok && bedding.Ok, together, state, rules), together, fire.Ok, bedding.Ok)).ToList(),
             Earned = Views(rules, state.Conditions),
         };
     }
 
-    private bool Ready(CampCondition condition, bool comfort, bool together, TravelState state, CampRules rules, bool shared) =>
+    private bool Ready(CampCondition condition, bool comfort, bool together, TravelState state, CampRules rules) =>
         condition.Needs switch
         {
             Comfort => comfort,
-            Her => together && (shared || state.Talked || state.Talk >= rules.TalkMessages),
+            Her => together && (state.Shared != null || state.Talked || state.Talk >= rules.TalkMessages),
             _ => false,
         };
 
@@ -380,7 +491,7 @@ public class CampService(
     /// her (Medic's Watch), a meal, who keeps watch. Uses up what it takes, into the output, and sets the
     /// conditions for the next raid. Inside the profile's scope; checks before it changes anything.
     /// </summary>
-    public Night Evening(CompanionStore.ProfileScope scope, MongoId sessionId, PmcData pmc, string? watch, string? shareId, string? mealId,
+    public Night Evening(CompanionStore.ProfileScope scope, MongoId sessionId, PmcData pmc, string? watch, string? mealId,
         ItemEventRouterResponse output)
     {
         var state = scope.Data.Travel ??= new TravelState();
@@ -393,12 +504,6 @@ public class CampService(
 
         var around = Around(state, pmc);
         var together = TripState.Together(scope, travel.Enabled);
-        var share = shareId is { Length: > 0 } ? Shares(rules, around).FirstOrDefault(s => s.Id == shareId) : null;
-        if (shareId is { Length: > 0 } && (share == null || !together))
-        {
-            throw new ChatException(together ? "You don't have that with you any more." : "There's nobody to share it with.", "camp_share");
-        }
-
         var meal = mealId is { Length: > 0 } ? Meals(rules, around).FirstOrDefault(m => m.Id == mealId) : null;
         if (mealId is { Length: > 0 } && meal == null)
         {
@@ -421,19 +526,12 @@ public class CampService(
             lines.Add(new RoadResultLine { Text = $"A fire: {fire.Line}." });
         }
 
-        if (share != null && around.FirstOrDefault(a => a.Item.Id.ToString() == share.Id).Item is { } shared)
+        if (together && state.Shared != null)
         {
-            var rule = rules.Share.FirstOrDefault(s => In(s.Tpl, shared))!;
-            Use(sessionId, pmc, shared, output);
-            lines.Add(new RoadResultLine { Text = $"Shared the {share.Name}." });
-            if (rule.Her.Count > 0)
+            lines.Add(new RoadResultLine { Text = $"Shared the {state.Shared} with her by the fire." });
+            if (state.SharedTold is { Length: > 0 } sharedTold)
             {
-                lines.Add(new RoadResultLine { Text = rule.Her[random.Next(rule.Her.Count)] });
-            }
-
-            if (rule.Told.Length > 0)
-            {
-                told.Add(rule.Told.Replace("{{item}}", share.Name));
+                told.Add(sharedTold);
             }
         }
 
@@ -462,7 +560,7 @@ public class CampService(
 
         // The conditions for the next raid: tonight's, in place of any earlier night's
         state.Conditions = rules.Conditions
-            .Where(c => Ready(c, fire.Ok && bedding.Ok, together, state, rules, share != null))
+            .Where(c => Ready(c, fire.Ok && bedding.Ok, together, state, rules))
             .Select(c => c.Id).ToList();
         foreach (var c in rules.Conditions.Where(c => state.Conditions.Contains(c.Id)))
         {
@@ -472,11 +570,11 @@ public class CampService(
             }
         }
 
-        state.Talk = 0;
-        state.Talked = false;
+        var sharedName = state.Shared;
+        state.EndEvening();
         scope.MarkDataDirty();
         logger.Info($"[Companions] Camp: the evening at {travel.PlaceName(state.At)}: fire {fire.Ok}, bedding {bedding.Ok}"
-                    + $"{(share != null ? $", shared {share.Name}" : "")}{(meal != null ? $", ate {meal.Name}" : "")}"
+                    + $"{(sharedName != null ? $", shared {sharedName}" : "")}{(meal != null ? $", ate {meal.Name}" : "")}"
                     + $"{(together ? $", {watch ?? "nobody"} on watch" : "")}; earned {(state.Conditions.Count == 0 ? "nothing" : string.Join(", ", state.Conditions))}.");
         return new Night(lines, told, herWatch, meal != null);
     }

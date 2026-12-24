@@ -463,6 +463,25 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("hasMore")] public bool HasMore;
         [JsonProperty("pendingClientMessageId")] public string PendingClientMessageId;
         [JsonProperty("scene")] public SceneView Scene;
+
+        // How many of the last messages a scene that began just now posted: played one at a time
+        [JsonProperty("fresh")] public int Fresh;
+
+        // Sitting by the fire with her: what can be talked about; null when not
+        [JsonProperty("fire")] public FireTalkView Fire;
+    }
+
+    public class FireTalkView
+    {
+        [JsonProperty("options")] public List<SceneChoice> Options = new List<SceneChoice>();
+        [JsonProperty("line")] public string Line = "";
+    }
+
+    public class FireTalkResponse : ApiResult
+    {
+        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
+        [JsonProperty("scene")] public SceneView Scene;
+        [JsonProperty("fire")] public FireTalkView Fire;
     }
 
     public static class PresenceStates
@@ -761,6 +780,11 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("shares")] public List<CampItem> Shares = new List<CampItem>();
         [JsonProperty("meals")] public List<CampItem> Meals = new List<CampItem>();
         [JsonProperty("talked")] public bool Talked;
+
+        // What was shared with her this evening, its template, and what she said to it; null when nothing
+        [JsonProperty("shared")] public string Shared;
+        [JsonProperty("sharedTpl")] public string SharedTpl;
+        [JsonProperty("sharedLine")] public string SharedLine;
 
         [JsonProperty("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
         [JsonProperty("earned")] public List<CampCondition> Earned = new List<CampCondition>();

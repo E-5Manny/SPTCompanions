@@ -120,7 +120,9 @@ public partial class ChatService(
             }
 
             // Together, only a talk by the fire the camp lined up
+            var before = chat.Messages.Count;
             var sceneStarted = !resting && scenes.Begin(scope, companion, chat, player, questStates, together);
+            var fresh = sceneStarted ? Math.Max(0, chat.Messages.Count - before) : 0;
 
             // Otherwise, character-card style: a conversation opens with the greeting. Notes may
             // already be there (a raid before the first visit), so the greeting goes in front of them.
@@ -150,6 +152,8 @@ public partial class ChatService(
                 HasMore = skip > 0,
                 PendingClientMessageId = pending?.ClientMessageId,
                 Scene = scene,
+                Fresh = Math.Min(fresh, chat.Messages.Count - skip),
+                Fire = together && companion.BuiltIn != null ? camps.Fire(scope) : null,
             };
         });
 
@@ -511,17 +515,31 @@ public partial class ChatService(
     /// A talk by the fire at camp, with her there: the next fire scene for her stage is lined up (it plays when
     /// her chat is opened), or, when none is left, a written exchange is posted. The evening counts as talked.
     /// </summary>
-    public async Task<OkResponse> FireTalkAsync(string sessionId)
+    /// <summary>Sits down by the fire with her: her chat offers the fire talks this evening.</summary>
+    public Task<OkResponse> SitAsync(string sessionId) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            camps.Sit(scope);
+            return new OkResponse();
+        });
+
+    /// <summary>
+    /// A talk by the fire, picked from what the chat offers: her fire scene begins (its first lines come back, and
+    /// the replies to pick), or a written talk is said, the player's line and hers.
+    /// </summary>
+    public async Task<FireTalkResponse> FireTalkAsync(string sessionId, string id)
     {
         var player = await GetPlayerAsync(sessionId);
+        var questStates = quests.Snapshot(sessionId);
         return await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Data.Companions.FirstOrDefault(c => c.BuiltIn != null && TripState.Together(scope, travel.Enabled, c.BuiltIn))
                             ?? throw new ChatException("She isn't here with you.", "not_together");
             RequireNoScene(scope, companion);
-            camps.Talk(scope, talk =>
+            var chat = scope.Chat(companion.Id);
+            var before = chat.Messages.Count;
+            var scene = camps.Talk(scope, id, talk =>
             {
-                var chat = scope.Chat(companion.Id);
                 var you = NewMessage(ChatRoles.User, PromptBuilder.Fill(talk.You, companion, player));
                 you.Scripted = true;
                 var her = NewMessage(ChatRoles.Companion, PromptBuilder.Fill(talk.Her, companion, player));
@@ -530,9 +548,18 @@ public partial class ChatService(
                 chat.Messages.Add(her);
                 scope.MarkChatDirty(companion.Id);
                 presence.Advance(scope, companion, MinutesPerExchange);
-                return true;
             });
-            return new OkResponse();
+            if (scene != null)
+            {
+                scenes.Begin(scope, companion, chat, player, questStates, together: true);
+            }
+
+            return new FireTalkResponse
+            {
+                Messages = chat.Messages.Skip(before).ToList(),
+                Scene = scenes.Current(scope, companion),
+                Fire = camps.Fire(scope),
+            };
         });
     }
 

@@ -372,8 +372,7 @@ public class RoadService(
                 At = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             });
             state.Road = null;
-            state.Talk = 0;
-            state.Talked = false;
+            state.EndEvening();
             var fatigue = Rules!.Fatigue;
             state.Fatigue = Math.Clamp((road.Camp ? camp?.Fatigue ?? 0 : state.Fatigue) + road.Fatigue, 0, fatigue.Max);
             if (!road.Camp)
@@ -423,7 +422,7 @@ public class RoadService(
     /// the night), a bed at the trader's on this map, or a bed at the post the road has stopped at. Sleep
     /// takes the tiredness away whatever the hour, and her clock moves by the night.
     /// </summary>
-    public Task<RoadStateResponse> SleepAsync(string sessionId, string kind, string? watch = null, string? share = null, string? meal = null) =>
+    public Task<RoadStateResponse> SleepAsync(string sessionId, string kind, string? watch = null, string? meal = null) =>
         store.WithProfileAsync(sessionId, scope =>
         {
             var pmc = Pmc(sessionId);
@@ -451,7 +450,7 @@ public class RoadService(
                     var random = new Random(seed);
 
                     // The evening first (it can still refuse, before anything changes): a fire, a drink, her watch
-                    var evening = camps.Evening(scope, new MongoId(sessionId), pmc, watch, share, meal, output);
+                    var evening = camps.Evening(scope, new MongoId(sessionId), pmc, watch, meal, output);
 
                     // With her on watch nothing gets near the camp
                     var encounter = evening.HerWatch ? null : RollCamp(scope, random, state.At!, pmc);
@@ -580,6 +579,16 @@ public class RoadService(
             }
 
             return View(scope, pmc, notice: notice);
+        });
+
+    /// <summary>Shares a drink or cigarettes with her by the fire: it is used up now and she answers. Answers with the page.</summary>
+    public Task<RoadStateResponse> ShareAsync(string sessionId, string item) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var pmc = Pmc(sessionId);
+            var output = Output(sessionId, pmc);
+            camps.Share(scope, new MongoId(sessionId), pmc, item, output);
+            return View(scope, pmc, Changes(sessionId, pmc, output, false));
         });
 
     // ---------- time, tiredness and the night ----------

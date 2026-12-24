@@ -8,7 +8,7 @@
   "start": "fire",
   "nodes": {
     "fire": {
-      "text": "*She has the blank cigarette pack out, turning it over in the firelight. She doesn't put it away when she sees you looking.* \"He'd have loved this. Dmitri. Camping.\" *She almost laughs.* \"He thought the army was camping with guns. Marcus never told him otherwise.\"",
+      "text": "*She has the third cigarette pack out, Dmitri's, turning it over in the firelight. She doesn't put it away when she sees you looking.* \"He'd have loved this. Dmitri. Camping.\" *She almost laughs.* \"He thought the army was camping with guns. Marcus never told him otherwise.\"",
       "choices": [
         {
           "text": "\"What would he have done out here?\"",
@@ -33,11 +33,11 @@
       "next": "end"
     },
     "close": {
-      "text": "*She doesn't move away. After a while she leans, just slightly, and her voice is lower.* \"Don't make it a thing.\" *It's already a thing. Neither of you says so.*",
+      "text": "*She doesn't move away. After a while she leans, just slightly, and her voice is lower.* \"Don't make it a thing.\"",
       "next": "end"
     },
     "end": {
-      "text": "*She puts the pack back inside her vest, with the photograph, and pulls her cap down.* \"First watch is mine. Get some sleep.\""
+      "text": "*She puts the pack back inside her vest, with the photograph, and pulls her cap down.* \"Thanks. For sitting.\""
     }
   }
 }

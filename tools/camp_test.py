@@ -214,13 +214,23 @@ def main():
           json.dumps(conditions)[:300])
 
     print("== a talk by the fire")
-    talk = call("/companions/camp/talk")
-    check("the talk is taken", talk.get("ok") is not False, json.dumps(talk)[:200])
-    log = history()
-    scene = log.get("scene")
+    check("no fire options before sitting down", history().get("fire") is None)
+    sat = call("/companions/camp/sit")
+    check("sat down by the fire", sat.get("ok") is not False, json.dumps(sat)[:200])
+    fire = history().get("fire") or {}
+    options = [o["id"] for o in fire.get("options") or []]
+    talk_ids = [t["id"] for t in ROAD["talks"]]
     stage = json.loads((server / f"user/profiles/companions/{args.session}/companions.json").read_text(encoding="utf-8"))["companions"][0].get("storyStage", 0)
     if stage >= 2:
-        check("a fire scene plays, in person", scene and scene["sceneId"].startswith("fire-"), json.dumps(scene)[:200])
+        check("the options: her fire scene first, then every written talk", options == ["scene"] + talk_ids, str(options))
+        check("the scene's option reads as the card says", fire["options"][0]["text"] == ROAD["lines"]["fireScene"], fire["options"][0]["text"])
+        talk = call("/companions/camp/talk", {"id": "scene"})
+        scene = talk.get("scene")
+        check("a fire scene begins, in person", scene and scene["sceneId"].startswith("fire-"), json.dumps(scene)[:200])
+        check("its opening lines come back with it, to show one at a time", len(talk.get("messages") or []) >= 1
+              and all(m.get("scripted") for m in talk["messages"]), f"{len(talk.get('messages') or [])} message(s)")
+        check("the scene is no longer offered", "scene" not in [o["id"] for o in (talk.get("fire") or {}).get("options") or []],
+              json.dumps(talk.get("fire"))[:200])
         steps = 0
         while scene and steps < 20:
             result = call("/companions/scene/choose", {"companionId": companion, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
@@ -228,15 +238,36 @@ def main():
             scene = result.get("scene")
             steps += 1
         check("played to its end", scene is None and steps > 0, f"{steps} step(s)")
-        again = call("/companions/camp/talk")
-        log = history()
-        check("a second talk the same evening is a written one, not the same scene", log.get("scene") is None and again.get("ok") is not False,
-              json.dumps(again)[:200])
+        again = call("/companions/camp/talk", {"id": "scene"})
+        check("the scene can't be asked for twice", again.get("ok") is False and again.get("code") == "fire_gone", json.dumps(again)[:200])
     else:
-        check("no scene at stage 0", scene is None)
-        last = [m for m in log["messages"] if m.get("scripted")][-2:]
-        check("a written talk: your line and hers", len(last) == 2 and last[0]["role"] == "user" and last[1]["role"] == "companion",
-              json.dumps(last)[:300])
+        check("the options: every written talk, no scene", options == talk_ids, str(options))
+    talk = call("/companions/camp/talk", {"id": talk_ids[0]})
+    said = talk.get("messages") or []
+    check("a written talk: your line and hers, scripted", [m["role"] for m in said] == ["user", "companion"] and all(m.get("scripted") for m in said),
+          json.dumps(said)[:300])
+    check("the written talk is no longer offered", talk_ids[0] not in [o["id"] for o in (talk.get("fire") or {}).get("options") or []])
+    again = call("/companions/camp/talk", {"id": talk_ids[0]})
+    check("nor can it be had again", again.get("ok") is False and again.get("code") == "fire_gone", json.dumps(again)[:200])
+    for rest in talk_ids[1:]:
+        call("/companions/camp/talk", {"id": rest})
+    fire = history().get("fire") or {}
+    check("with every talk had: no options, and the line that says so", fire.get("options") == [] and fire.get("line") == ROAD["lines"]["fireDone"],
+          json.dumps(fire)[:200])
+
+    print("== something shared with her")
+    before_share = count(VODKA)
+    shared = call("/companions/camp/share", {"item": vodka["id"]})
+    now = shared.get("camp") or {}
+    check("the vodka is shared, and she says something to it", now.get("sharedTpl") == VODKA and now.get("shared") and now.get("sharedLine"),
+          json.dumps({k: now.get(k) for k in ("shared", "sharedTpl", "sharedLine")})[:300])
+    check("the vodka is gone", count(VODKA) == before_share - 1, f"{before_share} -> {count(VODKA)}")
+    drink = next(s for s in ROAD["share"] if s["kind"] == "drink")
+    last = [m for m in history()["messages"] if m.get("scripted")][-2:]
+    check("her chat has you passing it over and her answer", len(last) == 2 and last[0]["text"] == drink["give"].replace("{{item}}", now.get("shared") or "")
+          and last[1]["text"] == now.get("sharedLine"), json.dumps(last)[:300])
+    twice = call("/companions/camp/share", {"item": (now.get("shares") or [{"id": vodka["id"]}])[0]["id"]})
+    check("once an evening", twice.get("ok") is False and twice.get("code") == "camp_share", json.dumps(twice)[:200])
     now = camp()
     conditions = {c["id"]: c for c in now.get("conditions") or []}
     check("talked; Medic's Watch is ready", now.get("talked") and conditions["medics-watch"]["ready"], json.dumps(conditions["medics-watch"]))
@@ -255,9 +286,9 @@ def main():
         check("her prompt: by the fire this evening", lines["fireTold"][:40] in prompt)
         check("her prompt: none of the hideout's areas", "Each area is exactly as its line says" not in prompt and "neither of them is there" in prompt)
 
-    print("== the night: her watch, the vodka shared, the stew eaten")
-    before = {tpl: count(tpl) for tpl in (MATCHES, FUEL, FLEECE, VODKA, STEW)}
-    slept = road("sleep", {"kind": "camp", "watch": "her", "share": vodka["id"], "meal": stew["id"]})
+    print("== the night: her watch, the stew eaten")
+    before = {tpl: count(tpl) for tpl in (MATCHES, FUEL, FLEECE, STEW)}
+    slept = road("sleep", {"kind": "camp", "watch": "her", "meal": stew["id"]})
     card = slept.get("road") or {}
     lines = " | ".join(r["text"] for r in card.get("results") or [])
     check("the card tells the evening", card.get("camp") and len(card.get("results") or []) >= 3, lines[:400])
@@ -268,7 +299,8 @@ def main():
           json.dumps(travel().get("conditions"))[:200])
     after = {tpl: count(tpl) for tpl in before}
     check("one box of matches and one dry fuel used", after[MATCHES] == before[MATCHES] - 1 and after[FUEL] == before[FUEL] - 1, f"{before} -> {after}")
-    check("the vodka and the stew are gone, the fleece kept", after[VODKA] == before[VODKA] - 1 and after[STEW] == before[STEW] - 1 and after[FLEECE] == before[FLEECE], f"{before} -> {after}")
+    check("the stew is gone, the fleece kept", after[STEW] == before[STEW] - 1 and after[FLEECE] == before[FLEECE], f"{before} -> {after}")
+    check("the evening is over: nothing shared, not sat by the fire", not (woke.get("camp") or {}).get("shared") and history().get("fire") is None)
 
     print("== a raid ends: the conditions are spent")
     ok, came = raid(her=True)

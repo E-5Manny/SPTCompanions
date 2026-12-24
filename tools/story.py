@@ -1020,8 +1020,10 @@ def check_road_camp(camp, problems, notes):
             problems.append(f"{where}: 'kind' should be drink or smoke")
         for tpl in share.get("tpl") or []:
             item(tpl, where)
-        if "{{" in " ".join(share.get("her") or []):
-            problems.append(f"{where}: her lines go on the card as they are; no placeholders")
+        if "{{" in " ".join(share.get("her") or []).replace("{{item}}", ""):
+            problems.append(f"{where}: her lines take only {{{{item}}}}")
+        if not share.get("give") or "{{item}}" not in share.get("give", ""):
+            problems.append(f"{where}: needs 'give', the player handing it over, with {{{{item}}}}")
     meal = camp.get("meal")
     if meal is not None:
         for tpl in meal.get("parents") or []:
@@ -1044,11 +1046,15 @@ def check_road_camp(camp, problems, notes):
         for key in ("name", "blurb", "morning"):
             if not str(condition.get(key) or "").strip():
                 problems.append(f"{where}: no '{key}'")
+    talk_ids = set()
     for i, talk in enumerate(camp.get("talks") or []):
         if not talk.get("you") or not talk.get("her"):
             problems.append(f"road.json camp talk {i + 1}: needs 'you' and 'her'")
+        if not talk.get("id") or talk.get("id") in talk_ids or talk.get("id") == "scene":
+            problems.append(f"road.json camp talk {i + 1}: needs an 'id' of its own (not 'scene'): each is had once on a save")
+        talk_ids.add(talk.get("id"))
     lines = camp.get("lines") or {}
-    for key in ("pitched", "struck", "storage", "her", "herWatch", "yourWatch", "morningWithHer", "herWatchTold", "yourWatchTold", "awayTold", "campTold", "fireTold"):
+    for key in ("pitched", "struck", "storage", "her", "herWatch", "yourWatch", "morningWithHer", "herWatchTold", "yourWatchTold", "awayTold", "campTold", "fireTold", "fireScene", "fireDone"):
         if not lines.get(key):
             problems.append(f"road.json camp lines: no '{key}'")
     for key in ("her", "herWatch", "yourWatch"):

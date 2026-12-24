@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using SPTCompanions.Client.Net;
@@ -64,6 +65,10 @@ public class ChatView
     private ServiceStatus _status;
     private SceneView _scene;
     private bool _loading;
+
+    // Sitting by the fire with her: what can be talked about, and whether the player chose to say something of their own
+    private FireTalkView _fire;
+    private bool _ownWords;
 
     // The message being rewritten in place, if any
     private ChatMessage _editMessage;
@@ -236,10 +241,11 @@ public class ChatView
     {
         var inScene = _scene != null && _scene.Choices.Count > 0;
         var aiReady = _status == null || _status.AiConfigured;
+        var byFire = !inScene && !_loading && FireChoices;
 
         // Until the history arrives we don't know whether a scene is waiting, so show nothing yet
-        var free = !inScene && !_loading;
-        _choicePanel.SetActive(inScene);
+        var free = !inScene && !_loading && !byFire;
+        _choicePanel.SetActive(inScene || byFire);
         _composerRow.SetActive(free && aiReady);
         _actionsRow.SetActive(free && aiReady);
         _resetButton.gameObject.SetActive(!_radio);
@@ -251,6 +257,12 @@ public class ChatView
             _bannerBackground.color = Theme.PanelRaised;
             _bannerText.text = $"You're on the net with {Escape(FirstName())}. <color=#{Theme.ToHex(Theme.TextDim)}>Check in to let her know you're alive. " +
                                "To talk freely, add an AI key in the Companions config.</color>";
+        }
+        else if (free && !aiReady && _fire != null)
+        {
+            _bannerBackground.color = Theme.PanelRaised;
+            _bannerText.text = $"{Escape(_fire.Line is { Length: > 0 } line ? line : "There's nothing more to talk about tonight.")} " +
+                               $"<color=#{Theme.ToHex(Theme.TextDim)}>To talk on freely, add an AI key in the Companions config.</color>";
         }
         else if (free && !aiReady)
         {
@@ -268,8 +280,9 @@ public class ChatView
         _scene = scene;
         UIKit.DestroyChildren(_choiceList);
         RefreshInput();
-        if (scene == null)
+        if (scene == null || scene.Choices.Count == 0)
         {
+            ShowFire();
             return;
         }
 
@@ -280,6 +293,128 @@ public class ChatView
         }
 
         ScrollToBottom(force: true);
+    }
+
+    /// <summary>By the fire, with things still to talk about and the player not typing their own.</summary>
+    private bool FireChoices => _fire != null && _fire.Options.Count > 0 && !_ownWords;
+
+    /// <summary>
+    /// By the fire with no scene waiting: what the player can bring up (her fire scene, the written talks not yet had),
+    /// and, with AI on, a way to say something of their own instead.
+    /// </summary>
+    private void ShowFire()
+    {
+        if (!FireChoices || (_scene != null && _scene.Choices.Count > 0))
+        {
+            return;
+        }
+
+        UIKit.DestroyChildren(_choiceList);
+        foreach (var option in _fire.Options)
+        {
+            var id = option.Id;
+            ChoiceButton(option.Text, () => FireChoose(id));
+        }
+
+        if (_status == null || _status.AiConfigured)
+        {
+            ChoiceButton("*Say something of your own...*", () =>
+            {
+                _ownWords = true;
+                UIKit.DestroyChildren(_choiceList);
+                RefreshInput();
+                _input.ActivateInputField();
+            });
+        }
+
+        RefreshInput();
+        ScrollToBottom(force: true);
+    }
+
+    /// <summary>Something picked to talk about by the fire: her fire scene begins, or a written talk is had, one line at a time.</summary>
+    private async void FireChoose(string id)
+    {
+        if (_busy || _companion == null)
+        {
+            return;
+        }
+
+        var token = _loadToken;
+        SetBusy(true);
+        HideError();
+        try
+        {
+            var result = await CompanionApi.CampTalk(id);
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            _choicePanel.SetActive(false);
+            _fire = result.Fire;
+            if (!await Reveal(result.Messages, token))
+            {
+                return;
+            }
+
+            SetBusy(false);
+            ShowScene(result.Scene);
+        }
+        catch (ApiException ex)
+        {
+            if (token != _loadToken)
+            {
+                return;
+            }
+
+            SetTyping(false);
+            SetBusy(false);
+            if (ex.Code == "fire_gone" || ex.Code == "not_together")
+            {
+                Load(_companion);
+            }
+            else
+            {
+                ShowError(ex.Message, canRetry: false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// New lines one at a time: the player's own at once, each voice in hers after a beat as if she were answering
+    /// (only her own parts show her typing), notes and dividers between them. False when the chat was reloaded meanwhile.
+    /// </summary>
+    private async Task<bool> Reveal(IEnumerable<ChatMessage> messages, int token)
+    {
+        foreach (var message in messages)
+        {
+            if (message.Role == Roles.Event)
+            {
+                AddRow(message);
+                ScrollToBottom(force: true);
+                continue;
+            }
+
+            foreach (var (voice, text) in Parts(message))
+            {
+                if (message.Role == Roles.Companion)
+                {
+                    SetTyping(voice == null);
+                    await Task.Delay(TimeSpan.FromMilliseconds(Mathf.Clamp(400 + text.Length * 3, 600, 1600)));
+                    if (token != _loadToken)
+                    {
+                        return false;
+                    }
+
+                    SetTyping(false);
+                }
+
+                _rows.Add((message, BuildBubbleRow(message, text, voice)));
+                ScrollToBottom(force: true);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>A full-width button whose text can wrap, for a written reply.</summary>
@@ -315,26 +450,9 @@ public class ChatView
 
             // Your reply appears at once; hers follows after a beat, as if she were answering
             _choicePanel.SetActive(false);
-            foreach (var message in result.Messages)
+            if (!await Reveal(result.Messages, token))
             {
-                // Each voice in her line gets its own beat; only her own parts show her typing
-                foreach (var (voice, text) in Parts(message))
-                {
-                    if (message.Role == Roles.Companion)
-                    {
-                        SetTyping(voice == null);
-                        await Task.Delay(TimeSpan.FromMilliseconds(Mathf.Clamp(400 + text.Length * 3, 600, 1600)));
-                        if (token != _loadToken)
-                        {
-                            return;
-                        }
-
-                        SetTyping(false);
-                    }
-
-                    _rows.Add((message, BuildBubbleRow(message, text, voice)));
-                    ScrollToBottom(force: true);
-                }
+                return;
             }
 
             SetBusy(false);
@@ -376,6 +494,8 @@ public class ChatView
         _loading = companion != null;
         _presence = null;
         _radio = _screen.Radio;
+        _fire = null;
+        _ownWords = false;
         ShowScene(null);
         if (companion == null)
         {
@@ -392,11 +512,27 @@ public class ChatView
 
             await LoadPresence(companion, token);
 
-            foreach (var message in history.Messages)
+            // What a scene posted as it began just now comes one line at a time; the rest is history
+            var fresh = Mathf.Clamp(history.Fresh, 0, history.Messages.Count);
+            foreach (var message in history.Messages.Take(history.Messages.Count - fresh))
             {
                 AddRow(message);
             }
 
+            ScrollToBottom(force: true);
+            if (fresh > 0)
+            {
+                SetBusy(true);
+                var revealed = await Reveal(history.Messages.Skip(history.Messages.Count - fresh), token);
+                if (!revealed)
+                {
+                    return;
+                }
+
+                SetBusy(false);
+            }
+
+            _fire = history.Fire;
             _loading = false;
             ShowScene(history.Scene);
             ScrollToBottom(force: true);
@@ -1592,7 +1728,7 @@ public class ChatView
     private static readonly Regex ActionRegex = new Regex(@"\*([^*\n]+?)\*", RegexOptions.Compiled);
 
     /// <summary>Plain text in, TMP rich text out: escapes tags, renders **bold** and *actions*.</summary>
-    private static string Format(string raw)
+    internal static string Format(string raw)
     {
         var text = Escape(raw);
         text = BoldRegex.Replace(text, "<b>$1</b>");

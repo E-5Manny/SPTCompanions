@@ -197,14 +197,7 @@ public class SceneService(CharacterCatalog characters)
     public string? QueueFire(CompanionStore.ProfileScope scope, CharacterCard card, int stage)
     {
         var progress = Progress(scope, card);
-        var fires = card.Scenes.Values.Where(s => s.Trigger.On == SceneTriggers.Fire).ToList();
-        if (fires.Any(s => progress.Queued.Contains(s.Id) || progress.ActiveScene == s.Id))
-        {
-            return null;
-        }
-
-        var next = fires.Where(s => !progress.Done.Contains(s.Id) && (s.Trigger.Stage ?? 0) <= stage && stage <= (s.Trigger.Until ?? 99))
-            .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
+        var next = NextFire(scope, card, stage);
         if (next == null)
         {
             return null;
@@ -213,6 +206,20 @@ public class SceneService(CharacterCatalog characters)
         progress.Queued.Add(next.Id);
         scope.MarkDataDirty();
         return next.Id;
+    }
+
+    /// <summary>The fire scene that fits her stage and hasn't been played, when none is lined up or under way; null otherwise.</summary>
+    public StoryScene? NextFire(CompanionStore.ProfileScope scope, CharacterCard card, int stage)
+    {
+        var progress = Progress(scope, card);
+        var fires = card.Scenes.Values.Where(s => s.Trigger.On == SceneTriggers.Fire).ToList();
+        if (fires.Any(s => progress.Queued.Contains(s.Id) || progress.ActiveScene == s.Id))
+        {
+            return null;
+        }
+
+        return fires.Where(s => !progress.Done.Contains(s.Id) && (s.Trigger.Stage ?? 0) <= stage && stage <= (s.Trigger.Until ?? 99))
+            .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
     }
 
     /// <summary>True when a scene with that trigger has been played to its end, or is under way or lined up.</summary>

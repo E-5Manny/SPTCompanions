@@ -211,6 +211,10 @@ internal static class SoftHooks
     private static PropertyInfo _grenadeDanger;
     private static int _grenadeHeld;
     private static float _nextGrenadeLine;
+    private const float GrenadeStale = 7f;
+    private static PropertyInfo _dangerGrenade;
+    private static PropertyInfo _grenadeAge;
+    private static object _grenadeDropped;
 
     private static void HookGrenades()
     {
@@ -231,6 +235,69 @@ internal static class SoftHooks
         _grenadeDanger = reaction == null ? null : AccessTools.Property(reaction, "GrenadeDangerPoint");
         Hook("SAIN.SAINComponent.Classes.WeaponFunction.GrenadeReactionClass", "GetEscapeDirection", nameof(GrenadeEscapePrefix), prefix: true,
             "SAIN's grenade escape direction (she may dodge away from you)");
+
+        _dangerGrenade = reaction == null ? null : AccessTools.Property(reaction, "DangerGrenade");
+        var tracker = AccessTools.TypeByName("SAIN.SAINComponent.SubComponents.GrenadeTrackerClass");
+        _grenadeAge = tracker == null ? null : AccessTools.Property(tracker, "TimeSinceThrown");
+        if (_dangerGrenade != null && _grenadeAge != null && _grenadeDanger != null)
+        {
+            Hook("SAIN.SAINComponent.Classes.WeaponFunction.GrenadeReactionClass", "ShallAvoidGrenade", nameof(GrenadeShallAvoidPostfix), prefix: false,
+                "SAIN's grenade danger (a grenade that never goes off can hold her in place for the rest of the raid)");
+        }
+        else
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: not hooked: SAIN's grenade danger (its members weren't found).");
+        }
+    }
+
+    // GrenadeReactionClass.ShallAvoidGrenade(): SAIN keeps a grenade on its list until the grenade object is
+    // destroyed, so a dud stays a danger forever. Seen 2026-12-23: one 14 m from her held her in SAIN's Avoid Threat
+    // layer (priority 80, over every layer of ours) for five minutes, standing still, deaf to Regroup and Search,
+    // until the cut-off rule brought her to the player. For her: no dodging a grenade thrown more than GrenadeStale s
+    // ago (SAIN itself reckons a fuse at 3.5 s), nor one she is already GrenadeSafe m clear of (she stays put there
+    // anyway, see GrenadePickPrefix), so her other layers run: she shoots, follows and takes orders.
+    private static void GrenadeShallAvoidPostfix(object __instance, ref bool __result)
+    {
+        if (!__result || !Along.Active || !CompanionsPlugin.RaidFollow.Value)
+        {
+            return;
+        }
+
+        try
+        {
+            var bot = BotOf(__instance);
+            if (!Along.IsHer(bot))
+            {
+                return;
+            }
+
+            var grenade = _dangerGrenade.GetValue(__instance);
+            if (grenade == null)
+            {
+                return;
+            }
+
+            var age = (float)_grenadeAge.GetValue(grenade);
+            var danger = _grenadeDanger.GetValue(__instance) as UnityEngine.Vector3?;
+            var away = danger.HasValue ? UnityEngine.Vector3.Distance(bot.Position, danger.Value) : 0f;
+            if (age < GrenadeStale && away < GrenadeSafe)
+            {
+                return;
+            }
+
+            __result = false;
+            if (!ReferenceEquals(grenade, _grenadeDropped))
+            {
+                _grenadeDropped = grenade;
+                CompanionsPlugin.Log.LogInfo(age >= GrenadeStale
+                    ? $"{Tag}: SAIN still had her dodging a grenade thrown {age:0} s ago, {away:0} m from her (it never went off); she stops."
+                    : $"{Tag}: a grenade {away:0} m from her; she is clear of it, so she doesn't dodge and keeps fighting.");
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"{Tag}: SAIN's grenade danger: {ex.Message}");
+        }
     }
 
     // AvoidGrenadeAction.ShallPickNewDestination(Vector3 dangerPoint): for her, a new spot only for a new grenade

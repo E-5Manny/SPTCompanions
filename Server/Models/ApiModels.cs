@@ -193,9 +193,20 @@ public record RoadSleepRequest : IRequestData
     /// <summary>A camp with her: who keeps watch, "her" or "you"; null alone.</summary>
     [JsonPropertyName("watch")] public string? Watch { get; set; }
 
-    /// <summary>A camp: the id of a drink or cigarettes shared with her, and of the food eaten; null for none.</summary>
-    [JsonPropertyName("share")] public string? Share { get; set; }
+    /// <summary>A camp: the id of the food eaten; null for none. (What is shared with her is shared before, from its own window.)</summary>
     [JsonPropertyName("meal")] public string? Meal { get; set; }
+}
+
+public record CampShareRequest : IRequestData
+{
+    /// <summary>The id of the drink or cigarettes to share with her.</summary>
+    [JsonPropertyName("item")] public string? Item { get; set; }
+}
+
+public record FireTalkRequest : IRequestData
+{
+    /// <summary>The option picked: a written talk's id, or "scene" for her fire scene.</summary>
+    [JsonPropertyName("id")] public string? Id { get; set; }
 }
 
 public record RoadPictureRequest : IRequestData
@@ -385,6 +396,33 @@ public record ChatHistoryResponse
 
     /// <summary>Set while a scripted scene is waiting for the player to pick a reply. Free chat is closed until then.</summary>
     [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
+
+    /// <summary>How many of the last messages a scene that began on this request posted: the client plays them one at a time.</summary>
+    [JsonPropertyName("fresh")] public int Fresh { get; init; }
+
+    /// <summary>Sitting by the fire with her: what can be talked about. Null when not.</summary>
+    [JsonPropertyName("fire")] public FireTalkView? Fire { get; init; }
+}
+
+/// <summary>By the fire: the talks still to be had, picked like a scene's replies.</summary>
+public record FireTalkView
+{
+    [JsonPropertyName("options")] public List<SceneChoiceView> Options { get; init; } = [];
+
+    /// <summary>With no option left, what the screen says.</summary>
+    [JsonPropertyName("line")] public string Line { get; init; } = "";
+}
+
+public record FireTalkResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+
+    /// <summary>What was said, in order: the client plays it one at a time.</summary>
+    [JsonPropertyName("messages")] public List<ChatMessage> Messages { get; init; } = [];
+
+    /// <summary>A fire scene that began, waiting for a reply; null otherwise.</summary>
+    [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
+    [JsonPropertyName("fire")] public FireTalkView? Fire { get; init; }
 }
 
 /// <summary>One part of what her kit is worth (weapon, armour, medical...), out of the points that part can give.</summary>
@@ -1047,6 +1085,11 @@ public record CampView
 
     /// <summary>They have talked by the fire this evening.</summary>
     [JsonPropertyName("talked")] public bool Talked { get; init; }
+
+    /// <summary>What was shared with her this evening, its template, and what she said to it; null when nothing.</summary>
+    [JsonPropertyName("shared")] public string? Shared { get; init; }
+    [JsonPropertyName("sharedTpl")] public string? SharedTpl { get; init; }
+    [JsonPropertyName("sharedLine")] public string? SharedLine { get; init; }
 
     /// <summary>The conditions, with whether the night as it stands earns them (Medic's Watch also with a share picked).</summary>
     [JsonPropertyName("conditions")] public List<CampConditionView> Conditions { get; init; } = [];

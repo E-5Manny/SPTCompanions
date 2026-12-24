@@ -270,7 +270,7 @@ public class InputBlockPatch : ModulePatch
     [PatchPrefix]
     public static void Prefix(object __instance, List<ECommand> commands, ref float[] axes)
     {
-        if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput || OrderWindow.BlocksInput) && commands != null && IsInputTree(__instance))
+        if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput || ShareWindow.BlocksInput || OrderWindow.BlocksInput) && commands != null && IsInputTree(__instance))
         {
             commands.Clear();
         }

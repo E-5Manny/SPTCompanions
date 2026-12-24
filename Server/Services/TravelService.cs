@@ -388,8 +388,7 @@ public class TravelService(
             state.Conditions.Clear();
         }
 
-        state.Talk = 0;
-        state.Talked = false;
+        state.EndEvening();
 
         state.Legs.Add(report.Id);
         var legs = state.Legs.ToList();

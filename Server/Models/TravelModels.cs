@@ -671,6 +671,30 @@ public record TravelState
 
     /// <summary>A talk by the fire was had this evening (a fire scene, or the written one).</summary>
     [JsonPropertyName("talked")] public bool Talked { get; set; }
+
+    /// <summary>The player sat down by the fire with her this evening: her chat offers the fire talks.</summary>
+    [JsonPropertyName("byFire")] public bool ByFire { get; set; }
+
+    /// <summary>What was shared with her this evening (its name), what she said to it, and what she is told of it.</summary>
+    [JsonPropertyName("shared")] public string? Shared { get; set; }
+    [JsonPropertyName("sharedTpl")] public string? SharedTpl { get; set; }
+    [JsonPropertyName("sharedLine")] public string? SharedLine { get; set; }
+    [JsonPropertyName("sharedTold")] public string? SharedTold { get; set; }
+
+    /// <summary>The written fire talks (road.json camp.talks ids) already had on this save: each is had once.</summary>
+    [JsonPropertyName("talksUsed")] public List<string> TalksUsed { get; set; } = [];
+
+    /// <summary>The evening is over (a night, a raid, a road): its talk and what was shared go with it.</summary>
+    public void EndEvening()
+    {
+        Talk = 0;
+        Talked = false;
+        ByFire = false;
+        Shared = null;
+        SharedTpl = null;
+        SharedLine = null;
+        SharedTold = null;
+    }
 }
 
 /// <summary>An order from a trader away: paid, and sent home by their messenger once it is due.</summary>

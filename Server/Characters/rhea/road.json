@@ -127,6 +127,7 @@
     "share": [
       {
         "kind": "drink",
+        "give": "*Pass her the {{item}}.*",
         "tpl": [
           "5d403f9186f7743cac3f229b",
           "5d40407c86f774318526545a",
@@ -135,14 +136,15 @@
           "62a09f32621468534a797acb"
         ],
         "her": [
-          "\"One.\" She takes a long pull, hands it back, and takes it again before you've had yours.",
-          "She reads the label by the fire, snorts, and drinks anyway. \"To bad ideas.\"",
-          "\"Medicinal.\" She doesn't believe it either. She drinks."
+          "\"One.\" *She takes a long pull, hands it back, and takes it again before you've had yours.*",
+          "*She reads the label by the fire, snorts, and drinks anyway.* \"To bad ideas.\"",
+          "\"Medicinal.\" *She doesn't believe it either. She drinks.*"
         ],
         "told": "{{user}} shared a {{item}} with {{char}} by the fire."
       },
       {
         "kind": "smoke",
+        "give": "*Offer her the {{item}}.*",
         "tpl": [
           "573475fb24597737fb1379e1",
           "573476d324597737da2adc13",
@@ -150,8 +152,8 @@
           "573476f124597737e04bf328"
         ],
         "her": [
-          "She takes one, turns it in her fingers, and lights it off the fire. She doesn't usually let anyone watch.",
-          "\"Don't tell anyone.\" She smokes it down to her fingers, slowly, looking at the flames and not at you."
+          "*She takes one, turns it in her fingers, and lights it off the fire. She doesn't usually let anyone watch.*",
+          "\"Don't tell anyone.\" *She smokes it down to her fingers, slowly, looking at the flames and not at you.*"
         ],
         "told": "{{user}} shared cigarettes with {{char}} by the fire, and she smoked one in front of them."
       }
@@ -204,18 +206,22 @@
     "talkMessages": 3,
     "talks": [
       {
+        "id": "talk-sleep",
         "you": "\"Can't sleep?\"",
         "her": "\"Never could, the first night somewhere new.\" *She feeds the fire one stick.* \"Give it an hour. I'll get bored of listening.\""
       },
       {
+        "id": "talk-thinking",
         "you": "\"What are you thinking about?\"",
         "her": "*A long pause.* \"Rations. How many days we've got.\" *She doesn't look at you.* \"And whether I'd rather be here or at the bunker. Here, it turns out.\""
       },
       {
+        "id": "talk-quiet",
         "you": "*Sit beside her and say nothing.*",
         "her": "*She lets the quiet go on a long while. Then she leans, very slightly, until her shoulder touches yours, and stays there.*"
       },
       {
+        "id": "talk-before",
         "you": "\"You ever miss it? Before all this?\"",
         "her": "\"Hot showers.\" *She thinks about it.* \"Mostly hot showers. Ask me again when I've had one.\""
       }
@@ -224,6 +230,8 @@
       "pitched": "You pitch camp at {{to}}: a dry corner, a tarp, somewhere to leave what you don't need to carry.",
       "struck": "You pack up your camp at {{to}}.",
       "storage": "Your camp's storage is on the character screen while you're here.",
+      "fireScene": "*Sit down by the fire with her for a while.*",
+      "fireDone": "You've talked through what was on your mind tonight.",
       "her": [
         "\"This'll do. Wall at our backs, two ways out.\"",
         "She's already checking the corners. \"I'll take the first look round.\"",
