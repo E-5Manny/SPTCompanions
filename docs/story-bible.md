@@ -335,6 +335,9 @@ They play in the raid at their spots once those are marked, until then in her ch
 of them are at the place (`arrive` trigger). Written
 from the user's screenshots; no weather or season in the text (the pictures were taken in winter).
 
+Each spot has a `way`: what she says when the player asks "Where to?". She only describes what she has seen herself, or
+reminds the player that they have been there on one of her quests (she has never seen the paramedics' car on Customs).
+
 - **Shoreline, the resort** (`place-resort`, read with the user 2026-12-24). A gate and concrete blocks with razor
   wire, then a parked helicopter with «Дикие места» ("Wild places") painted on its nose. The main entrance is brick
   with ЛАЗУРНЫЙ БЕРЕГ ("Azure Coast") in blue letters under a sailing boat, and ВАЛИТЕ НАХЕР ("get the fuck out") in

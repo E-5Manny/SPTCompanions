@@ -55,6 +55,12 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<CompanionIdRequest>("/companions/portrait/get",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.GetPortraitAsync(sessionId, info.CompanionId ?? ""))),
 
+            new RouteAction<CompanionIdRequest>("/companions/portrait/choices",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.PortraitChoicesAsync(sessionId, info.CompanionId ?? ""))),
+
+            new RouteAction<PickPortraitRequest>("/companions/portrait/pick",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.PickPortraitAsync(sessionId, info.CompanionId ?? "", info.Id))),
+
             new RouteAction<SetPortraitRequest>("/companions/portrait/set",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Companions.SetPortraitAsync(sessionId, info))),
 
@@ -119,8 +125,8 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<RunWishRequest>("/companions/runs/wish",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.WishAsync(sessionId, info.CompanionId ?? "", info.Items ?? []))),
 
-            new RouteAction<RunOutfitRequest>("/companions/runs/outfit",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.OutfitAsync(sessionId, info.CompanionId ?? "", info.Outfit ?? ""))),
+            new RouteAction<RunClothesRequest>("/companions/runs/clothes",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.ClothesAsync(sessionId, info.CompanionId ?? "", info.Top, info.Bottom))),
 
             new RouteAction<RunItemSearchRequest>("/companions/runs/items",
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Runs.SearchItems(info.Query ?? "")))),

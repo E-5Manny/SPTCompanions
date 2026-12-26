@@ -8,9 +8,8 @@ using SPTCompanions.Server.Models;
 namespace SPTCompanions.Server.Services;
 
 /// <summary>
-/// The pictures of a story character the game shows: the trader photo, the pictures on their quests,
-/// and the portrait a save starts with in the Companions screen. All three ship with the card
-/// (<c>trader/avatar.png</c>, <c>trader/images/</c>, <c>portrait.jpg</c>). The game serves pictures
+/// The pictures of a story character the game shows: the trader photo and the pictures on their quests.
+/// They ship with the card (<c>trader/avatar.png</c>, <c>trader/images/</c>). The game serves pictures
 /// from files, so the shipped ones are written into &lt;mod folder&gt;/characters/ at server start.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
@@ -62,69 +61,6 @@ public class TraderAvatarService(ISptLogger<TraderAvatarService> logger, Charact
             {
                 imageRouter.AddRoute(Route(url!), path);
             }
-        }
-    }
-
-    /// <summary>
-    /// Called when the player changes the character's portrait: remembered, so the next save they
-    /// meet the character in starts with the same face. The trader photo stays as it is.
-    /// </summary>
-    public void Update(string? cardId, byte[] image, string extension)
-    {
-        if (cardId == null)
-        {
-            return;
-        }
-
-        try
-        {
-            Directory.CreateDirectory(Folder);
-            foreach (var ext in Extensions.Where(ext => ext != extension))
-            {
-                File.Delete(Path.Combine(Folder, $"{cardId}.avatar{ext}"));
-            }
-
-            File.WriteAllBytes(Path.Combine(Folder, $"{cardId}.avatar{extension}"), image);
-        }
-        catch (Exception ex)
-        {
-            logger.Warning($"[Companions] Could not remember the portrait: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// A story character without a portrait on this save gets one: the picture the player chose for
-    /// them on another save, otherwise the one shipped with the card. Returns true when one was given.
-    /// </summary>
-    public bool GiveDefaultPortrait(CompanionStore.ProfileScope scope, Companion companion)
-    {
-        if (companion.BuiltIn == null || companion.PortraitFile != null)
-        {
-            return false;
-        }
-
-        try
-        {
-            var chosen = Existing($"{companion.BuiltIn}.avatar");
-            var image = chosen != null ? File.ReadAllBytes(chosen) : characters.ReadBytes(companion.BuiltIn, "portrait.jpg");
-            if (image == null)
-            {
-                return false;
-            }
-
-            Directory.CreateDirectory(scope.PortraitFolder);
-            var extension = chosen != null ? Path.GetExtension(chosen).ToLowerInvariant() : ".jpg";
-            var fileName = $"{CompanionStore.SafeId(companion.Id)}{extension}";
-            File.WriteAllBytes(Path.Combine(scope.PortraitFolder, fileName), image);
-            companion.PortraitFile = fileName;
-            companion.PortraitVersion++;
-            scope.MarkDataDirty();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logger.Warning($"[Companions] Could not give {companion.Name} a portrait: {ex.Message}");
-            return false;
         }
     }
 

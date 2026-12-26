@@ -10,11 +10,11 @@ public class CompanionService(
     CompanionStore store,
     TraitCatalog traits,
     CharacterCatalog characters,
-    TraderAvatarService avatars,
     CompanionConfig config,
     LlmClient llm,
     ChatService chat,
     SceneService scenes,
+    WardrobeService wardrobe,
     PresenceService presence,
     CatService cat,
     QuestReportService quests)
@@ -33,7 +33,7 @@ public class CompanionService(
             var data = scope.Data;
             foreach (var companion in data.Companions)
             {
-                avatars.GiveDefaultPortrait(scope, companion);
+                HasPortrait(scope, companion);
             }
 
             // The story character is the companion: notes go to them, and the screen opens on them
@@ -89,7 +89,7 @@ public class CompanionService(
                 if (scenes.Waiting(scope, companion, scope.Chat(companion.Id), questStates, TripState.Together(scope, config.EnableTravel)) is { } scene)
                 {
                     // On a new save this can be asked before the screen was ever opened
-                    avatars.GiveDefaultPortrait(scope, companion);
+                    HasPortrait(scope, companion);
                     return new AttentionResponse { From = Summarize(companion), Kind = AttentionKinds.Scene, Key = scene, SceneId = scene };
                 }
             }
@@ -100,7 +100,7 @@ public class CompanionService(
                 {
                     if (scope.Data.Runs.GetValueOrDefault(companion.BuiltIn!) is { Unseen: true, Last: { } report })
                     {
-                        avatars.GiveDefaultPortrait(scope, companion);
+                        HasPortrait(scope, companion);
                         return new AttentionResponse { From = Summarize(companion), Kind = AttentionKinds.Run, Key = $"run-{report.At}" };
                     }
                 }
@@ -186,61 +186,103 @@ public class CompanionService(
             scope.MarkDataDirty();
         });
 
+    /// <summary>A companion's portrait: a story character's is one of the card's, anybody else's the picture the player gave them.</summary>
     public async Task<PortraitResponse> GetPortraitAsync(string sessionId, string companionId)
     {
-        var (path, version, geared, dressed) = await store.WithProfileAsync(sessionId, scope =>
+        var (path, version, picture) = await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
-            var file = companion.PortraitFile == null ? null : Path.Combine(scope.PortraitFolder, companion.PortraitFile);
-
-            // A story character asked out on a loot run wears their gear until they are back
-            var goingOut = companion.BuiltIn != null && config.EnableLootRuns && scope.Data.Runs.GetValueOrDefault(companion.BuiltIn)?.Pending != null;
-            var outfit = Outfit(scope, companion);
-            return (file, companion.PortraitVersion,
-                goingOut ? Picture(companion, outfit?.Geared) ?? Picture(companion, "portrait-geared.jpg") : null,
-                goingOut ? null : Dressed(companion, outfit));
-        });
-
-        string? data = null;
-        if (geared != null)
-        {
-            data = Convert.ToBase64String(geared);
-        }
-        else if (path != null && File.Exists(path))
-        {
-            var picture = await File.ReadAllBytesAsync(path);
-
-            // What she wears shows only in the picture she came with: one the player chose stays as it is
-            if (dressed is { } outfit && picture.AsSpan().SequenceEqual(outfit.Usual))
+            if (characters.Get(companion.BuiltIn) is not { } card)
             {
-                picture = outfit.Picture;
+                return (companion.PortraitFile == null ? null : Path.Combine(scope.PortraitFolder, companion.PortraitFile), companion.PortraitVersion, null);
             }
 
-            data = Convert.ToBase64String(picture);
+            // Asked out on a loot run or along, she wears her gear until she is back
+            var portrait = wardrobe.Portrait(scope, sessionId, companion, card);
+            var goingOut = config.EnableLootRuns && scope.Data.Runs.GetValueOrDefault(card.Id)?.Pending != null;
+            return ((string?)null, companion.PortraitVersion,
+                (goingOut ? Picture(card, portrait?.Geared) ?? Picture(card, card.Portraits.FirstOrDefault()?.Geared) : null) ?? Picture(card, portrait?.Picture));
+        });
+
+        if (path != null && File.Exists(path))
+        {
+            picture = await File.ReadAllBytesAsync(path);
         }
 
-        return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = data };
+        return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = picture == null ? null : Convert.ToBase64String(picture) };
     }
 
-    /// <summary>What a story character wears. Null for anybody without outfits.</summary>
-    private CharacterOutfit? Outfit(CompanionStore.ProfileScope scope, Companion companion)
-    {
-        if (characters.Get(companion.BuiltIn) is not { } card)
+    /// <summary>A story character's portraits to pick from. The first choice, with no id, is the one that goes with what they wear.</summary>
+    public Task<PortraitChoicesResponse> PortraitChoicesAsync(string sessionId, string companionId) =>
+        store.WithProfileAsync(sessionId, scope =>
         {
-            return null;
+            var (companion, card) = Story(scope, companionId);
+            var portraits = wardrobe.Portraits(scope, sessionId, companion, card);
+            var picked = portraits.FirstOrDefault(p => p.Id == scope.Data.Runs.GetValueOrDefault(card.Id)?.Portrait)?.Id ?? "";
+            return new PortraitChoicesResponse
+            {
+                CompanionId = companionId,
+                Choices = portraits.Select(p => (p.Id, p.Name, p.Picture))
+                    .Prepend(("", "Goes with her clothes", wardrobe.Matching(scope, companion, card)?.Picture ?? ""))
+                    .Select(c => new PortraitChoice { Id = c.Item1, Name = c.Item2, Picked = c.Item1 == picked, DataBase64 = Picture(card, c.Item3) is { } bytes ? Convert.ToBase64String(bytes) : null })
+                    .ToList(),
+            };
+        });
+
+    /// <summary>Gives a story character one of their portraits, whatever they wear. Without an id it goes with their clothes again.</summary>
+    public Task<PortraitResponse> PickPortraitAsync(string sessionId, string companionId, string? id) =>
+        store.WithProfileAsync(sessionId, scope =>
+        {
+            var (companion, card) = Story(scope, companionId);
+            if (string.IsNullOrEmpty(id))
+            {
+                id = null;
+            }
+            else if (wardrobe.Portraits(scope, sessionId, companion, card).All(p => p.Id != id))
+            {
+                throw new ChatException("There's no portrait like that to pick.", "portrait_unknown");
+            }
+
+            if (!scope.Data.Runs.TryGetValue(card.Id, out var progress))
+            {
+                scope.Data.Runs[card.Id] = progress = new RunProgress();
+            }
+
+            progress.Portrait = id;
+            companion.PortraitVersion++;
+            scope.MarkDataDirty();
+            return new PortraitResponse { CompanionId = companionId, Version = companion.PortraitVersion };
+        });
+
+    private (Companion Companion, CharacterCard Card) Story(CompanionStore.ProfileScope scope, string companionId)
+    {
+        var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+        return characters.Get(companion.BuiltIn) is { } card ? (companion, card) : throw new ChatException("They have no portraits to pick from.", "portrait_unknown");
+    }
+
+    /// <summary>A story character's portraits come with the card, so there is always one for the client to ask for.</summary>
+    private static void HasPortrait(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (companion.BuiltIn == null || companion.PortraitFile != null)
+        {
+            return;
         }
 
-        var has = card.Outfits.Where(o => o.Needs.Length == 0 || scenes.IsUnlocked(scope, companion, o.Needs));
-        return CharacterOutfit.Choose(has, scope.Data.Runs.GetValueOrDefault(card.Id)?.Outfit);
+        companion.PortraitFile = "card";
+        companion.PortraitVersion++;
+        scope.MarkDataDirty();
     }
 
     /// <summary>A picture that comes with a story character's card. Null when there is none by that name.</summary>
-    private byte[]? Picture(Companion companion, string? name) =>
-        companion.BuiltIn == null || string.IsNullOrEmpty(name) ? null : characters.ReadBytes(companion.BuiltIn, name);
+    private byte[]? Picture(CharacterCard card, string? name) => string.IsNullOrEmpty(name) ? null : characters.ReadBytes(card.Id, name);
 
-    /// <summary>A story character's portrait in the outfit they wear, with the usual one it stands in for. Null when the outfit has none.</summary>
-    private (byte[] Usual, byte[] Picture)? Dressed(Companion companion, CharacterOutfit? outfit) =>
-        Picture(companion, outfit?.Portrait) is { } picture && Picture(companion, "portrait.jpg") is { } usual ? (usual, picture) : null;
+    private static void NotStory(Companion companion)
+    {
+        if (companion.BuiltIn != null)
+        {
+            throw new ChatException($"{companion.Name} has portraits of her own.", "built_in");
+        }
+    }
 
     public async Task<PortraitResponse> SetPortraitAsync(string sessionId, SetPortraitRequest request)
     {
@@ -263,11 +305,10 @@ public class CompanionService(
 
         var extension = DetectImage(bytes) ?? throw new ChatException("Portraits must be PNG or JPG images.");
 
-        string? builtIn = null;
         var version = await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
-            builtIn = companion.BuiltIn;
+            NotStory(companion);
             DeletePortraitFiles(scope, companionId);
             Directory.CreateDirectory(scope.PortraitFolder);
             var fileName = $"{CompanionStore.SafeId(companionId)}{extension}";
@@ -279,9 +320,6 @@ public class CompanionService(
             return companion.PortraitVersion;
         });
 
-        // Remembered for the next save the story character turns up in
-        avatars.Update(builtIn, bytes, extension);
-
         return new PortraitResponse { CompanionId = companionId, Version = version, DataBase64 = null };
     }
 
@@ -289,6 +327,7 @@ public class CompanionService(
         store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(companionId) ?? throw new CompanionNotFoundException();
+            NotStory(companion);
             DeletePortraitFiles(scope, companionId);
             companion.PortraitFile = null;
             companion.PortraitVersion++;

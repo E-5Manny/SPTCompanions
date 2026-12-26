@@ -79,7 +79,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
         }
 
         progress.Queued.Remove(scene.Id);
-        Play(scene, scene.Start, progress, companion, chat, player, new ScenePlay());
+        Play(scope, card, scene, scene.Start, progress, companion, chat, player, new ScenePlay());
         scope.MarkDataDirty();
         scope.MarkChatDirty(companion.Id);
         return true;
@@ -218,7 +218,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
             trip.PlaceScene = true;
         }
 
-        Play(scene, scene.Start, progress, companion, chat, player, play);
+        Play(scope, card, scene, scene.Start, progress, companion, chat, player, play);
         scope.MarkDataDirty();
         scope.MarkChatDirty(companion.Id);
         return play;
@@ -281,7 +281,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
             progress.Flags.Add(flag);
         }
 
-        Play(scene, choice.Next, progress, companion, chat, player, added);
+        Play(scope, card, scene, choice.Next, progress, companion, chat, player, added);
         scope.MarkDataDirty();
         scope.MarkChatDirty(companion.Id);
         return added;
@@ -428,7 +428,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
     /// Posts the character's lines from <paramref name="nodeId"/> on, following nodes that lead
     /// straight into another, until the player has to pick a reply or the scene is over.
     /// </summary>
-    private static void Play(StoryScene scene, string? nodeId, StoryProgress progress, Companion companion, ChatLog chat, PlayerContext player, ScenePlay added)
+    private static void Play(CompanionStore.ProfileScope scope, CharacterCard card, StoryScene scene, string? nodeId, StoryProgress progress, Companion companion, ChatLog chat, PlayerContext player, ScenePlay added)
     {
         for (var guard = 0; guard < 16 && nodeId != null && scene.Nodes.TryGetValue(nodeId, out var node); guard++)
         {
@@ -468,6 +468,12 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
 
             // It may be something to wear, and her portrait goes with that: the game fetches it again
             companion.PortraitVersion++;
+            if (card.Outfits.Any(o => o.Needs == unlock) && scope.Data.Runs.TryGetValue(card.Id, out var runs))
+            {
+                // Whatever the player had her in, she puts the new one on by herself
+                runs.Top = null;
+                runs.Outfit = null;
+            }
         }
     }
 

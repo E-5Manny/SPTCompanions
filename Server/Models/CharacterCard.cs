@@ -42,6 +42,9 @@ public record CharacterCard
     /// <summary>What she can wear on a raid, in the order she gets it: the first is what she has from the start.</summary>
     [JsonPropertyName("outfits")] public List<CharacterOutfit> Outfits { get; set; } = [];
 
+    /// <summary>Their portraits in the Companions screen. The first is the usual one.</summary>
+    [JsonPropertyName("portraits")] public List<CharacterPortrait> Portraits { get; set; } = [];
+
     /// <summary>What the character knows about the quests they give, so chat stays consistent with them.</summary>
     [JsonPropertyName("jobs")] public List<StoryJob> Jobs { get; set; } = [];
 
@@ -253,7 +256,7 @@ public record AreaScene
     }
 }
 
-/// <summary>One set of clothes for a raid. A part left out is the one her appearance has.</summary>
+/// <summary>Something her story gives her to wear on raids. The first is what she has from the start, trousers included.</summary>
 public record CharacterOutfit
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
@@ -262,9 +265,10 @@ public record CharacterOutfit
     /// <summary>The story unlock it waits for. Empty when she has it from the start.</summary>
     [JsonPropertyName("needs")] public string Needs { get; set; } = "";
 
-    [JsonPropertyName("body")] public string Body { get; set; } = "";
-    [JsonPropertyName("hands")] public string Hands { get; set; } = "";
-    [JsonPropertyName("feet")] public string Feet { get; set; } = "";
+    /// <summary>The top, one of the game's suites (body and hands), and on the first outfit her own trousers with their name.</summary>
+    [JsonPropertyName("suite")] public string Suite { get; set; } = "";
+    [JsonPropertyName("bottom")] public string Bottom { get; set; } = "";
+    [JsonPropertyName("bottomName")] public string BottomName { get; set; } = "";
 
     /// <summary>What the model is told once she has it, and then whether she goes out in it or not.</summary>
     [JsonPropertyName("about")] public string About { get; set; } = "";
@@ -274,20 +278,21 @@ public record CharacterOutfit
     /// <summary>More of what she can be doing at home once she has it, by part of the day (as the routine's lines).</summary>
     [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
 
-    /// <summary>Her portrait at home while she wears it, a picture next to the card. Empty: the usual one.</summary>
-    [JsonPropertyName("portrait")] public string Portrait { get; set; } = "";
-
-    /// <summary>The same while she is asked out, in her gear. Empty: the usual geared one.</summary>
-    [JsonPropertyName("geared")] public string Geared { get; set; } = "";
-
     public bool Has(ICollection<string> unlocks) => Needs.Length == 0 || unlocks.Contains(Needs);
+}
 
-    /// <summary>Which of a character's outfits she wears: the one the player chose, otherwise the last one she got.</summary>
-    public static CharacterOutfit? Choose(IEnumerable<CharacterOutfit> has, string? chosen)
-    {
-        var outfits = has.ToList();
-        return outfits.FirstOrDefault(o => o.Id == chosen) ?? outfits.LastOrDefault();
-    }
+/// <summary>A portrait of theirs, in one of the tops they can wear. The first is the usual one, shown in anything without a portrait of its own.</summary>
+public record CharacterPortrait
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+
+    /// <summary>The top they wear in it, one of the game's suites: it is theirs to pick once they can wear that.</summary>
+    [JsonPropertyName("suite")] public string Suite { get; set; } = "";
+
+    /// <summary>The picture, next to the card, and the one for while they are asked out, in their gear. No second one: the usual one's.</summary>
+    [JsonPropertyName("picture")] public string Picture { get; set; } = "";
+    [JsonPropertyName("geared")] public string Geared { get; set; } = "";
 }
 
 /// <summary>Customization ids for a character's body in raid, as card.json "appearance" has them.</summary>

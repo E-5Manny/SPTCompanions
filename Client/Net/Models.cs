@@ -118,6 +118,21 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("dataBase64")] public string DataBase64;
     }
 
+    public class PortraitChoicesResponse : ApiResult
+    {
+        [JsonProperty("companionId")] public string CompanionId;
+        [JsonProperty("choices")] public List<PortraitChoice> Choices = new List<PortraitChoice>();
+    }
+
+    /// <summary>One of her portraits. Without an id: the one that goes with what she wears.</summary>
+    public class PortraitChoice
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("picked")] public bool Picked;
+        [JsonProperty("dataBase64")] public string DataBase64;
+    }
+
     public static class Roles
     {
         public const string User = "user";
@@ -176,6 +191,7 @@ namespace SPTCompanions.Client.Net
     public class SceneSpot
     {
         [JsonProperty("label")] public string Label;
+        [JsonProperty("way")] public string Way;
         [JsonProperty("x")] public float? X;
         [JsonProperty("y")] public float? Y;
         [JsonProperty("z")] public float? Z;
@@ -432,16 +448,29 @@ namespace SPTCompanions.Client.Net
         // Taking her along on the next raid; null when that isn't offered at all
         [JsonProperty("along")] public RunAlongView Along;
 
-        // What she can wear on a raid; empty while there is nothing to choose
-        [JsonProperty("outfits")] public List<RunOutfit> Outfits = new List<RunOutfit>();
+        // What she wears on raids and what else she could; null when she has no look for a raid
+        [JsonProperty("clothes")] public RunClothes Clothes;
     }
 
-    // Something she can wear on a raid. Chosen with /companions/runs/outfit; counts from the next raid.
-    public class RunOutfit
+    // Her clothes for a raid. Changed with /companions/runs/clothes; it counts from the next raid.
+    public class RunClothes
+    {
+        [JsonProperty("wearing")] public string Wearing = "";
+        [JsonProperty("head")] public string Head = "";
+        [JsonProperty("tops")] public List<RunGarment> Tops = new List<RunGarment>();
+        [JsonProperty("bottoms")] public List<RunGarment> Bottoms = new List<RunGarment>();
+    }
+
+    // A top (body and hands) or trousers (feet) she could wear; one of hers goes by our name for it
+    public class RunGarment
     {
         [JsonProperty("id")] public string Id = "";
         [JsonProperty("name")] public string Name = "";
+        [JsonProperty("hers")] public bool Hers;
         [JsonProperty("worn")] public bool Worn;
+        [JsonProperty("body")] public string Body;
+        [JsonProperty("hands")] public string Hands;
+        [JsonProperty("feet")] public string Feet;
     }
 
     // Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".

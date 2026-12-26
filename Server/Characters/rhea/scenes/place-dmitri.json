@@ -9,6 +9,7 @@
   "spots": {
     "bridge": {
       "label": "the footbridge into the village",
+      "way": "Dmitri's village, in the swamp. He said there's a footbridge into it.",
       "x": 380.94,
       "y": -54.54,
       "z": -92.0,
@@ -16,6 +17,7 @@
     },
     "house": {
       "label": "the house with the fishing net",
+      "way": "His father's house. Over the footbridge, along the lane. You found it once.",
       "x": 377.0,
       "y": -54.41,
       "z": -124.47,

@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -15,6 +13,7 @@ namespace SPTCompanions.Client;
 [BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(HideoutCatHooks.CatGuid, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(Raid.Follow.BigBrainGuid, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(Raid.MapMarks.MapGuid, BepInDependency.DependencyFlags.SoftDependency)]
 public class CompanionsPlugin : BaseUnityPlugin
 {
     public const string Guid = "com.e4manny.rheacompanion";
@@ -44,9 +43,6 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyboardShortcut> RaidTalkKey;
     internal static ConfigEntry<KeyboardShortcut> SpotKey;
     internal static ConfigEntry<bool> HangDumps;
-
-    /// <summary>Folder players drop their own portrait images into.</summary>
-    internal static string PortraitFolder { get; private set; }
 
     private void Awake()
     {
@@ -96,8 +92,8 @@ public class CompanionsPlugin : BaseUnityPlugin
             "While treating you she may use her stims: one for poison (Perfotoran), one for a bleed she has nothing else for, and a healing stim as a last resort when you are still under half health. Off: only when you ask (Stim me).");
         RaidWheelKey = Config.Bind("Rhea in raid", "Key: order wheel", new KeyboardShortcut(KeyCode.Mouse3),
             "Hold to open the order wheel, move the mouse toward an order, let go to give it; let go in the middle to cancel. "
-            + "Wait here / Follow me, Go there, Watch there, Regroup on me, Heal me, Stim me (then click one of her injectors), "
-            + "Open her bag, Search or take what you look at. Tap it instead to mark the enemy in your sights: she treats them as hostile "
+            + "Wait here / Follow me, Go there, Watch there, Regroup on me, Meds (Heal me, Treat her, Stim me with one of her injectors), "
+            + "Where to? (when she has something to say on this map: the way there, and a mark on screen), Open her bag, Search or take what you look at. Tap it instead to mark the enemy in your sights: she treats them as hostile "
             + "and engages. Mouse3 is the mouse's back side button. Clear it to switch the wheel off.");
         RaidHealPanel = Config.Bind("Rhea in raid", "Healing panel", true,
             "A small panel at the bottom of the screen while she treats you: what she is doing, with what, how far along, and what is next.");
@@ -122,10 +118,6 @@ public class CompanionsPlugin : BaseUnityPlugin
                 Log.LogWarning($"Hang watch: couldn't start: {ex.Message}");
             }
         }
-
-        var pluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? BepInEx.Paths.PluginPath;
-        PortraitFolder = Path.Combine(pluginFolder, "Portraits");
-        Directory.CreateDirectory(PortraitFolder);
 
         WinterDecalFix.Init();
         new MenuScreenAwakePatch().Enable();
@@ -179,6 +171,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new RepairersTasksOnlyPatch(), "the repairers list");
 
         HideoutCatHooks.Init();
+        Raid.MapMarks.Hook(new HarmonyLib.Harmony(Guid + ".map"));
 
         // Rhea in raid: each hook on its own; without the death and raid-end hooks she isn't asked for
         Raid.Follow.Register();

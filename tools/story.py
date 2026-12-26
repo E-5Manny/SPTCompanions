@@ -348,7 +348,9 @@ def check(character):
             at = [spot.get(k) for k in "xyz"]
             if not str(spot.get("label") or "").strip():
                 problems.append(f"{label}: the spot '{name}' has no label")
-            if set(spot) - {"label", "x", "y", "z", "radius"}:
+            if not str(spot.get("way") or "").strip():
+                problems.append(f"{label}: the spot '{name}' has no 'way' (what she says when the player asks her where it is)")
+            if set(spot) - {"label", "way", "x", "y", "z", "radius"}:
                 problems.append(f"{label}: the spot '{name}' has unknown keys")
             if any(v is not None and not isinstance(v, (int, float)) for v in at) or 0 < at.count(None) < 3:
                 problems.append(f"{label}: the spot '{name}' needs x, y and z as numbers, or all three null until it is marked")
@@ -526,16 +528,20 @@ def check_appearance(appearance, problems, notes, game=None):
         notes.append(f"appearance: {', '.join(found)}")
 
 
+# An outfit's suites: the key, the kind it is in the game's table, and the parts of her body it is
+SUITES = (("suite", "5cd944ca1388ce03a44dc2a4", ("body", "hands")), ("bottom", "5cd944d01388ce000a659df9", ("feet",)))
+
+
 def check_outfits(card, folder, problems, notes, game=None):
     """What she can wear on raids: the first from the start, every other one behind a story unlock, its
-    parts ids of the right kind in the game's own customization table."""
+    suites of the right kind in the game's own customization table."""
     table = load(pathlib.Path(game or DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "customization.json") or {}
     outfits = card.get("outfits") or []
     seen = set()
     for i, outfit in enumerate(outfits):
         label = f"card.json outfits '{outfit.get('id') or i}'"
         for key in outfit:
-            if key not in ("id", "name", "needs", "body", "hands", "feet", "portrait", "geared", "about", "worn", "kept", "lines"):
+            if key not in ("id", "name", "needs", "suite", "bottom", "bottomName", "about", "worn", "kept", "lines"):
                 problems.append(f"{label}: unknown key '{key}'")
         if not outfit.get("id") or outfit["id"] in seen:
             problems.append(f"{label}: needs an id of its own")
@@ -550,14 +556,20 @@ def check_outfits(card, folder, problems, notes, game=None):
             for key in ("about", "worn", "kept"):
                 if not str(outfit.get(key) or "").strip():
                     problems.append(f"{label}: no '{key}' (what the AI is told)")
-        for picture in ("portrait", "geared"):
-            if outfit.get(picture) and not (folder / outfit[picture]).is_file():
-                problems.append(f"{label}: its {picture} picture {outfit[picture]} isn't next to card.json")
-        for part in ("body", "hands", "feet"):
-            if outfit.get(part) and table:
-                entry = table.get(outfit[part])
-                if entry is None or entry.get("_parent") != APPEARANCE[part][0]:
-                    problems.append(f"{label}: {part} {outfit[part]} isn't a {part} in the game")
+        if ("bottom" in outfit or "bottomName" in outfit) and i > 0:
+            problems.append(f"{label}: only the first outfit has 'bottom' and 'bottomName' (her own trousers)")
+        for key, kind, parts in SUITES if i == 0 else SUITES[:1]:
+            entry = table.get(outfit.get(key))
+            if not outfit.get(key):
+                problems.append(f"{label}: no '{key}' (a suite of the game)")
+            elif table and (entry is None or entry.get("_parent") != kind):
+                problems.append(f"{label}: {key} {outfit[key]} isn't a {key} in the game")
+            elif table and i == 0:
+                for part in parts:
+                    if entry["_props"].get(part.capitalize()) != (card.get("appearance") or {}).get(part):
+                        problems.append(f"{label}: {key} {outfit[key]} has another {part} than her appearance")
+        if i == 0 and not str(outfit.get("bottomName") or "").strip():
+            problems.append(f"{label}: no 'bottomName'")
         for part, lines in (outfit.get("lines") or {}).items():
             if part not in ("night", "early-morning", "morning", "afternoon", "evening", "late-evening"):
                 problems.append(f"{label}: '{part}' isn't a part of the day")
@@ -565,6 +577,35 @@ def check_outfits(card, folder, problems, notes, game=None):
                 problems.append(f"{label}: an empty line under '{part}'")
     if outfits:
         notes.append(f"outfits: {', '.join(o.get('name', '?') for o in outfits)}")
+    check_portraits(card, folder, table, problems, notes)
+
+
+def check_portraits(card, folder, table, problems, notes):
+    """Her portraits: each in a top of the game's, the usual one first, their pictures next to the card."""
+    portraits, seen = card.get("portraits") or [], set()
+    if not portraits:
+        problems.append("card.json: no 'portraits' (the first is her usual one)")
+    for i, portrait in enumerate(portraits):
+        label = f"card.json portraits '{portrait.get('id') or i}'"
+        for key in portrait:
+            if key not in ("id", "name", "suite", "picture", "geared"):
+                problems.append(f"{label}: unknown key '{key}'")
+        if not portrait.get("id") or portrait["id"] in seen:
+            problems.append(f"{label}: needs an id of its own")
+        seen.add(portrait.get("id"))
+        if not str(portrait.get("name") or "").strip():
+            problems.append(f"{label}: no name")
+        if sum(p.get("suite") == portrait.get("suite") for p in portraits) > 1:
+            problems.append(f"{label}: another portrait is in the same top")
+        if table and (table.get(portrait.get("suite")) or {}).get("_parent") != SUITES[0][1]:
+            problems.append(f"{label}: suite {portrait.get('suite')} isn't a top in the game")
+        for picture in ("picture", "geared"):
+            if (i == 0 or picture == "picture") and not portrait.get(picture):
+                problems.append(f"{label}: no '{picture}'")
+            elif portrait.get(picture) and not (folder / portrait[picture]).is_file():
+                problems.append(f"{label}: its {picture} {portrait[picture]} isn't next to card.json")
+    if portraits:
+        notes.append(f"portraits: {', '.join(p.get('name', '?') for p in portraits)}")
 
 
 def check_cat(cat, cat_scenes, problems):

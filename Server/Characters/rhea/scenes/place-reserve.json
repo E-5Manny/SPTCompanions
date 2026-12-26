@@ -9,6 +9,7 @@
   "spots": {
     "roof": {
       "label": "the roof of the White Pawn building, by the antenna",
+      "way": "The roof of the White Pawn building. Their antenna's up there.",
       "x": -102.83,
       "y": 5.34,
       "z": 89.82,

@@ -9,6 +9,7 @@
   "spots": {
     "car": {
       "label": "the paramedics' car",
+      "way": "The paramedics' car, by the military checkpoint. You've been there. I sent you, for my splint.",
       "x": 575.29,
       "y": -0.58,
       "z": -3.85,
@@ -16,6 +17,7 @@
     },
     "roof": {
       "label": "the roof above the car",
+      "way": "That roof, right above the car.",
       "x": 581.57,
       "y": 3.07,
       "z": 1.4,

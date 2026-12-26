@@ -9,6 +9,7 @@
   "spots": {
     "trail": {
       "label": "the trail on the slope south of the bunker",
+      "way": "The bunker under the mountain. Come at it from the south, on the trail along the slope.",
       "x": -294.0,
       "y": 21.95,
       "z": -360.19,
@@ -16,6 +17,7 @@
     },
     "rocks": {
       "label": "the rocks on top of the bunker",
+      "way": "The rocks on top of the bunker. There's a way up from behind.",
       "x": -281.37,
       "y": 25.98,
       "z": -411.61,
@@ -23,6 +25,7 @@
     },
     "door": {
       "label": "the bunker's entrance",
+      "way": "Down at the bunker's door. The concrete arch, facing the trees.",
       "x": -285.93,
       "y": 13.96,
       "z": -419.97,

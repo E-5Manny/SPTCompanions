@@ -644,20 +644,13 @@ public class RunsView
         UIKit.Layout(hint, minHeight: 40);
     }
 
-    /// <summary>What she wears on raids, and a button for the next thing she has. Nothing until she has more than one.</summary>
+    /// <summary>What she wears on raids. Changed in her kit screen.</summary>
     private void RenderOutfit(Transform summary)
     {
-        var outfits = _state.Outfits;
-        if (outfits == null || outfits.Count < 2)
+        if (_state.Clothes is { } clothes)
         {
-            return;
+            UIKit.Text(summary, $"<color=#{Theme.ToHex(Theme.TextDim)}>Wearing</color>  {clothes.Wearing}", Theme.FontXS, Theme.Text);
         }
-
-        var worn = Math.Max(0, outfits.FindIndex(o => o.Worn));
-        var next = outfits[(worn + 1) % outfits.Count].Id;
-        Stat(summary, "Wearing", outfits[worn].Name);
-        UIKit.Button(summary, "Change clothes", () => Act(companion => CompanionApi.RunsOutfit(companion, next)), ButtonStyle.Secondary, height: 42, width: 250);
-        UIKit.Text(summary, "Counts from the next raid.", Theme.FontXS, Theme.TextFaint);
     }
 
     /// <summary>What the story has given her that makes every run go better, one line each. Nothing until it has.</summary>
@@ -997,7 +990,8 @@ public class RunsView
         }
 
         var companionId = _loaded.Id;
-        var problem = KitScreen.Open(_state.KitArea, $"{_loaded.Name.Split(' ')[0]}'s kit", () => CompanionScreen.OpenToRuns(companionId));
+        var problem = KitScreen.Open(_state.KitArea, $"{_loaded.Name.Split(' ')[0]}'s kit", () => CompanionScreen.OpenToRuns(companionId),
+            new KitClothes.Wardrobe(_loaded.Name.Split(' ')[0], _state.Clothes, (top, bottom) => CompanionApi.RunsClothes(companionId, top, bottom)));
         if (problem != null)
         {
             _screen.ShowToast(problem, error: true);

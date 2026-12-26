@@ -30,7 +30,7 @@ STAGE="$ROOT/Release/stage"
 rm -rf "$STAGE"
 SERVER_OUT="$STAGE/$SERVER_FOLDER/user/mods/$MOD_FOLDER"
 CLIENT_OUT="$STAGE/BepInEx/plugins/$MOD_FOLDER"
-mkdir -p "$SERVER_OUT" "$CLIENT_OUT/Portraits"
+mkdir -p "$SERVER_OUT" "$CLIENT_OUT"
 
 cp "$ROOT/Server/bin/Release/$MOD_FOLDER/SPTCompanions.Server.dll" "$SERVER_OUT/"
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
@@ -38,7 +38,6 @@ cp -r "$ROOT/Server/db" "$SERVER_OUT/"
 # The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
 cp "$ROOT/README.md" "$SERVER_OUT/"
 cp "$ROOT/Client/bin/Release/SPTCompanions.Client.dll" "$CLIENT_OUT/"
-cp "$ROOT/Client/Portraits/README.txt" "$CLIENT_OUT/Portraits/"
 
 ZIP="$ROOT/Release/$MOD_FOLDER-$VERSION.zip"
 rm -f "$ZIP"

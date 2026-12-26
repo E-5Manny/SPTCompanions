@@ -9,6 +9,7 @@
   "spots": {
     "balcony": {
       "label": "the balcony of the Grand Chalet",
+      "way": "The big chalet, where you set up Hale's relay. The balcony upstairs.",
       "x": -113.06,
       "y": 39.98,
       "z": 83.93,

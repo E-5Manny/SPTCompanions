@@ -49,7 +49,8 @@ public partial class RunService(
     MailSendService mail,
     BotGenerator botGenerator,
     JsonUtil jsonUtil,
-    TemplateTable templates)
+    TemplateTable templates,
+    WardrobeService wardrobe)
 {
     private const long MailKeptSeconds = 7 * 24 * 3600;
 
@@ -434,9 +435,7 @@ public partial class RunService(
                 : null,
             Last = progress.Last,
             Along = AlongView(run),
-            Outfits = Outfits(run) is { Count: > 1 } outfits
-                ? outfits.Select(o => new RunOutfitView { Id = o.Id, Name = o.Name, Worn = o.Id == Wearing(run)?.Id }).ToList()
-                : [],
+            Clothes = ClothesView(run),
         };
     }
 
@@ -471,10 +470,17 @@ public partial class RunService(
                       "What she finds she hands over to {{user}}.");
         sb.AppendLine($"- So far she has come home from {run.Progress.Count} run(s), and will go as far as: {string.Join(", ", open)}.");
 
-        var wearing = Wearing(run);
-        foreach (var outfit in Outfits(run).Where(o => o.About.Length > 0))
+        var wearing = wardrobe.Worn(scope, companion, card);
+        foreach (var outfit in wardrobe.Outfits(scope, companion, card).Where(o => o.About.Length > 0))
         {
-            sb.AppendLine($"- {outfit.About} {(outfit.Id == wearing?.Id ? outfit.Worn : outfit.Kept)}".TrimEnd());
+            sb.AppendLine($"- {outfit.About} {(outfit.Id == wearing.Outfit?.Id ? outfit.Worn : outfit.Kept)}".TrimEnd());
+        }
+
+        var given = new[] { wearing.TopGiven ? $"a top called \"{wearing.Top!.Name}\"" : null, wearing.BottomGiven ? $"trousers called \"{wearing.Bottom!.Name}\"" : null }
+            .OfType<string>().ToList();
+        if (given.Count > 0)
+        {
+            sb.AppendLine($"- {{{{user}}}} picked something out of their own clothes for her to go out in: {string.Join(" and ", given)}. That is what she wears on raids now, until {{{{user}}}} picks something else.");
         }
 
         var progress = run.Progress;

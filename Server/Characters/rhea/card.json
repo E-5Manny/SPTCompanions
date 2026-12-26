@@ -16,24 +16,32 @@
   },
 
   "outfits": [
-    { "id": "field", "name": "field top" },
+    {
+      "id": "field",
+      "name": "Field top",
+      "suite": "675698eafb0f45813a055a36",
+      "bottom": "5cde9e957d6c8b0474535da7",
+      "bottomName": "Field trousers"
+    },
     {
       "id": "adik",
       "name": "ADIK jacket",
       "needs": "adik-jacket",
-      "body": "5cdea33e7d6c8b0474535dac",
-      "hands": "5df8ead786f774530571b14b",
-      "portrait": "portrait-adik.jpg",
-      "geared": "portrait-geared-adik.jpg",
+      "suite": "5cdea42e7d6c8b0474535dad",
       "about": "{{char}} has a black ADIK track jacket with white stripes down the arms. On leave, back when her squad was alive, she tried it on four times in the ADIK shop at the mall on Interchange and never bought it. She and {{user}} found it there in a box, put by for her by the girl on the till, with a note in Russian: for the blonde soldier, next leave. She keeps the note in the lining of her vest. She is prouder of the jacket than she lets on.",
       "worn": "She goes out in it now, under her vest, in place of the black long-sleeve.",
-      "kept": "She goes out in her usual black long-sleeve, and the jacket stays in the bunker.",
+      "kept": "She goes out in something else for now, and the jacket stays in the bunker.",
       "lines": {
         "morning": ["in the ADIK jacket, drinking last night's coffee"],
         "evening": ["in the ADIK jacket, daring anybody to mention it", "getting a mark out of the ADIK jacket with a corner of gauze"],
         "late-evening": ["reading by flashlight with the ADIK jacket round her shoulders"]
       }
     }
+  ],
+
+  "portraits": [
+    { "id": "field", "name": "Field top", "suite": "675698eafb0f45813a055a36", "picture": "portrait.jpg", "geared": "portrait-geared.jpg" },
+    { "id": "adik", "name": "ADIK jacket", "suite": "5cdea42e7d6c8b0474535dad", "picture": "portrait-adik.jpg", "geared": "portrait-geared-adik.jpg" }
   ],
 
   "traderId": "067805d9262a57290d3276df",

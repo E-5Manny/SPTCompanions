@@ -35,7 +35,7 @@ $stage = Join-Path $root "Release\stage"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 $serverOut = Join-Path $stage "$ServerFolder\user\mods\$modFolder"
 $clientOut = Join-Path $stage "BepInEx\plugins\$modFolder"
-New-Item -ItemType Directory -Force -Path $serverOut, (Join-Path $clientOut "Portraits") | Out-Null
+New-Item -ItemType Directory -Force -Path $serverOut, $clientOut | Out-Null
 
 Copy-Item "$root\Server\bin\Release\$modFolder\SPTCompanions.Server.dll" $serverOut
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
@@ -43,7 +43,6 @@ Copy-Item "$root\Server\db" $serverOut -Recurse
 # The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
 Copy-Item "$root\README.md" $serverOut
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
-Copy-Item "$root\Client\Portraits\README.txt" (Join-Path $clientOut "Portraits")
 
 $zip = Join-Path $root "Release\$modFolder-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }

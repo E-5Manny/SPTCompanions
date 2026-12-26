@@ -335,27 +335,8 @@ public class CompanionScreen : MonoBehaviour
         }
     }
 
-    /// <summary>Called by the picker after a successful upload or removal.</summary>
-    public void OnPortraitChanged(string companionId, int version, Texture2D texture)
-    {
-        if (Current != null && Current.Id == companionId)
-        {
-            Current.PortraitVersion = version;
-            Current.PortraitFile = texture != null ? "set" : null;
-        }
-
-        var summary = _boot?.Companions.FirstOrDefault(c => c.Id == companionId);
-        if (summary != null)
-        {
-            summary.PortraitVersion = texture != null ? version : 0;
-        }
-
-        PortraitCache.Store(companionId, texture != null ? version : 0, texture);
-        ApplyPortrait(companionId, texture);
-    }
-
     /// <summary>
-    /// The server moved a portrait on by itself (a story character dressed for a loot run, or back
+    /// Her portrait is another one (picked, or she changed clothes, or is dressed for a loot run or back
     /// from one): picks up the new picture everywhere it shows.
     /// </summary>
     public async void OnPortraitVersion(string companionId, int version)

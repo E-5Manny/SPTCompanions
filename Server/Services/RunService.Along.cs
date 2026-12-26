@@ -362,10 +362,10 @@ public partial class RunService
         var look = run.Card.Appearance!;
         var customization = bot.Customization!;
         customization.Head = Look(look.Head, customization.Head, "head");
-        var outfit = Wearing(run);
-        customization.Body = Look(Worn(outfit?.Body, look.Body), customization.Body, "body");
-        customization.Hands = Look(Worn(outfit?.Hands, look.Hands), customization.Hands, "hands");
-        customization.Feet = Look(Worn(outfit?.Feet, look.Feet), customization.Feet, "feet");
+        var clothes = wardrobe.Worn(run.Scope, run.Companion, run.Card);
+        customization.Body = Look(clothes.Top?.Body ?? look.Body, customization.Body, "body");
+        customization.Hands = Look(clothes.Top?.Hands ?? look.Hands, customization.Hands, "hands");
+        customization.Feet = Look(clothes.Bottom?.Feet ?? look.Feet, customization.Feet, "feet");
         customization.Voice = Look(look.Voice, customization.Voice, "voice");
 
         // Tougher than a PMC: every limb, and the head by its own number (so one stray round to it doesn't take her down)
@@ -417,29 +417,53 @@ public partial class RunService
         return generated;
     }
 
-    /// <summary>The outfit's part when it has one the game knows, otherwise her own.</summary>
-    private string Worn(string? id, string own) =>
-        id is { Length: > 0 } && MongoId.IsValidMongoId(id) && templates.Customization.ContainsKey(id) ? id : own;
+    /// <summary>What she wears on raids and what else she could, for the page. Null when she has no look for a raid.</summary>
+    private RunClothesView? ClothesView(Run run)
+    {
+        if (run.Card.Appearance is not { } look || run.Card.Outfits.Count == 0)
+        {
+            return null;
+        }
 
-    /// <summary>What she has to wear on a raid so far, in the order she gets it.</summary>
-    private List<CharacterOutfit> Outfits(Run run) =>
-        run.Card.Outfits.Where(o => o.Needs.Length == 0 || scenes.IsUnlocked(run.Scope, run.Companion, o.Needs)).ToList();
+        var worn = wardrobe.Worn(run.Scope, run.Companion, run.Card);
+        return new RunClothesView
+        {
+            Wearing = string.Join(", ", new[] { worn.Top?.Name ?? run.Card.Outfits[0].Name, worn.BottomGiven ? worn.Bottom!.Name : null }.OfType<string>()),
+            Head = look.Head,
+            Tops = Views(wardrobe.TopsFor(run.Scope, run.SessionId, run.Companion, run.Card), worn.Top),
+            Bottoms = Views(wardrobe.BottomsFor(run.SessionId, run.Card), worn.Bottom),
+        };
 
-    /// <summary>What she wears: the player's choice, otherwise the last thing she got.</summary>
-    private CharacterOutfit? Wearing(Run run) => CharacterOutfit.Choose(Outfits(run), run.Progress.Outfit);
+        // One she was given and the player no longer has unlocked is still on her, so it is still in the list
+        static List<RunGarmentView> Views(List<WardrobeService.Garment> choices, WardrobeService.Garment? on) =>
+            (on == null || choices.Any(g => g.Id == on.Id) ? choices : [.. choices, on])
+            .Select(g => new RunGarmentView { Id = g.Id, Name = g.Name, Hers = g.Hers, Worn = g.Id == on?.Id, Body = g.Body, Hands = g.Hands, Feet = g.Feet }).ToList();
+    }
 
-    /// <summary>Has her wear something else, from the next raid on (her body is made when a raid loads).</summary>
-    public Task<RunsStateResponse> OutfitAsync(string sessionId, string companionId, string outfitId) =>
+    /// <summary>Has her wear something else, from the next raid on (her body is made when a raid loads). Null leaves the top or the trousers as they are.</summary>
+    public Task<RunsStateResponse> ClothesAsync(string sessionId, string companionId, string? top, string? bottom) =>
         With(sessionId, companionId, run =>
         {
-            var outfit = Outfits(run).FirstOrDefault(o => o.Id == outfitId) ?? throw new ChatException("She doesn't have that.", "run_outfit");
-            if (Wearing(run)?.Id != outfit.Id)
+            if ((top != null && wardrobe.TopsFor(run.Scope, run.SessionId, run.Companion, run.Card).All(g => g.Id != top))
+                || (bottom != null && wardrobe.BottomsFor(run.SessionId, run.Card).All(g => g.Id != bottom)))
             {
-                // Her portrait goes with what she wears, so the game fetches it again
+                throw new ChatException("You don't have that to give her.", "run_clothes");
+            }
+
+            var before = wardrobe.Portrait(run.Scope, run.SessionId, run.Companion, run.Card)?.Id;
+            if (top != null)
+            {
+                run.Progress.Top = top;
+                run.Progress.Outfit = null;
+            }
+
+            run.Progress.Bottom = bottom ?? run.Progress.Bottom;
+            if (wardrobe.Portrait(run.Scope, run.SessionId, run.Companion, run.Card)?.Id != before)
+            {
+                // Her portrait goes with what she wears unless one was picked, so the game fetches it again
                 run.Companion.PortraitVersion++;
             }
 
-            run.Progress.Outfit = outfit.Id;
             run.Scope.MarkDataDirty();
             return null;
         });

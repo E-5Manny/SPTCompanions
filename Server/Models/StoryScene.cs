@@ -45,6 +45,9 @@ public record SceneSpot
 {
     /// <summary>What the player is told it is: "the front doors".</summary>
     [JsonPropertyName("label")] public string Label { get; set; } = "";
+
+    /// <summary>How she tells the player the way when asked: only what she has seen, or that they have been there.</summary>
+    [JsonPropertyName("way")] public string Way { get; set; } = "";
     [JsonPropertyName("x")] public double? X { get; set; }
     [JsonPropertyName("y")] public double? Y { get; set; }
     [JsonPropertyName("z")] public double? Z { get; set; }

@@ -1,10 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using SPTCompanions.Client.Net;
-using SPTCompanions.Client.Util;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,17 +8,19 @@ using UnityEngine.UI;
 namespace SPTCompanions.Client.UI;
 
 /// <summary>
-/// Portrait chooser: a gallery of images from the plugin's Portraits folder, plus a Windows file
-/// browser for anything else. Images are resized client-side before uploading.
+/// "Change portrait": her own portraits, the ones in clothes she can wear by now. The first choice has none picked,
+/// so her portrait goes with what she wears.
 /// </summary>
 public class PortraitPicker
 {
-    private const int MaxGallery = 48;
-    private static readonly string[] Extensions = { ".png", ".jpg", ".jpeg" };
+    private const float CellWidth = 180f;
+    private const float PictureHeight = 240f;
+    private const float CellHeight = 274f;
+    private const float Gap = 14f;
+    private const int PerRow = 4;
 
     private readonly CompanionScreen _screen;
-    private readonly List<Texture2D> _thumbnails = new List<Texture2D>();
-    private Companion _companion;
+    private readonly List<Texture2D> _pictures = new List<Texture2D>();
     private bool _busy;
 
     public PortraitPicker(CompanionScreen screen)
@@ -30,189 +28,142 @@ public class PortraitPicker
         _screen = screen;
     }
 
-    public void Open(Companion companion)
+    public async void Open(Companion companion)
     {
-        _companion = companion;
-        var hasPortrait = companion.PortraitFile != null;
-
-        var actions = new List<(string, ButtonStyle, Action)>
-        {
-            ("Cancel", ButtonStyle.Ghost, null),
-            ("Open folder", ButtonStyle.Secondary, OpenFolder),
-        };
-        if (hasPortrait)
-        {
-            actions.Add(("Remove portrait", ButtonStyle.Danger, Remove));
-        }
-
-        actions.Add(("Browse files...", ButtonStyle.Primary, Browse));
-
-        var extra = _screen.Modal.Show(
-            $"Portrait for {companion.Name}",
-            "Pick an image from your Portraits folder, or browse for any PNG or JPG. Tall images (3:4) look best.",
-            980,
-            actions.ToArray());
-        _screen.Modal.OnHidden = ReleaseThumbnails;
-
-        BuildGallery(extra);
-    }
-
-    private void BuildGallery(RectTransform parent)
-    {
-        ReleaseThumbnails();
-        var files = ListImages();
-        if (files.Count == 0)
-        {
-            var hint = UIKit.Text(parent,
-                $"Your Portraits folder is empty. Drop images into:\n<color=#{Theme.ToHex(Theme.AccentBright)}>{CompanionsPlugin.PortraitFolder}</color>",
-                Theme.FontS, Theme.TextDim);
-            hint.lineSpacing = 8f;
-            return;
-        }
-
-        var scroll = UIKit.Scroll(parent, out var content);
-        UIKit.Layout(scroll, minHeight: 460, preferredHeight: 460, flexibleWidth: 1);
-        var grid = content.gameObject.AddComponent<GridLayoutGroup>();
-        grid.cellSize = new Vector2(144, 192);
-        grid.spacing = new Vector2(12, 12);
-        grid.padding = UIKit.Pad(2, 14, 2, 2);
-
-        foreach (var file in files)
-        {
-            Texture2D texture = null;
-            try
-            {
-                var info = new FileInfo(file);
-                if (info.Length <= 12 * 1024 * 1024)
-                {
-                    texture = ImageTools.Decode(File.ReadAllBytes(file));
-                }
-            }
-            catch (Exception ex)
-            {
-                CompanionsPlugin.Log.LogWarning($"Skipping portrait {file}: {ex.Message}");
-            }
-
-            if (texture == null)
-            {
-                continue;
-            }
-
-            _thumbnails.Add(texture);
-            var path = file;
-            var cell = UIKit.Box(content, "Cell", Theme.Border, raycast: true);
-            var button = cell.gameObject.AddComponent<Button>();
-            button.targetGraphic = cell;
-            var colors = button.colors;
-            colors.normalColor = Theme.Border;
-            colors.highlightedColor = Theme.AccentBright;
-            colors.pressedColor = Theme.Accent;
-            colors.selectedColor = Theme.Border;
-            button.colors = colors;
-            button.onClick.AddListener(() => Upload(path));
-
-            var view = PortraitView.Create(cell.transform, "Thumb", 24);
-            UIKit.Stretch((RectTransform)view.transform, 2, 2, 2, 2);
-            view.Set(texture, Path.GetFileNameWithoutExtension(file));
-        }
-    }
-
-    private static List<string> ListImages()
-    {
-        try
-        {
-            return Directory.GetFiles(CompanionsPlugin.PortraitFolder)
-                .Where(f => Extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .Take(MaxGallery)
-                .ToList();
-        }
-        catch
-        {
-            return new List<string>();
-        }
-    }
-
-    private async void Browse()
-    {
-        var path = await FileDialog.PickImageAsync("Choose a portrait", CompanionsPlugin.PortraitFolder);
-        if (!string.IsNullOrEmpty(path))
-        {
-            Upload(path);
-        }
-    }
-
-    private static void OpenFolder()
-    {
-        Application.OpenURL("file:///" + CompanionsPlugin.PortraitFolder.Replace('\\', '/'));
-    }
-
-    private async void Upload(string path)
-    {
-        if (_busy || _companion == null)
+        if (_busy)
         {
             return;
         }
 
         _busy = true;
-        _screen.Modal.Hide();
-        var companion = _companion;
-        Texture2D preview = null;
         try
         {
-            var original = await Task.Run(() => File.ReadAllBytes(path));
-            var data = ImageTools.PrepareUpload(original, out preview);
-            var ext = data.Length > 1 && data[0] == 0x89 ? ".png" : ".jpg";
-            var response = await CompanionApi.SetPortrait(companion.Id, Path.GetFileNameWithoutExtension(path) + ext, data);
-            _screen.OnPortraitChanged(companion.Id, response.Version, preview);
-            preview = null; // now owned by the cache
-            _screen.ShowToast("Portrait updated.");
+            var response = await CompanionApi.PortraitChoices(companion.Id);
+            if (CompanionScreen.IsOpen && _screen.Current?.Id == companion.Id)
+            {
+                Show(companion, response.Choices);
+            }
         }
         catch (ApiException ex)
         {
             _screen.ShowToast(ex.Message, error: true);
         }
-        catch (Exception ex)
-        {
-            CompanionsPlugin.Log.LogWarning($"Portrait upload failed: {ex}");
-            _screen.ShowToast("Couldn't read that image.", error: true);
-        }
         finally
         {
-            if (preview != null)
-            {
-                UnityEngine.Object.Destroy(preview);
-            }
-
             _busy = false;
         }
     }
 
-    private async void Remove()
+    private void Show(Companion companion, List<PortraitChoice> choices)
     {
-        var companion = _companion;
+        var body = _screen.Modal.Show(
+            $"{companion.Name}'s portrait",
+            "Her portrait goes with what she wears, when there is one in it. Pick one to keep it whatever she has on.",
+            2 * 32 + PerRow * CellWidth + (PerRow - 1) * Gap + 20f,
+            ("Close", ButtonStyle.Ghost, null));
+        Release();
+        _screen.Modal.OnHidden = Release;
+
+        var rows = Mathf.Min(2, (choices.Count + PerRow - 1) / PerRow);
+        var height = rows * CellHeight + (rows - 1) * Gap + 4f;
+        var scroll = UIKit.Scroll(body, out var content);
+        UIKit.Layout(scroll, minHeight: height, preferredHeight: height, flexibleWidth: 1);
+        var grid = content.gameObject.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(CellWidth, CellHeight);
+        grid.spacing = new Vector2(Gap, Gap);
+        grid.padding = UIKit.Pad(2, 2, 2, 2);
+        foreach (var choice in choices)
+        {
+            Cell(content, companion, choice);
+        }
+    }
+
+    private void Cell(Transform parent, Companion companion, PortraitChoice choice)
+    {
+        var cell = UIKit.Node("Portrait", parent);
+        var frame = UIKit.Box(cell, "Frame", Color.white, raycast: true);
+        Top(frame.rectTransform, 0f, PictureHeight);
+        var button = frame.gameObject.AddComponent<Button>();
+        button.targetGraphic = frame;
+        var colors = button.colors;
+        colors.normalColor = colors.selectedColor = choice.Picked ? Theme.Accent : Theme.Border;
+        colors.highlightedColor = Theme.AccentBright;
+        colors.pressedColor = Theme.Accent;
+        button.colors = colors;
+        button.onClick.AddListener(() => Pick(companion, choice));
+
+        Texture2D picture = null;
         try
         {
-            var response = await CompanionApi.ClearPortrait(companion.Id);
-            _screen.OnPortraitChanged(companion.Id, response.Version, null);
-            _screen.ShowToast("Portrait removed.");
+            picture = string.IsNullOrEmpty(choice.DataBase64) ? null : ImageTools.Decode(Convert.FromBase64String(choice.DataBase64));
+        }
+        catch (FormatException ex)
+        {
+            CompanionsPlugin.Log.LogWarning($"Portrait {choice.Id} can't be shown: {ex.Message}");
+        }
+
+        if (picture != null)
+        {
+            _pictures.Add(picture);
+        }
+
+        var view = PortraitView.Create(frame.transform, "Picture", 24);
+        UIKit.Stretch((RectTransform)view.transform, 3, 3, 3, 3);
+        view.Set(picture, companion.Name);
+
+        var name = UIKit.Text(cell, choice.Name, Theme.FontXS, choice.Picked ? Theme.AccentBright : Theme.TextDim, TextAlignmentOptions.Top, wrap: false);
+        Top(name.rectTransform, PictureHeight + 8f, CellHeight - PictureHeight - 8f);
+    }
+
+    /// <summary>A strip across the cell, so far from its top.</summary>
+    private static void Top(RectTransform rect, float from, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.offsetMin = new Vector2(0f, -from - height);
+        rect.offsetMax = new Vector2(0f, -from);
+    }
+
+    private async void Pick(Companion companion, PortraitChoice choice)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _screen.Modal.Hide();
+        if (choice.Picked)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var response = await CompanionApi.PickPortrait(companion.Id, choice.Id);
+            _screen.OnPortraitVersion(companion.Id, response.Version);
         }
         catch (ApiException ex)
         {
             _screen.ShowToast(ex.Message, error: true);
         }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    private void ReleaseThumbnails()
+    private void Release()
     {
-        foreach (var texture in _thumbnails)
+        foreach (var picture in _pictures)
         {
-            if (texture != null)
+            if (picture != null)
             {
-                UnityEngine.Object.Destroy(texture);
+                UnityEngine.Object.Destroy(picture);
             }
         }
 
-        _thumbnails.Clear();
+        _pictures.Clear();
     }
 }

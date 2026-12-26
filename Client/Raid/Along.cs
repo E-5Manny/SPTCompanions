@@ -1277,15 +1277,9 @@ internal static class Along
             CalledOut[person.ProfileId] = Time.time;
             _nextCallout = Time.time + 4f;
 
-            var facing = Main.Transform.forward;
-            facing.y = 0f;
-            var toward = person.Position - Main.Position;
-            toward.y = 0f;
-            var angle = Vector3.SignedAngle(facing, toward, Vector3.up);
-            var side = angle > 0f ? "right" : "left";
+            var where = Side(person.Position, out var angle, out var away);
             var a = Mathf.Abs(angle);
-            var where = a <= 30f ? "front" : a <= 75f ? $"front-{side}" : a <= 120f ? side : a <= 150f ? $"behind-{side}" : "behind";
-            var metres = Mathf.Max(10, Mathf.RoundToInt(toward.magnitude / 10f) * 10);
+            var metres = Mathf.Max(10, Mathf.RoundToInt(away / 10f) * 10);
             var what = Kind(person.Profile?.Info?.Settings?.Role, person.Side);
             EFT.Communications.NotificationManager.DisplayMessageNotification($"{_name}: {what}, {where}, {metres} m");
             if (CompanionsPlugin.RaidTrace.Value)
@@ -1302,6 +1296,20 @@ internal static class Along
         {
             TraceOnce($"couldn't call out a contact: {ex.Message}");
         }
+    }
+
+    /// <summary>Which side of the player a place is on, as she says it, with the angle (right is positive) and the distance on the flat.</summary>
+    internal static string Side(Vector3 place, out float angle, out float away)
+    {
+        var facing = Main.Transform.forward;
+        facing.y = 0f;
+        var toward = place - Main.Position;
+        toward.y = 0f;
+        angle = Vector3.SignedAngle(facing, toward, Vector3.up);
+        away = toward.magnitude;
+        var side = angle > 0f ? "right" : "left";
+        var a = Mathf.Abs(angle);
+        return a <= 30f ? "front" : a <= 75f ? $"front-{side}" : a <= 120f ? side : a <= 150f ? $"behind-{side}" : "behind";
     }
 
     internal static string Kind(WildSpawnType? role, EPlayerSide side)

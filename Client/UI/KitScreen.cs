@@ -46,10 +46,11 @@ public static class KitScreen
     /// <summary>
     /// Closes the Companions screen and shows the kit stored under <paramref name="area"/>, with
     /// <paramref name="title"/> where the game would say "MANNEQUIN 1".
+    /// <paramref name="wardrobe"/> is what she can wear, for the dropdowns put on the screen (none without it).
     /// <paramref name="closed"/> runs once the player backs out of it. Returns null when the screen
     /// opened, otherwise what to tell the player.
     /// </summary>
-    public static string Open(int area, string title, Action closed)
+    internal static string Open(int area, string title, Action closed, KitClothes.Wardrobe wardrobe = null)
     {
         try
         {
@@ -81,6 +82,7 @@ public static class KitScreen
             _closed = closed;
             _title = title;
             _reopenFrame = -1;
+            KitClothes.Current = wardrobe;
 
             CompanionScreen.Close(force: true);
             var show = AccessTools.Method(controllerType, "ShowScreen");
@@ -177,6 +179,11 @@ public static class KitScreen
     /// <summary>Called when the game closes that screen; <paramref name="movingOn"/> is true when it only made way for another one (presets).</summary>
     internal static void OnClosed(object controller, bool movingOn)
     {
+        if (controller != null && ReferenceEquals(controller, _controller))
+        {
+            KitClothes.Hide();
+        }
+
         if (!movingOn && controller != null && ReferenceEquals(controller, _controller))
         {
             _controller = null;
@@ -194,7 +201,13 @@ public static class KitScreen
     {
         if (_areaData == null || string.IsNullOrEmpty(_title) || !ReferenceEquals(Field(screen, "_mainAreaData"), _areaData))
         {
+            KitClothes.Hide();
             return;
+        }
+
+        if (screen is Component shown)
+        {
+            KitClothes.Show(shown);
         }
 
         if (Field(screen, "_tabs") is not IEnumerable tabs)
@@ -214,6 +227,7 @@ public static class KitScreen
 
     internal static void Tick()
     {
+        KitClothes.Tick();
         if (_reopenFrame < 0 || Time.frameCount < _reopenFrame)
         {
             return;

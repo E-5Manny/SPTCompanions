@@ -45,6 +45,7 @@ internal static class Talk
     private static State _state = State.Idle;
     private static int _raid;
     private static bool _asked;
+    private static bool _answered;
     private static float _askAt;
     private static float _comingSince;
     private static string _companionId;
@@ -99,6 +100,7 @@ internal static class Talk
         try
         {
             Run();
+            MarkOnMap();
         }
         catch (Exception ex)
         {
@@ -226,6 +228,7 @@ internal static class Talk
         _asked = true;
         if (!TalkPause.Hooked)
         {
+            _answered = true;
             return;
         }
 
@@ -238,6 +241,7 @@ internal static class Talk
                 return;
             }
 
+            _answered = true;
             _companionId = answer.CompanionId;
             _due = answer.Scenes.Where(s => Marked(s.Spot)).ToList();
             foreach (var scene in _due.Where(s => !Announced.Contains(s.Id)))
@@ -245,7 +249,7 @@ internal static class Talk
                 Announced.Add(scene.Id);
                 CompanionsPlugin.Log.LogInfo($"{Tag}: she has the scene {scene.Id} here, at {scene.Spot.Label} "
                                              + $"({scene.Spot.X:0.0}, {scene.Spot.Y:0.0}, {scene.Spot.Z:0.0}){(scene.Resume ? ", left half-way" : "")}.");
-                Tell($"{Along.Name} wants to stop at {scene.Spot.Label}.");
+                Tell($"{Along.Name} wants to stop at {scene.Spot.Label}.{HowToAsk}");
             }
         }
         catch (Exception ex)
@@ -258,6 +262,91 @@ internal static class Talk
 
     private static bool At(Player main, SceneSpot spot) =>
         Marked(spot) && Vector3.Distance(main.Position, new Vector3(spot.X.Value, spot.Y.Value, spot.Z.Value)) <= spot.Radius;
+
+    // ---------- where she wants to go ----------
+
+    private const float GoalFor = 10f;
+    private static readonly List<SceneSpot> Marks = new List<SceneSpot>();
+    private static float _nextMark;
+
+    /// <summary>The spot she last told the way to, marked on screen until <see cref="GoalUntil"/>.</summary>
+    internal static SceneSpot Goal { get; private set; }
+    internal static float GoalUntil { get; private set; }
+
+    /// <summary>Every spot she wants to stop at now, for a map: the one a scene goes on at, else where each could start.</summary>
+    internal static IReadOnlyList<SceneSpot> OnMap => Marks;
+
+    internal static Vector3 PlaceOf(SceneSpot spot) => new Vector3(spot.X.Value, spot.Y.Value, spot.Z.Value);
+
+    private static string HowToAsk =>
+        CompanionsPlugin.RaidWheelKey.Value.MainKey != KeyCode.None && CompanionsPlugin.RaidFollow.Value ? " Ask her the way from the order wheel." : "";
+
+    private static SceneSpot Nearest(Player main) => _live
+        ? Marked(_where) ? _where : null
+        : _due.Where(s => Marked(s.Spot)).Select(s => s.Spot).OrderBy(s => (PlaceOf(s) - main.Position).sqrMagnitude).FirstOrDefault();
+
+    /// <summary>Why she can't tell the way, greyed on the wheel; null when she can.</summary>
+    internal static string WayRefusal()
+    {
+        var main = Along.Main;
+        if (Along.IsDown)
+        {
+            return "she's down";
+        }
+
+        if (main == null || !_answered)
+        {
+            return "give her a moment";
+        }
+
+        var spot = Nearest(main);
+        return spot == null ? "nowhere on this map" : At(main, spot) ? "you're there" : null;
+    }
+
+    /// <summary>"Where to?" on the wheel: her words for the nearest spot, how far and on which side, and a marker over it for a while.</summary>
+    internal static void AskTheWay()
+    {
+        var main = Along.Main;
+        var spot = main == null ? null : Nearest(main);
+        if (spot == null)
+        {
+            return;
+        }
+
+        var place = PlaceOf(spot);
+        var side = Along.Side(place, out _, out var away);
+        var up = place.y - main.Position.y;
+
+        // Only close by does a floor or a roof matter; far off it is just the lie of the land
+        var height = away > 60f || Mathf.Abs(up) < 3f ? "" : up > 0f ? ", above you" : ", below you";
+        var words = string.IsNullOrEmpty(spot.Way) ? char.ToUpperInvariant(spot.Label[0]) + spot.Label.Substring(1) + "." : spot.Way;
+        Goal = spot;
+        GoalUntil = Time.time + GoalFor;
+        EFT.Communications.NotificationManager.DisplayMessageNotification($"{Along.Name}: {words} {Metres(away)} m, {side}{height}.",
+            EFT.Communications.ENotificationDurationType.Long);
+        CompanionsPlugin.Log.LogInfo($"{Tag}: she told you the way to {spot.Label}: {away:0} m, {side}{height}.");
+    }
+
+    internal static int Metres(float away) => away < 30f ? Mathf.RoundToInt(away) : Mathf.RoundToInt(away / 10f) * 10;
+
+    /// <summary>Keeps Dynamic Maps' marks (when it is there) in step with where she wants to go.</summary>
+    private static void MarkOnMap()
+    {
+        if (Time.unscaledTime < _nextMark)
+        {
+            return;
+        }
+
+        _nextMark = Time.unscaledTime + 0.5f;
+        var now = _live ? new List<SceneSpot> { _where } : _due.Select(s => s.Spot).ToList();
+        now.RemoveAll(s => !Marked(s));
+        if (!now.SequenceEqual(Marks))
+        {
+            Marks.Clear();
+            Marks.AddRange(now);
+            MapMarks.Changed();
+        }
+    }
 
     private static bool Here(Player main, out RaidScene scene)
     {
@@ -423,6 +512,7 @@ internal static class Talk
         Leave("it is over");
         _live = false;
         _where = null;
+        Goal = null;
         Pages.Clear();
         _replies = null;
 
@@ -436,7 +526,11 @@ internal static class Talk
         Leave("the raid is over");
         _raid++;
         _asked = false;
+        _answered = false;
         _askAt = Time.time + 15f;
+        Goal = null;
+        GoalUntil = 0f;
+        Marks.Clear();
         _live = false;
         _where = null;
         _starting = null;
@@ -560,7 +654,7 @@ internal static class Talk
             if (Along.Main != null && !At(Along.Main, _where))
             {
                 Leave($"it goes on at {_where.Label}");
-                Tell($"{Along.Name} wants to go on to {_where.Label}.");
+                Tell($"{Along.Name} wants to go on to {_where.Label}.{HowToAsk}");
                 return;
             }
         }

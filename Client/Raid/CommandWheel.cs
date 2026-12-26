@@ -15,12 +15,12 @@ namespace SPTCompanions.Client.Raid;
 
 /// <summary>
 /// The order wheel: hold its key, move the mouse toward an order, let go to give it (let go in the middle to cancel).
-/// Eight orders in a ring with the picked one's name in the middle and, greyed, why it can't be given now. "Stim me"
-/// turns the ring into her injectors, with their pictures: click one and she injects you. "Meds" turns it into Heal me
-/// (That's enough while a treatment is under way) and Treat Rhea, given with a click. While it is up the camera
+/// Eight orders in a ring with the picked one's name in the middle and, greyed, why it can't be given now. "Meds" turns
+/// the ring into Heal me (That's enough while a treatment is under way), Treat Rhea and Stim me, given with a click;
+/// Stim me turns it into her injectors, with their pictures: click one and she injects you. While it is up the camera
 /// stays still and the gun doesn't fire (<see cref="Patches.InputBlockPatch"/>); the player can still walk.
 /// Its own overlay canvas, made the first time it is needed, kept across raids. Also draws the marker of a
-/// Go there / Watch there spot.
+/// Go there / Watch there spot, and of the place she wants to stop at when asked ("Where to?").
 /// </summary>
 internal static class CommandWheel
 {
@@ -33,7 +33,7 @@ internal static class CommandWheel
     private const float PickFrom = 28f;
     private const float Sensitivity = 6f;
     private const float RefreshEvery = 0.2f;
-    private const int StimSlot = 5;
+    private const int WaySlot = 5;
     private const int MedsSlot = 4;
 
     private enum Mode
@@ -44,7 +44,8 @@ internal static class CommandWheel
         Meds,
     }
 
-    // The Meds ring: Heal me (or That's enough), Treat Rhea
+    // The Meds ring: Heal me (or That's enough), Treat Rhea, Stim me (which turns it into her injectors)
+    private const int StimEntry = 2;
     private static int _medsCount;
 
     private static Mode _mode = Mode.Closed;
@@ -87,6 +88,8 @@ internal static class CommandWheel
     private static RectTransform _dot;
     private static RectTransform _marker;
     private static UnityEngine.UI.Image _markerImage;
+    private static RectTransform _goal;
+    private static TextMeshProUGUI _goalText;
 
     /// <summary>Up, so the patch on the game's input freezes the camera and the trigger.</summary>
     internal static bool BlocksInput => _mode != Mode.Closed;
@@ -145,6 +148,7 @@ internal static class CommandWheel
         try
         {
             Marker();
+            GoalMarker();
             var key = CompanionsPlugin.RaidWheelKey.Value;
             if (_mode == Mode.Closed)
             {
@@ -344,8 +348,7 @@ internal static class CommandWheel
 
         Set(MedsSlot, "Meds  ›", null, Icons.Heal, OpenMeds);
 
-        var stimWhy = Support.StimRefusal() ?? (Support.Stims(her).Count == 0 ? "she has no injectors" : null);
-        Set(StimSlot, "Stim me  ›", stimWhy, Icons.Stim, OpenStims);
+        Set(WaySlot, "Where to?", Talk.WayRefusal(), Icons.Way, Talk.AskTheWay);
 
         var bagWhy = distance > Support.BagReach ? $"she's {distance:0} m off: get closer" : Support.BagRefusal(distance);
         Set(6, "Open her bag", bagWhy, Icons.Bag, Support.OpenBag);
@@ -388,13 +391,6 @@ internal static class CommandWheel
         }
 
         var give = slot.Give;
-        if (picked == StimSlot)
-        {
-            // The ring turns into her injectors and stays up for a click
-            OpenStims();
-            return;
-        }
-
         if (picked == MedsSlot)
         {
             OpenMeds();
@@ -415,7 +411,7 @@ internal static class CommandWheel
         FillMeds();
     }
 
-    /// <summary>The Meds ring's entries as they stand now: Heal me (That's enough while a treatment is under way), Treat Rhea.</summary>
+    /// <summary>The Meds ring's entries as they stand now: Heal me (That's enough while a treatment is under way), Treat Rhea, Stim me.</summary>
     private static void FillMeds()
     {
         _nextRefresh = Time.time + RefreshEvery;
@@ -429,7 +425,9 @@ internal static class CommandWheel
         }
 
         Set(1, $"Treat {Along.Name}", Support.TreatRefusal(), Icons.Heal, Support.TreatRhea);
-        _medsCount = 2;
+        var stimWhy = Support.StimRefusal() ?? (Along.Bot == null || Support.Stims(Along.Bot).Count == 0 ? "she has no injectors" : null);
+        Set(StimEntry, "Stim me  ›", stimWhy, Icons.Stim, OpenStims);
+        _medsCount = 3;
     }
 
     private static void GiveMed()
@@ -451,6 +449,13 @@ internal static class CommandWheel
         if (CompanionsPlugin.RaidTrace.Value)
         {
             CompanionsPlugin.Log.LogInfo($"{Tag}: wheel: {slot.Label}.");
+        }
+
+        if (_picked == StimEntry)
+        {
+            // The ring turns into her injectors and stays up for another click
+            OpenStims();
+            return;
         }
 
         var give = slot.Give;
@@ -608,6 +613,52 @@ internal static class CommandWheel
         }
     }
 
+    /// <summary>
+    /// Over the place she wants to stop at, for a while after "Where to?": a diamond with the metres left. Off to a side,
+    /// above or behind the player it sits at the edge of the screen on that side.
+    /// </summary>
+    private static void GoalMarker()
+    {
+        var main = Along.Main;
+        var camera = Camera.main;
+        if (Time.time >= Talk.GoalUntil || Talk.Goal == null || Talk.BlocksInput || main == null || camera == null)
+        {
+            if (_goal != null && _goal.gameObject.activeSelf)
+            {
+                _goal.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        if (_host == null)
+        {
+            Build();
+        }
+
+        var place = Talk.PlaceOf(Talk.Goal);
+        var view = camera.WorldToViewportPoint(place + Vector3.up * 1.2f);
+        var from = new Vector2(view.x - 0.5f, view.y - 0.5f);
+        if (view.z <= 0f)
+        {
+            // Behind: mirrored by the projection, and pushed out to the edge
+            from = -from;
+            from = (from.sqrMagnitude < 0.0001f ? Vector2.down : from.normalized) * 2f;
+        }
+
+        const float edgeX = 0.46f;
+        const float edgeY = 0.42f;
+        var over = Mathf.Max(Mathf.Abs(from.x) / edgeX, Mathf.Abs(from.y) / edgeY);
+        if (over > 1f)
+        {
+            from /= over;
+        }
+
+        _goal.anchoredPosition = Vector2.Scale(from, _canvas.rect.size);
+        _goalText.text = $"{Vector3.Distance(place, main.Position):0} m";
+        _goal.gameObject.SetActive(true);
+    }
+
     private static void Build()
     {
         Theme.EnsureFont();
@@ -684,6 +735,20 @@ internal static class CommandWheel
         UIKit.Border(marker, Color.black);
         _marker.gameObject.SetActive(false);
 
+        _goal = UIKit.Node("Goal", _canvas);
+        Centre(_goal, new Vector2(18f, 18f));
+        var goal = UIKit.Box(_goal, "Diamond", Theme.AccentBright);
+        Centre(goal.rectTransform, new Vector2(18f, 18f));
+        goal.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        UIKit.Border(goal, Color.black);
+        var plate = UIKit.Box(_goal, "Back", new Color(0f, 0f, 0f, 0.6f));
+        Centre(plate.rectTransform, new Vector2(72f, 22f));
+        plate.rectTransform.anchoredPosition = new Vector2(0f, -26f);
+        _goalText = UIKit.Text(_goal, "", 16f, Theme.AccentBright, TextAlignmentOptions.Center, FontStyles.Bold, wrap: false);
+        Centre(_goalText.rectTransform, new Vector2(120f, 24f));
+        _goalText.rectTransform.anchoredPosition = new Vector2(0f, -26f);
+        _goal.gameObject.SetActive(false);
+
         _root.gameObject.SetActive(false);
     }
 
@@ -708,7 +773,16 @@ internal static class CommandWheel
     /// <summary>The wheel's icons, drawn in code as white glyphs (48 px, y up) and tinted by the slice.</summary>
     private static class Icons
     {
-        private static Sprite _wait, _follow, _go, _watch, _regroup, _heal, _enough, _stim, _bag, _search, _ring;
+        private static Sprite _wait, _follow, _go, _watch, _regroup, _heal, _enough, _stim, _bag, _search, _ring, _way;
+
+        // A signpost: two boards on a pole, one each way
+        internal static Sprite Way => _way ??= TaskBarHooks.Glyph("WheelWay", (x, y) =>
+        {
+            var pole = Rect(x, y, 22f, 6f, 26f, 43f);
+            var right = Mathf.Max(Rect(x, y, 16f, 29f, 34f, 38f), Tri(x, y, 34f, 29f, 34f, 38f, 41f, 33.5f));
+            var left = Mathf.Max(Rect(x, y, 14f, 16f, 32f, 25f), Tri(x, y, 14f, 16f, 14f, 25f, 7f, 20.5f));
+            return Mathf.Max(pole, Mathf.Max(right, left));
+        });
 
         // Two bars: hold
         internal static Sprite Wait => _wait ??= TaskBarHooks.Glyph("WheelWait", (x, y) =>

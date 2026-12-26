@@ -59,47 +59,124 @@ def prepare(copy):
 LOOK = []
 
 
-def clothes(scene, args, location, folder, page, companion):
-    """The scene gave her something to wear: on her from the raid after it, and the page changes her back."""
-    card = json.loads((folder.parent / "card.json").read_text(encoding="utf-8"))
-    own = card["appearance"]
-    new = next((o for o in card.get("outfits", []) if o.get("needs") in scene.get("effects", {}).get("unlocks", ["-"])), None)
+# Suites every save has or this one has unlocked, and one that costs money: BEAR Standard, USEC Commando
+BEAR_TOP, BEAR_BOTTOM, NOT_UNLOCKED = "5cd945d71388ce000a659dfb", "5cd946231388ce000d572fe3", "5d4da10986f77450fc65edc3"
+
+
+def gives(scene):
+    """The outfit a scene gives her, with the card it is in. (None, card) for most scenes."""
+    card = json.loads((SCENES.parent / "card.json").read_text(encoding="utf-8"))
+    return next((o for o in card.get("outfits", []) if o.get("needs") in scene.get("effects", {}).get("unlocks", ["-"])), None), card
+
+
+def worn(state):
+    clothes = state.get("clothes") or {}
+    return [g["id"] for kind in ("tops", "bottoms") for g in clothes.get(kind, []) if g["worn"]]
+
+
+def dress_up(scene, args, page, companion):
+    """Before the scene that gives her something: she can be dressed from the player's own clothes, and not in what the scene is about."""
+    new, card = gives(scene)
     if new is None:
         return
-    wore = lambda look, o: all(look.get(part.capitalize()) == (o.get(part) or own[part]) for part in ("body", "hands", "feet")) and look.get("Head") == own["head"]
-    check("in the raid it plays in she still wears her own", wore(LOOK[0], {}), json.dumps(LOOK[0])[:200])
-    check(f"in the next one the {new['name']}", wore(LOOK[1], new), json.dumps(LOOK[1])[:200])
-    check("the page has it, as worn", [o["id"] for o in page().get("outfits", []) if o["worn"]] == [new["id"]], json.dumps(page().get("outfits")))
-    changed = call("/companions/runs/outfit", {"companionId": companion, "outfit": card["outfits"][0]["id"]})
-    check("changed back on the page", [o["id"] for o in changed.get("outfits", []) if o["worn"]] == [card["outfits"][0]["id"]], json.dumps(changed)[:200])
-    check("something she doesn't have is refused", not call("/companions/runs/outfit", {"companionId": companion, "outfit": "ballgown"}).get("ok"))
-    raid(None, location)
-    check("and in the raid after that her own again", wore(LOOK[2], {}), json.dumps(LOOK[2])[:200])
+    own = card["outfits"][0]
+    dress = lambda top=None, bottom=None: call("/companions/runs/clothes", {"companionId": companion, "top": top, "bottom": bottom})
+    state = page()
+    tops, bottoms = ([g["id"] for g in state["clothes"][kind]] for kind in ("tops", "bottoms"))
+    names = {g["id"]: g["name"] for kind in ("tops", "bottoms") for g in state["clothes"][kind]}
+    print("  tops:", [names[i] for i in tops], "bottoms:", [names[i] for i in bottoms])
+    check("she starts in her own", worn(state) == [own["suite"], own["bottom"]] and state["clothes"]["wearing"] == own["name"], json.dumps(state["clothes"])[:300])
+    check("hers come first in the lists", tops[0] == own["suite"] and bottoms[0] == own["bottom"])
+    check("each thing once", len(set(tops)) == len(tops) and len(set(bottoms)) == len(bottoms))
+    check("the player's own side's are in them", BEAR_TOP in tops and BEAR_BOTTOM in bottoms)
+    check(f"the {new['name']} isn't in the list yet", new["suite"] not in tops)
+    check("and can't be given", not dress(new["suite"]).get("ok") and worn(page()) == [own["suite"], own["bottom"]])
+    offered = call("/companions/portrait/choices", {"companionId": companion})["choices"]
+    later = [p["id"] for p in card["portraits"] if p["suite"] == new["suite"]]
+    check("nor its portrait picked yet", [c["id"] for c in offered] == ["", card["portraits"][0]["id"]]
+          and all(call("/companions/portrait/pick", {"companionId": companion, "id": p}).get("ok") is False for p in later), str([c["id"] for c in offered]))
+    check("nor what the player hasn't unlocked", NOT_UNLOCKED not in tops and not dress(NOT_UNLOCKED).get("ok"))
+    check("nor trousers as a top, or rubbish", not dress(BEAR_BOTTOM).get("ok") and not dress("ballgown").get("ok"))
+    check("a top from the player's", worn(dress(BEAR_TOP)) == [BEAR_TOP, own["bottom"]])
+    state = dress(None, BEAR_BOTTOM)
+    check("then trousers, the top kept", worn(state) == [BEAR_TOP, BEAR_BOTTOM], json.dumps(state)[:200])
+    check("both in words", state["clothes"]["wearing"] == f"{names[BEAR_TOP]}, {names[BEAR_BOTTOM]}", state["clothes"]["wearing"])
     if args.mock:
-        call("/companions/chat/send", {"companionId": companion, "text": "Nice jacket.", "clientMessageId": "jacket-1"})
-        time.sleep(3)
-        with urllib.request.urlopen(args.mock + "/last-chat", timeout=10) as response:
-            system = json.load(response)["messages"][0]["content"]
-        told = next((line for line in system.splitlines() if "ADIK" in line and "track jacket" in line), "")
-        print("  told:", told)
+        told = told_of(args, companion, "clothes-0", "out of their own clothes")
+        check("the AI is told both by name", names[BEAR_TOP] in told and names[BEAR_BOTTOM] in told and "{{" not in told)
+
+
+def told_of(args, companion, message, what):
+    """The line of the prompt with something in it, as the AI got it for a message sent now."""
+    call("/companions/chat/send", {"companionId": companion, "text": "Nice outfit.", "clientMessageId": message})
+    time.sleep(3)
+    with urllib.request.urlopen(args.mock + "/last-chat", timeout=10) as response:
+        system = json.load(response)["messages"][0]["content"]
+    told = next((line for line in system.splitlines() if what in line), "")
+    print("  told:", told)
+    return told
+
+
+def clothes(scene, args, location, folder, page, companion):
+    """The scene gave her something to wear: on her from the raid after it, and her kit screen changes her back."""
+    new, card = gives(scene)
+    if new is None:
+        return
+    own, look = card["outfits"][0], card["appearance"]
+    table = json.loads((pathlib.Path(args.server_dir) / "SPT_Data/database/templates/customization.json").read_text(encoding="utf-8"))
+    part = lambda suite, name: table[suite]["_props"][name]
+    wore = lambda seen, top, bottom: seen == {**seen, "Head": look["head"], "Body": part(top, "Body"), "Hands": part(top, "Hands"), "Feet": part(bottom, "Feet")}
+    dress = lambda top=None, bottom=None: call("/companions/runs/clothes", {"companionId": companion, "top": top, "bottom": bottom})
+    check("in the raid it plays in she wears what the player picked", wore(LOOK[0], BEAR_TOP, BEAR_BOTTOM), json.dumps(LOOK[0])[:300])
+    check(f"in the next one the {new['name']}, put on by herself", wore(LOOK[1], new["suite"], BEAR_BOTTOM), json.dumps(LOOK[1])[:300])
+    state = page()
+    check("the list has it, as worn, by our name", worn(state) == [new["suite"], BEAR_BOTTOM]
+          and [g["name"] for g in state["clothes"]["tops"] if g["hers"]] == [own["name"], new["name"]], json.dumps(state.get("clothes"))[:300])
+    check("changed back to her own", worn(dress(own["suite"], own["bottom"])) == [own["suite"], own["bottom"]])
+    raid(None, location)
+    check("and in the raid after that her own again", wore(LOOK[2], own["suite"], own["bottom"]), json.dumps(LOOK[2])[:300])
+    check("which is her look in card.json", all(LOOK[2].get(p.capitalize()) == look[p] for p in ("body", "hands", "feet")))
+    if args.mock:
+        told = told_of(args, companion, "clothes-1", new["about"].split("{{")[-1].split("}} ")[-1][:30])
         check("the AI is told about it, and that it stays home now", new["kept"] in told and "{{" not in told)
-    if new.get("portrait"):
+    usual = card["portraits"][0]
+    if portrait_of := next((p for p in card["portraits"] if p["suite"] == new["suite"]), None):
         shot = lambda name: (folder.parent / name).read_bytes()
         portrait = lambda: (lambda r: (r["version"], base64.b64decode(r["dataBase64"])))(call("/companions/portrait/get", {"companionId": companion}))
-        wear = lambda o: call("/companions/runs/outfit", {"companionId": companion, "outfit": o["id"]})
-        check("out with the player in her own top: the geared portrait", portrait()[1] == shot("portrait-geared.jpg"))
+        choices = lambda: call("/companions/portrait/choices", {"companionId": companion})["choices"]
+        pick = lambda what: call("/companions/portrait/pick", {"companionId": companion, "id": what})
+        wear = lambda o: dress(o["suite"])
+        check("out with the player in her own top: the geared portrait", portrait()[1] == shot(usual["geared"]))
         wear(new)
-        check(f"out in the {new['name']}: geared with it on", portrait()[1] == shot(new.get("geared") or "portrait-geared.jpg"))
-        wear(card["outfits"][0])
+        check(f"out in the {new['name']}: geared with it on", portrait()[1] == shot(portrait_of.get("geared") or usual["geared"]))
+        dress(BEAR_TOP)
+        check("out in one of the player's: the geared portrait", portrait()[1] == shot(usual["geared"]))
+        wear(own)
         call("/companions/runs/cancel", {"companionId": companion})
         before = portrait()
-        check("home in her own top: the usual portrait", before[1] == shot("portrait.jpg"))
+        check("home in her own top: the usual portrait", before[1] == shot(usual["picture"]))
         page_version = wear(new)["portraitVersion"]
         after = portrait()
-        check(f"home in the {new['name']}: its portrait, under a new version", after[1] == shot(new["portrait"]) and after[0] == page_version > before[0], str((before[0], after[0], page_version)))
-        chosen = shot("trader/images/rhea_smile.jpg")
-        call("/companions/portrait/set", {"companionId": companion, "dataBase64": base64.b64encode(chosen).decode()})
-        check("a portrait the player chose stays", portrait()[1] == chosen)
+        check(f"home in the {new['name']}: its portrait, under a new version", after[1] == shot(portrait_of["picture"]) and after[0] == page_version > before[0], str((before[0], after[0], page_version)))
+        dress(BEAR_TOP)
+        check("home after going out in one of the player's: the usual one again", portrait()[1] == before[1] and portrait()[0] > after[0])
+        offered = choices()
+        check("to pick from: the one that goes with her clothes, picked, and hers by name", [c["id"] for c in offered] == ["", usual["id"], portrait_of["id"]]
+              and [c["picked"] for c in offered] == [True, False, False] and all(c["name"] for c in offered), str([(c["id"], c["name"], c["picked"]) for c in offered]))
+        check("each with its picture", [base64.b64decode(c["dataBase64"]) for c in offered] == [shot(usual["picture"]), shot(usual["picture"]), shot(portrait_of["picture"])])
+        was = portrait()[0]
+        picked = pick(portrait_of["id"])
+        check(f"the {portrait_of['name']} one picked: shown at once, under a new version", picked.get("ok") and picked["version"] > was and portrait() == (picked["version"], shot(portrait_of["picture"])), str((was, picked.get("version"))))
+        check("and marked as picked", [c["id"] for c in choices() if c["picked"]] == [portrait_of["id"]])
+        wear(own)
+        check("it stays whatever she wears", portrait()[1] == shot(portrait_of["picture"]))
+        check("one she hasn't got is refused", pick("nothing").get("ok") is False and portrait()[1] == shot(portrait_of["picture"]))
+        refused = call("/companions/portrait/set", {"companionId": companion, "dataBase64": base64.b64encode(shot("trader/images/rhea_smile.jpg")).decode()})
+        check("and one of the player's own is refused", refused.get("ok") is False and portrait()[1] == shot(portrait_of["picture"]), str(refused)[:200])
+        pick("")
+        check("back to going with her clothes", portrait()[1] == shot(usual["picture"]))
+        wear(new)
+        check("so it changes with them again", portrait()[1] == shot(portrait_of["picture"]))
 
 
 def take(quest, location):
@@ -175,14 +252,18 @@ def main():
             offered = due()
             check("the scene is offered, and only that one", [s["id"] for s in offered] == [scene["id"]], json.dumps(offered)[:300])
             play = begin(scene["id"])
-            said, walked = [], []
+            said, walked, ways = [], [], []
             while True:
                 said += [m["text"] for m in play["messages"]]
                 walked += [s["label"] for s in play["spots"] if s]
+                ways.extend(s.get("way") for s in play["spots"] if s)
                 if not play.get("scene"):
                     break
                 play = choose(play["scene"], args.pick)
-            check("through its spots in order", walked == [s["label"] for s in scene["spots"].values()], f"{walked}")
+            spots = {s["label"]: s["way"] for s in scene["spots"].values()}
+            check("through its spots in order (it may come back to one)", list(dict.fromkeys(walked)) == list(spots), f"{walked}")
+            check("each with her directions to it", ways == [spots.get(label) for label in walked] and all(ways), f"{ways}")
+            check("the first ones before it has begun", offered[0]["spot"].get("way") == ways[0])
             check("no placeholder left in what is said", not any("{{" in text for text in said))
             check("then there is nothing more", due() == [], json.dumps(due())[:200])
             print("\n\n".join(said))
@@ -190,6 +271,7 @@ def main():
         if quest:
             check("before its quest is taken it isn't offered", raid(due, location) == [])
             take(quest, location)
+        dress_up(scene, args, lambda: call("/companions/runs/state", {"companionId": her}), her)
         raid(walk, location)
         check("another raid there: nothing", raid(due, location) == [])
         clothes(scene, args, location, SCENES, lambda: call("/companions/runs/state", {"companionId": her}), her)

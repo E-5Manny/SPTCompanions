@@ -153,8 +153,8 @@ public static class PortraitCache
         }
     }
 
-    /// <summary>Puts an already-decoded texture in the cache (used right after uploading).</summary>
-    public static void Store(string companionId, int version, Texture2D texture)
+    /// <summary>Puts a decoded texture in the cache.</summary>
+    private static void Store(string companionId, int version, Texture2D texture)
     {
         if (Cache.TryGetValue(companionId, out var old) && old.Texture != null && old.Texture != texture)
         {
@@ -165,12 +165,9 @@ public static class PortraitCache
     }
 }
 
-/// <summary>Image decoding and resizing (main thread only).</summary>
+/// <summary>Image decoding (main thread only).</summary>
 public static class ImageTools
 {
-    public const int MaxUploadSide = 1024;
-    public const int MaxUploadBytes = 1536 * 1024;
-
     public static Texture2D Decode(byte[] bytes)
     {
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true)
@@ -187,52 +184,5 @@ public static class ImageTools
         }
 
         return texture;
-    }
-
-    /// <summary>
-    /// Returns bytes ready to upload: the original file when it's already small, otherwise a JPG
-    /// scaled so the long side is at most <see cref="MaxUploadSide"/>.
-    /// </summary>
-    public static byte[] PrepareUpload(byte[] original, out Texture2D preview)
-    {
-        preview = Decode(original);
-        if (preview == null)
-        {
-            throw new ApiException("That file isn't a PNG or JPG image Unity can read.");
-        }
-
-        var isPngOrJpg = original.Length > 3 &&
-                         ((original[0] == 0x89 && original[1] == 0x50) || (original[0] == 0xFF && original[1] == 0xD8));
-        if (isPngOrJpg && original.Length <= MaxUploadBytes && preview.width <= MaxUploadSide && preview.height <= MaxUploadSide)
-        {
-            return original;
-        }
-
-        var scale = Mathf.Min(1f, MaxUploadSide / (float)Mathf.Max(preview.width, preview.height));
-        var w = Mathf.Max(1, Mathf.RoundToInt(preview.width * scale));
-        var h = Mathf.Max(1, Mathf.RoundToInt(preview.height * scale));
-
-        var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var previous = RenderTexture.active;
-        try
-        {
-            Graphics.Blit(preview, rt);
-            RenderTexture.active = rt;
-            var resized = new Texture2D(w, h, TextureFormat.RGB24, true);
-            resized.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-            resized.Apply(true);
-            var jpg = resized.EncodeToJPG(90);
-
-            UnityEngine.Object.Destroy(preview);
-            resized.wrapMode = TextureWrapMode.Clamp;
-            resized.filterMode = FilterMode.Trilinear;
-            preview = resized;
-            return jpg;
-        }
-        finally
-        {
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(rt);
-        }
     }
 }

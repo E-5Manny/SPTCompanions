@@ -78,11 +78,12 @@ public static class CompanionApi
     public static Task<PortraitResponse> GetPortrait(string companionId) =>
         Post<PortraitResponse>("/companions/portrait/get", new { companionId });
 
-    public static Task<PortraitResponse> SetPortrait(string companionId, string fileName, byte[] data) =>
-        Post<PortraitResponse>("/companions/portrait/set", new { companionId, fileName, dataBase64 = Convert.ToBase64String(data) });
+    public static Task<PortraitChoicesResponse> PortraitChoices(string companionId) =>
+        Post<PortraitChoicesResponse>("/companions/portrait/choices", new { companionId });
 
-    public static Task<PortraitResponse> ClearPortrait(string companionId) =>
-        Post<PortraitResponse>("/companions/portrait/clear", new { companionId });
+    /// <summary>An empty id: her portrait goes with her clothes.</summary>
+    public static Task<PortraitResponse> PickPortrait(string companionId, string id) =>
+        Post<PortraitResponse>("/companions/portrait/pick", new { companionId, id });
 
     public static Task<ChatHistoryResponse> History(string companionId, int limit = 120) =>
         Post<ChatHistoryResponse>("/companions/chat/history", new { companionId, limit });
@@ -136,8 +137,8 @@ public static class CompanionApi
     public static Task<RunsStateResponse> RunsWish(string companionId, List<string> items) =>
         Post<RunsStateResponse>("/companions/runs/wish", new { companionId, items });
 
-    public static Task<RunsStateResponse> RunsOutfit(string companionId, string outfit) =>
-        Post<RunsStateResponse>("/companions/runs/outfit", new { companionId, outfit });
+    public static Task<RunsStateResponse> RunsClothes(string companionId, string top, string bottom) =>
+        Post<RunsStateResponse>("/companions/runs/clothes", new { companionId, top, bottom });
 
     public static Task<RunItemSearchResponse> RunsItems(string companionId, string query) =>
         Post<RunItemSearchResponse>("/companions/runs/items", new { companionId, query });

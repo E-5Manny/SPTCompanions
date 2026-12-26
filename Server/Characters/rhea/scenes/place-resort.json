@@ -8,7 +8,8 @@
   },
   "spots": {
     "helicopter": {
-      "label": "the helicopter in front of the resort",
+      "label": "the front of the resort",
+      "way": "The front of the resort. I want to walk up to it the way we used to drive in.",
       "x": -247.35,
       "y": -5.14,
       "z": -51.31,
@@ -16,6 +17,7 @@
     },
     "doors": {
       "label": "the resort's front doors",
+      "way": "The resort's front doors. Under the big blue letters.",
       "x": -251.71,
       "y": -4.17,
       "z": -126.05,
@@ -23,6 +25,7 @@
     },
     "pavilion": {
       "label": "the pavilion in the park",
+      "way": "The park beside the resort. There's a wooden pavilion with a railing.",
       "x": -279.68,
       "y": -5.1,
       "z": -152.89,

@@ -29,6 +29,14 @@ public record SetPortraitRequest : IRequestData
     [JsonPropertyName("dataBase64")] public string? DataBase64 { get; set; }
 }
 
+public record PickPortraitRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>One of the choices. Null or empty: the portrait goes with the clothes.</summary>
+    [JsonPropertyName("id")] public string? Id { get; set; }
+}
+
 public record ChatHistoryRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -126,10 +134,12 @@ public record RunWishRequest : IRequestData
     [JsonPropertyName("items")] public List<string>? Items { get; set; }
 }
 
-public record RunOutfitRequest : IRequestData
+/// <summary>What she should wear on raids: suites of the game, from the lists in the page's state. One left out stays as it is.</summary>
+public record RunClothesRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
-    [JsonPropertyName("outfit")] public string? Outfit { get; set; }
+    [JsonPropertyName("top")] public string? Top { get; set; }
+    [JsonPropertyName("bottom")] public string? Bottom { get; set; }
 }
 
 public record SavePlayerRequest : IRequestData
@@ -332,6 +342,22 @@ public record PortraitResponse
     [JsonPropertyName("version")] public int Version { get; init; }
 
     /// <summary>Null when the companion has no portrait.</summary>
+    [JsonPropertyName("dataBase64")] public string? DataBase64 { get; init; }
+}
+
+/// <summary>A story character's portraits to pick from, with the one that goes with the clothes first (its id is empty).</summary>
+public record PortraitChoicesResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("companionId")] public string CompanionId { get; init; } = "";
+    [JsonPropertyName("choices")] public List<PortraitChoice> Choices { get; init; } = [];
+}
+
+public record PortraitChoice
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("picked")] public bool Picked { get; init; }
     [JsonPropertyName("dataBase64")] public string? DataBase64 { get; init; }
 }
 
@@ -648,16 +674,34 @@ public record RunsStateResponse
     /// <summary>Taking her along on the player's next raid. Null when that isn't offered at all (switched off, or no rules for it).</summary>
     [JsonPropertyName("along")] public RunAlongView? Along { get; init; }
 
-    /// <summary>What she can wear on a raid, and which of it she does. Empty while there is nothing to choose.</summary>
-    [JsonPropertyName("outfits")] public List<RunOutfitView> Outfits { get; init; } = [];
+    /// <summary>What she wears on raids and what else she could. Null when she has no look for a raid.</summary>
+    [JsonPropertyName("clothes")] public RunClothesView? Clothes { get; init; }
 }
 
-/// <summary>Something she can wear on a raid. Chosen with /companions/runs/outfit; counts from the next raid.</summary>
-public record RunOutfitView
+/// <summary>Her clothes for a raid. Changed with /companions/runs/clothes; it counts from the next raid.</summary>
+public record RunClothesView
+{
+    /// <summary>What she has on, in words.</summary>
+    [JsonPropertyName("wearing")] public string Wearing { get; init; } = "";
+
+    /// <summary>Her head, for showing her on screen.</summary>
+    [JsonPropertyName("head")] public string Head { get; init; } = "";
+    [JsonPropertyName("tops")] public List<RunGarmentView> Tops { get; init; } = [];
+    [JsonPropertyName("bottoms")] public List<RunGarmentView> Bottoms { get; init; } = [];
+}
+
+/// <summary>A top (body and hands) or trousers (feet) she could wear.</summary>
+public record RunGarmentView
 {
     [JsonPropertyName("id")] public string Id { get; init; } = "";
     [JsonPropertyName("name")] public string Name { get; init; } = "";
+
+    /// <summary>One of her own, under our name for it; the rest go by the game's.</summary>
+    [JsonPropertyName("hers")] public bool Hers { get; init; }
     [JsonPropertyName("worn")] public bool Worn { get; init; }
+    [JsonPropertyName("body")] public string? Body { get; init; }
+    [JsonPropertyName("hands")] public string? Hands { get; init; }
+    [JsonPropertyName("feet")] public string? Feet { get; init; }
 }
 
 /// <summary>Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".</summary>

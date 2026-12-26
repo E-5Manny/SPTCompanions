@@ -451,7 +451,14 @@ public record RunProgress
     /// </summary>
     [JsonPropertyName("alongOut")] public bool AlongOut { get; set; }
 
-    /// <summary>What the player has her wear on raids (an outfit's id). Null: the last one she got.</summary>
+    /// <summary>What the player has her wear on raids: suites of the game. Null: the last top her story gave her, her own trousers.</summary>
+    [JsonPropertyName("top")] public string? Top { get; set; }
+    [JsonPropertyName("bottom")] public string? Bottom { get; set; }
+
+    /// <summary>The portrait the player picked for her, by its id on the card. Null: it goes with her clothes.</summary>
+    [JsonPropertyName("portrait")] public string? Portrait { get; set; }
+
+    /// <summary>Her clothes as saves had them before there were suites to pick: an outfit's id. Read when there is no Top, and never set any more.</summary>
     [JsonPropertyName("outfit")] public string? Outfit { get; set; }
 }
 

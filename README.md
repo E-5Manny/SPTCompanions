@@ -38,7 +38,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | Task awareness: a chat note when you complete a task for any trader (another trader's when you are next home), and her own jobs listed in her context | server |
 | **Loot runs**, once her story has her on her feet (the end of the second act): you kit her out with real gear in the game's own equipment screen, say where to go and what to look for, and she goes out while you raid. She starts with the blocks around the hideout and goes further as she comes home from more runs. She comes back with a haul in your messenger, with nothing, or hurt and benched for a few raids. Her kit gets used, worn and sometimes lost. No AI key needed | client + server |
 | She speaks first: open her chat after a raid, hideout upgrade or completed task and she comments without being asked | server |
-| Custom portraits: pick from a Portraits folder or browse any PNG/JPG on your PC (auto-resized) | client + server |
+| Her portrait goes with what she wears, or keep one of hers whatever she has on (**Change portrait**) | client + server |
 | **Your profile** (the PROFILE tab): your name, gender, pronouns, age, looks and background, so she knows who she's talking to. The name replaces your PMC's nickname in her chat and scenes | client + server |
 | AI chat (any OpenAI-compatible API: OpenRouter, OpenAI, DeepSeek, Groq…) with regenerate and new conversation | server |
 | Long-term memory: old conversation gets summarized into memories she keeps | server |
@@ -133,7 +133,6 @@ game folder. You should end up with:
 <game>\SPT_Runtime\user\mods\e4manny-rhea-companion\db\
 <game>\SPT_Runtime\user\mods\e4manny-rhea-companion\README.md
 <game>\BepInEx\plugins\e4manny-rhea-companion\SPTCompanions.Client.dll
-<game>\BepInEx\plugins\e4manny-rhea-companion\Portraits\
 ```
 
 Start the server once. It creates `config.json` and `traits.json` next to the server DLL and logs:
@@ -165,7 +164,7 @@ Take everything out of your camp's storage first (go to the camp, open the chara
 travel off the game starts once with the storage still in the save and tells the server log it holds
 things; once it is empty, the next start with travel off removes it.
 
-Her own data (chat, memory, your profile, portraits) is in `SPT_Runtime\user\profiles\companions\`;
+Her own data (chat, memory, your profile) is in `SPT_Runtime\user\profiles\companions\`;
 delete that folder too if you don't want to keep it.
 
 ---
@@ -218,7 +217,6 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `debugUnlockRuns` | false | Open the Loot Runs page before her story does (for testing) |
 | `debugOpenPlaces` | false | Let her go to every place at once, however few runs she has come home from (for testing) |
 | `debugRunOutcome` | empty | Force every loot run to end as `haul`, `empty` or `hurt` (for testing). A forced haul also finds everything on the wish list |
-| `maxPortraitKilobytes` | 4096 | Upload size limit |
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
 **Privacy note:** chat messages, your PMC nickname, level and faction, what you wrote on your profile, her character card, and
@@ -229,7 +227,8 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
 ## Using it
 
 1. Main menu → **COMPANIONS**, the **COMPANIONS** tab in the bottom taskbar, or **F7** in the main menu.
-2. **Rhea** is already there. **Change portrait** → pick an image or **Browse files…**.
+2. **Rhea** is already there. Her portrait goes with what she wears;
+   **Change portrait** lets you keep one of hers whatever she has on. A portrait shows up there once she has the clothes in it.
 3. **Talk** tab: the first time, the two of you have just made it back to your hideout after a firefight, and you answer her by picking replies. A scene
    like this also starts when you hand in one of her quests or build certain hideout areas. While one is running, the text box is
    replaced by the reply buttons. When a scene is waiting, a chat bubble with her portrait appears over the
@@ -268,7 +267,7 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
    on its own with your next raid or time skip, as separate notes, and then she only knows that jobs
    were settled.
 7. **Traders** → **Rhea** to buy medical supplies and take her tasks. Her trader picture is her own and
-   doesn't change with the portrait you give her in the Companions screen; to replace it, put a
+   doesn't change with her portrait in the Companions screen; to replace it, put a
    `rhea.trader.png` or `.jpg` in `<server>/user/mods/e4manny-rhea-companion/characters/` (the game caches
    trader pictures, so it can take a restart to show). From the moment you send her on a loot run until
    she is back, her portrait in the Companions screen is her geared one.
@@ -385,6 +384,14 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      you talk: **Space** or **Enter** goes on, **W/S** or the arrow keys pick a reply, **Esc** steps
      away and you can take it up again.
      What was said is in her chat too.
+     Can't find the place? **Where to?** on the order wheel (hold the mouse's back side button): she
+     tells you the way and it's marked on your screen for a few seconds. With the mod **Dynamic Maps**
+     installed (optional) the place is marked on its map and minimap as well.
+   - **Her clothes.** **Change her kit** on the Loot Runs page has a TOP and a BOTTOM dropdown beside
+     the weight: her own clothes, what her story has given her, and everything you have unlocked for
+     yourself, both sides'. Pick something and you see her in it, or press
+     **Show her** any time: she wears whatever you put in her kit as you put it there. Her clothes
+     count from the next raid.
    - **Send it home.** At the trader who lives where you are (Skier at Customs, Ragman at
      Interchange...; not Fence or the Roadside Post), **SEND HOME** above your gear on the trade
      screen lists what's in your bags. Pick what to send, pay the BTR driver's own price (500 roubles
@@ -438,7 +445,6 @@ The hotkey, the menu button, the taskbar tab and the chat bubble can each be cha
 ```
 SPT_Runtime\user\profiles\companions\<profileId>\companions.json   her data and memory, your profile, raid debriefs
 SPT_Runtime\user\profiles\companions\<profileId>\chat\<id>.json     chat history per companion
-SPT_Runtime\user\profiles\companions\<profileId>\portraits\         her portrait in that save
 SPT_Runtime\user\mods\e4manny-rhea-companion\characters\             her pictures as the game serves them, and your rhea.local.md
 ```
 
@@ -574,7 +580,7 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
   Routes/CompanionRouter.cs  /companions/* HTTP routes
   Services/
     CompanionStore.cs        per-profile persistence (locked, atomic writes)
-    CompanionService.cs      her data, your profile, portraits
+    CompanionService.cs      her data, your profile, her portraits
     ChatService.cs           background replies, polling, regenerate, memory updates
     PromptBuilder.cs         character card + memory + raids → messages
     LlmClient.cs             OpenAI-compatible client with friendly errors
@@ -584,7 +590,7 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     SceneService.cs          scripted scenes: starting, walking and remembering choices
     CharacterCatalog.cs      shipped characters: loading, seeding into profiles, local notes
     StoryTraderRegistration.cs  adds a character's trader, stock, quests and texts to the game
-    TraderAvatarService.cs   her pictures: trader photo, quest pictures, a new save's portrait
+    TraderAvatarService.cs   her pictures: trader photo, quest pictures
     RunService.cs            her loot runs: the page, playing a run out, treating her
     RunKitService.cs         her kit in the save: scoring it, wearing it, keys
   Patches/                   hooks on raid end, game start, hideout upgrades and quest completion
