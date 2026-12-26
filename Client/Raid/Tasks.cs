@@ -97,6 +97,9 @@ internal class TaskLogic : CustomLogic
             case Support.Kind.Bag:
                 Bag(main);
                 break;
+            case Support.Kind.Talk:
+                ComeAndTalk(main);
+                break;
             case Support.Kind.Search:
             case Support.Kind.Pickup:
                 Search(order, main);
@@ -153,6 +156,50 @@ internal class TaskLogic : CustomLogic
         if (order.Kind == Support.Kind.Stim ? Support.StimStep(BotOwner, main) : Support.TreatStep(BotOwner, main))
         {
             Support.Done(order.Kind == Support.Kind.Stim ? "stim given" : order.Kind == Support.Kind.Treat ? "you treated her" : "treatment over");
+        }
+    }
+
+    /// <summary>She comes over, lowers her gun and turns to the player; then the talk starts and the raid pauses.</summary>
+    private void ComeAndTalk(Player main)
+    {
+        if (Follow.SeesEnemy(BotOwner) || Along.HitRecently(BotOwner, 2f))
+        {
+            Talk.CallOff("Not now.");
+            return;
+        }
+
+        var distance = Vector3.Distance(BotOwner.Position, main.Position);
+        if (_arrivedAt >= 0f && distance > 3.5f)
+        {
+            // The player walked on before she could start
+            _arrivedAt = -1f;
+        }
+
+        if (_arrivedAt < 0f)
+        {
+            if (distance > 2.2f)
+            {
+                if (!Walk(main.Position, distance, "you"))
+                {
+                    Talk.CallOff("Can't get to you here.");
+                }
+
+                return;
+            }
+
+            _arrivedAt = Time.time;
+            BotOwner.Mover.Stop();
+
+            // Before the pause: her animator stands still with the raid
+            Support.LowerGun(BotOwner);
+        }
+
+        BotOwner.Sprint(false);
+        BotOwner.SetPose(1f);
+        BotOwner.Steering.LookToPoint(main.PlayerBones.Head.position);
+        if (Time.time - _arrivedAt > 1.2f)
+        {
+            Talk.SheIsHere();
         }
     }
 
@@ -275,12 +322,10 @@ internal class TaskLogic : CustomLogic
             _goal = target;
             _goalSet = true;
             var point = NavMesh.SamplePosition(target, out var hit, 2.5f, NavMesh.AllAreas) ? hit.position : target;
-            BotOwner.GoToPoint(point, true, 0.6f, false, false);
+            Crossings.GoTo(BotOwner, point, 0.6f);
         }
 
-        BotOwner.SetPose(1f);
-        BotOwner.SetTargetMoveSpeed(1f);
-        BotOwner.Sprint(distance > 8f);
+        Crossings.Walk(BotOwner, distance > 8f);
         BotOwner.Steering.LookToMovingDirection();
         return true;
     }

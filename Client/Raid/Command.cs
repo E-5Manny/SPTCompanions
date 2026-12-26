@@ -198,7 +198,7 @@ internal static class Command
 
         spot = hit.position;
         // The game's own first try at her path (what her walking uses): no way there, no order
-        if (!BotPathFinderCorePoints.FindPath(her.Position, spot, out var corners) || corners == null || corners.Length == 0
+        if (!Crossings.FindPath(her.Position, spot, out var corners) || corners == null || corners.Length == 0
             || Vector3.Distance(corners[corners.Length - 1], spot) > 2.5f)
         {
             return "she can't get there";

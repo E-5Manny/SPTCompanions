@@ -99,6 +99,12 @@ public static class CompanionApi
     public static Task<SceneChooseResponse> ChooseReply(string companionId, SceneView scene, string choiceId) =>
         Post<SceneChooseResponse>("/companions/scene/choose", new { companionId, sceneId = scene.SceneId, nodeId = scene.NodeId, choiceId });
 
+    // In the raid: the scenes she has for it, and starting one at its spot
+    public static Task<RaidScenesResponse> RaidScenes() => Post<RaidScenesResponse>("/companions/scene/raid", new { });
+
+    public static Task<SceneChooseResponse> RaidSceneBegin(string sceneId) =>
+        Post<SceneChooseResponse>("/companions/scene/raid/begin", new { sceneId });
+
     public static Task<ChatMessageResponse> EditMessage(string companionId, string messageId, string text) =>
         Post<ChatMessageResponse>("/companions/chat/edit", new { companionId, messageId, text });
 
@@ -129,6 +135,9 @@ public static class CompanionApi
 
     public static Task<RunsStateResponse> RunsWish(string companionId, List<string> items) =>
         Post<RunsStateResponse>("/companions/runs/wish", new { companionId, items });
+
+    public static Task<RunsStateResponse> RunsOutfit(string companionId, string outfit) =>
+        Post<RunsStateResponse>("/companions/runs/outfit", new { companionId, outfit });
 
     public static Task<RunItemSearchResponse> RunsItems(string companionId, string query) =>
         Post<RunItemSearchResponse>("/companions/runs/items", new { companionId, query });

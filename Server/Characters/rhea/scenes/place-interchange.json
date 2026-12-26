@@ -1,0 +1,184 @@
+{
+  "id": "place-interchange",
+  "trigger": {
+    "on": "arrive",
+    "place": "interchange",
+    "stage": 2,
+    "after": "roll-call-done"
+  },
+  "effects": {
+    "unlocks": [
+      "adik-jacket"
+    ]
+  },
+  "spots": {
+    "shop": {
+      "label": "the ADIK shop",
+      "x": 15.4,
+      "y": 27.14,
+      "z": -17.08,
+      "radius": 8
+    }
+  },
+  "start": "shop",
+  "nodes": {
+    "shop": {
+      "spot": "shop",
+      "text": "*Rhea stops inside the door and looks the place over. Boxes to the ceiling, drums, a rack of weights. Above it all, a big sign still says that impossible is nothing.* \"This was the nice one,\" *she says.* \"It had music.\"\n\n\"First leave we ever got, the squad came to this mall for batteries. I came in here and tried on a jacket. Black, with white stripes down the arms.\" *She's looking at the place where it must have hung.* \"Every leave after that, I came back and tried it on again. Four times. The girl on the till used to say hello to it. I looked good in it. I looked like somebody who had weekends.\"",
+      "choices": [
+        {
+          "text": "\"Why didn't you just buy it?\"",
+          "next": "whynot"
+        },
+        {
+          "text": "\"I'd have liked to see that.\"",
+          "next": "mirror"
+        },
+        {
+          "text": "\"Four times?\"",
+          "next": "four"
+        }
+      ]
+    },
+    "whynot": {
+      "text": "\"It cost more than my boots, and I'd have bled on it by Tuesday. Not my blood. Still.\" *A small shrug.* \"I always said next leave.\"",
+      "next": "ward"
+    },
+    "mirror": {
+      "text": "*She checks {{user}}'s face for the joke, and there isn't one.* \"Well,\" *she says.* \"There was a mirror. You'd have had to queue behind me.\"",
+      "next": "ward"
+    },
+    "four": {
+      "text": "\"Marcus said he'd got married with less thinking.\" *It nearly turns into a laugh.* \"He held my rifle every time, though.\"",
+      "next": "ward"
+    },
+    "ward": {
+      "text": "*Behind the hanging tarps there are camp beds, and blue folding screens on wheels. Rhea's voice drops, the way it does around somebody asleep.* \"Somebody ran a ward in here.\" *She turns one of the screens a few degrees, until it hides the bed properly.* \"Screens. You don't bother with screens unless you still see people as people.\"",
+      "choices": [
+        {
+          "text": "\"Would you have set it up like this?\"",
+          "next": "setup"
+        },
+        {
+          "text": "\"Where do you think they all went?\"",
+          "next": "home"
+        },
+        {
+          "text": "*Walk down the row with her.*",
+          "next": "row"
+        }
+      ]
+    },
+    "setup": {
+      "text": "\"Beds further apart. Heater in the middle, clean water by the door.\" *She's already pacing it out. She stops.* \"I'm doing it again.\"",
+      "next": "rail"
+    },
+    "home": {
+      "text": "\"Home.\" *She looks along the empty beds.* \"Nobody left behind, and nobody under a sheet. That's how a ward is meant to end. I'm going with home.\"",
+      "next": "rail"
+    },
+    "row": {
+      "text": "*They go down between the beds, slowly, the way a doctor does in the morning. She touches the foot of each one as she passes it.* \"All discharged,\" *she says at the last one.*",
+      "next": "rail"
+    },
+    "rail": {
+      "text": "*She stops so suddenly on the way out that {{user}} almost walks into her. Between two stacks of boxes there's a clothes rail, and there are still jackets on it.* \"No,\" *she says. She goes through the hangers, fast, and then again, slowly. Blue. Blue. Blue with green edges.* \"You could land a plane with that one. Never mind. It was a long time ago.\"\n\n*Then she looks down. There's a box under the rail, shoved right to the back, with a slip of paper taped to the lid. She crouches and reads it. She stays down there for a bit.* \"It's in Russian. It says: *for the blonde soldier. Next leave.*\"",
+      "choices": [
+        {
+          "text": "\"She kept it for you.\"",
+          "next": "kept"
+        },
+        {
+          "text": "\"Open it.\"",
+          "next": "open"
+        },
+        {
+          "text": "*Crouch down next to her.*",
+          "next": "crouch",
+          "flags": [
+            "crouched_by_the_box"
+          ]
+        }
+      ]
+    },
+    "kept": {
+      "text": "\"I never told her my name.\" *She runs her thumb along the tape, and doesn't tear it.* \"She'll have been about nineteen. She used to say hello to a jacket.\"",
+      "next": "jacket"
+    },
+    "open": {
+      "text": "\"I'm opening it.\" *She isn't, yet.* \"I'm just looking at it being closed. Give me a second.\"",
+      "next": "jacket"
+    },
+    "crouch": {
+      "text": "*Her shoulder comes to rest against {{user}}'s. She holds the slip so they can both read it, though it isn't long.*",
+      "next": "jacket"
+    },
+    "jacket": {
+      "text": "*The jacket's still in its plastic. Black, gone a bit grey, white stripes down the arms. She holds it up by the shoulders and says nothing at all.*",
+      "choices": [
+        {
+          "text": "\"Put it on, then.\"",
+          "next": "puton"
+        },
+        {
+          "text": "\"Did it get smaller, or did you get bigger?\"",
+          "next": "smaller"
+        },
+        {
+          "text": "*Take it from her, and hold it open.*",
+          "next": "held",
+          "flags": [
+            "held_the_jacket_for_her"
+          ]
+        }
+      ]
+    },
+    "puton": {
+      "text": "*She opens her mouth to argue. Nothing comes.* \"Hold this,\" *she says, and hands over her rifle.*",
+      "next": "well"
+    },
+    "smaller": {
+      "text": "\"I've been carrying people for four years. It got smaller.\" *She's already got one arm in.* \"Shut up. It fits.\"",
+      "next": "well"
+    },
+    "held": {
+      "text": "*Nobody has held a jacket for her in a long time. She goes for the wrong sleeve, then the right one.* \"I know how a jacket works,\" *she says, to the wall. Her ears have gone pink.*",
+      "next": "well"
+    },
+    "well": {
+      "text": "*It doesn't close over the vest. She turns round once, with her arms a little way out from her sides.* \"Well?\"",
+      "choices": [
+        {
+          "text": "\"That's the one.\"",
+          "next": "theone"
+        },
+        {
+          "text": "\"There's a big man in this mall with the same jacket.\"",
+          "next": "bigman"
+        },
+        {
+          "text": "\"You look like you've got weekends.\"",
+          "next": "weekends",
+          "flags": [
+            "said_she_looks_like_weekends"
+          ]
+        }
+      ]
+    },
+    "theone": {
+      "text": "*She nods, several times, quite seriously.* \"That's the one,\" *she says. She looks down at it, so that her face has something to do.*",
+      "next": "end"
+    },
+    "bigman": {
+      "text": "\"I've heard about him.\" *She looks at the stripes, and then at the door.* \"I'm not giving it back. He can wear something else.\"",
+      "next": "end"
+    },
+    "weekends": {
+      "text": "*She laughs, properly, and then stops as if she'd broken something.* \"Careful,\" *she says.* \"I'll want them now.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She takes it off again, and folds it as small as a dressing.* \"Not today. I'm not getting blood on it in the first hour. Next time we go out.\" *It goes in the top of her pack. The slip of paper goes in the lining of her vest, where she keeps what she can't replace.* \"Next leave,\" *she says to the empty box.* \"Sorry I'm late.\""
+    }
+  }
+}

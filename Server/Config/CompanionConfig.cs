@@ -94,6 +94,14 @@ public record CompanionConfig
     public bool EnableRaidCompanion { get; set; } = true;
 
     /// <summary>
+    /// Her scenes about a place play in the raid, at the spot they are about, where that spot has been
+    /// marked: the raid is paused while the two of you talk. Off, they all play in the menus, in her chat,
+    /// once you are at the place.
+    /// </summary>
+    [JsonPropertyName("enableRaidScenes")]
+    public bool EnableRaidScenes { get; set; } = true;
+
+    /// <summary>
     /// Her work in the hideout: she can be put to work at an area she knows, and crafts there run
     /// faster while she is at it. Off hides the choice and leaves every craft at its own speed.
     /// </summary>

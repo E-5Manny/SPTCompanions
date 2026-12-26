@@ -450,6 +450,9 @@ public record RunProgress
     /// she goes down, and when the asking ends.
     /// </summary>
     [JsonPropertyName("alongOut")] public bool AlongOut { get; set; }
+
+    /// <summary>What the player has her wear on raids (an outfit's id). Null: the last one she got.</summary>
+    [JsonPropertyName("outfit")] public string? Outfit { get; set; }
 }
 
 /// <summary>Her copy in a raid: which bot she is, and which item in it is which item of her kit.</summary>

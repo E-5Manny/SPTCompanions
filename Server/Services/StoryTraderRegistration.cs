@@ -26,6 +26,12 @@ public record StoryItem
     /// <summary>The game item it looks and behaves like.</summary>
     [JsonPropertyName("copyOf")] public string CopyOf { get; set; } = "";
 
+    /// <summary>
+    /// Another game item whose model, size, weight and sound it has instead (optional): something that looks
+    /// like a med kit and can't be used as one.
+    /// </summary>
+    [JsonPropertyName("looksLike")] public string? LooksLike { get; set; }
+
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("shortName")] public string ShortName { get; set; } = "";
     [JsonPropertyName("description")] public string Description { get; set; } = "";
@@ -279,6 +285,25 @@ public class StoryTraderRegistration(
                 continue;
             }
 
+            var properties = item.QuestItem
+                ? new TemplateItemProperties { CanSellOnRagfair = false, QuestItem = true, DiscardLimit = -1, BackgroundColor = "yellow" }
+                : new TemplateItemProperties { CanSellOnRagfair = false };
+            if (item.LooksLike != null)
+            {
+                if (templateTable.Items.TryGetValue(item.LooksLike, out var model) && model.Properties is { } look)
+                {
+                    properties.Prefab = look.Prefab;
+                    properties.Width = look.Width;
+                    properties.Height = look.Height;
+                    properties.Weight = look.Weight;
+                    properties.ItemSound = look.ItemSound;
+                }
+                else
+                {
+                    logger.Warning($"[Companions] {card.Name}'s item '{item.Name}' looks like an item that doesn't exist; it looks like the one it copies.");
+                }
+            }
+
             var handbook = templateTable.Handbook.Items.FirstOrDefault(entry => entry.Id == original.Id);
             var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
             {
@@ -286,9 +311,7 @@ public class StoryTraderRegistration(
                 NewId = item.Id,
                 NewItemName = $"companions_{card.Id}_{item.Id}",
                 ParentId = original.Parent,
-                OverrideProperties = item.QuestItem
-                    ? new TemplateItemProperties { CanSellOnRagfair = false, QuestItem = true, DiscardLimit = -1, BackgroundColor = "yellow" }
-                    : new TemplateItemProperties { CanSellOnRagfair = false },
+                OverrideProperties = properties,
                 AddToHandbook = handbook != null,
                 HandbookParentId = handbook?.ParentId.ToString() ?? "",
                 HandbookPriceRoubles = 0,

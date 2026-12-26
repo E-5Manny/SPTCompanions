@@ -258,6 +258,31 @@
       "fireTold": "Right now the two of them are sitting by a small fire at the camp, made with what they carried, the evening's talk under way. Nobody else is near."
     }
   },
+  "together": {
+    "cost": { "energy": 10, "hydration": 10 },
+    "spotChance": 0.6,
+    "slipBonus": 0.25,
+    "gambleBonus": 0.2,
+    "hurt": 0.5,
+    "spotLines": [
+      { "text": "\"Crows went up over that road,\" Rhea says. \"Something's sitting on it.\"" },
+      { "text": "\"I don't like that one,\" Rhea says. \"There's smoke, and nobody round it.\"" },
+      { "text": "Rhea has been watching that road through her scope. \"Somebody's on it. They're not going anywhere.\"" }
+    ],
+    "slipText": "Go the way Rhea picked out.",
+    "slipResult": "Rhea saw it before it saw you. She takes you off the road with a hand on your sleeve, round the back of it, and whatever was waiting goes on waiting. Nothing lost.",
+    "slipTold": "{{char}} saw trouble on the road to {{to}} before {{user}} did, and took the two of them round it without a scratch.",
+    "detourTold": "{{char}} saw trouble on the road to {{to}}, and the two of them went the long way round it.",
+    "quiet": [
+      { "text": "Rhea walks on the other side of the road, a little behind. At some point you've started matching her pace." },
+      { "text": "\"Quiet,\" Rhea says, about halfway. She means it as a compliment." },
+      { "text": "Rhea hums something for a while, and stops when she notices you listening." },
+      { "text": "Rhea names the birds for a kilometre. You're fairly sure she's making half of them up." },
+      { "stage": 3, "text": "For a long stretch there's no need to talk, so nobody does. Once your shoulders bump, and neither of you moves over." },
+      { "stage": 3, "text": "\"I used to hate this part,\" Rhea says. \"The walking. Nothing to do but think.\" A few steps later: \"It's better with two.\"" },
+      { "stage": 4, "text": "\"When it's all over I'm still going to walk places,\" Rhea says. \"I've decided.\"" }
+    ]
+  },
   "quiet": [
     { "text": "The road is empty. Crows on the wires, a bus on its side, wind through the broken windows. Nobody stops you." },
     { "text": "Rain most of the way. You keep to the ditches and the tree lines, see nobody, and nobody sees you." },
@@ -279,6 +304,9 @@
           "post": true,
           "choices": [
             { "text": "Move on." }
+          ],
+          "her": [
+            { "text": "Rhea counts the men, then the crates, then the ways out. \"Prices went up,\" she says. \"Somebody's doing well.\"" }
           ]
         }
       }
@@ -297,6 +325,9 @@
           "post": true,
           "choices": [
             { "text": "Move on." }
+          ],
+          "her": [
+            { "text": "Rhea looks into the kettle before she'll hold out a cup. \"Rolling boil,\" she says. From her that's a restaurant review." }
           ]
         }
       }
@@ -315,13 +346,22 @@
           "choices": [
             { "text": "Ride with him.", "pay": 12000, "ride": 2, "next": "ride" },
             { "text": "Walk on.", "next": "walk" }
+          ],
+          "her": [
+            { "text": "\"I've pulled people out of those,\" Rhea says, looking at the hull. Then: \"My feet hurt, though.\"" }
           ]
         },
         "ride": {
-          "text": "You ride on the back, past checkpoints nobody stops a BTR at. He drops you off at the edge of the place and is gone before you can thank him."
+          "text": "You ride on the back, past checkpoints nobody stops a BTR at. He drops you off at the edge of the place and is gone before you can thank him.",
+          "her": [
+            { "text": "Rhea sits by the rear hatch the whole way, one hand on the handle." }
+          ]
         },
         "walk": {
-          "text": "\"Suit yourself.\" He drops back into the hatch, and the BTR grinds away and leaves you the road."
+          "text": "\"Suit yourself.\" He drops back into the hatch, and the BTR grinds away and leaves you the road.",
+          "her": [
+            { "text": "\"Good,\" Rhea admits, once it's out of earshot. \"I get sick in those.\"" }
+          ]
         }
       }
     },
@@ -344,13 +384,22 @@
             { "text": "Take the rounds and thank them.", "give": { "items": [ { "ammo": 60 } ] }, "next": "rounds" },
             { "text": "Sit with them a while.", "give": { "items": [ { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }, { "tpl": "5448ff904bdc2d6f028b456e", "count": 1 } ] }, "time": 15, "next": "sat" },
             { "text": "Wave and keep going.", "next": "wave" }
+          ],
+          "her": [
+            { "text": "Rhea stays half a step behind you with her hands where they can see them. She looks at what they're eating before she looks at them." }
           ]
         },
         "rounds": {
-          "text": "He hands over a box for the gun you're carrying. \"Don't waste them on crows.\""
+          "text": "He hands over a box for the gun you're carrying. \"Don't waste them on crows.\"",
+          "her": [
+            { "text": "\"Crows are smarter than that,\" Rhea says, when they can't hear." }
+          ]
         },
         "sat": {
-          "text": "Half an hour by the ditch, a bottle of water and a packet of crackers each, and some talk about who holds which road this week. Then they're up and gone the way you came."
+          "text": "A quarter of an hour by the ditch, a bottle of water and a packet of crackers each, and some talk about who holds which road this week. Then they're up and gone the way you came.",
+          "her": [
+            { "text": "One of them asks Rhea what she does. \"Stitches,\" she says. He gives her the dry end of the ditch." }
+          ]
         },
         "wave": {
           "text": "They wave back and go on eating. Nobody minds."
@@ -371,13 +420,22 @@
           "choices": [
             { "text": "Buy the kit.", "pay": 6000, "give": { "items": [ { "tpl": "590c661e86f7741e566b646a", "count": 1 } ] }, "next": "bought" },
             { "text": "Not today.", "next": "no" }
+          ],
+          "her": [
+            { "text": "Rhea looks at him, not at the kit. \"Seal's good,\" she says quietly. \"He hasn't slept in two days.\"" }
           ]
         },
         "bought": {
-          "text": "He counts the notes, nods once and goes back to watching the road."
+          "text": "He counts the notes, nods once and goes back to watching the road.",
+          "her": [
+            { "text": "\"First honest price I've heard this month,\" says Rhea." }
+          ]
         },
         "no": {
-          "text": "He shrugs and puts the kit away."
+          "text": "He shrugs and puts the kit away.",
+          "her": [
+            { "text": "Rhea nods to him as you pass. He nods back." }
+          ]
         }
       }
     },
@@ -395,17 +453,49 @@
           "choices": [
             { "text": "Pay the toll.", "pay": 5000, "next": "paid" },
             { "text": "Go round by the fields.", "time": 45, "next": "round" },
-            { "text": "Turn back.", "turnBack": true, "next": "back" }
+            { "text": "Turn back.", "turnBack": true, "next": "back" },
+            { "text": "Let Rhea talk to them.", "needs": { "together": true }, "chance": 0.6, "fail": "her-price", "next": "her-talked", "told": "{{char}} did the talking, in Russian." }
+          ],
+          "her": [
+            { "text": "\"One of them hasn't got a magazine in,\" Rhea says without moving her lips. \"The other one has. So that's no help.\"" }
           ]
         },
         "paid": {
-          "text": "They lift the rope. One of them counts the money twice while the other one watches your hands."
+          "text": "They lift the rope. One of them counts the money twice while the other one watches your hands.",
+          "her": [
+            { "text": "\"Cheaper than stitches,\" says Rhea." }
+          ]
         },
         "round": {
-          "text": "The fields are mud to the ankle, and the long way round costs you an hour and a half. Nobody shoots."
+          "text": "The fields are mud to the ankle, and the long way round costs you the best part of an hour. Nobody shoots.",
+          "her": [
+            { "text": "Rhea empties one boot, then the other. \"Five thousand roubles,\" she says. \"I'm only saying the number.\"" }
+          ]
         },
         "back": {
-          "text": "You turn around and walk back the way you came. The toll will still be there tomorrow, and so will they."
+          "text": "You turn around and walk back the way you came. The toll will still be there tomorrow, and so will they.",
+          "her": [
+            { "text": "\"I've turned round for less,\" says Rhea." }
+          ]
+        },
+        "her-talked": {
+          "text": "Rhea says something in Russian, quite pleasantly, and points at the taller one's ear. He puts his hand up to it. There's a short argument, which you aren't part of, and the rope comes down.",
+          "told": "They let the two of them through for nothing: she had told one of them how to treat his infected ear.",
+          "her": [
+            { "text": "\"Infected,\" says Rhea. \"I told him what to put on it. And what happens if he doesn't.\"" }
+          ]
+        },
+        "her-price": {
+          "text": "It goes well, and then the other one laughs at the wrong moment and it stops going well. \"Seven thousand,\" says the taller one. \"For the lesson.\"",
+          "told": "It went wrong when she mentioned his mother, and the price went up.",
+          "her": [
+            { "text": "\"I may have mentioned his mother,\" Rhea admits." }
+          ],
+          "choices": [
+            { "text": "Pay the seven thousand.", "pay": 7000, "next": "paid" },
+            { "text": "Go round by the fields.", "time": 45, "next": "round" },
+            { "text": "Turn back.", "turnBack": true, "next": "back" }
+          ]
         }
       }
     },
@@ -423,13 +513,22 @@
           "choices": [
             { "text": "Wait for dark and slip past.", "time": 90, "next": "past" },
             { "text": "Turn back.", "turnBack": true, "next": "back" }
+          ],
+          "her": [
+            { "text": "Rhea has you down by the strap before you've finished looking. \"He's bored,\" she says. \"Bored ones shoot.\"" }
           ]
         },
         "past": {
-          "text": "Three hours in a drainage ditch. At dusk you go through the wrecks one at a time, and nobody fires."
+          "text": "An hour and a half in a drainage ditch. At dusk you go through the wrecks one at a time, and nobody fires.",
+          "her": [
+            { "text": "\"Nice quiet evening out,\" Rhea breathes, somewhere past the last car." }
+          ]
         },
         "back": {
-          "text": "Not worth it. You go back the way you came and leave the rifle in the window to somebody else."
+          "text": "Not worth it. You go back the way you came and leave the rifle in the window to somebody else.",
+          "her": [
+            { "text": "\"He'll get cold up there before we do,\" says Rhea." }
+          ]
         }
       }
     },
@@ -446,14 +545,30 @@
           "text": "A man sits against a fence post holding his thigh, blood through his fingers. Scav jacket, no gun anywhere near him.\n\n\"Please. I just need it to stop.\"",
           "choices": [
             { "text": "Stop the bleeding with one of your bandages.", "take": { "tpl": [ "544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472" ], "count": 1, "what": "bandage" }, "time": 15, "give": { "items": [ { "tpl": "5449016a4bdc2d6f028b456f", "count": 8000 } ] }, "next": "helped", "told": "{{user}} used one of their own bandages on him." },
-            { "text": "Walk on.", "next": "left" }
+            { "text": "Walk on.", "next": "left" },
+            { "text": "Let Rhea see to him.", "needs": { "together": true }, "time": 15, "next": "her-treated", "told": "{{char}} treated him out of her own kit and wouldn't take his money." }
+          ],
+          "her": [
+            { "text": "Rhea has already slowed down. \"If it was the artery he'd be dead,\" she says. \"He's got a while. Not a long one.\"" }
           ]
         },
         "helped": {
-          "text": "A bandage wound tight, a drink of water, a while sitting with him until the shaking stops. He presses a fold of notes into your hand. \"For the bandage. Don't argue.\""
+          "text": "A bandage wound tight, a drink of water, a while sitting with him until the shaking stops. He presses a fold of notes into your hand. \"For the bandage. Don't argue.\"",
+          "her": [
+            { "text": "You did the wrapping. Rhea checked it with two fingers and said nothing, which is how you know it was right." }
+          ]
         },
         "left": {
-          "text": "You keep walking. He doesn't call after you."
+          "text": "You keep walking. He doesn't call after you.",
+          "her": [
+            { "text": "Rhea looks back once. She doesn't bring it up, then or later." }
+          ]
+        },
+        "her-treated": {
+          "text": "She has his belt off and round his leg before he's finished asking. It's twenty minutes of quiet work, out of her own kit. He tries to give her money, and she looks at it until he puts it away.",
+          "her": [
+            { "text": "\"He'll limp,\" says Rhea. Her own hand goes to her thigh, and she catches you seeing it. \"Builds character.\"" }
+          ]
         }
       }
     },
@@ -472,21 +587,36 @@
             { "text": "Push through along the ditch and get past them.", "chance": 0.6, "next": "through", "fail": "hit" },
             { "text": "Crawl back out of sight and go the long way round.", "time": 45, "bars": { "energy": -10, "hydration": -10 }, "next": "crawl" },
             { "text": "Turn back.", "turnBack": true, "next": "back" }
+          ],
+          "her": [
+            { "text": "Rhea lands in the ditch beside you. \"Anything hit? No? Good.\" She listens to the next burst. \"Amateurs. They get lucky too.\"" }
           ]
         },
         "through": {
-          "text": "You go fast and low, and the shooting goes on behind you at the place you were. By the time they work it out you're round the bend and gone."
+          "text": "You go fast and low, and the shooting goes on behind you at the place you were. By the time they work it out you're round the bend and gone.",
+          "her": [
+            { "text": "\"Count your fingers,\" Rhea says, out of breath, and very nearly smiling." }
+          ]
         },
         "hit": {
           "text": "Halfway along, something hits you like a thrown brick. You keep going because stopping is worse, and only when the shooting is far behind do you look at how bad it is.",
           "hurt": { "damage": 20, "max": 35, "fracture": 0.2 },
-          "told": "{{user}} tried to push through and was hit."
+          "told": "{{user}} tried to push through and was hit.",
+          "her": [
+            { "text": "Rhea gets you behind a wall and her hands on it before you've finished swearing. \"You're going to hate tomorrow,\" she says. \"You're going to have one, though.\"" }
+          ]
         },
         "crawl": {
-          "text": "An hour and a half of mud, nettles and keeping your head down. The shooting stops long before you dare stand up."
+          "text": "An hour and a half of mud, nettles and keeping your head down. The shooting stops long before you dare stand up.",
+          "her": [
+            { "text": "\"Nettles,\" says Rhea, holding up both forearms. \"I've been shot at more politely.\"" }
+          ]
         },
         "back": {
-          "text": "You crawl out of range and go back the way you came. Whoever they were, they can have the road."
+          "text": "You crawl out of range and go back the way you came. Whoever they were, they can have the road.",
+          "her": [
+            { "text": "\"They can have it,\" Rhea agrees." }
+          ]
         }
       }
     },
@@ -504,23 +634,36 @@
           "choices": [
             { "text": "Hand over the money.", "next": "money" },
             { "text": "Let them pick through your bag.", "next": "bag" },
-            { "text": "Run for the trees.", "chance": 0.5, "next": "away", "fail": "caught" }
+            { "text": "Run for the trees.", "chance": 0.5, "next": "away", "fail": "caught" },
+            { "text": "Let Rhea do the talking.", "needs": { "together": true }, "chance": 0.45, "fail": "her-no-cough", "next": "her-cough" }
+          ],
+          "her": [
+            { "text": "Rhea puts her hands up slowly, as if it bores her. \"Middle one's in charge,\" she murmurs. \"Left one's scared. He's the one to watch.\"" }
           ]
         },
         "money": {
           "text": "You count it out onto the bonnet of the bus. The one in the middle takes it without looking and waves you on.",
           "rob": { "money": 0.5, "moneyMax": 40000 },
-          "told": "{{user}} paid them off with money."
+          "told": "{{user}} paid them off with money.",
+          "her": [
+            { "text": "\"It's paper,\" Rhea says, a long way down the road, in the voice she uses for people who are going to be fine." }
+          ]
         },
         "bag": {
           "text": "One of them goes through your bag like a man shopping, takes what he fancies and shoves the rest back at you.",
           "rob": { "items": 1 },
-          "told": "They took something out of {{user}}'s bag."
+          "told": "They took something out of {{user}}'s bag.",
+          "her": [
+            { "text": "Rhea repacks your bag for you as she walks, tighter than it was. \"They didn't look in mine,\" she says. \"Nobody ever wants to look in the medic's.\"" }
+          ]
         },
         "away": {
           "text": "You're in the trees before the first shot, and the second goes nowhere near. They don't follow. Running isn't polite.",
           "bars": { "energy": -10, "hydration": -10 },
-          "told": "{{user}} ran for it and got away."
+          "told": "{{user}} ran for it and got away.",
+          "her": [
+            { "text": "Rhea is ahead of you, and she doesn't look round until there are fifty trees behind her. \"Leg held,\" she says. She sounds surprised, and pleased." }
+          ]
         },
         "caught": {
           "text": "You don't make the trees. A rifle butt to the side puts you on the ground, and they take their time going through your pockets.",
@@ -530,7 +673,25 @@
             "parts": [ "Stomach", "LeftArm", "RightArm" ]
           },
           "rob": { "money": 0.5, "moneyMax": 40000 },
-          "told": "{{user}} ran, was caught, beaten and robbed."
+          "told": "{{user}} ran, was caught, beaten and robbed.",
+          "her": [
+            { "text": "They kept a rifle on Rhea the whole time. When they've gone she kneels down and goes over you with both hands. \"That hurts? Good. That's a bruise. Broken sounds different.\"" }
+          ]
+        },
+        "her-cough": {
+          "text": "\"How long has he been coughing like that?\" Rhea asks the one in the middle, nodding at the one on the left. Nobody says anything. \"With blood, or without?\"\n\nAfter that nobody wants to stand next to him, and nobody mentions your bag again.",
+          "told": "{{char}} scared them off by asking after one robber's cough. It was only bronchitis.",
+          "her": [
+            { "text": "\"It's only bronchitis,\" Rhea says, once you're round the bend. \"I never said it wasn't. They did.\"" }
+          ]
+        },
+        "her-no-cough": {
+          "text": "\"Nice try, doctor,\" says the one in the middle, and takes the money.",
+          "rob": { "money": 0.5, "moneyMax": 40000 },
+          "told": "{{char}} tried to scare them off with one robber's cough. It didn't work, and they took {{user}}'s money.",
+          "her": [
+            { "text": "\"He does have a cough,\" says Rhea. \"I wasn't bluffing. He should see someone.\"" }
+          ]
         }
       }
     },
@@ -548,14 +709,23 @@
           "choices": [
             { "text": "Go the long way round.", "time": 60, "bars": { "energy": -5, "hydration": -5 }, "next": "round" },
             { "text": "Follow the path, one step at a time.", "chance": 0.75, "next": "across", "fail": "mine" }
+          ],
+          "her": [
+            { "text": "Rhea reads the board, then the grass. \"That path was made by the ones who got across,\" she says. \"You don't see the other path.\"" }
           ]
         },
         "round": {
-          "text": "Two more hours of road. The field sits there the whole way, flat and green and quiet."
+          "text": "Two more hours of road. The field sits there the whole way, flat and green and quiet.",
+          "her": [
+            { "text": "\"I like a boring road,\" says Rhea." }
+          ]
         },
         "across": {
           "text": "You put your feet where other feet have been and don't think about anything else. On the far side your legs are shaking. You're well ahead of where the road would have put you.",
-          "time": -20
+          "time": -20,
+          "her": [
+            { "text": "Rhea came behind you, boot for boot in your prints. On the far side she lets her breath go. \"Never again,\" she says. \"Quick, though.\"" }
+          ]
         },
         "mine": {
           "text": "A click under your boot, then the world goes white. Somebody's old mine, half rotten, and half a charge. Half is plenty.",
@@ -565,7 +735,10 @@
             "parts": [ "LeftLeg", "RightLeg" ],
             "fracture": 0.6
           },
-          "told": "{{user}} stepped on an old mine in it and came away with a badly hurt leg."
+          "told": "{{user}} stepped on an old mine in it and came away with a badly hurt leg.",
+          "her": [
+            { "text": "\"Don't look at it. Look at me.\" Rhea's hands are already working, and her voice is completely level. Only when it's tied off does she sit back and swear, quietly, for quite a while." }
+          ]
         }
       }
     },
@@ -584,22 +757,53 @@
           "choices": [
             { "text": "Stay down and wait for dark.", "time": 120, "bars": { "energy": -10, "hydration": -15 }, "next": "dark" },
             { "text": "Sprint for the culvert when he reloads.", "chance": 0.65, "next": "made", "fail": "hit" },
-            { "text": "Crawl back the way you came.", "turnBack": true, "time": 30, "next": "back" }
+            { "text": "Crawl back the way you came.", "turnBack": true, "time": 30, "next": "back" },
+            { "text": "Let Rhea find him through her scope.", "needs": { "together": true }, "time": 15, "chance": 0.5, "fail": "her-seen", "next": "her-found" }
+          ],
+          "her": [
+            { "text": "Rhea is looking at the man in the road. He isn't moving. \"No,\" she says, as much to herself as to you. \"He's gone. I'd only make it two.\"" }
           ]
         },
         "dark": {
-          "text": "Four hours with your face in the mud and no water you dare reach for. At dusk you slip away along the ditch, and nobody fires."
+          "text": "Two hours with your face in the mud and no water you dare reach for. At dusk you slip away along the ditch, and nobody fires.",
+          "her": [
+            { "text": "At the first trees Rhea hands you her water before she's had any herself." }
+          ]
         },
         "made": {
-          "text": "You count his shots, and on the last one you run. The next round goes where you were a second ago. Then concrete over your head, and the culvert takes you out of his sight."
+          "text": "You count his shots, and on the last one you run. The next round goes where you were a second ago. Then concrete over your head, and the culvert takes you out of his sight.",
+          "her": [
+            { "text": "Rhea slides in half a second behind you and lies there laughing without making a sound." }
+          ]
         },
         "hit": {
           "text": "You go a heartbeat too early. The round takes you as you dive, and you drag yourself the last few metres into the culvert.",
           "hurt": { "damage": 25, "max": 40, "fracture": 0.2 },
-          "told": "{{user}} made a run for it and was hit."
+          "told": "{{user}} made a run for it and was hit.",
+          "her": [
+            { "text": "Rhea comes in right behind you, cuts the cloth back and looks. Her shoulders drop. \"Ugly,\" she says. \"Not serious. I've got you.\"" }
+          ]
         },
         "back": {
-          "text": "Backwards, an elbow at a time, until the ditch takes you round a corner he can't see. You get up a long way back down the road."
+          "text": "Backwards, an elbow at a time, until the ditch takes you round a corner he can't see. You get up a long way back down the road.",
+          "her": [
+            { "text": "\"Some people you don't argue with,\" says Rhea, picking mud off her elbows." }
+          ]
+        },
+        "her-found": {
+          "text": "She doesn't move for eleven minutes. Then one shot, and up on the hill a window frame jumps. Nothing comes back.",
+          "told": "{{char}} found him through her scope and put one round into his window frame, on purpose. He left them alone.",
+          "her": [
+            { "text": "\"I hit the frame,\" says Rhea, getting to her feet. \"He knows I could have had the glass.\"" }
+          ]
+        },
+        "her-seen": {
+          "text": "The glint of her scope gives you both away. The next round comes through the bank instead of over it, and finds you. It's a long crawl out along the bottom of the ditch.",
+          "hurt": { "damage": 25, "max": 40 },
+          "told": "{{char}} looked for him through her scope, the glint gave them away, and {{user}} was hit. She says that one was hers.",
+          "her": [
+            { "text": "Rhea has you by the vest, her hands already busy. \"Mine,\" she says. \"That one was mine. Hold still.\"" }
+          ]
         }
       }
     },
@@ -617,13 +821,22 @@
           "choices": [
             { "text": "Get up on a car roof and wait for them to lose interest.", "time": 30, "next": "roof" },
             { "text": "Fire a shot over them.", "chance": 0.8, "next": "scattered", "fail": "bitten" }
+          ],
+          "her": [
+            { "text": "Rhea doesn't raise her rifle. \"Don't run,\" she says. \"Somebody used to feed these.\"" }
           ]
         },
         "roof": {
-          "text": "An hour on the roof of a rusted Lada while they lie in the road and watch you. Then something else catches their interest, and they're gone."
+          "text": "Half an hour on the roof of a rusted Lada while they lie in the road and watch you. Then something else catches their interest, and they're gone.",
+          "her": [
+            { "text": "Rhea lies back on the roof with her cap over her eyes. \"Best seat I've had all week.\"" }
+          ]
         },
         "scattered": {
-          "text": "The shot bangs off the houses and the pack breaks and runs, every dog its own way. You walk on quickly while they're still deciding to be brave again."
+          "text": "The shot bangs off the houses and the pack breaks and runs, every dog its own way. You walk on quickly while they're still deciding to be brave again.",
+          "her": [
+            { "text": "\"Go on,\" Rhea tells the last one, not unkindly." }
+          ]
         },
         "bitten": {
           "text": "The shot scatters all but one. That one doesn't scare, and it gets its teeth into you before you kick it off.",
@@ -632,7 +845,10 @@
             "max": 20,
             "parts": [ "LeftArm", "RightArm", "LeftLeg", "RightLeg" ]
           },
-          "told": "One of the dogs bit {{user}}."
+          "told": "One of the dogs bit {{user}}.",
+          "her": [
+            { "text": "\"This is the part that hurts,\" says Rhea, and cleans it. She's right. She's also very thorough." }
+          ]
         }
       }
     },
@@ -650,13 +866,22 @@
           "choices": [
             { "text": "Sit it out in the corner of the house.", "time": 120, "bars": { "energy": -10 }, "next": "shelter" },
             { "text": "Put your head down and push on.", "bars": { "energy": -15, "hydration": -5 }, "chance": 0.8, "next": "push", "fail": "fell" }
+          ],
+          "her": [
+            { "text": "Rhea turns her face up into it for a second with her eyes shut. \"Smells good,\" she says. Then it finds its way down her collar. \"Smelled good.\"" }
           ]
         },
         "shelter": {
-          "text": "Four hours of watching the water come off the broken roof. It stops all at once, the way it started, and the road steams in the sun."
+          "text": "Four hours of watching the water come off the broken roof. It stops all at once, the way it started, and the road steams in the sun.",
+          "her": [
+            { "text": "Rhea takes the wet side of the corner and won't discuss it." }
+          ]
         },
         "push": {
-          "text": "Cold, wet and miserable the whole way, but walking keeps you warm enough, and the rain keeps everyone else indoors."
+          "text": "Cold, wet and miserable the whole way, but walking keeps you warm enough, and the rain keeps everyone else indoors.",
+          "her": [
+            { "text": "\"My socks are wet\" is all Rhea says the whole way. She says it twice." }
+          ]
         },
         "fell": {
           "text": "The embankment gives under you in the mud and you go down it on your side, all the way to the bottom.",
@@ -666,7 +891,10 @@
             "parts": [ "LeftLeg", "RightLeg", "LeftArm", "RightArm" ],
             "fracture": 0.25
           },
-          "told": "{{user}} pushed on through it and took a bad fall."
+          "told": "{{user}} pushed on through it and took a bad fall.",
+          "her": [
+            { "text": "Rhea comes down the bank after you on her heels. \"Stay there a second. Let me look before you get up.\"" }
+          ]
         }
       }
     },
@@ -684,6 +912,9 @@
           "choices": [
             { "text": "Open the back door and take the bag.", "chance": 0.8, "next": "found", "fail": "wired" },
             { "text": "Leave it.", "next": "left" }
+          ],
+          "her": [
+            { "text": "\"Every window broken but that one,\" says Rhea. \"I don't love that.\"" }
           ]
         },
         "found": {
@@ -699,7 +930,10 @@
               { "ammo": 40 }
             ]
           },
-          "told": "{{user}} took the bag."
+          "told": "{{user}} took the bag.",
+          "her": [
+            { "text": "Rhea reads the dates on everything before she lets you be pleased about it." }
+          ]
         },
         "wired": {
           "text": "A thin wire across the inside of the door, and a grenade on the end of it. You hear the spoon go and throw yourself flat. Most of it goes into the car.",
@@ -708,10 +942,16 @@
             "max": 30,
             "parts": [ "LeftArm", "RightArm", "Stomach" ]
           },
-          "told": "The door was wired with a grenade, and {{user}} was hurt."
+          "told": "The door was wired with a grenade, and {{user}} was hurt.",
+          "her": [
+            { "text": "Rhea picks the metal out by the roadside with tweezers and lines the pieces up on a stone. \"Souvenirs,\" she says." }
+          ]
         },
         "left": {
-          "text": "You give it a wide berth and walk on. Somebody else can find out what it's for."
+          "text": "You give it a wide berth and walk on. Somebody else can find out what it's for.",
+          "her": [
+            { "text": "\"I can live without somebody's socks,\" says Rhea." }
+          ]
         }
       }
     },
@@ -729,6 +969,9 @@
           "choices": [
             { "text": "Go through what's left.", "next": "searched" },
             { "text": "Cover him with his coat and go on.", "time": 10, "next": "covered", "told": "{{user}} stopped to cover him with his coat." }
+          ],
+          "her": [
+            { "text": "Rhea crouches and turns his wrist over, looking for a tag, a name, anything. There isn't one." }
           ]
         },
         "searched": {
@@ -742,10 +985,16 @@
               { "tpl": "573476d324597737da2adc13", "count": 1 },
               { "ammo": 30 }
             ]
-          }
+          },
+          "her": [
+            { "text": "\"He doesn't need it,\" says Rhea. It sounds like something she's had to tell herself before." }
+          ]
         },
         "covered": {
-          "text": "It doesn't take long. It doesn't make much difference to him, either. You do it anyway."
+          "text": "It doesn't take long. It doesn't make much difference to him, either. You do it anyway.",
+          "her": [
+            { "text": "Rhea straightens the collar. That's all. Then she gets up and walks on, a little faster than before." }
+          ]
         }
       }
     },
@@ -764,6 +1013,10 @@
           "choices": [
             { "text": "Open it and take what's useful.", "chance": 0.85, "next": "opened", "fail": "watched" },
             { "text": "Put the stones back and leave it to whoever made it.", "next": "left", "told": "{{user}} left it alone for whoever made it." }
+          ],
+          "her": [
+            { "text": "Rhea looks at the stones for longer than she looks at the drum. \"Somebody's coming back for that,\" she says. \"Or meant to.\"" },
+            { "stage": 3, "text": "\"Somebody's counting on that being full,\" says Rhea. She doesn't go near it. \"Your call. I'm not the right person to ask.\"" }
           ]
         },
         "opened": {
@@ -779,7 +1032,11 @@
               { "tpl": "57347c5b245977448d35f6e1", "count": 1 }
             ]
           },
-          "told": "{{user}} took what was in it."
+          "told": "{{user}} took what was in it.",
+          "her": [
+            { "text": "\"Well packed,\" says Rhea. She sounds a little sorry about it." },
+            { "stage": 3, "text": "Rhea puts the lid back on herself. Before she does, she leaves something of her own inside. She doesn't say what, and you don't ask." }
+          ]
         },
         "watched": {
           "text": "You've got the lid half off when the first round comes in from the hill. You grab what's on top and run.",
@@ -791,10 +1048,17 @@
               { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
             ]
           },
-          "told": "Its owner was watching it, and {{user}} was shot getting away."
+          "told": "Its owner was watching it, and {{user}} was shot getting away.",
+          "her": [
+            { "text": "\"Fair enough,\" Rhea says through her teeth, tying it off. \"I'd have shot at us too.\"" }
+          ]
         },
         "left": {
-          "text": "You stack the stones the way they were, white mark on top, and walk on."
+          "text": "You stack the stones the way they were, white mark on top, and walk on.",
+          "her": [
+            { "text": "\"Good,\" says Rhea, and that's all." },
+            { "stage": 3, "text": "Rhea stands there a moment longer than you do. \"Thanks,\" she says, to the road in front of her." }
+          ]
         }
       }
     },
@@ -812,13 +1076,22 @@
           "choices": [
             { "text": "Drink your fill.", "time": 10, "bars": { "hydration": 35 }, "next": "drank" },
             { "text": "Don't trust it. Walk on.", "next": "on" }
+          ],
+          "her": [
+            { "text": "\"Needs boiling,\" says Rhea, the way other people say grace." }
           ]
         },
         "drank": {
-          "text": "It tastes of iron and stone and nothing else. You drink until it hurts your teeth."
+          "text": "It tastes of iron and stone and nothing else. You drink until it hurts your teeth.",
+          "her": [
+            { "text": "Rhea fills a bottle and writes BOIL on it. Then she looks at you, wiping your chin. \"I'll keep an eye on you,\" she says." }
+          ]
         },
         "on": {
-          "text": "You leave it to the people who trust it."
+          "text": "You leave it to the people who trust it.",
+          "her": [
+            { "text": "\"I could have boiled it,\" says Rhea, a bit wistful, some way down the road." }
+          ]
         }
       }
     },
@@ -839,16 +1112,28 @@
             { "text": "Give him water.", "take": { "tpl": [ "5448fee04bdc2dbc018b4567", "5c0fa877d174af02a012e1cf" ], "count": 1, "what": "water" }, "standing": 0.02, "next": "water", "told": "{{user}} gave him their water." },
             { "text": "Walk with him as far as {{to}}.", "time": 20, "standing": 0.01, "next": "walked", "told": "{{user}} walked the rest of the way with him." },
             { "text": "Wish him luck and go on.", "next": "on" }
+          ],
+          "her": [
+            { "text": "Rhea has the back of her hand on the kid's forehead before he can object. \"Heat,\" she says. \"He's all right if he drinks.\"" }
           ]
         },
         "water": {
-          "text": "He drinks half of it in one go and puts the rest inside his jacket like money. \"I'll tell him. He remembers.\""
+          "text": "He drinks half of it in one go and puts the rest inside his jacket like money. \"I'll tell him. He remembers.\"",
+          "her": [
+            { "text": "Rhea makes him take it in sips and times him on her watch. He thinks it's a game." }
+          ]
         },
         "walked": {
-          "text": "He talks the whole way, about prices and who owes {{trader}} what. At the edge of {{to}} he's off at a run, and you know a little more than you did."
+          "text": "He talks the whole way, about prices and who owes {{trader}} what. At the edge of {{to}} he's off at a run, and you know a little more than you did.",
+          "her": [
+            { "text": "\"Didn't stop for breath once,\" Rhea says, when he's gone. \"Nothing wrong with his lungs.\"" }
+          ]
         },
         "on": {
-          "text": "He nods and goes back to sitting in the shade."
+          "text": "He nods and goes back to sitting in the shade.",
+          "her": [
+            { "text": "Rhea walks him over to the cooler side of the shelter first, then catches you up." }
+          ]
         }
       }
     },
@@ -868,6 +1153,9 @@
           "choices": [
             { "text": "Pay for the crate.", "pay": 7000, "standing": 0.01, "next": "bought" },
             { "text": "Let them pass.", "next": "on" }
+          ],
+          "her": [
+            { "text": "\"That wheel's coming off before the bridge,\" Rhea tells the man with the rifle. He pretends he hasn't heard." }
           ]
         },
         "bought": {
@@ -881,10 +1169,16 @@
               { "tpl": "544fb3f34bdc2d03748b456a", "count": 1 },
               { "tpl": "57347c5b245977448d35f6e1", "count": 1 }
             ]
-          }
+          },
+          "her": [
+            { "text": "\"Not on anybody's list,\" says Rhea. \"Half my shelves started out like that.\"" }
+          ]
         },
         "on": {
-          "text": "They push on without a word, and the cart's wheel squeaks all the way out of sight."
+          "text": "They push on without a word, and the cart's wheel squeaks all the way out of sight.",
+          "her": [
+            { "text": "A minute later, a long way behind you, something wooden falls over. Rhea doesn't say a word. She's enjoying it too much." }
+          ]
         }
       }
     },
@@ -902,13 +1196,22 @@
           "choices": [
             { "text": "Take his path.", "time": -30, "bars": { "energy": 5, "hydration": 5 }, "next": "short" },
             { "text": "Thank him and keep to the road.", "next": "road" }
+          ],
+          "her": [
+            { "text": "Rhea is looking at the old man's knees. \"Fifty years on that hill and he still squats to stack wood,\" she says. \"I'd believe him.\"" }
           ]
         },
         "short": {
-          "text": "A goat track over the hill and down through an orchard gone wild. It cuts half an hour off the walk, and the apples are sour but they're apples."
+          "text": "A goat track over the hill and down through an orchard gone wild. It cuts half an hour off the walk, and the apples are sour but they're apples.",
+          "her": [
+            { "text": "Rhea eats four of the apples and complains about every one." }
+          ]
         },
         "road": {
-          "text": "He shrugs and goes back to his kindling. \"Young people.\""
+          "text": "He shrugs and goes back to his kindling. \"Young people.\"",
+          "her": [
+            { "text": "\"Young people,\" Rhea says, a good while later. \"I'd forgotten we were.\"" }
+          ]
         }
       }
     },
@@ -927,16 +1230,29 @@
             { "text": "Pay for a bowl.", "pay": 1500, "time": 15, "bars": { "energy": 25, "hydration": 15 }, "next": "ate" },
             { "text": "Put a can of your own in the pot and eat with them.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "food" }, "time": 20, "bars": { "energy": 30, "hydration": 15 }, "next": "shared", "told": "{{user}} added food of their own to the pot and ate with them." },
             { "text": "Thank them and go on.", "next": "on" }
+          ],
+          "her": [
+            { "text": "Rhea has stopped walking. \"That's dill,\" she says, very quietly." }
           ]
         },
         "ate": {
-          "text": "Potatoes and something that was a bird this morning. Hot. You eat it standing up and it's the best thing you've had all week."
+          "text": "Potatoes and something that was a bird this morning. Hot. You eat it standing up and it's the best thing you've had all week.",
+          "her": [
+            { "text": "The woman looks at Rhea, thinks something she doesn't say, and fills her bowl a second time." }
+          ]
         },
         "shared": {
-          "text": "What you brought goes in the pot and comes out as more than it was. The younger boy asks you questions about where you've been, and his mother doesn't stop him."
+          "text": "What you brought goes in the pot and comes out as more than it was. The younger boy asks you questions about where you've been, and his mother doesn't stop him.",
+          "her": [
+            { "text": "The younger boy wants to know if Rhea's tattoos hurt. \"Only the good ones,\" she tells him." },
+            { "stage": 2, "text": "The younger boy asks Rhea what the little tower on her arm is for. \"It sits in the corner the whole game,\" she tells him. \"Then it finishes it.\" He thinks about that for an entire bowl." }
+          ]
         },
         "on": {
-          "text": "The older boy watches you all the way down the road."
+          "text": "The older boy watches you all the way down the road.",
+          "her": [
+            { "text": "\"Dill,\" Rhea says again, about a kilometre later." }
+          ]
         }
       }
     },
@@ -953,7 +1269,11 @@
           "text": "A man stands at his gate as if he's been waiting for anybody at all to walk past.\n\n\"Bandages. My daughter cut her hand on a tin and it won't close. I'll trade. I have food. Good food, not rubbish.\"",
           "choices": [
             { "text": "Trade him a bandage.", "take": { "tpl": [ "544fb25a4bdc2dfb738b4567", "5751a25924597722c463c472" ], "count": 1, "what": "bandage" }, "next": "traded", "told": "{{user}} traded him a bandage." },
-            { "text": "Tell him you can't spare any.", "next": "no" }
+            { "text": "Tell him you can't spare any.", "next": "no" },
+            { "text": "Let Rhea look at the girl's hand.", "needs": { "together": true }, "time": 20, "next": "her-hand", "told": "{{char}} closed the girl's cut herself, after letting her practise on {{char}}'s knuckles." }
+          ],
+          "her": [
+            { "text": "\"Is it red?\" Rhea asks him. \"Warm?\" He shakes his head at both, and her hand comes off the strap of her pack." }
           ]
         },
         "traded": {
@@ -966,10 +1286,31 @@
               { "tpl": "59e3577886f774176a362503", "count": 1 },
               { "tpl": "57347d5f245977448b40fa81", "count": 1 }
             ]
-          }
+          },
+          "her": [
+            { "text": "Rhea tells him how to wrap it, twice, and has him say it back to her." }
+          ]
         },
         "no": {
-          "text": "He nods as if he expected it, and goes on waiting at the gate."
+          "text": "He nods as if he expected it, and goes on waiting at the gate.",
+          "her": [
+            { "text": "Rhea stops to tell him about salt, and boiling the cloth first. It isn't a bandage. It's something." }
+          ]
+        },
+        "her-hand": {
+          "text": "The girl is about seven and has decided not to cry. Rhea lets her put the first strip on Rhea's own knuckles, to see how it's done. After that the rest is easy.\n\nAt the gate the man presses something wrapped in newspaper on you and can't quite speak.",
+          "give": {
+            "pick": 1,
+            "items": [
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "57505f6224597709a92585a9", "count": 1 },
+              { "tpl": "59e3577886f774176a362503", "count": 1 },
+              { "tpl": "57347d5f245977448b40fa81", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "Someone has drawn a flower on the tape across Rhea's knuckles. It's still there days later." }
+          ]
         }
       }
     },
@@ -987,13 +1328,22 @@
           "choices": [
             { "text": "Climb on.", "pay": 2000, "time": -30, "bars": { "energy": 10, "hydration": 5 }, "next": "ride" },
             { "text": "Walk.", "next": "walk" }
+          ],
+          "her": [
+            { "text": "Rhea lets the horse smell her hand before she looks at anything else." }
           ]
         },
         "ride": {
-          "text": "The sacks are potatoes, the horse is called Boris, and the farmer doesn't say another word the whole way. It's the best two thousand you've spent in a while."
+          "text": "The sacks are potatoes, the horse is called Boris, and the farmer doesn't say another word the whole way. It's the best two thousand you've spent in a while.",
+          "her": [
+            { "text": "Rhea falls asleep sitting up against the potatoes, in broad daylight, with her mouth slightly open. You don't mention it." }
+          ]
         },
         "walk": {
-          "text": "He clicks his tongue and the cart creaks away ahead of you, slowly, and stays in sight for an annoyingly long time."
+          "text": "He clicks his tongue and the cart creaks away ahead of you, slowly, and stays in sight for an annoyingly long time.",
+          "her": [
+            { "text": "\"We could be sitting down,\" says Rhea, every time the cart comes back into view." }
+          ]
         }
       }
     },
@@ -1015,13 +1365,22 @@
           "choices": [
             { "text": "Let her look you over.", "time": 10, "heal": { "hp": 0, "fractures": true }, "next": "patched", "told": "Their medic patched {{user}} up." },
             { "text": "\"I'm fine.\"", "next": "fine" }
+          ],
+          "her": [
+            { "text": "Rhea folds her arms. \"I've seen to all that.\"\n\n\"I can tell,\" says the other medic. \"It's good work. I'm still allowed to look.\"" }
           ]
         },
         "patched": {
-          "text": "Ten minutes on a crate while she goes over you with quick, hard hands: cleans what needs cleaning, tapes what needs taping, and slaps you on the shoulder when she's done. \"Next.\""
+          "text": "Ten minutes on a crate while she goes over you with quick, hard hands: cleans what needs cleaning, tapes what needs taping, and slaps you on the shoulder when she's done. \"Next.\"",
+          "her": [
+            { "text": "Rhea watched every second of it. \"Good hands,\" she says, when you're well down the road. \"Don't tell her I said so.\"" }
+          ]
         },
         "fine": {
-          "text": "\"Sure you are.\" She goes back to her bag."
+          "text": "\"Sure you are.\" She goes back to her bag.",
+          "her": [
+            { "text": "The two medics share a look over your head. It's exactly the same look." }
+          ]
         }
       }
     },
@@ -1063,8 +1422,10 @@
       "title": "One of her contacts",
       "line": "one of Rhea's old contacts",
       "told": "On the road to {{to}}, {{user}} met one of {{char}}'s old USEC contacts, the kind she trades through, who knew who {{user}} was and asked after her.",
+      "toldWithHer": "On the road to {{to}}, {{user}} and {{char}} ran into one of her old USEC contacts, the kind she trades through. He hadn't expected to see her on her feet.",
       "weight": 1,
       "start": "start",
+      "startWithHer": "hers",
       "nodes": {
         "start": {
           "text": "A man in faded USEC kit with a cardboard box under his arm falls in beside you and walks a while before he says anything.\n\n\"You're the one Rook's staying with. The landlord.\" He doesn't wait for an answer. \"She still drinking it cold? Tell her the gauze she wanted is coming. And take this. She'd skin me if I let you walk about with nothing.\"",
@@ -1097,6 +1458,44 @@
               { "tpl": "60098af40accd37ef2175f27", "count": 1 }
             ]
           }
+        },
+        "hers": {
+          "text": "A man in faded USEC kit with a cardboard box under his arm comes round the corner, sees who you're walking with, and stops dead.\n\n\"Rook. You're walking.\"\n\n\"I noticed,\" says Rhea.\n\n\"Your gauze is coming. Next week, maybe.\" He looks you up and down. \"So this is the landlord.\"",
+          "choices": [
+            { "text": "\"She pays her rent.\"", "next": "hers-rent" },
+            { "text": "\"Is she always like this with you?\"", "next": "hers-like" },
+            { "text": "Give the two of them a minute.", "time": 10, "next": "hers-minute", "told": "{{user}} stood back and let the two of them talk." }
+          ]
+        },
+        "hers-rent": {
+          "text": "\"In advice,\" says Rhea. \"Nobody asked for it.\"\n\nHe laughs, digs in the box, and gives you a tourniquet, still sealed. \"Then you've earned this.\"",
+          "give": {
+            "items": [
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 }
+            ]
+          }
+        },
+        "hers-like": {
+          "text": "He thinks about it. \"No. This is her in a good mood.\" He hands you a tourniquet out of the box, still sealed, and gets out of range.",
+          "give": {
+            "items": [
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "\"I am in a good mood,\" says Rhea, half a kilometre later." }
+          ]
+        },
+        "hers-minute": {
+          "text": "They stand by a wall and go through it like a list: who still answers, who doesn't. Mostly who doesn't. Rhea nods at each name. When he goes he puts a tourniquet in your hand, still sealed, and says nothing at all.",
+          "give": {
+            "items": [
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "\"Two more than last time,\" Rhea says, further on. She means the ones who still answer." }
+          ]
         }
       }
     },
@@ -1106,10 +1505,12 @@
       "title": "Lantern's man",
       "line": "one of Hale's men",
       "told": "On the road to {{to}}, one of Hale's men found {{user}} and showed them a safer way.",
+      "toldWithHer": "On the road to {{to}}, one of Hale's men stepped out to warn {{user}} and {{char}} that the road was watched, and offered them a way round.",
       "weight": 1.5,
       "needs": { "unlock": "runs-lighthouse" },
       "to": [ "reserve", "lighthouse", "woods" ],
       "start": "start",
+      "startWithHer": "hers",
       "nodes": {
         "start": {
           "text": "A man in a Rogue's jacket with every patch cut off steps out of a bus shelter with his hands open and empty.\n\n\"Easy. Lantern sends his regards. You're the one who lives with the medic.\" He hands you a bottle of water. \"The road ahead is watched today. I can take you a way round.\"",
@@ -1132,7 +1533,28 @@
             "items": [
               { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
             ]
-          }
+          },
+          "her": [
+            { "text": "\"Tell him thanks for the water,\" says Rhea. From her that's a speech." }
+          ]
+        },
+        "hers": {
+          "text": "A man in a Rogue's jacket with every patch cut off steps out of a bus shelter with his hands open and empty. He looks at Rhea, not at you.\n\n\"You're the medic. Lantern said you'd be shorter.\"\n\n\"Lantern's never seen me,\" says Rhea.\n\n\"No. He said you'd say that, too.\" He holds out a bottle of water. \"Road ahead's watched today. I can take you round.\"",
+          "choices": [
+            { "text": "Go with him.", "time": -15, "next": "hers-with", "told": "They went with him." },
+            { "text": "Thank him, and keep to the road.", "next": "road" }
+          ]
+        },
+        "hers-with": {
+          "text": "He takes you through a railway cutting and three back yards. Rhea walks behind him the whole way and never takes her eyes off his hands. At the end he turns round and speaks to her. \"He doesn't sleep much either,\" he says, and goes.",
+          "give": {
+            "items": [
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "\"No,\" Rhea says, to the place where he was standing. \"I don't suppose he does.\"" }
+          ]
         }
       }
     },
@@ -1142,9 +1564,11 @@
       "title": "A patient",
       "line": "one of her clinic's patients",
       "told": "On the road to {{to}}, {{user}} met a man who had been stitched up at {{char}}'s Tuesday clinic. He sent his thanks to her.",
+      "toldWithHer": "On the road to {{to}}, {{user}} and {{char}} met a man she had stitched up at her Tuesday clinic. The stitches were overdue to come out.",
       "weight": 1,
       "needs": { "quest": "bec98986197d5ade7f11dc53" },
       "start": "start",
+      "startWithHer": "hers",
       "nodes": {
         "start": {
           "text": "A man resting on a wall holds up a forearm as you pass. Neat black stitches, a row of them, the kind somebody took their time over.\n\n\"Tuesday,\" he says. \"The medic's place. You're hers, aren't you? People say.\" He holds out a can. \"Tell her it closed clean.\"",
@@ -1170,6 +1594,365 @@
               { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
             ]
           }
+        },
+        "hers": {
+          "text": "A man resting on a wall sees Rhea and gets up so fast he nearly goes over the back of it. He has his sleeve pushed up before he's said hello. Neat black stitches, a row of them.\n\n\"Look. Closed clean. You said it would.\"\n\nRhea takes hold of the arm and turns it to the light. \"These should have been out on Tuesday.\"\n\n\"I was busy.\"",
+          "choices": [
+            { "text": "Wait while she takes them out.", "time": 15, "next": "hers-out", "told": "{{char}} took them out for him there on the wall while {{user}} waited." },
+            { "text": "\"She does house calls now?\"", "next": "hers-call", "told": "{{char}} said she didn't do house calls, and took them out for him anyway." }
+          ]
+        },
+        "hers-out": {
+          "text": "She does it sitting on the wall with the small scissors from her vest. He talks to you the whole time so he won't have to watch. When it's done he looks at the arm as if it were new, and pushes a can and a bottle of water at you, because she won't take them.",
+          "give": {
+            "items": [
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          }
+        },
+        "hers-call": {
+          "text": "\"No,\" says Rhea, already looking for her scissors. He grins at you over her head. Afterwards he pushes a can and a bottle of water at you, because she won't take them.",
+          "give": {
+            "items": [
+              { "tpl": "57347da92459774491567cf5", "count": 1 },
+              { "tpl": "5448fee04bdc2dbc018b4567", "count": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "her-arm",
+      "kind": "local",
+      "title": "The arm",
+      "line": "a boy with a broken arm",
+      "told": "On the road to {{to}}, {{user}} and {{char}} came across a boy of about sixteen with a broken arm, and {{char}} set it for him there on the kerb.",
+      "weight": 2,
+      "needs": { "together": true },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A boy of about sixteen sits on a kerb in a Scav jacket three sizes too big, holding one arm in his lap as if it belonged to somebody else. It bends where arms don't.\n\nRhea is already kneeling. \"Hello,\" she says to the arm. Then, to the boy: \"And you.\"",
+          "choices": [
+            { "text": "Hold him still while she sets it.", "time": 20, "next": "held", "told": "{{user}} held him still for it." },
+            { "text": "Keep him talking while she works.", "time": 20, "next": "talk", "told": "{{user}} kept him talking about football while she did it, and she said they were good at that." },
+            { "text": "Watch the road.", "time": 20, "next": "watch", "told": "{{user}} kept watch." }
+          ]
+        },
+        "held": {
+          "text": "You get an arm round his chest. \"On three,\" Rhea tells him. \"One.\" There's a sound like a stick under a boot. He stares at her, too surprised to shout. \"Everybody tenses up for three,\" she says.\n\nHe gives you what's in his pocket, a handful of loose rounds.",
+          "give": {
+            "items": [
+              { "ammo": 20 }
+            ]
+          }
+        },
+        "talk": {
+          "text": "You ask him about football. He has opinions. He's halfway through one of them when the arm goes back where it belongs, and he finishes the sentence a good deal higher than he started it.",
+          "her": [
+            { "text": "\"You're good at that,\" Rhea says afterwards. \"I usually have to do the talking as well.\"" }
+          ]
+        },
+        "watch": {
+          "text": "Nobody comes. Behind you there's one short yell, then Rhea's voice, low, going on for quite a while about nothing much. When you look round he has a splint made out of a road sign, and he's admiring it."
+        }
+      }
+    },
+    {
+      "id": "her-farm",
+      "kind": "local",
+      "once": true,
+      "title": "The farm",
+      "line": "a baby, at a farm",
+      "told": "On the road to {{to}}, a man ran out of a farm gate for a doctor: his wife was in labour. {{char}} delivered the baby, a girl. She had done it twice before, and one of those was a goat.",
+      "weight": 2,
+      "needs": { "together": true, "stage": 2 },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A man runs out of a farm gate straight at you with his hands in the air. No gun. No shoes, either.\n\n\"Is either of you a doctor? Please. My wife. It's coming now.\"\n\nRhea looks at you. \"I've done this twice,\" she says quietly. \"One of those was a goat.\"",
+          "choices": [
+            { "text": "Go in and help her.", "time": 60, "next": "helped", "told": "{{user}} held the lamp for her, and the woman's hand." },
+            { "text": "Boil water and stay out of the way.", "time": 60, "next": "water", "told": "{{user}} boiled every pot in the house, and sat on the step with her afterwards." }
+          ]
+        },
+        "helped": {
+          "text": "It takes most of an hour. Your part of it is a lamp, held where you're told to hold it, and a hand that the woman nearly breaks. Then there's a very small, very angry noise, and everybody in the room starts laughing at once.",
+          "give": {
+            "items": [
+              { "tpl": "5734773724597737fd047c14", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "Rhea holds it at arm's length for a moment, like something that might go off. \"Ten fingers,\" she reports. \"I counted twice.\"" },
+            { "stage": 3, "text": "Rhea holds it a little longer than she needs to. When she looks up you're already looking at her, and neither of you is quick enough about it. \"Ten fingers,\" she says, to the baby." }
+          ]
+        },
+        "water": {
+          "text": "You boil every pot in the house. Nobody ever tells you what it was for. After most of an hour there's a very small, very angry noise through the wall, and the man sits down on the floor where he's standing.",
+          "give": {
+            "items": [
+              { "tpl": "5734773724597737fd047c14", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "Rhea comes out with her sleeves wet to the elbow and sits down next to you on the step. \"A girl,\" she says. It's a while before she says anything else. \"Nice to do the other end of it, for once.\"" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-boatman",
+      "kind": "friend",
+      "once": true,
+      "to": ["lighthouse", "shoreline", "reserve", "woods"],
+      "title": "The boatman",
+      "line": "Hale's boatman",
+      "told": "On the road to {{to}}, {{user}} and {{char}} met Hale's boatman, the man whose arm she had talked Hale through stitching over the radio. He knew her by her voice.",
+      "weight": 2.5,
+      "needs": { "together": true, "quest": "f0b7c717f6e39eefb8e2632b" },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A big man mending a net on an upturned boat hears Rhea ask you something. He puts the needle down. \"Say that again,\" he says.\n\n\"Say what?\"\n\n\"It's you. You're the voice.\" He pulls up his sleeve and shows her a scar like a badly sewn sack. \"Wash your hands, you said. Then wash them again. I was the arm.\"",
+          "choices": [
+            { "text": "\"How does it look?\"", "next": "look", "told": "She told him it was the ugliest stitching she had ever been proud of." },
+            { "text": "\"She held her breath the whole time.\"", "next": "breath", "told": "{{user}} told him she had held her breath the whole time. She denied it. He said you could hear it." }
+          ]
+        },
+        "look": {
+          "text": "Rhea follows it with one finger, end to end. \"Crooked,\" she says. \"Dry. No heat.\" She straightens up. \"It's the ugliest stitching I've ever been proud of.\"\n\nHe laughs so hard that he has to sit down, and gives you half his lunch.",
+          "bars": { "energy": 15, "hydration": 10 }
+        },
+        "breath": {
+          "text": "\"I did not,\" says Rhea.\n\n\"She did,\" the boatman tells you. \"You could hear it. Lantern said so too.\" He gives you half his lunch.",
+          "bars": { "energy": 15, "hydration": 10 },
+          "her": [
+            { "text": "\"It was a bad line,\" Rhea says, a long way down the road." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-old-patches",
+      "kind": "friend",
+      "once": true,
+      "title": "Two old patches",
+      "line": "two men who knew Marcus",
+      "told": "On the road to {{to}}, {{user}} and {{char}} met two former USEC men under a bridge who had known Marcus Woods and recognised the rook on her arm.",
+      "weight": 2.5,
+      "needs": { "together": true, "stage": 4 },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "Two men with the USEC patches picked off their sleeves are sharing a cigarette under a bridge. The older one looks at Rhea's arm, at the rook on it, for a long time.\n\n\"You were with Woods,\" he says. \"You're his medic.\"\n\nRhea doesn't move. \"I was,\" she says.",
+          "choices": [
+            { "text": "\"You knew Marcus?\"", "next": "knew", "told": "One of them told how Marcus won forty dollars off him at cards and gave it back, because he had played so badly it felt like stealing. She was smiling." },
+            { "text": "Let Rhea decide whether you stay.", "time": 20, "next": "stay", "told": "She sat down between them, shared their cigarette and asked for a story about Marcus she hadn't heard. They had three. She laughed until she had to hold on to {{user}}." }
+          ]
+        },
+        "knew": {
+          "text": "\"He won forty dollars off me at cards and then gave it back. He said I'd played so badly it felt like stealing.\" The man shakes his head. \"Who does that?\"\n\n\"Marcus,\" says Rhea. Her voice is quite steady, and she's smiling.\n\nHe gives you a box of rounds. \"Call it the forty dollars.\"",
+          "give": {
+            "items": [
+              { "ammo": 60 }
+            ]
+          }
+        },
+        "stay": {
+          "text": "She takes her time. Then she sits down on the kerb between them and holds out two fingers for the cigarette. \"Tell me one I haven't heard,\" she says.\n\nThey have three. The last one involves a colonel's boat, and Rhea has to hold on to your sleeve to stay upright.",
+          "her": [
+            { "text": "\"I'd forgotten he was funny,\" Rhea says, much later. \"I'd been so busy with the other thing.\" Her hand finds yours, and she walks like that as far as the next bend." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-friday-box",
+      "kind": "friend",
+      "once": true,
+      "title": "The Friday box",
+      "line": "a box from Victor",
+      "told": "On the road to {{to}}, a boy on a bicycle caught up with {{user}} and {{char}} with a box of supplies from Victor, who said she didn't have to say anything.",
+      "weight": 2.5,
+      "needs": { "together": true, "stage": 4 },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A boy on a bicycle brakes so hard that the back wheel leaves the ground. He has a box tied to the rack with red cable.\n\n\"Are you Rook? I've been up and down this road three Fridays. It's from Tower. He says it's only the usual. He says you don't have to say anything.\"\n\nRhea looks at the box for exactly as long as it takes to read the label.",
+          "choices": [
+            { "text": "\"There's no answer.\"", "next": "answer", "told": "{{user}} told him there was no answer. She gave the whole box to the boy." },
+            { "text": "Leave it to Rhea.", "next": "leave", "told": "She looked through it, saw he had remembered everything, and gave it to the boy for somebody ill where he lives, with no name on it. She sent no answer." }
+          ]
+        },
+        "answer": {
+          "text": "\"There isn't one,\" Rhea agrees.\n\nThe boy looks at the box, then at the road he'll have to take it back along. \"When did you last eat?\" she asks him. She cuts the cable and puts the whole thing in his arms. \"It's yours. That's what happened to it.\"",
+          "her": [
+            { "text": "\"He always got the coffee right,\" Rhea says, some time later. That's all she ever says about it." }
+          ]
+        },
+        "leave": {
+          "text": "She cuts the cable and goes through it without hurry: gauze, saline, a can of coffee. He remembered all of it. She closes the lid.\n\n\"Is there anybody ill where you live?\" she asks the boy. There is. \"Then it's theirs. No name on it.\"",
+          "her": [
+            { "text": "Rhea walks close beside you for the rest of the way, and after a while her hand is in yours. She did that. You're fairly sure." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-ambulance",
+      "kind": "find",
+      "title": "The ambulance",
+      "line": "a wrecked ambulance",
+      "told": "On the road to {{to}}, {{user}} and {{char}} found a stripped USEC ambulance. She knew where the crew had hidden the good supplies, and got them out.",
+      "weight": 1.5,
+      "needs": { "together": true },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A USEC field ambulance lies on its side in the ditch, burnt at one end and stripped at the other. Somebody has taken the seats, the wheels and the doors.\n\nRhea walks round it once with her hands in her pockets. \"They didn't take the good stuff,\" she says. \"They wouldn't know.\"",
+          "choices": [
+            { "text": "\"What good stuff?\"", "time": 10, "next": "stuff" },
+            { "text": "Keep watch while she looks.", "time": 10, "next": "watch" }
+          ]
+        },
+        "stuff": {
+          "text": "She lies down in the wreck on her back and reaches up behind a panel, and something falls on her face. \"Every crew had a hole like this,\" she says from underneath. \"For when the officers came to count.\"",
+          "give": {
+            "pick": 2,
+            "items": [
+              { "tpl": "544fb45d4bdc2dee738b4568", "count": 1 },
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 },
+              { "tpl": "544fb25a4bdc2dfb738b4567", "count": 2 },
+              { "tpl": "544fb37f4bdc2dee738b4567", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "Rhea has a stripe of soot from her ear to her chin, and she looks very pleased with herself. You could tell her about the soot. You decide to wait." }
+          ]
+        },
+        "watch": {
+          "text": "There's a good deal of banging, one word you didn't know she knew, and then a hand comes out through the windscreen, holding up a small dusty parcel like a diver with a pearl.",
+          "give": {
+            "pick": 2,
+            "items": [
+              { "tpl": "544fb45d4bdc2dee738b4568", "count": 1 },
+              { "tpl": "60098af40accd37ef2175f27", "count": 1 },
+              { "tpl": "544fb25a4bdc2dfb738b4567", "count": 2 },
+              { "tpl": "544fb37f4bdc2dee738b4567", "count": 1 }
+            ]
+          },
+          "her": [
+            { "text": "\"Out of date since spring,\" Rhea says, reading it. She thinks about it. \"It's bandages. Bandages don't mind.\"" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-hail",
+      "kind": "rhea",
+      "title": "Hail",
+      "line": "hail, and half a bus",
+      "told": "On the road to {{to}}, hail drove {{user}} and {{char}} into a wrecked bus with exactly one dry seat.",
+      "weight": 2,
+      "needs": { "together": true },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "The sky goes green, and then it's hail, the size of cherries, all at once. There's a bus with its roof still on. Exactly one of its seats is dry.",
+          "choices": [
+            { "text": "\"You take it.\"", "time": 15, "next": "take", "told": "{{user}} gave her the seat, and she made room on it." },
+            { "text": "\"There's room for two.\"", "time": 15, "next": "two", "told": "They shared it, squashed together, until the hail stopped." }
+          ]
+        },
+        "take": {
+          "text": "\"No,\" says Rhea, and sits down on it, and then moves up until there's a third of a seat left. \"Medical decision,\" she says. \"You'd only catch something.\"",
+          "fatigue": -10
+        },
+        "two": {
+          "text": "There isn't, and you both know it. You sit with your shoulder jammed into hers and your knees against the seat in front, and listen to the roof take it.",
+          "fatigue": -10,
+          "her": [
+            { "text": "\"One word about my elbow,\" says Rhea, \"and you can sit in the hail.\"" },
+            { "stage": 2, "text": "Ten minutes in, Rhea's head tips onto your shoulder. She isn't asleep. You can tell, and she can tell you can tell, and the hail goes on for a good while longer than either of you needs it to." },
+            { "stage": 4, "text": "Rhea puts her head on your shoulder straight away, as if she'd had it planned since the first bit of hail. \"Wake me when it's summer,\" she says." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-hat",
+      "kind": "local",
+      "once": true,
+      "title": "The hat",
+      "line": "an old woman selling hats",
+      "told": "On the road to {{to}}, {{char}} tried on a straw hat with a cherry on it at an old woman's roadside stall, and the woman took her for {{user}}'s wife.",
+      "weight": 2.5,
+      "needs": { "together": true, "stage": 2 },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "An old woman has a blanket spread at the roadside with everything she owns and doesn't need: spoons, a clock, one roller skate, hats. Rhea puts on a straw one with a cherry on it before she can think better of it.\n\n\"For your wife, four thousand,\" the old woman tells you.",
+          "choices": [
+            { "text": "\"She's my medic.\"", "next": "medic", "told": "{{user}} said she was their medic. The old woman said that was what she'd said. {{char}} put the hat back." },
+            { "text": "Buy the hat.", "pay": 4000, "next": "bought", "told": "{{user}} bought her the hat." },
+            { "text": "Say nothing, and look at Rhea.", "next": "look", "told": "{{user}} said nothing and looked at her, and the old woman dropped the price." }
+          ]
+        },
+        "medic": {
+          "text": "\"That's what I said,\" says the old woman.",
+          "her": [
+            { "text": "\"Four thousand,\" says Rhea, putting the hat back very carefully. The back of her neck is red. \"For that. Robbery.\"" }
+          ]
+        },
+        "bought": {
+          "text": "You count it out. Rhea watches you do it as if you'd started taking your boots off in the middle of the road.",
+          "her": [
+            { "text": "\"I'm not wearing it,\" says Rhea. She carries it the rest of the way by the brim, where it won't get crushed." },
+            { "stage": 4, "text": "Rhea wears it all the way to {{to}}. She dares three separate crows to say something." }
+          ]
+        },
+        "look": {
+          "text": "The old woman looks from one of you to the other. \"Three thousand,\" she says. \"I was young too.\"",
+          "her": [
+            { "text": "\"We're going,\" says Rhea, and goes. The hat is still on her head. She has to walk all the way back with it." },
+            { "stage": 4, "text": "Rhea doesn't put her right. She looks at you from under the cherry, and takes her time about it. \"Three's fair,\" she says." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-swings",
+      "kind": "rhea",
+      "once": true,
+      "title": "The swings",
+      "line": "a playground",
+      "told": "On the road to {{to}}, {{user}} and {{char}} came through a playground between two dead apartment blocks, and she went on the swings. She says it never happened.",
+      "weight": 2.5,
+      "needs": { "together": true, "stage": 4 },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "A playground between two dead apartment blocks. A slide, half a roundabout, and two swings that somehow still have all their chains.\n\nRhea checks the windows, the roofs and the doorways. Then she hands you her rifle. \"Two minutes,\" she says. \"I never said this happened.\"",
+          "choices": [
+            { "text": "Keep watch.", "time": 10, "next": "watch", "told": "{{user}} kept watch. She laughed out loud. She called it a test of the leg." },
+            { "text": "Take the other swing.", "time": 10, "next": "swing", "told": "{{user}} took the other swing, and she reached across and held their hand." }
+          ]
+        },
+        "watch": {
+          "text": "She goes higher than you'd have thought the chains would take, boots straight out in front. Once she laughs out loud, and it comes back off the empty buildings as if there were more of her.",
+          "fatigue": -10,
+          "her": [
+            { "text": "\"Leg's fine,\" Rhea reports, out of breath, taking her rifle back. \"That was a test of the leg.\"" }
+          ]
+        },
+        "swing": {
+          "text": "Two rifles leaning on a slide, and the two of you going up and down out of time with each other. Then, for a few seconds, in time. She reaches across the gap and gets hold of your hand, and you both go crooked and nearly off.",
+          "fatigue": -10,
+          "her": [
+            { "text": "\"Worst idea I've had in a year,\" says Rhea. She still has hold of your hand." }
+          ]
         }
       }
     },
@@ -1189,16 +1972,38 @@
             { "text": "Throw them something to eat, out into the dark.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "something to eat" }, "next": "fed" },
             { "text": "Fire a shot into the air.", "chance": 0.75, "next": "scattered", "fail": "bitten" },
             { "text": "Lie still and wait them out.", "fatigue": 10, "next": "waited" }
+          ],
+          "her": [
+            { "text": "Rhea is already sitting up, a hand on your arm. \"Dogs,\" she whispers. \"Only dogs.\"" }
           ]
         },
-        "fed": { "text": "A scramble and a snarl over the food, then they drag it off somewhere to fight over. They don't come back." },
-        "scattered": { "text": "The shot cracks off the walls and they bolt. You don't get much sleep after that, but you get some.", "fatigue": 5 },
+        "fed": {
+          "text": "A scramble and a snarl over the food, then they drag it off somewhere to fight over. They don't come back.",
+          "her": [
+            { "text": "\"That was breakfast,\" Rhea says into the dark. She doesn't sound sorry." }
+          ]
+        },
+        "scattered": {
+          "text": "The shot cracks off the walls and they bolt. You don't get much sleep after that, but you get some.",
+          "fatigue": 5,
+          "her": [
+            { "text": "\"Well, everybody's up now,\" says Rhea, and lies back down." }
+          ]
+        },
         "bitten": {
           "text": "The shot sends most of them running. One goes for you instead, and it takes a kick to the head before it lets go.",
           "hurt": { "damage": 8, "max": 15, "parts": [ "LeftArm", "RightArm", "LeftLeg", "RightLeg" ] },
-          "fatigue": 10
+          "fatigue": 10,
+          "her": [
+            { "text": "Rhea cleans it by torchlight. \"One day something's going to bite me,\" she says, \"and you'll have to do this. I'll be unbearable.\"" }
+          ]
         },
-        "waited": { "text": "An hour of listening to them sniff at the walls. In the end they lose interest. You sleep the rest of the night with one eye open." }
+        "waited": {
+          "text": "An hour of listening to them sniff at the walls. In the end they lose interest. You sleep the rest of the night with one eye open.",
+          "her": [
+            { "text": "Rhea's hand stays on your arm the whole hour. In the morning neither of you brings it up." }
+          ]
+        }
       }
     },
     {
@@ -1216,11 +2021,32 @@
           "choices": [
             { "text": "Go for him.", "chance": 0.6, "next": "caught", "fail": "gone" },
             { "text": "Let him take what he takes. It isn't worth a knife in the dark.", "rob": { "items": 1 }, "next": "let" }
+          ],
+          "her": [
+            { "text": "Rhea is awake. You can tell by how evenly she's breathing." }
           ]
         },
-        "caught": { "text": "You get a hand on his collar. He twists free and runs barefoot into the dark, and everything he took is still on the ground.", "fatigue": 5 },
-        "gone": { "text": "He's quicker than you. By the time you're on your feet he's over a wall and gone, and so is something of yours.", "rob": { "items": 1 }, "fatigue": 5 },
-        "let": { "text": "He finds something, freezes, then backs out of the room without a sound. You don't sleep again." }
+        "caught": {
+          "text": "You get a hand on his collar. He twists free and runs barefoot into the dark, and everything he took is still on the ground.",
+          "fatigue": 5,
+          "her": [
+            { "text": "\"No shoes,\" says Rhea. In the morning she leaves a pair of socks on the wall he went over." }
+          ]
+        },
+        "gone": {
+          "text": "He's quicker than you. By the time you're on your feet he's over a wall and gone, and so is something of yours.",
+          "rob": { "items": 1 },
+          "fatigue": 5,
+          "her": [
+            { "text": "\"He could have asked,\" says Rhea, going through her own pack by feel." }
+          ]
+        },
+        "let": {
+          "text": "He finds something, freezes, then backs out of the room without a sound. You don't sleep again.",
+          "her": [
+            { "text": "\"He was about fifteen,\" Rhea says, after a while. \"I'd have let him too.\"" }
+          ]
+        }
       }
     },
     {
@@ -1236,7 +2062,10 @@
         "start": {
           "text": "The rain comes in after midnight and finds every gap. By morning everything you own is wet, your hands won't close properly, and you've eaten half your food just to stay warm.",
           "bars": { "energy": -10, "hydration": -5 },
-          "fatigue": 15
+          "fatigue": 15,
+          "her": [
+            { "text": "Rhea wrings out her cap and puts it back on wet. \"I've had worse nights,\" she says. \"I'm trying to think when.\"" }
+          ]
         }
       }
     },
@@ -1256,11 +2085,30 @@
             { "text": "Share a can of your own.", "take": { "parent": "5448e8d04bdc2ddf718b4569", "count": 1, "what": "something to eat" }, "give": { "items": [ { "ammo": 30 } ] }, "fatigue": -10, "next": "shared", "told": "They shared food, and he gave {{user}} some rounds in the morning." },
             { "text": "Sit by the fire, but keep your food to yourself.", "next": "sat" },
             { "text": "Thank him and find somewhere else.", "next": "left" }
+          ],
+          "her": [
+            { "text": "\"We're two,\" Rhea tells him in Russian. \"You make three.\" He works it out, takes his time over it, and shrugs." }
           ]
         },
-        "shared": { "text": "He eats like a man who hasn't in a while and talks the whole time: which roads have mines, who pays what, a sister in Lighthouse. In the morning he's gone, and there's a handful of rounds on the bench where he sat." },
-        "sat": { "text": "He shrugs and eats. You both sleep sitting up, facing each other across the fire. In the morning he nods once and walks away." },
-        "left": { "text": "You find a cold doorway two streets over. Not as warm, but nobody to watch.", "fatigue": 5 }
+        "shared": {
+          "text": "He eats like a man who hasn't in a while and talks the whole time: which roads have mines, who pays what, a sister in Lighthouse. In the morning he's gone, and there's a handful of rounds on the bench where he sat.",
+          "her": [
+            { "text": "Rhea translates the parts he says too fast. She leaves some of it out, and tells you she's leaving it out." }
+          ]
+        },
+        "sat": {
+          "text": "He shrugs and eats. You both sleep sitting up, facing each other across the fire. In the morning he nods once and walks away.",
+          "her": [
+            { "text": "Rhea puts her blanket down between you and him. Nobody discusses it." }
+          ]
+        },
+        "left": {
+          "text": "You find a cold doorway two streets over. Not as warm, but nobody to watch.",
+          "fatigue": 5,
+          "her": [
+            { "text": "\"He'd have snored,\" Rhea offers, feeling along the wall for the dry bit." }
+          ]
+        }
       }
     },
     {
@@ -1278,14 +2126,31 @@
           "choices": [
             { "text": "Pack up and move, now.", "time": -180, "fatigue": 25, "next": "moved" },
             { "text": "Get down, stay quiet, wait it out.", "chance": 0.7, "next": "passed", "fail": "close" }
+          ],
+          "her": [
+            { "text": "Rhea has her boots on. It's possible she never took them off." }
           ]
         },
-        "moved": { "text": "You're gone in two minutes with half your kit still open. You spend what's left of the night in a stairwell, awake, listening." },
-        "passed": { "text": "It goes on for twenty minutes and then stops, all at once. Nobody comes your way. You don't sleep much after.", "fatigue": 10 },
+        "moved": {
+          "text": "You're gone in two minutes with half your kit still open. You spend what's left of the night in a stairwell, awake, listening.",
+          "her": [
+            { "text": "Rhea sits one step above you all night with the rifle across her knees." }
+          ]
+        },
+        "passed": {
+          "text": "It goes on for twenty minutes and then stops, all at once. Nobody comes your way. You don't sleep much after.",
+          "fatigue": 10,
+          "her": [
+            { "text": "When it stops Rhea goes on listening for a long time, in case somebody calls out. Nobody does." }
+          ]
+        },
         "close": {
           "text": "Someone runs through your yard, and someone else shoots at him. Something hits the wall over your head and a chip of brick opens your cheek. Then they're gone.",
           "hurt": { "damage": 5, "max": 12, "parts": [ "LeftArm", "RightArm" ] },
-          "fatigue": 20
+          "fatigue": 20,
+          "her": [
+            { "text": "\"It's a scratch,\" says Rhea, and closes it with three strips anyway, all perfectly straight." }
+          ]
         }
       }
     },
@@ -1302,7 +2167,46 @@
         "start": {
           "text": "A stream under an old railway bridge, clear and cold, and dry ground under the arch. You boil water, fill everything you carry, and sleep better than you have in days.",
           "bars": { "hydration": 20 },
-          "fatigue": -10
+          "fatigue": -10,
+          "her": [
+            { "text": "In the morning Rhea is sitting with her feet in the water and her boots lined up beside her. \"Five more minutes,\" she says. You give her ten." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "her-watch",
+      "kind": "camp",
+      "camp": true,
+      "title": "Your watch",
+      "line": "a night watch, the two of you",
+      "told": "At their camp at {{to}}, {{char}} gave up on sleep and came to sit through {{user}}'s watch with them.",
+      "weight": 3,
+      "needs": { "together": true, "stage": 2 },
+      "start": "start",
+      "nodes": {
+        "start": {
+          "text": "It's your watch, and some time after two Rhea gives up on sleep. She comes and sits beside you with the blanket round her shoulders, facing the same way you are.\n\n\"Nothing?\"\n\n\"Nothing.\"",
+          "choices": [
+            { "text": "\"Go back to sleep. I've got it.\"", "next": "back", "told": "{{user}} told her to go back to sleep. She stayed." },
+            { "text": "Move over so she has room.", "next": "room", "told": "{{user}} moved over for her, and they shared the blanket." }
+          ]
+        },
+        "back": {
+          "text": "She looks at you, and then back at the dark.",
+          "fatigue": -5,
+          "her": [
+            { "text": "\"I know you have,\" says Rhea. She doesn't go. \"That's why I'm awake. I'm not used to it.\"" }
+          ]
+        },
+        "room": {
+          "text": "She takes it. For a long time neither of you says anything, and nothing needs saying.",
+          "fatigue": -5,
+          "her": [
+            { "text": "Rhea holds out a corner of the blanket without looking at you. \"You're cold,\" she says. \"It's affecting your watch.\"" },
+            { "stage": 3, "text": "\"Look up,\" says Rhea. The clouds have come apart, and with no lamps left in the city there are more stars than you knew there were. When you look back down, she isn't looking at them." },
+            { "stage": 4, "text": "Rhea puts the blanket round both of you and her hand in yours, in that order, and goes back to watching the dark. \"This is the good bit,\" she says. \"Nobody ever tells you.\"" }
+          ]
         }
       }
     }

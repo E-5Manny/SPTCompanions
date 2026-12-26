@@ -65,7 +65,9 @@ Agreed with the user. Acts I and II are written to it; the rest is to be written
   log and empty when she reached it; she puts that down to looters.
 - **She stays in the bunker until the end of Act II.** The leg needs that long. The scene that
   ends Act II records the unlock `runs` in the save, and from then on she goes out on runs of her
-  own, off screen. She is never an in-raid character, and she does not go back to Woods.
+  own, off screen. (Since Phase 3 of the
+  road she also comes along in raids; to Woods only at the player's side and only after Last Rites, and to the bunker's
+  door only after the ending, in `place-woods`.)
 - **The hideout is in the city, in the blocks between Ground Zero and the Streets of Tarkov**
   (2026-10-10; before that the card said "on the outskirts").
 - **Her range grows** (2026-10-10). Her first runs are in that neighbourhood. As she comes home from
@@ -326,3 +328,74 @@ in the Shoreline resort (Carbon Copy); the signals intercept log (the game's "Mi
 | Lighthouse | `meh_42_radio_area_mark_2` | Abandoned USEC cottage (place a marker) |
 | Lighthouse | `qlight_extension_prapor1_exploration1`-`3` | Roofs of the water treatment plant |
 | Lighthouse | `qlight_find_crushed_heli` | Crashed helicopter |
+
+## Place scenes (Phase 3, batch 3): what the places look like
+
+They play in the raid at their spots once those are marked, until then in her chat between raids, the first time the two
+of them are at the place (`arrive` trigger). Written
+from the user's screenshots; no weather or season in the text (the pictures were taken in winter).
+
+- **Shoreline, the resort** (`place-resort`, read with the user 2026-12-24). A gate and concrete blocks with razor
+  wire, then a parked helicopter with «Дикие места» ("Wild places") painted on its nose. The main entrance is brick
+  with ЛАЗУРНЫЙ БЕРЕГ ("Azure Coast") in blue letters under a sailing boat, and ВАЛИТЕ НАХЕР ("get the fuck out") in
+  white paint under it; boxes, a table and a sun chair by the doors. The wings go off to either side with balconies,
+  each with its own entrance. Outside them is a park: paved paths, benches, wooden pavilions with railings, a fenced
+  court; from the upper floor the sea shows over the trees. New facts: she uses the west door for stores, the salute to
+  the sign on their first day, Okie's sea view off the balcony with her holding his belt, the pavilion as their mess
+  hall, the fish that was made a corporal and outranked "the kid" for nine days.
+- **Shoreline, Dmitri's village** (`place-dmitri`, read with the user 2026-12-24). In the swamp, past telegraph poles and
+  broken fences: a footbridge of logs and loose boards over the water, then log houses along one lane with a wooden
+  church at the end (the user calls it the sunken church) and a pylon behind it. His father's house is a log cabin with the front
+  roof standing and the back caved in, three windows at the front, a fishing net over a pole beside it, a tipped table
+  and chair, and iron bed frames inside; a yellowish house stands further off. New facts: the one board you don't stand on
+  (she finds it), the bed under the window, the knot she tied that he kept "for the museum", the dinner his father was
+  going to cook with Marcus in a tie, and that she mended the net with her suture kit. Her hand goes to her cap; that he
+  gave it to her is never said.
+- **Woods, the bunker under the mountain** (`place-woods`, read with the user 2026-12-24; after Rook, stage 4). No proper
+  path, only faint trails. The trail from the south bends round a slope, hill on one side and trees falling away on the
+  other. The entrance is a concrete arch in the rock, facing a dense treeline. Open rocks on top of the bunker overlook
+  the treeline and the entrance; a trail reaches them from behind. The USEC camp is far to the west; a road by the water
+  goes round to it (the river road). How they were hit, on that ground (the user's version): crossing the rocks on top,
+  shot from the treeline below, then down the side, round the rock and in at the door. New facts: the order they walked
+  in (Marcus, Okie, Rhea, Dmitri), Marcus's coffees, Dmitri's bears, and why she wasn't touched: she dropped beside
+  Marcus to treat him, from the trees that looked like four down, they had been told four, and they left. She stops at the
+  door, tells Dmitri "Yes", and introduces {{user}}. She takes her cap off there; who gave it to her is still never said.
+- **Reserve, the roof of the White Pawn building** (`place-reserve`, read with the user 2026-12-24; after Cause of Death,
+  stage 3, because she uses the open net). A flat roof with a low brick parapet, a tall antenna mast on guy wires, a
+  satellite dish on a tripod with sandbags beside it, brick huts and liquid tanks. It looks over the tarmac with the big
+  helicopter and parked trucks, barracks to both sides, the mountains and the cable bridge; behind it is a wooded hill
+  with the broken radar dome. New facts: Okie's report was always the same ("Sunny, twenty-two degrees, light wind off
+  the sea"); the log has it on the Tuesday and the Wednesday, with "It is raining" in the margin, and "No weather today"
+  on the Thursday they died; she carries that page. She reads the report out on the listeners' own frequency and
+  somebody keys twice. **Who it was is never said.**
+- **Lighthouse, the balcony of the Grand Chalet** (`place-lighthouse`, read with the user 2026-12-24; after Cause of Death,
+  stage 3). A big chalet of stone and dark timber with "USEC" on the gable. The balcony has a wooden rail with one stone
+  post in it, where the relay stood; a door joins it to the living room (fireplace, boar's head, an electric guitar on a
+  trunk). The view: trees and rocks falling away to the sea, the cable bridge with its cables hanging, the city small
+  behind it; below, a drained pool with crates in it. New facts: Hale's man took the relay down again; the balcony was
+  page one of the brochure she was shown when she signed up at twenty-two ("soon"); she catches herself looking for the
+  bunker in the city, the way in instead of the way out, and calls it a navigation thing.
+- **Customs, the paramedics' car** (`place-customs`, read with the user 2026-12-25; after Weight Bearing, stage 1). By the
+  military checkpoint: a dark blue Lada hatchback, bonnet up, back wide open and emptied, the same car the quest sent the
+  player to. Behind it a two-storey brick guard building with a flat railed roof one floor up, a mast beside it. From the
+  roof the road runs past the works and two tall chimneys, trees on the other side, the city small at the end. New facts:
+  she had pictured a van; she leaves a new splint in the back with a thank-you in Russian taped to it (whether hers came
+  from that car is left open, the quest took one from anywhere); in the first week she had the bunker measured in steps
+  (the water four, the door seven).
+- **Interchange, the ADIK shop** (`place-interchange`, read with the user 2026-12-25; after Roll Call, stage 2). A sports shop
+  turned into storage and a makeshift clinic: boxes and crates to the ceiling, drums, a rack of weights, a big "impossible
+  is nothing" sign; behind hung tarps, camp beds, blue folding screens and a heater; a clothes rail with a few tracksuit
+  tops left (dark blue with bright green edges, pale blue), shoes on a shelf. KIBA is across the corridor, about 25 m off.
+  New facts: the squad came to the mall on leave; she tried the black jacket with white stripes on four times and never
+  bought it, Marcus holding her rifle each time; the girl on the till, about nineteen, put it by for her with a slip in
+  Russian, "for the blonde soldier. Next leave."; the slip is in the lining of her vest now. What became of the girl, and
+  who ran the clinic, is never said. She has the jacket from then on and wears it (see "outfits" in `card.json`). The
+  furniture store (IDEA) was looked at and dropped: the user found its showroom dirty and broken.
+- **Interchange, KIBA Arms** (`place-kiba` and the side quest "Window Shopping", read with the user 2026-12-26; level 28, after
+  Parts Bin; the scene plays only while the quest runs). From the user's screenshots: a lion sign "KIBA ARMS INTERNATIONAL" over
+  a white steel door, two windows behind mesh, a barred grate inside the door; a plank floor with old newspapers, brick walls,
+  Russian flags, a mounted deer head, a slat wall with a rifle or two left, empty glass cases, a till on a white counter,
+  TerraGroup crates on a pallet, a mannequin with a helmet, a caged area at the back with paper targets. The bag lies on the
+  last glass case, nearest the window. New facts: Marcus never let her in ("he said I'd come out broke"); she wanted the little
+  prism scope; nobody ever broke the bag's seal; the armband at the bottom was the shop's first aider's, never worn, and
+  she ties it on the player.

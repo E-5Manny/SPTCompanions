@@ -268,6 +268,9 @@ public class TravelService(
         if (state.At != to)
         {
             logger.Info($"[Companions] Travel: {PlaceName(state.At)} -> {PlaceName(to)}{(to == null ? " (home)" : "")}");
+
+            // Another raid at the same place, or a road turned back from, isn't a new visit
+            state.PlaceScene = false;
         }
 
         state.At = to;
@@ -472,8 +475,10 @@ public class TravelService(
 
     /// <summary>
     /// Switches each trader on or off in the save (the game's own <c>disabled</c>, which hides a trader
-    /// everywhere: list, insurance, repairs, treatment). Only traders this mod switched off are ever
-    /// switched back on, so one another mod disabled stays as it was.
+    /// everywhere: list, insurance, repairs, treatment). A trader travel.json places follows where the
+    /// player is, whatever the list of switched-off ones says: that list is written at once and the save only
+    /// once a minute, so a server closed in between comes back with a trader shut in the save and not on the
+    /// list. Any other trader another mod disabled stays as it was.
     /// </summary>
     public bool SwitchTraders(CompanionStore.ProfileScope scope, MongoId sessionId)
     {
@@ -495,17 +500,28 @@ public class TravelService(
         var post = AtPost(scope);
         var tasks = TasksOnly(scope, profileHelper.GetPmcProfile(sessionId));
         var changed = false;
+        if (Enabled && !state.Switched)
+        {
+            state.Switched = true;
+            scope.MarkDataDirty();
+        }
+
         foreach (var (id, info) in traders)
         {
             var trader = id.ToString();
             var off = Enabled ? !TraderHere(trader, at, post) && !tasks.Contains(trader) : IsPostTrader(trader);
-            if (off && info.Disabled != true)
+            if (off && (info.Disabled != true || !state.Disabled.Contains(trader)))
             {
                 info.Disabled = true;
-                state.Disabled.Add(trader);
+                if (!state.Disabled.Contains(trader))
+                {
+                    state.Disabled.Add(trader);
+                }
+
                 changed = true;
             }
-            else if (!off && state.Disabled.Contains(trader))
+            else if (!off && (state.Disabled.Contains(trader)
+                              || info.Disabled == true && (Enabled || state.Switched) && Rules?.Traders.ContainsKey(trader) == true))
             {
                 info.Disabled = false;
                 state.Disabled.Remove(trader);

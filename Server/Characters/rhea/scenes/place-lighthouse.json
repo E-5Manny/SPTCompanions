@@ -1,0 +1,128 @@
+{
+  "id": "place-lighthouse",
+  "trigger": {
+    "on": "arrive",
+    "place": "lighthouse",
+    "stage": 3,
+    "after": "cause-of-death-done"
+  },
+  "spots": {
+    "balcony": {
+      "label": "the balcony of the Grand Chalet",
+      "x": -113.06,
+      "y": 39.98,
+      "z": 83.93,
+      "radius": 6
+    }
+  },
+  "start": "post",
+  "nodes": {
+    "post": {
+      "spot": "balcony",
+      "text": "*Rhea goes along the balcony with one hand on the rail until she reaches the stone post. There's nothing on it.* \"This is where you put it.\" *She lays her palm flat on the stone.* \"Hale's man took it down again. But this is where I was standing.\"\n\n\"He asked me if I'd climbed a mast. I was in your bunker, sitting down, with my cap on.\" *She looks out over the trees and the rocks, to where it's all sea.* \"I said all of that from up here. I've never been here in my life.\"",
+      "choices": [
+        {
+          "text": "\"How does it feel?\"",
+          "next": "feel"
+        },
+        {
+          "text": "\"You did sound tall.\"",
+          "next": "tall"
+        },
+        {
+          "text": "*Put a hand on the stone, next to hers.*",
+          "next": "stone",
+          "flags": [
+            "hand_by_hers_on_the_balcony"
+          ]
+        }
+      ]
+    },
+    "feel": {
+      "text": "\"Higher than I sounded.\" *She leans over the rail to check, and leans back.* \"I thought it'd feel like him. That whole conversation.\" *She shakes her head.* \"It's a balcony. I can work with a balcony.\"",
+      "next": "brochure"
+    },
+    "tall": {
+      "text": "\"I'm five nine. On the radio I'm six four.\" *The corner of her mouth moves.* \"It's all in the breathing.\"",
+      "next": "brochure"
+    },
+    "stone": {
+      "text": "*The post isn't wide. Her little finger ends up against {{user}}'s, and she doesn't do anything about it.* \"Solid,\" *she says. About the stone.*",
+      "next": "brochure"
+    },
+    "brochure": {
+      "text": "*She turns round and looks up at the chalet, all that stone and dark timber.* \"I have seen it before, though. There was a brochure, when I signed. Page one was this balcony, this sea, and a man with very white teeth. I was twenty-two. I asked when I'd get to see it, and they said soon.\"\n\n*She looks down at the pool. There are crates in it.* \"We got a room full of generators.\"",
+      "choices": [
+        {
+          "text": "\"Well. You got here in the end.\"",
+          "next": "soon"
+        },
+        {
+          "text": "\"Was it the pool that sold it?\"",
+          "next": "pool",
+          "flags": [
+            "asked_about_the_pool"
+          ]
+        },
+        {
+          "text": "\"You'd have hated it.\"",
+          "next": "hated"
+        }
+      ]
+    },
+    "soon": {
+      "text": "\"He did say soon.\" *She thinks about it.* \"I should've asked him soon for who.\"",
+      "next": "city"
+    },
+    "pool": {
+      "text": "\"No.\" *Far too quickly.* \"There was a waiter in the picture. With a tray.\" *She looks along the balcony, one way and then the other.* \"I've been up here ten minutes. Nothing.\"",
+      "next": "city"
+    },
+    "hated": {
+      "text": "\"I'd have loved it for a day.\" *She considers.* \"Day two, I'd have been checking the first aid box. Day three, I'd have been bandaging the man with the teeth, just for something to do.\"",
+      "next": "city"
+    },
+    "city": {
+      "text": "*She turns back to the sea. The big bridge stands out there with its cables hanging, and behind it is the city, small enough to cover with a thumb. She covers it with her thumb. Then she takes the thumb away and goes on looking, for longer than a view needs.*",
+      "choices": [
+        {
+          "text": "\"What are you looking for?\"",
+          "next": "looking"
+        },
+        {
+          "text": "\"It's a good view.\"",
+          "next": "view",
+          "flags": [
+            "caught_her_looking_on_the_balcony"
+          ]
+        },
+        {
+          "text": "*Stand close enough that your shoulders touch.*",
+          "next": "close",
+          "flags": [
+            "shoulder_to_shoulder_on_the_balcony"
+          ]
+        }
+      ]
+    },
+    "looking": {
+      "text": "\"Hm?\" *She comes back from a long way off.* \"Nothing. I'm checking something.\"",
+      "next": "wayin"
+    },
+    "view": {
+      "text": "\"It is,\" *she says, and she's looking at {{user}} when she says it. It takes her a second to notice. She goes back to the sea.* \"The bridge. I like the bridge.\"",
+      "next": "wayin"
+    },
+    "close": {
+      "text": "*She leans, about as much as she'd lean on a door she wasn't sure was shut. It holds. She stays there.*",
+      "next": "wayin"
+    },
+    "wayin": {
+      "text": "\"First thing I do anywhere is find the way out. You've seen me do it.\" *She frowns at the city.* \"I've been standing here trying to work out which bit of that is your bunker. That's the wrong way round. That's looking for the way in.\"\n\n*It hangs there. She clears her throat, and pats the stone post twice, the way she'd tap a pistol.* \"It's a navigation thing. Don't make it into anything.\"",
+      "next": "five"
+    },
+    "five": {
+      "text": "*She doesn't go, though. She folds her arms on the rail.* \"Five more minutes. I was promised a view, I've waited four years for it, and I'm having all of it.\" *She moves over to make room. There was already room.*"
+    }
+  }
+}

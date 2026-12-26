@@ -1,6 +1,7 @@
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Enums.Hideout;
+using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
 namespace SPTCompanions.Server.Services;
@@ -11,7 +12,7 @@ namespace SPTCompanions.Server.Services;
 /// inside a profile scope.
 /// </summary>
 [Injectable(InjectionType.Singleton)]
-public class SceneService(CharacterCatalog characters)
+public class SceneService(CharacterCatalog characters, CompanionConfig config)
 {
     /// <summary>The replies the player can pick right now, or null when no scene is waiting on them.</summary>
     public SceneView? Current(CompanionStore.ProfileScope scope, Companion companion)
@@ -66,14 +67,19 @@ public class SceneService(CharacterCatalog characters)
             return false;
         }
 
-        var scene = Due(scope, card, progress, chat, quests, together);
+        var scene = Due(scope, card, companion, progress, chat, quests, together);
         if (scene == null)
         {
             return false;
         }
 
+        if (scene.Trigger.On == SceneTriggers.Arrive && scope.Data.Travel is { } trip)
+        {
+            trip.PlaceScene = true;
+        }
+
         progress.Queued.Remove(scene.Id);
-        Play(scene, scene.Start, progress, companion, chat, player, []);
+        Play(scene, scene.Start, progress, companion, chat, player, new ScenePlay());
         scope.MarkDataDirty();
         scope.MarkChatDirty(companion.Id);
         return true;
@@ -96,23 +102,26 @@ public class SceneService(CharacterCatalog characters)
         }
 
         var card = characters.Get(companion.BuiltIn);
-        return card == null || card.Scenes.Count == 0 ? null : Due(scope, card, Progress(scope, card), chat, quests, together)?.Id;
+        return card == null || card.Scenes.Count == 0 ? null : Due(scope, card, companion, Progress(scope, card), chat, quests, together)?.Id;
     }
 
     /// <summary>The scene that starts the next time the chat is opened, or null.</summary>
-    private static StoryScene? Due(
+    private StoryScene? Due(
         CompanionStore.ProfileScope scope,
         CharacterCard card,
+        Companion companion,
         StoryProgress progress,
         ChatLog chat,
         IReadOnlyDictionary<string, QuestStatusEnum> quests,
         bool together = false)
     {
-        // Out on a trip together only a talk by the fire plays; the rest wait for home
+        // Out on a trip together only a talk by the fire plays, or what the place they are at means to her;
+        // the rest wait for home
         if (together)
         {
             progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
-            return progress.Queued.Select(id => card.Scenes[id]).FirstOrDefault(s => s.Trigger.On == SceneTriggers.Fire);
+            return progress.Queued.Select(id => card.Scenes[id]).FirstOrDefault(s => s.Trigger.On == SceneTriggers.Fire)
+                   ?? AtPlace(scope, card, companion, progress, quests);
         }
 
         // A scene that was added after its quest had already been turned in is still owed
@@ -121,15 +130,128 @@ public class SceneService(CharacterCatalog characters)
                                 && quests.GetValueOrDefault(s.Trigger.Quest) == QuestStatusEnum.Success);
 
         progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
-        return progress.Queued.Count > 0
-            ? card.Scenes[progress.Queued[0]]
+        return progress.Queued.Select(id => card.Scenes[id]).FirstOrDefault(s => !SceneTriggers.OnTrip(s.Trigger.On)) is { } queued
+            ? queued
             : chat.Messages.All(m => m.Role == ChatRoles.Event)
                 ? card.Scenes.Values.FirstOrDefault(s => s.Trigger.On == SceneTriggers.FirstMeeting && !progress.Done.Contains(s.Id))
                 : null;
     }
 
+    /// <summary>The scene about the place the two of them are at, when one fits her stage and none has begun this visit.</summary>
+    private StoryScene? AtPlace(CompanionStore.ProfileScope scope, CharacterCard card, Companion companion, StoryProgress progress,
+        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    {
+        if (scope.Data.Travel is not { At: { } at, Road: null, PlaceScene: false })
+        {
+            return null;
+        }
+
+        var stage = companion.StoryStage;
+        return card.Scenes.Values
+            .Where(s => s.Trigger.On == SceneTriggers.Arrive && string.Equals(s.Trigger.Place, at, StringComparison.OrdinalIgnoreCase)
+                        && Fits(s, stage, progress, quests)
+                        // One with its spots marked waits for the raid, where it happens
+                        && !(RaidScenes && s.InRaid))
+            .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    private bool RaidScenes => config.EnableRaidScenes && config.EnableRaidCompanion;
+
+    private static bool Fits(StoryScene scene, int stage, StoryProgress progress, IReadOnlyDictionary<string, QuestStatusEnum> quests) =>
+        !progress.Done.Contains(scene.Id)
+        && (scene.Trigger.Stage ?? 0) <= stage && stage <= (scene.Trigger.Until ?? 99)
+        && (scene.Trigger.After == null || progress.Done.Contains(scene.Trigger.After))
+        && (scene.Trigger.Quest == null
+            || quests.GetValueOrDefault(scene.Trigger.Quest) is QuestStatusEnum.Started or QuestStatusEnum.AvailableForFinish);
+
+    // ---------- in the raid ----------
+
+    /// <summary>
+    /// The scenes she has for a raid at <paramref name="place"/>, played there and then at their spots. One left
+    /// half-way comes alone: nothing else starts until it is over.
+    /// </summary>
+    public List<RaidSceneView> ForRaid(CompanionStore.ProfileScope scope, Companion companion, string place, IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || !RaidScenes)
+        {
+            return [];
+        }
+
+        var progress = Progress(scope, card);
+        var here = card.Scenes.Values
+            .Where(s => s.Trigger.On == SceneTriggers.Arrive && s.InRaid && string.Equals(s.Trigger.Place, place, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (Current(scope, companion) is { } open)
+        {
+            return here.Where(s => s.Id == open.SceneId)
+                .Select(s => new RaidSceneView { Id = s.Id, Spot = LastSpot(s, open.NodeId), Resume = true }).ToList();
+        }
+
+        return here.Where(s => Fits(s, companion.StoryStage, progress, quests))
+            .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal)
+            .Select(s => new RaidSceneView { Id = s.Id, Spot = s.Spots[s.Nodes[s.Start].Spot!] }).ToList();
+    }
+
+    /// <summary>
+    /// Starts one of <see cref="ForRaid"/>'s scenes, or goes on with the one left half-way (her last line again,
+    /// not posted twice).
+    /// </summary>
+    public ScenePlay BeginInRaid(CompanionStore.ProfileScope scope, Companion companion, ChatLog chat, PlayerContext player, string place, string? sceneId,
+        IReadOnlyDictionary<string, QuestStatusEnum> quests)
+    {
+        var due = ForRaid(scope, companion, place, quests).FirstOrDefault(s => s.Id == sceneId)
+                  ?? throw new ChatException("That moment has passed.", "scene_stale");
+        var card = characters.Get(companion.BuiltIn)!;
+        var scene = card.Scenes[due.Id];
+        var progress = Progress(scope, card);
+        var play = new ScenePlay();
+        if (due.Resume)
+        {
+            play.Messages.Add(Line(ChatRoles.Companion, scene.Nodes[progress.ActiveNode!].Text, companion, player));
+            play.Spots.Add(due.Spot);
+            return play;
+        }
+
+        if (scope.Data.Travel is { } trip && string.Equals(trip.At, place, StringComparison.OrdinalIgnoreCase))
+        {
+            trip.PlaceScene = true;
+        }
+
+        Play(scene, scene.Start, progress, companion, chat, player, play);
+        scope.MarkDataDirty();
+        scope.MarkChatDirty(companion.Id);
+        return play;
+    }
+
+    /// <summary>The spot a node is played at: its own, or that of the nearest node leading to it that names one.</summary>
+    private static SceneSpot? LastSpot(StoryScene scene, string nodeId)
+    {
+        var seen = new HashSet<string>();
+        var todo = new Queue<string>([nodeId]);
+        while (todo.TryDequeue(out var id))
+        {
+            if (!seen.Add(id) || !scene.Nodes.TryGetValue(id, out var node))
+            {
+                continue;
+            }
+
+            if (node.Spot != null && scene.Spots.TryGetValue(node.Spot, out var spot))
+            {
+                return spot;
+            }
+
+            foreach (var (from, _) in scene.Nodes.Where(n => n.Value.Next == id || n.Value.Choices.Any(c => c.Next == id)))
+            {
+                todo.Enqueue(from);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Applies the reply the player picked and returns the new messages (theirs, then the character's).</summary>
-    public List<ChatMessage> Choose(CompanionStore.ProfileScope scope, Companion companion, ChatLog chat, PlayerContext player, SceneChooseRequest request)
+    public ScenePlay Choose(CompanionStore.ProfileScope scope, Companion companion, ChatLog chat, PlayerContext player, SceneChooseRequest request)
     {
         var card = characters.Get(companion.BuiltIn);
         var progress = card == null ? null : Progress(scope, card);
@@ -149,8 +271,10 @@ public class SceneService(CharacterCatalog characters)
         }
 
         var choice = node.Choices[index];
-        var added = new List<ChatMessage> { Line(ChatRoles.User, choice.Text, companion, player) };
-        chat.Messages.Add(added[0]);
+        var added = new ScenePlay();
+        added.Messages.Add(Line(ChatRoles.User, choice.Text, companion, player));
+        added.Spots.Add(null);
+        chat.Messages.Add(added.Messages[0]);
 
         foreach (var flag in choice.Flags.Where(f => !progress.Flags.Contains(f)))
         {
@@ -259,7 +383,15 @@ public class SceneService(CharacterCatalog characters)
 
         if (card.Scenes.TryGetValue(progress.ActiveScene, out var scene) && scene.Trigger.On != SceneTriggers.FirstMeeting)
         {
-            progress.Queued.Insert(0, scene.Id);
+            if (scene.Trigger.On != SceneTriggers.Arrive)
+            {
+                progress.Queued.Insert(0, scene.Id);
+            }
+            else if (scope.Data.Travel is { } trip)
+            {
+                // Due again by itself while they are there
+                trip.PlaceScene = false;
+            }
         }
 
         progress.ActiveScene = null;
@@ -296,7 +428,7 @@ public class SceneService(CharacterCatalog characters)
     /// Posts the character's lines from <paramref name="nodeId"/> on, following nodes that lead
     /// straight into another, until the player has to pick a reply or the scene is over.
     /// </summary>
-    private static void Play(StoryScene scene, string? nodeId, StoryProgress progress, Companion companion, ChatLog chat, PlayerContext player, List<ChatMessage> added)
+    private static void Play(StoryScene scene, string? nodeId, StoryProgress progress, Companion companion, ChatLog chat, PlayerContext player, ScenePlay added)
     {
         for (var guard = 0; guard < 16 && nodeId != null && scene.Nodes.TryGetValue(nodeId, out var node); guard++)
         {
@@ -304,7 +436,8 @@ public class SceneService(CharacterCatalog characters)
             {
                 var line = Line(ChatRoles.Companion, node.Text, companion, player);
                 chat.Messages.Add(line);
-                added.Add(line);
+                added.Messages.Add(line);
+                added.Spots.Add(node.Spot == null ? null : scene.Spots.GetValueOrDefault(node.Spot));
             }
 
             if (node.Choices.Count > 0)
@@ -332,6 +465,9 @@ public class SceneService(CharacterCatalog characters)
         foreach (var unlock in scene.Effects.Unlocks.Where(u => !progress.Unlocks.Contains(u)))
         {
             progress.Unlocks.Add(unlock);
+
+            // It may be something to wear, and her portrait goes with that: the game fetches it again
+            companion.PortraitVersion++;
         }
     }
 
@@ -353,4 +489,11 @@ public class SceneService(CharacterCatalog characters)
         CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         Scripted = true,
     };
+}
+
+/// <summary>What a scene just said, and for each line the spot in the map it waits for (null: where the last one was).</summary>
+public class ScenePlay
+{
+    public List<ChatMessage> Messages { get; } = [];
+    public List<SceneSpot?> Spots { get; } = [];
 }

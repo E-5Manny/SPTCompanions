@@ -167,6 +167,33 @@ namespace SPTCompanions.Client.Net
     {
         [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
         [JsonProperty("scene")] public SceneView Scene;
+
+        // One per message: the spot in the map that line waits for in the raid, or null
+        [JsonProperty("spots")] public List<SceneSpot> Spots = new List<SceneSpot>();
+    }
+
+    // A place in the map where part of a scene happens
+    public class SceneSpot
+    {
+        [JsonProperty("label")] public string Label;
+        [JsonProperty("x")] public float? X;
+        [JsonProperty("y")] public float? Y;
+        [JsonProperty("z")] public float? Z;
+        [JsonProperty("radius")] public float Radius = 6f;
+    }
+
+    // The scenes she has for the raid under way, each with where it starts (or goes on)
+    public class RaidScenesResponse : ApiResult
+    {
+        [JsonProperty("companionId")] public string CompanionId;
+        [JsonProperty("scenes")] public List<RaidScene> Scenes = new List<RaidScene>();
+    }
+
+    public class RaidScene
+    {
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("spot")] public SceneSpot Spot;
+        [JsonProperty("resume")] public bool Resume;
     }
 
     public static class JobStates
@@ -404,6 +431,17 @@ namespace SPTCompanions.Client.Net
 
         // Taking her along on the next raid; null when that isn't offered at all
         [JsonProperty("along")] public RunAlongView Along;
+
+        // What she can wear on a raid; empty while there is nothing to choose
+        [JsonProperty("outfits")] public List<RunOutfit> Outfits = new List<RunOutfit>();
+    }
+
+    // Something she can wear on a raid. Chosen with /companions/runs/outfit; counts from the next raid.
+    public class RunOutfit
+    {
+        [JsonProperty("id")] public string Id = "";
+        [JsonProperty("name")] public string Name = "";
+        [JsonProperty("worn")] public bool Worn;
     }
 
     // Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".
@@ -688,6 +726,9 @@ namespace SPTCompanions.Client.Net
 
         // Where the player is, with its maps (the map select draws the roads from there)
         [JsonProperty("here")] public RoadPlace Here = new RoadPlace();
+
+        // She has a scene about the place they are at: her name, for the button; null when not
+        [JsonProperty("herScene")] public string HerScene;
         [JsonProperty("destinations")] public List<RoadPlace> Destinations = new List<RoadPlace>();
 
         // The road under way; null when on none
@@ -925,12 +966,16 @@ namespace SPTCompanions.Client.Net
 
         // With scouting, when trouble is ahead: the long way round; null otherwise
         [JsonProperty("detour")] public RoadDetour Detour;
+
+        // What she says about the road there, when it was she who saw the trouble on it; null otherwise
+        [JsonProperty("her")] public string Her;
     }
 
     // The long way round scouted trouble: what is on it, how long, when it arrives, and what it costs on top
     public class RoadDetour
     {
-        [JsonProperty("scouted")] public string Scouted = "quiet";
+        // Null without scouting: she saw the trouble, not what is on the long way
+        [JsonProperty("scouted")] public string Scouted;
         [JsonProperty("walkMinutes")] public int WalkMinutes;
         [JsonProperty("arrive")] public string Arrive;
         [JsonProperty("night")] public bool Night;
@@ -963,6 +1008,9 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("picture")] public string Picture;
         [JsonProperty("title")] public string Title = "";
         [JsonProperty("text")] public string Text = "";
+
+        // What she says or does here, when she is with the player; null otherwise
+        [JsonProperty("her")] public string Her;
 
         // What the last choice did, a line each, losses marked
         [JsonProperty("results")] public List<RoadResult> Results = new List<RoadResult>();

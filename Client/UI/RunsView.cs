@@ -620,6 +620,7 @@ public class RunsView
         Stat(summary, "Best find", Roubles(_state.TopPrice));
         UIKit.Layout(UIKit.Node("Gap", summary), minHeight: 6, preferredHeight: 6);
         UIKit.Button(summary, "Change her kit", OpenKit, ButtonStyle.Secondary, height: 42, width: 250);
+        RenderOutfit(summary);
 
         var parts = UIKit.Node("Parts", panel);
         UIKit.VStack(parts, 7);
@@ -641,6 +642,22 @@ public class RunsView
 
         hint = UIKit.Text(parts, idle, Theme.FontXS, Theme.TextFaint);
         UIKit.Layout(hint, minHeight: 40);
+    }
+
+    /// <summary>What she wears on raids, and a button for the next thing she has. Nothing until she has more than one.</summary>
+    private void RenderOutfit(Transform summary)
+    {
+        var outfits = _state.Outfits;
+        if (outfits == null || outfits.Count < 2)
+        {
+            return;
+        }
+
+        var worn = Math.Max(0, outfits.FindIndex(o => o.Worn));
+        var next = outfits[(worn + 1) % outfits.Count].Id;
+        Stat(summary, "Wearing", outfits[worn].Name);
+        UIKit.Button(summary, "Change clothes", () => Act(companion => CompanionApi.RunsOutfit(companion, next)), ButtonStyle.Secondary, height: 42, width: 250);
+        UIKit.Text(summary, "Counts from the next raid.", Theme.FontXS, Theme.TextFaint);
     }
 
     /// <summary>What the story has given her that makes every run go better, one line each. Nothing until it has.</summary>

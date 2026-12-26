@@ -434,6 +434,9 @@ public partial class RunService(
                 : null,
             Last = progress.Last,
             Along = AlongView(run),
+            Outfits = Outfits(run) is { Count: > 1 } outfits
+                ? outfits.Select(o => new RunOutfitView { Id = o.Id, Name = o.Name, Worn = o.Id == Wearing(run)?.Id }).ToList()
+                : [],
         };
     }
 
@@ -467,6 +470,12 @@ public partial class RunService(
                       "She goes when {{user}} asks her to and says where and what to look for, she is out while {{user}} is on a raid, and she takes the kit {{user}} has given her. " +
                       "What she finds she hands over to {{user}}.");
         sb.AppendLine($"- So far she has come home from {run.Progress.Count} run(s), and will go as far as: {string.Join(", ", open)}.");
+
+        var wearing = Wearing(run);
+        foreach (var outfit in Outfits(run).Where(o => o.About.Length > 0))
+        {
+            sb.AppendLine($"- {outfit.About} {(outfit.Id == wearing?.Id ? outfit.Worn : outfit.Kept)}".TrimEnd());
+        }
 
         var progress = run.Progress;
         if (progress.Injury is { } injury)

@@ -86,6 +86,12 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<SceneChooseRequest>("/companions/scene/choose",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.ChooseAsync(sessionId, info))),
 
+            new RouteAction<EmptyRequestData>("/companions/scene/raid",
+                async (_, _, sessionId, _, _) => await cb.Run(() => cb.Chat.RaidScenesAsync(sessionId))),
+
+            new RouteAction<RaidSceneRequest>("/companions/scene/raid/begin",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.BeginRaidSceneAsync(sessionId, info))),
+
             new RouteAction<CompanionIdRequest>("/companions/runs/state",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.StateAsync(sessionId, info.CompanionId ?? ""))),
 
@@ -112,6 +118,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
 
             new RouteAction<RunWishRequest>("/companions/runs/wish",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.WishAsync(sessionId, info.CompanionId ?? "", info.Items ?? []))),
+
+            new RouteAction<RunOutfitRequest>("/companions/runs/outfit",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Runs.OutfitAsync(sessionId, info.CompanionId ?? "", info.Outfit ?? ""))),
 
             new RouteAction<RunItemSearchRequest>("/companions/runs/items",
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Runs.SearchItems(info.Query ?? "")))),

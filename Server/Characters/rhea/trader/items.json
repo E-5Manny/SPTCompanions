@@ -64,5 +64,14 @@
     "name": "Rook's MCX .300 Blackout",
     "shortName": "Rook's MCX",
     "description": "A SIG MCX in .300 Blackout, built light and quiet for one particular medic. A small rook is scratched into the lower receiver, over a cross. It goes in her kit."
+  },
+  {
+    "id": "cd194daf7cadd4d81708b15b",
+    "copyOf": "619cc01e0a7c3a1a2731940c",
+    "looksLike": "590c657e86f77412b013051d",
+    "name": "KIBA trauma bag",
+    "shortName": "KIBA",
+    "description": "The trauma bag KIBA Arms had to keep for its customers. It has a service tag with a signature for every year, and the seal has never been broken. Rhea wants to do that part herself.",
+    "questItem": true
   }
 ]

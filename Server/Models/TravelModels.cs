@@ -87,6 +87,9 @@ public record RoadRules
     /// <summary>What makes the road easier as the player builds up the hideout, Fence's trust and her story.</summary>
     [JsonPropertyName("perks")] public List<RoadPerk> Perks { get; set; } = [];
 
+    /// <summary>What her being on the road with the player does to it. Null: nothing.</summary>
+    [JsonPropertyName("together")] public RoadTogether? Together { get; set; }
+
     /// <summary>The taxi a perk opens: a paid ride in one go, past every road between. Null: no taxi.</summary>
     [JsonPropertyName("taxi")] public RoadTaxi? Taxi { get; set; }
 
@@ -357,6 +360,47 @@ public record RoadRestPrice
     [JsonPropertyName("hydration")] public double Hydration { get; set; } = 40;
 }
 
+/// <summary>
+/// The road with her on it: she eats and drinks too, sometimes sees trouble before the player sets out
+/// (without scouting; the ways round it open then), and makes trouble easier to come through.
+/// </summary>
+public record RoadTogether
+{
+    /// <summary>Energy and hydration on top of a road's own (not a taxi's): the food is shared.</summary>
+    [JsonPropertyName("cost")] public RoadCost Cost { get; set; } = new() { Energy = 0, Hydration = 0 };
+
+    /// <summary>The chance she sees trouble on a road that has it, when the player has no scouting.</summary>
+    [JsonPropertyName("spotChance")] public double SpotChance { get; set; }
+
+    /// <summary>What she says about such a road, under its name; one is picked.</summary>
+    [JsonPropertyName("spotLines")] public List<RoadHerLine> SpotLines { get; set; } = [];
+
+    /// <summary>Added to the chance of slipping round trouble, and to every gamble in a trouble encounter.</summary>
+    [JsonPropertyName("slipBonus")] public double SlipBonus { get; set; }
+    [JsonPropertyName("gambleBonus")] public double GambleBonus { get; set; }
+
+    /// <summary>What the road's wounds are multiplied by, and the chance of a break with them.</summary>
+    [JsonPropertyName("hurt")] public double Hurt { get; set; } = 1;
+
+    /// <summary>The way round when it was she who saw the trouble (in place of the detour's own texts); empty: those.</summary>
+    [JsonPropertyName("slipText")] public string SlipText { get; set; } = "";
+    [JsonPropertyName("slipResult")] public string SlipResult { get; set; } = "";
+    [JsonPropertyName("slipTold")] public string SlipTold { get; set; } = "";
+
+    /// <summary>What she is told of the long way round when it was she who saw the trouble; empty: the detour's own.</summary>
+    [JsonPropertyName("detourTold")] public string DetourTold { get; set; } = "";
+
+    /// <summary>Her lines for a quiet road.</summary>
+    [JsonPropertyName("quiet")] public List<RoadHerLine> Quiet { get; set; } = [];
+}
+
+/// <summary>A line of hers on a card, from a relationship stage up. The highest stage at or below hers applies; of several there, one is picked.</summary>
+public record RoadHerLine
+{
+    [JsonPropertyName("stage")] public int Stage { get; set; }
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+}
+
 public record RoadQuiet
 {
     [JsonPropertyName("text")] public string Text { get; set; } = "";
@@ -401,7 +445,16 @@ public record RoadEncounter
     /// <summary>A night in a rough camp, not a road: rolled only when the player makes camp, never on a road.</summary>
     [JsonPropertyName("camp")] public bool Camp { get; set; }
 
+    /// <summary>Met once in a save: after that it isn't rolled again (see <see cref="TravelState.Met"/>).</summary>
+    [JsonPropertyName("once")] public bool Once { get; set; }
+
     [JsonPropertyName("start")] public string Start { get; set; } = "start";
+
+    /// <summary>The node it opens on when she is with the player (people who know her); null: <see cref="Start"/>.</summary>
+    [JsonPropertyName("startWithHer")] public string? StartWithHer { get; set; }
+
+    /// <summary>What she is told when she was there herself, in place of <see cref="Told"/>; empty: that.</summary>
+    [JsonPropertyName("toldWithHer")] public string ToldWithHer { get; set; } = "";
     [JsonPropertyName("nodes")] public Dictionary<string, RoadNode> Nodes { get; set; } = [];
 }
 
@@ -449,6 +502,9 @@ public record RoadNode : RoadOutcome
     /// <summary>The text for a PMC side ("bear", "usec") in place of the one above.</summary>
     [JsonPropertyName("bySide")] public Dictionary<string, string>? BySide { get; set; }
 
+    /// <summary>What she says or does here, under the text, when she is with the player.</summary>
+    [JsonPropertyName("her")] public List<RoadHerLine> Her { get; set; } = [];
+
     /// <summary>The post is open on this node: rest, and the post trader.</summary>
     [JsonPropertyName("post")] public bool Post { get; set; }
 
@@ -459,6 +515,9 @@ public record RoadNode : RoadOutcome
 public record RoadChoice : RoadOutcome
 {
     [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>Only offered when the save has these ("together": true for what only she brings). Null: always.</summary>
+    [JsonPropertyName("needs")] public RoadNeeds? Needs { get; set; }
 
     /// <summary>The node it leads to; none ends the encounter.</summary>
     [JsonPropertyName("next")] public string? Next { get; set; }
@@ -645,6 +704,9 @@ public record TravelState
     /// <summary>Traders this mod switched off in the save because they aren't where the player is, to switch back on.</summary>
     [JsonPropertyName("disabled")] public List<string> Disabled { get; set; } = [];
 
+    /// <summary>Travel has been on in this save, so a trader it places who is found shut with travel off was shut by it.</summary>
+    [JsonPropertyName("switched")] public bool Switched { get; set; }
+
     /// <summary>The road the player is on right now; null when on none.</summary>
     [JsonPropertyName("road")] public RoadTrip? Road { get; set; }
 
@@ -659,6 +721,12 @@ public record TravelState
 
     /// <summary>How tired the player is (road.json "fatigue"): roads and raids fill it, sleep empties it.</summary>
     [JsonPropertyName("fatigue")] public double Fatigue { get; set; }
+
+    /// <summary>The once-only encounters (road.json "once") this save has had, by id.</summary>
+    [JsonPropertyName("met")] public List<string> Met { get; set; } = [];
+
+    /// <summary>A scene of hers about the place the player is at has begun this visit: the next one waits for another.</summary>
+    [JsonPropertyName("placeScene")] public bool PlaceScene { get; set; }
 
     /// <summary>The player's camp, pitched at one place; null when none.</summary>
     [JsonPropertyName("camp")] public CampState? Camp { get; set; }
@@ -772,6 +840,9 @@ public record RoadTrip
     /// <summary>Walked into trouble the player had scouted: they may try to slip round it, once; and whether it came off.</summary>
     [JsonPropertyName("scouted")] public bool Scouted { get; set; }
     [JsonPropertyName("slipTried")] public bool SlipTried { get; set; }
+
+    /// <summary>It was she who saw that trouble, not the player's scouting.</summary>
+    [JsonPropertyName("spotted")] public bool Spotted { get; set; }
     [JsonPropertyName("slipped")] public bool Slipped { get; set; }
 }
 

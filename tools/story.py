@@ -151,6 +151,8 @@ def check(character):
         label = f"items.json '{item.get('name') or item.get('id')}'"
         if len(str(item.get("id", ""))) != 24 or len(str(item.get("copyOf", ""))) != 24:
             problems.append(f"{label}: id and copyOf must be item ids")
+        if len(str(item.get("looksLike", "0" * 24))) != 24:
+            problems.append(f"{label}: looksLike must be an item id")
         for text in ("name", "shortName", "description"):
             if not str(item.get(text, "")).strip():
                 problems.append(f"{label}: no {text}")
@@ -300,7 +302,7 @@ def check(character):
         if scene.get("start") not in nodes:
             problems.append(f"{label}: start node '{scene.get('start')}' doesn't exist")
         trigger = scene.get("trigger", {})
-        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire"):
+        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire", "arrive"):
             problems.append(f"{label}: unknown trigger '{trigger.get('on')}'")
         if trigger.get("on") in ("cat", "catPetted"):
             cat_scenes.append(trigger["on"])
@@ -314,10 +316,52 @@ def check(character):
                 problems.append(f"{label}: a fire scene's 'stage' and 'until' should be whole numbers, lowest first")
             if scene.get("at"):
                 problems.append(f"{label}: a fire scene plays in the evening it is asked for; it takes no 'at'")
+        elif trigger.get("on") == "arrive":
+            # About a place, with her there: road.json's arrival or a raid's end brings them
+            places = (load(folder / "travel.json") or {}).get("places") or {}
+            if trigger.get("place") not in places:
+                problems.append(f"{label}: place '{trigger.get('place')}' isn't in travel.json")
+            lo, hi = trigger.get("stage", 0), trigger.get("until", 99)
+            if not isinstance(lo, int) or not isinstance(hi, int) or lo > hi:
+                problems.append(f"{label}: an arrive scene's 'stage' and 'until' should be whole numbers, lowest first")
+            if trigger.get("after") and trigger["after"] not in {(load(p) or {}).get("id") for p in (folder / "scenes").glob("*.json")}:
+                problems.append(f"{label}: after '{trigger['after']}' isn't a scene")
+            if scene.get("at"):
+                problems.append(f"{label}: an arrive scene plays when they get there; it takes no 'at'")
         elif "stage" in trigger or "until" in trigger:
-            problems.append(f"{label}: 'stage' and 'until' are only for fire scenes")
-        if trigger.get("on") == "questCompleted" and trigger.get("quest") not in quests:
-            problems.append(f"{label}: triggers on a quest that isn't in quests.json")
+            problems.append(f"{label}: 'stage' and 'until' are only for fire and arrive scenes")
+        if trigger.get("on") != "arrive" and ("place" in trigger or "after" in trigger):
+            problems.append(f"{label}: 'place' and 'after' are only for arrive scenes")
+        # Spots in the map: an arrive scene whose every spot is marked is played in the raid, part by part
+        spots = scene.get("spots") or {}
+        if spots and trigger.get("on") != "arrive":
+            problems.append(f"{label}: 'spots' are only for arrive scenes")
+        named = {n.get("spot") for n in nodes.values() if n.get("spot")}
+        for name in sorted(named - set(spots)):
+            problems.append(f"{label}: a node is at the spot '{name}', which the scene's 'spots' doesn't have")
+        for name in sorted(set(spots) - named):
+            problems.append(f"{label}: no node is at the spot '{name}'")
+        if spots and not nodes.get(scene.get("start"), {}).get("spot"):
+            problems.append(f"{label}: has spots, but its first node names none")
+        unmarked = []
+        for name, spot in spots.items():
+            at = [spot.get(k) for k in "xyz"]
+            if not str(spot.get("label") or "").strip():
+                problems.append(f"{label}: the spot '{name}' has no label")
+            if set(spot) - {"label", "x", "y", "z", "radius"}:
+                problems.append(f"{label}: the spot '{name}' has unknown keys")
+            if any(v is not None and not isinstance(v, (int, float)) for v in at) or 0 < at.count(None) < 3:
+                problems.append(f"{label}: the spot '{name}' needs x, y and z as numbers, or all three null until it is marked")
+            elif None in at:
+                unmarked.append(name)
+            if not isinstance(spot.get("radius", 6), (int, float)) or not 1 <= spot.get("radius", 6) <= 40:
+                problems.append(f"{label}: the spot '{name}' has a radius outside 1 to 40 m")
+        if unmarked:
+            notes.append(f"{label}: spot(s) not marked yet: {', '.join(unmarked)}; it plays in the menus until they are")
+        if (trigger.get("on") == "questCompleted" or "quest" in trigger) and trigger.get("quest") not in quests:
+            problems.append(f"{label}: its trigger names a quest that isn't in quests.json")
+        if "quest" in trigger and trigger.get("on") not in ("questCompleted", "arrive"):
+            problems.append(f"{label}: 'quest' is only for questCompleted and arrive scenes")
         if "at" in scene and scene["at"] not in DAY_PARTS:
             problems.append(f"{label}: 'at' must be a part of the day ({', '.join(DAY_PARTS)})")
         if trigger.get("on") == "hideoutArea" and trigger.get("area") not in HIDEOUT_AREAS:
@@ -407,6 +451,7 @@ def check(character):
 
     if card.get("appearance") is not None:
         check_appearance(card["appearance"], problems, notes)
+        check_outfits(card, folder, problems, notes)
     runs = load(folder / "runs.json")
     if runs is not None:
         check_runs(runs, card, problems, notes)
@@ -423,6 +468,7 @@ def check(character):
         if road is not None:
             check_road(road, travel, folder, problems, card)
             check_road_perks(road, card, problems)
+            check_road_together(road.get("together"), card, problems)
             check_road_rest(road, problems)
             check_road_camp(road.get("camp"), problems, notes)
     return problems, notes
@@ -478,6 +524,47 @@ def check_appearance(appearance, problems, notes, game=None):
                          f"declared by an installed mod{f' under db/{folder}' if folder else ''}")
     if found:
         notes.append(f"appearance: {', '.join(found)}")
+
+
+def check_outfits(card, folder, problems, notes, game=None):
+    """What she can wear on raids: the first from the start, every other one behind a story unlock, its
+    parts ids of the right kind in the game's own customization table."""
+    table = load(pathlib.Path(game or DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "customization.json") or {}
+    outfits = card.get("outfits") or []
+    seen = set()
+    for i, outfit in enumerate(outfits):
+        label = f"card.json outfits '{outfit.get('id') or i}'"
+        for key in outfit:
+            if key not in ("id", "name", "needs", "body", "hands", "feet", "portrait", "geared", "about", "worn", "kept", "lines"):
+                problems.append(f"{label}: unknown key '{key}'")
+        if not outfit.get("id") or outfit["id"] in seen:
+            problems.append(f"{label}: needs an id of its own")
+        seen.add(outfit.get("id"))
+        if not str(outfit.get("name") or "").strip():
+            problems.append(f"{label}: no name")
+        if i == 0 and outfit.get("needs"):
+            problems.append(f"{label}: the first outfit is what she has from the start, so it can't wait for an unlock")
+        if i > 0:
+            if outfit.get("needs") not in card.get("unlocks", {}):
+                problems.append(f"{label}: waits for the unlock '{outfit.get('needs')}', which isn't declared under \"unlocks\" in card.json")
+            for key in ("about", "worn", "kept"):
+                if not str(outfit.get(key) or "").strip():
+                    problems.append(f"{label}: no '{key}' (what the AI is told)")
+        for picture in ("portrait", "geared"):
+            if outfit.get(picture) and not (folder / outfit[picture]).is_file():
+                problems.append(f"{label}: its {picture} picture {outfit[picture]} isn't next to card.json")
+        for part in ("body", "hands", "feet"):
+            if outfit.get(part) and table:
+                entry = table.get(outfit[part])
+                if entry is None or entry.get("_parent") != APPEARANCE[part][0]:
+                    problems.append(f"{label}: {part} {outfit[part]} isn't a {part} in the game")
+        for part, lines in (outfit.get("lines") or {}).items():
+            if part not in ("night", "early-morning", "morning", "afternoon", "evening", "late-evening"):
+                problems.append(f"{label}: '{part}' isn't a part of the day")
+            elif not lines or not all(str(line).strip() for line in lines):
+                problems.append(f"{label}: an empty line under '{part}'")
+    if outfits:
+        notes.append(f"outfits: {', '.join(o.get('name', '?') for o in outfits)}")
 
 
 def check_cat(cat, cat_scenes, problems):
@@ -600,10 +687,10 @@ def check_travel(travel, folder, problems):
 
 
 DEFAULT_GAME = "/home/manny/Games/SPT"
-ROAD_KINDS = ("post", "btr", "pmc", "trouble", "find", "trader", "local", "friend", "radio", "camp")
+ROAD_KINDS = ("post", "btr", "pmc", "trouble", "find", "trader", "local", "friend", "radio", "camp", "rhea")
 ROAD_OUTCOME_KEYS = {"give", "time", "turnBack", "hurt", "rob", "bars", "heal", "standing", "fatigue", "told"}
-ROAD_CHOICE_KEYS = {"text", "next", "pay", "take", "ride", "chance", "fail"} | ROAD_OUTCOME_KEYS
-ROAD_NODE_KEYS = {"text", "bySide", "post", "choices"} | ROAD_OUTCOME_KEYS
+ROAD_CHOICE_KEYS = {"text", "needs", "next", "pay", "take", "ride", "chance", "fail"} | ROAD_OUTCOME_KEYS
+ROAD_NODE_KEYS = {"text", "bySide", "her", "post", "choices"} | ROAD_OUTCOME_KEYS
 ROAD_WOUNDABLE = ("LeftArm", "RightArm", "LeftLeg", "RightLeg", "Stomach")
 
 
@@ -727,6 +814,8 @@ def check_road(road, travel, folder, problems, card):
         ids.add(eid)
         if encounter.get("kind") not in ROAD_KINDS:
             problems.append(f"{label}: kind should be one of {', '.join(ROAD_KINDS)}")
+        if not isinstance(encounter.get("once", False), bool):
+            problems.append(f"{label}: 'once' is true or left out")
         camp = bool(encounter.get("camp"))
         if camp != (encounter.get("kind") == "camp"):
             problems.append(f"{label}: a camp encounter (\"camp\": true) has kind 'camp', and only a camp encounter has it")
@@ -739,7 +828,7 @@ def check_road(road, travel, folder, problems, card):
         for key in ("title", "line", "told"):
             if not str(encounter.get(key) or "").strip():
                 problems.append(f"{label}: no '{key}'")
-        shown = {k: v for k, v in encounter.items() if k != "told"}
+        shown = {k: v for k, v in encounter.items() if k not in ("told", "toldWithHer")}
         shown["nodes"] = {n: {k: v for k, v in (node or {}).items() if k != "told"} for n, node in (encounter.get("nodes") or {}).items()}
         for node in shown["nodes"].values():
             node["choices"] = [{k: v for k, v in c.items() if k != "told"} for c in node.get("choices") or []]
@@ -764,7 +853,27 @@ def check_road(road, travel, folder, problems, card):
         if start not in nodes:
             problems.append(f"{label}: start node '{start}' doesn't exist")
             continue
-        reached, todo = set(), [start]
+        hers = encounter.get("startWithHer")
+        if hers is not None and hers not in nodes:
+            problems.append(f"{label}: startWithHer '{hers}' doesn't exist")
+        if encounter.get("toldWithHer") is not None and not str(encounter["toldWithHer"]).strip():
+            problems.append(f"{label}: toldWithHer is empty")
+
+        def walk(first):
+            seen, open_ = set(), [first]
+            while open_:
+                at = open_.pop()
+                if at in seen or at not in nodes:
+                    continue
+                seen.add(at)
+                for c in nodes[at].get("choices") or []:
+                    if not (c.get("needs") or {}).get("together"):
+                        open_ += [c[k] for k in ("next", "fail") if c.get(k)]
+            return seen
+
+        # Nodes the player can stand on without her: each needs a choice that is always there
+        alone = set() if (encounter.get("needs") or {}).get("together") else walk(start)
+        reached, todo = set(), [start] + ([hers] if hers else [])
         while todo:
             name = todo.pop()
             if name in reached or name not in nodes:
@@ -783,6 +892,10 @@ def check_road(road, travel, folder, problems, card):
             for key in sorted(set(node) - ROAD_NODE_KEYS):
                 problems.append(f"{where}: unknown key '{key}'")
             check_road_outcome(where, node, game_items, problems)
+            check_her_lines(where, node.get("her"), card, problems)
+            choices = node.get("choices") or []
+            if choices and all(c.get("needs") and (name in alone or c["needs"] != {"together": True}) for c in choices):
+                problems.append(f"{where}: every choice needs something, so the player could be left with none")
             has_post |= bool(node.get("post"))
             for i, choice in enumerate(node.get("choices") or []):
                 at = f"{where} choice {i}"
@@ -790,6 +903,8 @@ def check_road(road, travel, folder, problems, card):
                     problems.append(f"{at}: unknown key '{key}'")
                 if not str(choice.get("text") or "").strip():
                     problems.append(f"{at}: no text")
+                if choice.get("needs") is not None:
+                    check_road_needs(at, choice["needs"], card, problems)
                 if choice.get("next") and choice["next"] not in nodes:
                     problems.append(f"{at}: next '{choice['next']}' doesn't exist")
                 if choice.get("ride") and not choice.get("pay"):
@@ -822,6 +937,44 @@ def check_road(road, travel, folder, problems, card):
             problems.append(f"road/images/{picture.name}: a card picture should be .jpg or .png")
         elif picture.stem not in names:
             problems.append(f"road/images/{picture.name}: no encounter or kind is called '{picture.stem}'")
+
+
+def check_her_lines(where, lines, card, problems):
+    """Lines of hers on a road card: [{"stage": 0, "text": ...}], by relationship stage."""
+    if lines is None:
+        return
+    if not isinstance(lines, list) or not lines:
+        problems.append(f"{where}: 'her' is a list of lines")
+        return
+    for line in lines:
+        for key in sorted(set(line) - {"stage", "text"}):
+            problems.append(f"{where}: her line has an unknown key '{key}'")
+        if not str(line.get("text") or "").strip():
+            problems.append(f"{where}: her line has no text")
+        if "{{char}}" in str(line.get("text")) or "{{user}}" in str(line.get("text")):
+            problems.append(f"{where}: her line is on the player's card: write her name, and no {{{{user}}}}")
+        if not 0 <= line.get("stage", 0) < len(card.get("stages") or []):
+            problems.append(f"{where}: her line's stage {line.get('stage')} isn't one of the card's stages")
+
+
+def check_road_together(rules, card, problems):
+    """road.json together: what her being on the road does."""
+    if rules is None:
+        return
+    where = "road.json together"
+    known = {"cost", "spotChance", "spotLines", "slipBonus", "gambleBonus", "hurt", "slipText", "slipResult", "slipTold", "detourTold", "quiet"}
+    for key in sorted(set(rules) - known):
+        problems.append(f"{where}: unknown key '{key}'")
+    for key in ("spotChance", "slipBonus", "gambleBonus", "hurt"):
+        if not isinstance(rules.get(key, 0), (int, float)) or not 0 <= rules.get(key, 0) <= 1:
+            problems.append(f"{where}: {key} should be a number from 0 to 1")
+    for key in ("energy", "hydration"):
+        if not 0 <= (rules.get("cost") or {}).get(key, 0) <= 50:
+            problems.append(f"{where}: cost '{key}' should be 0 to 50")
+    if rules.get("spotChance") and not rules.get("spotLines"):
+        problems.append(f"{where}: she spots trouble but has no spotLines")
+    check_her_lines(f"{where} spotLines", rules.get("spotLines"), card, problems)
+    check_her_lines(f"{where} quiet", rules.get("quiet"), card, problems)
 
 
 ROAD_PERK_KEYS = {"id", "name", "blurb", "group", "needs", "needsText", "energy", "hydration", "kindWeight", "restPrice", "scout", "taxi", "orders", "tasks"}

@@ -126,6 +126,12 @@ public record RunWishRequest : IRequestData
     [JsonPropertyName("items")] public List<string>? Items { get; set; }
 }
 
+public record RunOutfitRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+    [JsonPropertyName("outfit")] public string? Outfit { get; set; }
+}
+
 public record SavePlayerRequest : IRequestData
 {
     [JsonPropertyName("player")] public PlayerProfile? Player { get; set; }
@@ -382,6 +388,36 @@ public record SceneChooseResponse
 
     /// <summary>The next replies to pick from. Null when the scene is over and free chat is open again.</summary>
     [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
+
+    /// <summary>
+    /// One per message: the spot in the map that line waits for when the scene is played in the raid, or null
+    /// when it follows where the last one was said.
+    /// </summary>
+    [JsonPropertyName("spots")] public List<SceneSpot?> Spots { get; init; } = [];
+}
+
+public record RaidSceneRequest : IRequestData
+{
+    [JsonPropertyName("sceneId")] public string? SceneId { get; set; }
+}
+
+/// <summary>The scenes she has for the raid under way, each with where it starts.</summary>
+public record RaidScenesResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; init; } = true;
+    [JsonPropertyName("companionId")] public string? CompanionId { get; init; }
+    [JsonPropertyName("scenes")] public List<RaidSceneView> Scenes { get; init; } = [];
+}
+
+public record RaidSceneView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+
+    /// <summary>Where it starts, or, left half-way, where it goes on.</summary>
+    [JsonPropertyName("spot")] public SceneSpot? Spot { get; init; }
+
+    /// <summary>It was left half-way: it goes on from the reply it is waiting for.</summary>
+    [JsonPropertyName("resume")] public bool Resume { get; init; }
 }
 
 public record ChatHistoryResponse
@@ -611,6 +647,17 @@ public record RunsStateResponse
 
     /// <summary>Taking her along on the player's next raid. Null when that isn't offered at all (switched off, or no rules for it).</summary>
     [JsonPropertyName("along")] public RunAlongView? Along { get; init; }
+
+    /// <summary>What she can wear on a raid, and which of it she does. Empty while there is nothing to choose.</summary>
+    [JsonPropertyName("outfits")] public List<RunOutfitView> Outfits { get; init; } = [];
+}
+
+/// <summary>Something she can wear on a raid. Chosen with /companions/runs/outfit; counts from the next raid.</summary>
+public record RunOutfitView
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("worn")] public bool Worn { get; init; }
 }
 
 /// <summary>Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".</summary>
@@ -984,6 +1031,9 @@ public record RoadStateResponse
     /// <summary>The roubles the player carries.</summary>
     [JsonPropertyName("money")] public long Money { get; init; }
 
+    /// <summary>She has something to say here (a scene about the place), with the player off the road: the name for the button; null when not.</summary>
+    [JsonPropertyName("herScene")] public string? HerScene { get; init; }
+
     /// <summary>After a road ends: where the player is now.</summary>
     [JsonPropertyName("arrived")] public RoadPlaceView? Arrived { get; init; }
 
@@ -1263,12 +1313,16 @@ public record RoadPlaceView
 
     /// <summary>With scouting, when trouble is ahead: the long way round. Null otherwise.</summary>
     [JsonPropertyName("detour")] public RoadDetourView? Detour { get; init; }
+
+    /// <summary>What she says about the road there, when it was she who saw the trouble on it; null otherwise.</summary>
+    [JsonPropertyName("her")] public string? Her { get; init; }
 }
 
 /// <summary>The long way round scouted trouble: what is on it, how long, when it arrives, and what it costs on top.</summary>
 public record RoadDetourView
 {
-    [JsonPropertyName("scouted")] public string Scouted { get; init; } = "quiet";
+    /// <summary>What is on it; null without scouting (she saw the trouble, not what is on the long way).</summary>
+    [JsonPropertyName("scouted")] public string? Scouted { get; init; }
     [JsonPropertyName("walkMinutes")] public int WalkMinutes { get; init; }
     [JsonPropertyName("arrive")] public string? Arrive { get; init; }
     [JsonPropertyName("night")] public bool Night { get; init; }
@@ -1296,6 +1350,9 @@ public record RoadCardView
     [JsonPropertyName("picture")] public string? Picture { get; init; }
     [JsonPropertyName("title")] public string Title { get; init; } = "";
     [JsonPropertyName("text")] public string Text { get; init; } = "";
+
+    /// <summary>What she says or does here, when she is with the player; null otherwise.</summary>
+    [JsonPropertyName("her")] public string? Her { get; init; }
 
     /// <summary>What the last choice did, a line each ("Paid 5,000 roubles.", "Hurt: left leg, 25 HP."), losses marked.</summary>
     [JsonPropertyName("results")] public List<RoadResultView> Results { get; init; } = [];

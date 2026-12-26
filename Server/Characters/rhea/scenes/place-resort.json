@@ -1,0 +1,141 @@
+{
+  "id": "place-resort",
+  "trigger": {
+    "on": "arrive",
+    "place": "shoreline",
+    "stage": 2,
+    "after": "carbon-copy-done"
+  },
+  "spots": {
+    "helicopter": {
+      "label": "the helicopter in front of the resort",
+      "x": -247.35,
+      "y": -5.14,
+      "z": -51.31,
+      "radius": 6
+    },
+    "doors": {
+      "label": "the resort's front doors",
+      "x": -251.71,
+      "y": -4.17,
+      "z": -126.05,
+      "radius": 6
+    },
+    "pavilion": {
+      "label": "the pavilion in the park",
+      "x": -279.68,
+      "y": -5.1,
+      "z": -152.89,
+      "radius": 10
+    }
+  },
+  "start": "helicopter",
+  "nodes": {
+    "helicopter": {
+      "spot": "helicopter",
+      "text": "*Rhea stops by the helicopter and reads the paint on its nose.* \"'Wild places.' That's new. So is the helicopter.\" *She isn't really looking at it. She's looking past it, at the brick.*\n\n\"If you ever send me here for stores, I use the west door. I haven't been through the front since the day we drove away from it.\"\n\n*She holds her right hand out flat, palm down, as if she's checking somebody else's. It isn't quite still.* \"Huh. Better than I'd have bet.\"",
+      "choices": [
+        {
+          "text": "*Take the hand.*",
+          "next": "hand",
+          "flags": [
+            "took_her_hand_at_resort"
+          ]
+        },
+        {
+          "text": "\"We can use the west door.\"",
+          "next": "west"
+        },
+        {
+          "text": "*Wait. There's no hurry.*",
+          "next": "wait"
+        }
+      ]
+    },
+    "hand": {
+      "text": "*She looks at the two hands.* \"That's cheating. You're supposed to let the patient do it.\" *She doesn't take it back, though, and by the time they reach the doors it has stopped.*",
+      "next": "sign"
+    },
+    "west": {
+      "text": "\"We can. Then it's one more door I don't use, and I've got enough of those.\" *She puts the hand in her pocket and starts walking.*",
+      "next": "sign"
+    },
+    "wait": {
+      "text": "*She breathes in, holds it, lets it go. Twice.* \"You're good at that. Most people would have told me I was fine.\"",
+      "next": "sign"
+    },
+    "sign": {
+      "spot": "doors",
+      "text": "*Under the big blue letters, somebody has been busy with white paint.* \"The top one says Azure Coast. That's the management.\" *Her finger drops.* \"That one says get the fuck out. Also the management, I think. Just more recent.\"\n\n*The corner of her mouth goes.* \"First day here, Marcus lined us up under that sign and made us salute it. He said if somebody was paying for us to live at the beach, we'd show the beach some respect. Okie asked it for a sea view.\"",
+      "choices": [
+        {
+          "text": "*Salute the sign.*",
+          "next": "salute",
+          "flags": [
+            "saluted_the_sign"
+          ]
+        },
+        {
+          "text": "\"Did he get his sea view?\"",
+          "next": "view"
+        },
+        {
+          "text": "\"What did you ask it for?\"",
+          "next": "ask"
+        }
+      ]
+    },
+    "salute": {
+      "text": "*She stares at {{user}}. Then her heels come together, and she does it too. It's a terrible salute.* \"He'd have made us both do it again.\"",
+      "next": "lobby"
+    },
+    "view": {
+      "text": "\"If he leaned off the balcony and somebody held his belt. He did it every morning.\" *A beat.* \"I held the belt.\"",
+      "next": "lobby"
+    },
+    "ask": {
+      "text": "\"Stretchers. We had two. For the whole beach holiday.\"",
+      "next": "lobby"
+    },
+    "lobby": {
+      "text": "*Then there's nothing left to do but go in, so she does. She taps the pistol twice and walks through the front doors like somebody with an appointment. She gets as far as the middle of the floor, turns all the way round once, and comes back out.*\n\n\"It's a lobby,\" *she says.* \"That's all it is. I've been scared of a lobby.\"",
+      "next": "pavilion"
+    },
+    "pavilion": {
+      "spot": "pavilion",
+      "text": "*They end up in the park, in the wooden pavilion, with a clear view both ways.* \"This was the mess hall. Our room stank of diesel, so Okie made the coffee out here. Marcus did his paperwork on this rail. He pressed so hard you could read it in the wood.\" *She runs her thumb along it, slowly, from one post to the next.* \"No. It's gone.\"\n\n*She leaves her hand there anyway.* \"I thought coming back would be the day they died, all over again. It isn't. It's the two years before that. I'd forgotten I had those.\"",
+      "choices": [
+        {
+          "text": "\"Tell me one.\"",
+          "next": "fish",
+          "flags": [
+            "heard_about_the_fish"
+          ]
+        },
+        {
+          "text": "\"They sound like good company.\"",
+          "next": "company"
+        },
+        {
+          "text": "*Sit with her and say nothing.*",
+          "next": "shoulder"
+        }
+      ]
+    },
+    "fish": {
+      "text": "\"One.\" *She thinks about it.* \"Okie caught a fish. It was too small to eat, so he kept it in a bucket, right there, and Marcus put it on the books as a corporal. The kid was furious. It outranked him for nine days.\" *She's laughing before she gets to the end, properly, with a hand over her eyes.*",
+      "next": "home"
+    },
+    "company": {
+      "text": "\"They were idiots.\" *It comes out so warm that it surprises her.* \"They'd have liked you. Marcus would have hidden it for a month. Okie would have had you making the coffee by Tuesday.\"",
+      "next": "home"
+    },
+    "shoulder": {
+      "text": "*After a minute her shoulder comes to rest against {{user}}'s. It could be an accident. It goes on for too long to be one.*",
+      "next": "home"
+    },
+    "home": {
+      "text": "*When it's time to go she gets up first, and holds out a hand to pull {{user}} to their feet. It's perfectly steady. She looks at it before she looks at them.*\n\n\"Front door,\" *she says.* \"Next time too. I'm not going round the side of my own house.\""
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "id": "place-woods",
+  "trigger": {
+    "on": "arrive",
+    "place": "woods",
+    "stage": 4,
+    "after": "rook-done"
+  },
+  "spots": {
+    "trail": {
+      "label": "the trail on the slope south of the bunker",
+      "x": -294.0,
+      "y": 21.95,
+      "z": -360.19,
+      "radius": 8
+    },
+    "rocks": {
+      "label": "the rocks on top of the bunker",
+      "x": -281.37,
+      "y": 25.98,
+      "z": -411.61,
+      "radius": 6
+    },
+    "door": {
+      "label": "the bunker's entrance",
+      "x": -285.93,
+      "y": 13.96,
+      "z": -419.97,
+      "radius": 8
+    }
+  },
+  "start": "trail",
+  "nodes": {
+    "trail": {
+      "spot": "trail",
+      "text": "*Rhea stops where the trail bends. The hill goes up on one side, and the trees go down on the other.* \"There's a road by the water. It goes all the way round to the camp. That's the one we were meant to take.\" *She looks at the faint line of the trail in front of her boots.* \"And this is the mountain track. Look at it. It isn't on the way to anything.\"\n\n\"Marcus told Tower he was owed a coffee for it. By the time we got up here it was three coffees.\"",
+      "choices": [
+        {
+          "text": "\"We can still turn round.\"",
+          "next": "turn"
+        },
+        {
+          "text": "\"What did the others say about it?\"",
+          "next": "bears",
+          "flags": [
+            "heard_about_the_bears"
+          ]
+        },
+        {
+          "text": "*Walk next to her.*",
+          "next": "beside"
+        }
+      ]
+    },
+    "turn": {
+      "text": "*She thinks about it properly.* \"I know. Nobody could say that to us last time.\" *She starts walking.* \"It helps.\"",
+      "next": "rocks"
+    },
+    "bears": {
+      "text": "\"Okie said it was good for the legs. Dmitri said there were bears.\" *A beat.* \"There weren't any bears. He wanted to see if I'd look.\" *She keeps walking.* \"I looked.\"",
+      "next": "rocks"
+    },
+    "beside": {
+      "text": "*The trail isn't wide enough for two. She makes room anyway.*",
+      "next": "rocks"
+    },
+    "rocks": {
+      "spot": "rocks",
+      "text": "*On top of the bunker the trail comes out onto open rock, with nothing around it but sky. Below, the trees stand so close together that nothing shows between them.* \"Here.\" *She says it the way she'd point to a place on a body.* \"Marcus was in front. Then Okie. Dmitri was behind me.\"\n\n*She goes to where she must have been, and gets down on one knee. She looks at the trees for a while. Then she goes very still.* \"Huh.\"\n\n\"I never knew why they missed me. They hit everybody else inside a minute. Then I went up and down this hill four times, and nobody fired.\" *She puts her palm flat on the rock.* \"Marcus fell, and I went down next to him, because that's the job. From down there, that's four people falling over. Somebody had told them four. So they counted, and they went home.\"",
+      "choices": [
+        {
+          "text": "\"Being a medic saved you.\"",
+          "next": "job",
+          "flags": [
+            "said_the_job_saved_her"
+          ]
+        },
+        {
+          "text": "\"You came back up here four times.\"",
+          "next": "four"
+        },
+        {
+          "text": "*Get down on the rock beside her.*",
+          "next": "view"
+        }
+      ]
+    },
+    "job": {
+      "text": "*She turns that over.* \"I always thought it was luck. I hated owing it to luck.\" *She nods, slowly.* \"I can live with the job.\"",
+      "next": "down"
+    },
+    "four": {
+      "text": "\"Three for them, and one for the bag.\" *Dry, but only just.* \"I wouldn't call it brave. I didn't have anything else to do.\"",
+      "next": "down"
+    },
+    "view": {
+      "text": "*From here there's only the treeline, and a long way to fall.* \"It's a good view,\" *she says at last.* \"I never saw it. I was looking at them.\"",
+      "next": "down"
+    },
+    "down": {
+      "text": "*She gets up, and looks at the way down.* \"Down the side, round the rock, in at the door. It was a long way with Marcus. He was a big man.\" *She holds out a hand for the steep part. It isn't clear which of them it's for.* \"Come on. It's shorter now.\"",
+      "next": "door"
+    },
+    "door": {
+      "spot": "door",
+      "text": "*Rhea walks straight up to the concrete arch, and stops with the toes of her boots at the edge of the dark. She taps the pistol twice, out of habit. Then she takes her hand off it.* \"This is as far as I go. You've been in there for me. That still counts.\"\n\n*She takes her cap off.* \"It's Rook,\" *she says into the doorway, not loudly.* \"I'm late. I know.\"\n\n*It takes her a moment.* \"Dmitri. I said I wasn't coming, and that I was sending somebody. I did, and they came.\" *Her eyes go to {{user}}, and back.* \"Then I came anyway. You asked me if I was coming back, and I said yes. So. Yes.\"",
+      "choices": [
+        {
+          "text": "*Stand next to her.*",
+          "next": "stand",
+          "flags": [
+            "stood_with_her_at_the_door"
+          ]
+        },
+        {
+          "text": "\"Do you want a minute alone?\"",
+          "next": "minute",
+          "flags": [
+            "offered_her_a_minute"
+          ]
+        },
+        {
+          "text": "\"Hello, Marcus. Okie. Dmitri.\"",
+          "next": "hello",
+          "flags": [
+            "greeted_her_squad"
+          ]
+        }
+      ]
+    },
+    "stand": {
+      "text": "*Her hand finds {{user}}'s without looking, and holds on. She isn't checking for a pulse.*",
+      "next": "meet"
+    },
+    "minute": {
+      "text": "*She's shaking her head before the question is finished.* \"I had a year alone. Stay. They should meet you.\"",
+      "next": "meet"
+    },
+    "hello": {
+      "text": "*A breath that turns into a laugh halfway.* \"Marcus wants a salute. Okie wants to know if you can make coffee. Dmitri's already saluting.\"",
+      "next": "meet"
+    },
+    "meet": {
+      "text": "\"This is {{user}},\" *she tells the dark.* \"I live in their bunker. It's better than it sounds. The door sticks.\" *She turns the cap round in her hands.* \"I finished a cup while it was hot, Okie. It was all right. Yours was better.\"\n\n*She's quiet for a bit.* \"I'm okay,\" *she says, and then listens to it, as if somebody else had said it.* \"Huh. I am, though.\"",
+      "next": "home"
+    },
+    "home": {
+      "text": "*She puts the cap back on, pulls it straight, and turns her back on the door. It's the easiest thing she's done all day.* \"Right. Which way's the river road? I'd like to go home the way we were supposed to.\""
+    }
+  }
+}

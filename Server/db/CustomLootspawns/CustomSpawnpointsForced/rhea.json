@@ -103,5 +103,40 @@
         ]
       }
     }
+  ],
+  "interchange": [
+    {
+      "locationId": "(-12.61, 28.32, -18.55)",
+      "probability": 1,
+      "template": {
+        "Id": "rhea_kiba_bag [7e2b6a0c-51d4-4c0f-9a3e-0b1f6c2d8e47]",
+        "IsContainer": false,
+        "useGravity": true,
+        "randomRotation": false,
+        "Position": {
+          "x": -12.61,
+          "y": 28.32,
+          "z": -18.55
+        },
+        "Rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "IsGroupPosition": false,
+        "GroupPositions": [],
+        "IsAlwaysSpawn": false,
+        "Root": "be9337f952370bf3ab15a6e1",
+        "Items": [
+          {
+            "_id": "be9337f952370bf3ab15a6e1",
+            "_tpl": "cd194daf7cadd4d81708b15b",
+            "upd": {
+              "StackObjectsCount": 1
+            }
+          }
+        ]
+      }
+    }
   ]
 }

@@ -362,9 +362,10 @@ public partial class RunService
         var look = run.Card.Appearance!;
         var customization = bot.Customization!;
         customization.Head = Look(look.Head, customization.Head, "head");
-        customization.Body = Look(look.Body, customization.Body, "body");
-        customization.Hands = Look(look.Hands, customization.Hands, "hands");
-        customization.Feet = Look(look.Feet, customization.Feet, "feet");
+        var outfit = Wearing(run);
+        customization.Body = Look(Worn(outfit?.Body, look.Body), customization.Body, "body");
+        customization.Hands = Look(Worn(outfit?.Hands, look.Hands), customization.Hands, "hands");
+        customization.Feet = Look(Worn(outfit?.Feet, look.Feet), customization.Feet, "feet");
         customization.Voice = Look(look.Voice, customization.Voice, "voice");
 
         // Tougher than a PMC: every limb, and the head by its own number (so one stray round to it doesn't take her down)
@@ -415,6 +416,33 @@ public partial class RunService
         logger.Warning($"[Companions] Her {part} {id} isn't in the game's customization; she gets a generated one.");
         return generated;
     }
+
+    /// <summary>The outfit's part when it has one the game knows, otherwise her own.</summary>
+    private string Worn(string? id, string own) =>
+        id is { Length: > 0 } && MongoId.IsValidMongoId(id) && templates.Customization.ContainsKey(id) ? id : own;
+
+    /// <summary>What she has to wear on a raid so far, in the order she gets it.</summary>
+    private List<CharacterOutfit> Outfits(Run run) =>
+        run.Card.Outfits.Where(o => o.Needs.Length == 0 || scenes.IsUnlocked(run.Scope, run.Companion, o.Needs)).ToList();
+
+    /// <summary>What she wears: the player's choice, otherwise the last thing she got.</summary>
+    private CharacterOutfit? Wearing(Run run) => CharacterOutfit.Choose(Outfits(run), run.Progress.Outfit);
+
+    /// <summary>Has her wear something else, from the next raid on (her body is made when a raid loads).</summary>
+    public Task<RunsStateResponse> OutfitAsync(string sessionId, string companionId, string outfitId) =>
+        With(sessionId, companionId, run =>
+        {
+            var outfit = Outfits(run).FirstOrDefault(o => o.Id == outfitId) ?? throw new ChatException("She doesn't have that.", "run_outfit");
+            if (Wearing(run)?.Id != outfit.Id)
+            {
+                // Her portrait goes with what she wears, so the game fetches it again
+                run.Companion.PortraitVersion++;
+            }
+
+            run.Progress.Outfit = outfit.Id;
+            run.Scope.MarkDataDirty();
+            return null;
+        });
 
     /// <summary>Why her look can't be put on a bot: a part the game doesn't have. Null when it can. The voice falls back quietly.</summary>
     private string? LookMissing(CharacterCard card)

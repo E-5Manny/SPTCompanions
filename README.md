@@ -213,6 +213,7 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `debugOrderSeconds` | 0 | For testing: an order from a trader away comes in after this many seconds instead of the perk's minutes |
 | `debugTravelAt` | empty | Put you somewhere at every game start, for testing: a place (`groundzero`, `streets`, `customs`, `factory`, `woods`, `interchange`, `reserve`, `shoreline`, `lighthouse`, `labs`) or `home`. Empty leaves you where you are |
 | `enableHerWork` | true | Putting her to work at a hideout area, which makes crafts there faster. Off hides the choice and leaves every craft at its own speed |
+| `enableRaidScenes` | true | Rhea's scenes about a place play in the raid, at the place, with the raid paused. Off plays them in her chat after the raid |
 | `enableLootRuns` | true | Rhea's loot runs and the kit she keeps in your save. Off hides the page and removes her kit from the save at the next game start, if it is empty |
 | `debugUnlockRuns` | false | Open the Loot Runs page before her story does (for testing) |
 | `debugOpenPlaces` | false | Let her go to every place at once, however few runs she has come home from (for testing) |
@@ -372,6 +373,18 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
      choose who keeps watch (her watch: nothing bothers you in the night; yours: she rests and heals),
      and can eat a meal from what you carry. The conditions are spent at the end of that raid, or by
      dying. A trader's or a post's bed gives none.
+   - **On the road with Rhea.** When she travels with you she has her say on what you meet, and people
+     who know her talk to her. She often sees trouble ahead without any scouting, which opens the long
+     way round it; slipping past trouble and talking or running your way out of it goes better, and
+     what hurts you hurts half as much. Some things only happen when she is there, a few of them once.
+     Two eat more than one: each road costs 10 more energy and 10
+     more hydration with her along.
+   - **Places she knows.** Some maps mean something to her. If she comes along on a raid there, she
+     tells you where she wants to stop; get there and press **F** (or **Talk to Rhea** when you look
+     at her). In a fight she waits until it's quiet, and the prompt says so. The raid is paused while
+     you talk: **Space** or **Enter** goes on, **W/S** or the arrow keys pick a reply, **Esc** steps
+     away and you can take it up again.
+     What was said is in her chat too.
    - **Send it home.** At the trader who lives where you are (Skier at Customs, Ragman at
      Interchange...; not Fence or the Roadside Post), **SEND HOME** above your gear on the trade
      screen lists what's in your bags. Pick what to send, pay the BTR driver's own price (500 roubles
@@ -509,6 +522,22 @@ python3 tools/night_test.py --session <profileId> --server-dir <game>/SPT_Runtim
 # both home, in person away, waiting out Woods, sent home (needs travel on and "debugUnlockRuns": true,
 # "debugPlainRoads": true, "debugRoadEncounter": "quiet"; --mock checks her prompt)
 python3 tools/trip_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# The road with Rhea on it: her lines, her odds, choices only she brings, people who know her, scenes about
+# a place. First write its made-up content into a COPY of the repo (--prepare <copy>) and build the server
+# from that copy; the config it needs is at the top of the file.
+python3 tools/together_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# Her scenes about a place, played in the raid: mark their spots in a COPY of the repo (--prepare <copy>), build the
+# server from that copy; the save and config it needs are at the top of the file.
+python3 tools/raid_scene_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# The encounters only she brings, every choice of each, on a save where she is out with the player.
+# The config it needs is at the top of the file; --rolls 60 walks roads as they come instead.
+python3 tools/her_test.py --session <profileId> --server-dir <game>/SPT_Runtime
+
+# A save whose traders were left shut (a server closed too early): --break with the server stopped, then again
+python3 tools/stuck_traders_test.py --session <profileId> --server-dir <game>/SPT_Runtime
 
 # Rhea as a trader: stock, buying, and her first quest from accept to completion
 python3 tools/trader_test.py --session <profileId>

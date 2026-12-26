@@ -448,6 +448,8 @@ public class RoadScreen : MonoBehaviour
             WithHer();
         }
 
+        HerScene(state);
+
         var cost = $"A road costs {Math.Round(state.Cost.Energy)} energy and {Math.Round(state.Cost.Hydration)} water.";
         if (state.Destinations.Any(d => d.Night) && state.NightGear != null)
         {
@@ -481,7 +483,12 @@ public class RoadScreen : MonoBehaviour
                     Theme.FontXS, Theme.TextDim);
             }
 
-            if (ScoutLine(place.Scouted) is { } scouted)
+            if (!string.IsNullOrEmpty(place.Her))
+            {
+                // She saw it, not the scouts: her words say what is there
+                UIKit.Text(cell.transform, place.Her, Theme.FontXS, Theme.AccentBright);
+            }
+            else if (ScoutLine(place.Scouted) is { } scouted)
             {
                 UIKit.Text(cell.transform, scouted, Theme.FontXS, place.Scouted == "trouble" ? Theme.Danger : Theme.TextDim);
             }
@@ -547,6 +554,7 @@ public class RoadScreen : MonoBehaviour
     private string _watch = "her";
     private string _meal;
     private static bool _reopenCamp;
+    private static bool _reopenRoad;
 
     /// <summary>
     /// The camp page: the player's camp (pitch, strike, its storage), what the night has (a fire, bedding, a
@@ -727,6 +735,22 @@ public class RoadScreen : MonoBehaviour
         }
     }
 
+    /// <summary>She has something to say about the place they are at: the way into her chat, where the scene plays.</summary>
+    private void HerScene(RoadStateResponse state)
+    {
+        if (string.IsNullOrEmpty(state.HerScene))
+        {
+            return;
+        }
+
+        UIKit.Button(_body, $"{state.HerScene.ToUpperInvariant()} HAS SOMETHING TO SAY  ›", () =>
+        {
+            _reopenRoad = true;
+            Close();
+            CompanionScreen.Open();
+        }, ButtonStyle.Primary, height: 46);
+    }
+
     /// <summary>Something was shared in the share window: the camp page follows.</summary>
     private void Shared(RoadStateResponse state)
     {
@@ -738,6 +762,13 @@ public class RoadScreen : MonoBehaviour
     /// <summary>Her chat closed: back to the camp page if it was opened from there.</summary>
     internal static void ChatClosed()
     {
+        if (_reopenRoad)
+        {
+            _reopenRoad = false;
+            Open();
+            return;
+        }
+
         if (!_reopenCamp)
         {
             return;
@@ -834,8 +865,8 @@ public class RoadScreen : MonoBehaviour
         var extra = $"+{Duration(detour.ExtraMinutes)}"
                     + (detour.Fatigue > 0 ? $" · +{Math.Round(detour.Fatigue)} tiredness" : "")
                     + $" · {Math.Round(detour.Energy)} energy, {Math.Round(detour.Hydration)} water more";
-        var seen = ScoutLine(detour.Scouted)?.Replace("Scouted: ", "") ?? "quiet";
-        return $"{extra}\narrive {detour.Arrive}{(detour.Night ? " · night" : "")} · on it: {seen}";
+        var seen = ScoutLine(detour.Scouted)?.Replace("Scouted: ", " · on it: ") ?? "";
+        return $"{extra}\narrive {detour.Arrive}{(detour.Night ? " · night" : "")}{seen}";
     }
 
     /// <summary>With scouting, what is on a road, in a few words; null without.</summary>
@@ -853,6 +884,7 @@ public class RoadScreen : MonoBehaviour
         "friend" => "Scouted: a friend",
         "radio" => "Scouted: Rhea on the net",
         "camp" => "Scouted: a camp",
+        "rhea" => "Scouted: nothing to worry about",
         _ => "Scouted: something",
     };
 
@@ -909,6 +941,12 @@ public class RoadScreen : MonoBehaviour
         {
             var text = UIKit.Text(_body, card.Text, Theme.FontS, Theme.Text);
             text.lineSpacing = 8f;
+        }
+
+        if (!string.IsNullOrEmpty(card.Her))
+        {
+            var her = UIKit.Text(_body, card.Her, Theme.FontS, Theme.AccentBright);
+            her.lineSpacing = 8f;
         }
 
         foreach (var result in card.Results ?? new List<RoadResult>())
@@ -1030,6 +1068,7 @@ public class RoadScreen : MonoBehaviour
         Elapsed(state, "on the road");
         UIKit.Text(_body, state.Arrived.Home ? "The hideout, the stash and the flea market are yours again."
             : "Its traders are open to you.", Theme.FontS, Theme.TextDim);
+        HerScene(state);
         UIKit.Button(_body, RoadMap.Live ? "BACK TO THE MAP" : "CLOSE", Close, ButtonStyle.Primary, height: 46);
     }
 
@@ -1101,6 +1140,7 @@ public class RoadScreen : MonoBehaviour
         "friend" => "A friend",
         "radio" => "On the net",
         "camp" => "Camp",
+        "rhea" => "The two of you",
         _ => "The road",
     };
 

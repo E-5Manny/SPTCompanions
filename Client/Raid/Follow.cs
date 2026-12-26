@@ -595,7 +595,7 @@ internal class FollowLogic : CustomLogic
         {
             _nextPath = now + 2f;
             _lastTarget = target;
-            _path = BotOwner.GoToPoint(target, true, 1.5f, false, false);
+            _path = Crossings.GoTo(BotOwner, target, 1.5f);
         }
 
         // With the detailed log on: how her walk back goes, every few seconds (the fight log is quiet in our layers)
@@ -613,8 +613,6 @@ internal class FollowLogic : CustomLogic
             _toppedUp = 0;
         }
 
-        BotOwner.SetPose(1f);
-        BotOwner.SetTargetMoveSpeed(1f);
         var sprint = Command.Regrouping ? distance > RegroupRun
             : Command.Holding ? distance > RunFrom
             : distance > RunFrom || (main.IsSprintEnabled && distance > Leave);
@@ -623,7 +621,7 @@ internal class FollowLogic : CustomLogic
             KeepUp(distance, Command.Regrouping ? RegroupKeepUp : KeepUpFrom);
         }
 
-        BotOwner.Sprint(sprint);
+        Crossings.Walk(BotOwner, sprint);
         BotOwner.Steering.LookToMovingDirection();
     }
 
@@ -733,7 +731,7 @@ internal class FollowLogic : CustomLogic
         var target = Behind(main);
         // The game's own first try at her path (what GoToPoint walks; Waypoints patches it), so this
         // measures the way she would really take, doors included, not a path of our own.
-        if (BotPathFinderCorePoints.FindPath(BotOwner.Position, target, out var corners) && corners != null && corners.Length > 0)
+        if (Crossings.FindPath(BotOwner.Position, target, out var corners) && corners != null && corners.Length > 0)
         {
             _route = Length(corners);
             _shortBy = Vector3.Distance(corners[corners.Length - 1], target);
@@ -1265,13 +1263,11 @@ internal class OverwatchLogic : CustomLogic
             if (now >= _nextPath)
             {
                 _nextPath = now + (pushing ? 1f : 2f);
-                BotOwner.GoToPoint(_post, true, 0.8f, false, false);
+                Crossings.GoTo(BotOwner, _post, 0.8f);
             }
 
             var run = away > (pushing ? PushRunFrom : RunFrom);
-            BotOwner.SetPose(1f);
-            BotOwner.SetTargetMoveSpeed(1f);
-            BotOwner.Sprint(run);
+            Crossings.Walk(BotOwner, run);
             if (run)
             {
                 BotOwner.Steering.LookToMovingDirection();

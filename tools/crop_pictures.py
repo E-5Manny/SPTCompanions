@@ -28,6 +28,8 @@ g=load("rhea_geared_v2.jpeg"); bg=g.getpixel((8,8))
 c=Image.new("RGB",(628,354),bg); c.paste(g.resize((354,354),Image.LANCZOS),(137,0)); save(c,"rhea_geared.jpg")
 # Portraits 600x800, to the waist
 save(box(load("rhea_casual_v2.jpeg"),600,800,.62,.5),"portrait.jpg")
+save(box(load("rhea_casual_ADIK_v2.jpeg"),600,800,.62,.5),"portrait-adik.jpg")
+save(box(load("rhea_geared_masked_ADIK_V2.jpeg"),600,800,.5,.5),"portrait-geared-adik.jpg")
 save(box(load("rhea_geared_masked.jpeg"),600,800,.5,.5),"portrait-geared.jpg")
 # Trader photo 256, head and chest (box in fractions of the square original; named for its new address)
 W=g.size[0]; a=g.crop(tuple(round(f*W) for f in (.322,.068,.752,.498))).resize((256,256),Image.LANCZOS)

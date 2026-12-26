@@ -18,6 +18,14 @@ public static class TripState
     public static bool Together(CompanionStore.ProfileScope scope, bool travelOn) =>
         travelOn && scope.Data.Travel is { } travel && (travel.At != null || travel.Road != null) && Out(scope).Any();
 
+    /// <summary>
+    /// The same for a road about to be set out on: also true at home, once she has been asked along (she
+    /// goes out of the door with the player).
+    /// </summary>
+    public static bool OnRoad(CompanionStore.ProfileScope scope) =>
+        Together(scope, true)
+        || scope.Data.Travel is not { At: not null } and not { Road: not null } && scope.Data.Runs.Values.Any(r => r.Pending == RunKinds.Along);
+
     /// <summary>The same, for one character: the story character with this card id.</summary>
     public static bool Together(CompanionStore.ProfileScope scope, bool travelOn, string? cardId) =>
         Together(scope, travelOn) && cardId != null && scope.Data.Runs.TryGetValue(cardId, out var progress)

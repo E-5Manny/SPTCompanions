@@ -335,10 +335,50 @@ public partial class ChatService(
         return await store.WithProfileAsync(sessionId, scope =>
         {
             var companion = scope.Find(request.CompanionId) ?? throw new CompanionNotFoundException();
-            var messages = scenes.Choose(scope, companion, scope.Chat(companion.Id), player, request);
+            var play = scenes.Choose(scope, companion, scope.Chat(companion.Id), player, request);
             presence.Advance(scope, companion, MinutesPerExchange);
-            return new SceneChooseResponse { Messages = messages, Scene = scenes.Current(scope, companion) };
+            return new SceneChooseResponse { Messages = play.Messages, Spots = play.Spots, Scene = scenes.Current(scope, companion) };
         });
+    }
+
+    /// <summary>The scenes she has for the raid she is on with the player right now; none when she isn't on one.</summary>
+    public Task<RaidScenesResponse> RaidScenesAsync(string sessionId) => store.WithProfileAsync(sessionId, scope =>
+    {
+        var (companion, place) = OnRaid(scope);
+        return companion == null || place == null
+            ? new RaidScenesResponse()
+            : new RaidScenesResponse { CompanionId = companion.Id, Scenes = scenes.ForRaid(scope, companion, place, quests.Snapshot(sessionId)) };
+    });
+
+    /// <summary>In the raid, at its spot: she starts one of those scenes (or goes on with it).</summary>
+    public async Task<SceneChooseResponse> BeginRaidSceneAsync(string sessionId, RaidSceneRequest request)
+    {
+        var player = await GetPlayerAsync(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var (companion, place) = OnRaid(scope);
+            if (companion == null || place == null)
+            {
+                throw new ChatException("She isn't out there with you.", "scene_stale");
+            }
+
+            var play = scenes.BeginInRaid(scope, companion, scope.Chat(companion.Id), player, place, request.SceneId, quests.Snapshot(sessionId));
+            return new SceneChooseResponse { Messages = play.Messages, Spots = play.Spots, Scene = scenes.Current(scope, companion) };
+        });
+    }
+
+    /// <summary>The character out on the raid under way with the player, and the place it is at.</summary>
+    private (Companion? Companion, string? Place) OnRaid(CompanionStore.ProfileScope scope)
+    {
+        foreach (var (card, progress) in scope.Data.Runs)
+        {
+            if (progress.Along is { } raid && scope.Data.Companions.FirstOrDefault(c => c.BuiltIn == card) is { } companion)
+            {
+                return (companion, travel.PlaceOf(raid.Map));
+            }
+        }
+
+        return (null, null);
     }
 
     /// <summary>

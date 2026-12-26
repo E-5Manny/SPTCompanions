@@ -1,0 +1,124 @@
+{
+  "id": "place-kiba",
+  "trigger": {
+    "on": "arrive",
+    "place": "interchange",
+    "stage": 2,
+    "quest": "ee6e5a493fb6dffd67f4f69a"
+  },
+  "spots": {
+    "shop": {
+      "label": "KIBA Arms",
+      "x": -16.29,
+      "y": 27.09,
+      "z": -23.76,
+      "radius": 5
+    }
+  },
+  "start": "cases",
+  "nodes": {
+    "cases": {
+      "spot": "shop",
+      "text": "*Rhea stops just inside, with her hands behind her back, as if somebody had told her not to touch anything.* \"I've never been in here,\" *she says.* \"I only ever did the window. Marcus wouldn't let me through the door. He said I'd come out broke.\"",
+      "choices": [
+        {
+          "text": "\"Take your time. We're open.\"",
+          "next": "slow"
+        },
+        {
+          "text": "\"What would you have bought?\"",
+          "next": "scope"
+        },
+        {
+          "text": "\"Somebody's been shopping already.\"",
+          "next": "taste"
+        }
+      ]
+    },
+    "slow": {
+      "text": "\"Best service I've had in a year.\" *She starts at the first case and goes along it slowly, bending down to look at every empty shelf.*",
+      "next": "till"
+    },
+    "scope": {
+      "text": "\"The little prism scope.\" *There's no pause at all.* \"They polished it every morning. I'd have put it on my rifle and never once needed it. That was the point of it.\"",
+      "next": "till"
+    },
+    "taste": {
+      "text": "\"They took the rifles and left the posters. No taste.\" *She straightens one of the posters.*",
+      "next": "till"
+    },
+    "till": {
+      "text": "*She ends up behind the counter, next to the till. She stands up straight, and her voice goes somewhere else completely.* \"Good afternoon, and welcome to KIBA. We're out of rifles. We do still have the deer.\" *She nods up at the antlers on the wall.* \"Are we looking for anything special today?\"",
+      "choices": [
+        {
+          "text": "\"A present. For a medic.\"",
+          "next": "present",
+          "flags": [
+            "present_for_a_medic"
+          ]
+        },
+        {
+          "text": "\"Something that doesn't shoot back.\"",
+          "next": "deer"
+        },
+        {
+          "text": "\"I'd like to speak to the manager.\"",
+          "next": "manager"
+        }
+      ]
+    },
+    "present": {
+      "text": "*The shop voice holds, only just.* \"And what's she like? So I can advise.\" *Then, quickly, before there's time for an answer:* \"No. Don't tell me. I'll sell you the wrong thing.\"",
+      "next": "window"
+    },
+    "deer": {
+      "text": "\"That'll be the deer.\"",
+      "next": "window"
+    },
+    "manager": {
+      "text": "\"Speaking. I'm also security, and I do the floors.\" *She looks at the floor.* \"I'm behind on the floors.\"",
+      "next": "window"
+    },
+    "window": {
+      "text": "*She comes back round and goes to the window, and looks out through the mesh at the place where she used to stand.* \"It's smaller from this side,\" *she says.* \"I thought it'd feel like winning.\"",
+      "choices": [
+        {
+          "text": "\"What does it feel like?\"",
+          "next": "feel",
+          "flags": [
+            "went_shopping_together"
+          ]
+        },
+        {
+          "text": "\"You could go out and look in again.\"",
+          "next": "again",
+          "flags": [
+            "went_shopping_together"
+          ]
+        },
+        {
+          "text": "*Go and stand next to her.*",
+          "next": "beside",
+          "flags": [
+            "went_shopping_together"
+          ]
+        }
+      ]
+    },
+    "feel": {
+      "text": "\"Like going shopping with somebody.\" *She hears herself say it.* \"People do that. I've read about it.\"",
+      "next": "out"
+    },
+    "again": {
+      "text": "*She actually thinks about it.* \"Then you'd have to stay in here. I'd want something worth looking at.\" *A pause.* \"Next to the deer. I meant with the deer.\"",
+      "next": "out"
+    },
+    "beside": {
+      "text": "*There's nothing out there but an empty corridor. They look at it together for a while, and she doesn't seem to be in any hurry.*",
+      "next": "out"
+    },
+    "out": {
+      "text": "*She pats the glass twice, the way other people pat a dog.* \"Right. The bag, and out. If that door's wired to anything, half the mall knows we're open.\""
+    }
+  }
+}

@@ -1728,11 +1728,11 @@ public class ChatView
     private static readonly Regex ActionRegex = new Regex(@"\*([^*\n]+?)\*", RegexOptions.Compiled);
 
     /// <summary>Plain text in, TMP rich text out: escapes tags, renders **bold** and *actions*.</summary>
-    internal static string Format(string raw)
+    internal static string Format(string raw, Color? actions = null)
     {
         var text = Escape(raw);
         text = BoldRegex.Replace(text, "<b>$1</b>");
-        text = ActionRegex.Replace(text, $"<i><color=#{Theme.ToHex(Theme.TextDim)}>$1</color></i>");
+        text = ActionRegex.Replace(text, $"<i><color=#{Theme.ToHex(actions ?? Theme.TextDim)}>$1</color></i>");
         return text;
     }
 

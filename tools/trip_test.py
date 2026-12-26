@@ -83,6 +83,20 @@ def main():
         ended = t.end_raid(server_id)
         return got, ended
 
+    def end_fed(server_id):
+        """Ends a raid with the player's energy and hydration full."""
+        character = pmc()
+        for bar in ("Energy", "Hydration"):
+            character["Health"][bar]["Current"] = character["Health"][bar]["Maximum"]
+        stats = character["Stats"]["Eft"]
+        stats["Victims"], stats["Aggressor"], stats["TotalSessionExperience"] = [], None, 0
+        call("/client/match/local/end", {
+            "serverId": server_id,
+            "results": {"profile": character, "result": "Survived", "killerId": None, "killerAid": None, "exitName": "Test extract",
+                        "inSession": True, "favorite": False, "playTime": 1200},
+            "lostInsuredItems": [], "transferItems": {}, "locationTransit": None,
+        })
+
     print("== asked at home, out on a road, and a raid away")
     asked = call("/companions/runs/start", {"companionId": companion, "type": "along"})
     check("asked along at home", asked.get("pending") == "along", asked.get("said") or "")
@@ -164,26 +178,19 @@ def main():
               json.dumps(done.get("arrived"))[:160])
 
     print("== a trip that ends at home by road")
+    # The roads home have left the player too hungry for one with her, which costs more
+    end_fed(t.start_raid("tarkovstreets"))
+    time.sleep(1.5)
     asked = call("/companions/runs/start", {"companionId": companion, "type": "along"})
     check("asked along again at home", asked.get("pending") == "along", asked.get("said") or "")
     call("/companions/road/setout", {"to": "interchange"})
     call("/companions/road/finish")
     check("with you at Interchange", travel().get("together") is True)
 
-    # Four roads have left the player hungry: a raid at Interchange (with her) comes back fed
+    # Hungry again after the road: a raid at Interchange (with her) comes back fed
     server_id = t.start_raid("interchange")
     got = call("/companions/along/profile", {"location": "interchange", "scav": False})
-    character = pmc()
-    for bar in ("Energy", "Hydration"):
-        character["Health"][bar]["Current"] = character["Health"][bar]["Maximum"]
-    stats = character["Stats"]["Eft"]
-    stats["Victims"], stats["Aggressor"], stats["TotalSessionExperience"] = [], None, 0
-    call("/client/match/local/end", {
-        "serverId": server_id,
-        "results": {"profile": character, "result": "Survived", "killerId": None, "killerAid": None, "exitName": "Test extract",
-                    "inSession": True, "favorite": False, "playTime": 1200},
-        "lostInsuredItems": [], "transferItems": {}, "locationTransit": None,
-    })
+    end_fed(server_id)
     time.sleep(1.5)
     check("a raid there (no report: her kit as it went), still with you", got.get("along") and travel().get("together") is True)
     out = call("/companions/road/setout", {"to": "home"})

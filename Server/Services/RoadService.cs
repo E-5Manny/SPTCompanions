@@ -35,6 +35,7 @@ public class RoadService(
     RoadPerks perks,
     NightGear nightGear,
     CampService camps,
+    SceneService scenes,
     PaymentService payment,
     ProfileHelper profileHelper,
     ItemHelper itemHelper,
@@ -70,7 +71,7 @@ public class RoadService(
         {
             var pmc = Pmc(sessionId);
             var state = scope.Data.Travel ??= new TravelState();
-            var effects = perks.Effects(scope, pmc);
+            var effects = Effects(scope, pmc);
             var longWay = detour && !taxi ? Rules?.Detour : null;
             var cost = taxi ? Rules?.Taxi?.Cost ?? effects.Cost
                 : longWay != null ? Plus(effects.Cost, longWay.Cost)
@@ -139,10 +140,12 @@ public class RoadService(
 
                     // Walking into trouble they saw coming, they may try to slip round it
                     Scouted = longWay == null && trouble && Rules!.Detour != null,
+                    Spotted = trouble && !walking.Effects.Scout,
                 };
+                var withHer = TripState.OnRoad(scope);
                 if (longWay?.Told is { Length: > 0 } detourTold)
                 {
-                    road.Told.Add(detourTold);
+                    road.Told.Add(road.Spotted && Rules!.Together?.DetourTold is { Length: > 0 } hers ? hers : detourTold);
                 }
 
                 if (encounter == null)
@@ -153,7 +156,8 @@ public class RoadService(
                 else
                 {
                     road.Encounter = encounter.Id;
-                    road.Node = encounter.Start;
+                    Meet(state, encounter);
+                    road.Node = Start(encounter, withHer);
                 }
             }
 
@@ -190,10 +194,10 @@ public class RoadService(
             state.Road = road;
 
             // The first node's own outcome happens as the road reaches it (an ambush hurts at once)
-            if (encounter != null && encounter.Nodes.GetValueOrDefault(encounter.Start) is { } first)
+            if (encounter != null && road.Node is { } opening && encounter.Nodes.GetValueOrDefault(opening) is { } first)
             {
                 var results = new List<RoadResultLine>();
-                Apply(sessionId, pmc, road, encounter, first, new Random(SeedFor(road.Seed, encounter.Start, -1)), results, output);
+                Apply(sessionId, pmc, road, encounter, first, new Random(SeedFor(road.Seed, opening, -1)), results, output, HurtFactor(scope));
                 road.Results = results;
             }
 
@@ -218,7 +222,7 @@ public class RoadService(
                 return Slip(scope, pmc, road, slip);
             }
 
-            if (node == null || index < 0 || index >= node.Choices.Count)
+            if (node == null || index < 0 || index >= node.Choices.Count || !Offered(scope, pmc, node.Choices[index]))
             {
                 throw new ChatException("That isn't one of the choices.", "road_choice");
             }
@@ -258,7 +262,7 @@ public class RoadService(
             }
 
             var random = new Random(SeedFor(road.Seed, road.Node!, index));
-            var health = Apply(sessionId, pmc, road, encounter, choice, random, results, output);
+            var health = Apply(sessionId, pmc, road, encounter, choice, random, results, output, HurtFactor(scope));
 
             if (rideTo != null)
             {
@@ -267,11 +271,11 @@ public class RoadService(
             }
 
             // A gamble goes on to its next node or, when it fails, to its fail node
-            var next = choice.Chance > 0 && !Passes(choice.Chance, random, road) ? choice.Fail : choice.Next;
+            var next = choice.Chance > 0 && !Passes(Better(choice.Chance, encounter.Kind == Trouble ? With(scope)?.GambleBonus : null), random, road) ? choice.Fail : choice.Next;
             road.Node = next is { Length: > 0 } && encounter.Nodes.ContainsKey(next) ? next : null;
             if (road.Node is { } reached)
             {
-                health |= Apply(sessionId, pmc, road, encounter, encounter.Nodes[reached], new Random(SeedFor(road.Seed, reached, -1)), results, output);
+                health |= Apply(sessionId, pmc, road, encounter, encounter.Nodes[reached], new Random(SeedFor(road.Seed, reached, -1)), results, output, HurtFactor(scope));
             }
 
             road.Results = results;
@@ -292,7 +296,7 @@ public class RoadService(
                 throw new ChatException("There's nowhere to rest here.", "no_post");
             }
 
-            var price = RestPrice(pmc, perks.Effects(scope, pmc).RestPrice);
+            var price = RestPrice(pmc, Effects(scope, pmc).RestPrice);
             if (price <= 0)
             {
                 return View(scope, pmc, notice: "You've eaten and drunk your fill already.");
@@ -325,7 +329,7 @@ public class RoadService(
             }
 
             var encounter = Encounter(road);
-            if (encounter != null && road.Node is { } at && encounter.Nodes.GetValueOrDefault(at)?.Choices.Count > 0)
+            if (encounter != null && road.Node is { } at && encounter.Nodes.GetValueOrDefault(at) is { } still && still.Choices.Any(c => Offered(scope, pmc, c)))
             {
                 throw new ChatException("Something on the road still needs an answer.", "road_busy");
             }
@@ -346,8 +350,11 @@ public class RoadService(
                 line = encounter?.Line is { Length: > 0 } cl ? cl : camp?.Line is { Length: > 0 } ql ? ql : "a quiet night";
             }
 
+            var withHer = TripState.Together(scope, true);
             var told = road.Taxi ? Rules!.Taxi?.Told ?? "{{user}} got a ride from {{from}} to {{to}}."
+                : road.Slipped && road.Spotted && Rules!.Together?.SlipTold is { Length: > 0 } ht ? ht
                 : road.Slipped && detour?.SlipTold is { Length: > 0 } st ? st
+                : withHer && encounter?.ToldWithHer is { Length: > 0 } wt ? wt
                 : encounter?.Told is { Length: > 0 } t ? t
                 : road.Detour ? "The long way was quiet: {{user}} met nobody on it."
                 : road.Camp ? camp?.Told is { Length: > 0 } ct ? ct : "{{user}} slept rough at {{to}}."
@@ -359,7 +366,6 @@ public class RoadService(
                 told = Texts(told, road, encounter, sessionId);
             }
 
-            var withHer = TripState.Together(scope, true);
             state.Roads.Add(new RoadEvent
             {
                 WithHer = withHer ? true : null,
@@ -428,7 +434,7 @@ public class RoadService(
             var pmc = Pmc(sessionId);
             var state = scope.Data.Travel ??= new TravelState();
             var money = (long)carry.CarriedRoubles(pmc);
-            var effects = perks.Effects(scope, pmc);
+            var effects = Effects(scope, pmc);
             var option = Sleeps(scope, pmc, state, money, effects).FirstOrDefault(o => o.Kind == kind.Trim().ToLowerInvariant())
                          ?? throw new ChatException(state.At == null && state.Road == null
                              ? "You're home: your own bed is in the bunker."
@@ -464,7 +470,7 @@ public class RoadService(
                         SetOutAt = now,
                         Forced = encounter == null ? null : ForcedCampGamble(encounter.Id),
                         Encounter = encounter?.Id,
-                        Node = encounter?.Start,
+                        Node = encounter == null ? null : Start(encounter, TripState.Together(scope, true)),
                         Quiet = encounter != null ? null
                             : TripState.Together(scope, true) && camps.Rules?.Lines.MorningWithHer is { Count: > 0 } withHer
                                 ? withHer[random.Next(withHer.Count)].Replace("{{to}}", Name(state.At!))
@@ -472,6 +478,7 @@ public class RoadService(
                             : "The night is quiet.",
                     };
                     state.Road = road;
+                    Meet(state, encounter);
 
                     // The evening, then the night's cost in food and water (a meal pays it and more), then
                     // whatever the first node does (a dog at the tent flap), then what the night earned
@@ -485,9 +492,9 @@ public class RoadService(
                         health = true;
                     }
 
-                    if (encounter != null && encounter.Nodes.GetValueOrDefault(encounter.Start) is { } first)
+                    if (encounter != null && road.Node is { } opening && encounter.Nodes.GetValueOrDefault(opening) is { } first)
                     {
-                        health |= Apply(sessionId, pmc, road, encounter, first, new Random(SeedFor(road.Seed, encounter.Start, -1)), results, output);
+                        health |= Apply(sessionId, pmc, road, encounter, first, new Random(SeedFor(road.Seed, opening, -1)), results, output, HurtFactor(scope));
                     }
 
                     results.AddRange(camps.Morning(state));
@@ -744,6 +751,7 @@ public class RoadService(
 
         var level = pmc?.Info?.Level ?? 1;
         var open = rules.Encounters.Where(e => e.Camp && e.Nodes.ContainsKey(e.Start) && level >= e.MinLevel && e.Weight > 0
+                                               && !HadOnce(scope, e)
                                                && (e.From.Count == 0 || e.From.Contains(at, StringComparer.OrdinalIgnoreCase))
                                                && (e.Needs == null || perks.Holds(scope, pmc, e.Needs))).ToList();
         var roll = random.NextDouble() * open.Sum(e => e.Weight);
@@ -924,15 +932,15 @@ public class RoadService(
     private static RoadEffects NoTrouble(RoadEffects effects) =>
         effects with { KindWeight = new Dictionary<string, double>(effects.KindWeight) { [Trouble] = 0 } };
 
-    /// <summary>Whether scouting sees trouble on this road, so the long way round and slipping round it are open.</summary>
+    /// <summary>Whether scouting (or she, without it) sees trouble on this road, so the long way round and slipping round it are open.</summary>
     private bool TroubleAhead(CompanionStore.ProfileScope scope, PmcData? pmc, string? from, string to, RoadEffects effects) =>
-        effects.Scout && Ahead(scope, pmc, from, to, effects).Encounter?.Kind == Trouble;
+        (effects.Scout || Spots(scope, to)) && Ahead(scope, pmc, from, to, effects).Encounter?.Kind == Trouble;
 
     private static RoadCost Plus(RoadCost a, RoadCost b) => new() { Energy = a.Energy + b.Energy, Hydration = a.Hydration + b.Hydration };
 
     /// <summary>Slipping round scouted trouble: once, and only before the player has made any choice in it.</summary>
     private static bool CanSlip(RoadTrip road, RoadEncounter encounter) =>
-        road.Scouted && !road.SlipTried && road.Node == encounter.Start;
+        road.Scouted && !road.SlipTried && (road.Node == encounter.Start || road.Node != null && road.Node == encounter.StartWithHer);
 
     /// <summary>
     /// The player tries the way round they saw coming. It comes off: the trouble is behind them, nothing lost.
@@ -941,16 +949,98 @@ public class RoadService(
     private RoadStateResponse Slip(CompanionStore.ProfileScope scope, PmcData pmc, RoadTrip road, RoadDetour slip)
     {
         road.SlipTried = true;
-        var passed = Passes(slip.SlipChance, new Random(SeedFor(road.Seed, "slip", 0)), road);
+        var passed = Passes(Better(slip.SlipChance, With(scope)?.SlipBonus), new Random(SeedFor(road.Seed, "slip", 0)), road);
         if (passed)
         {
             road.Slipped = true;
             road.Node = null;
         }
 
-        road.Results = [new RoadResultLine { Text = passed ? slip.SlipResult : slip.SpottedResult, Bad = !passed }];
+        road.Results = [new RoadResultLine { Text = !passed ? slip.SpottedResult : road.Spotted && Rules!.Together?.SlipResult is { Length: > 0 } hers ? hers : slip.SlipResult, Bad = !passed }];
         scope.MarkDataDirty();
         return View(scope, pmc);
+    }
+
+    // ---------- with her ----------
+
+    /// <summary>The perks' effects, with her share of the food and water when she walks with the player.</summary>
+    private RoadEffects Effects(CompanionStore.ProfileScope scope, PmcData? pmc)
+    {
+        var effects = perks.Effects(scope, pmc);
+        return With(scope) is { } with ? effects with { Cost = Plus(effects.Cost, with.Cost) } : effects;
+    }
+
+    /// <summary>The rules for a road with her on it; null when she isn't (or road.json has none).</summary>
+    private RoadTogether? With(CompanionStore.ProfileScope scope) => TripState.OnRoad(scope) ? Rules?.Together : null;
+
+    private double HurtFactor(CompanionStore.ProfileScope scope) => With(scope)?.Hurt ?? 1;
+
+    /// <summary>A chance with her help on it: never a certainty.</summary>
+    private static double Better(double chance, double? bonus) => bonus is { } by ? Math.Max(chance, Math.Min(0.95, chance + by)) : chance;
+
+    /// <summary>Whether she sees the trouble on this road (the caller knows there is some). The same answer however often it is asked.</summary>
+    private bool Spots(CompanionStore.ProfileScope scope, string to) =>
+        With(scope) is { } with
+        && (config.DebugRoadPerks.Split(',', StringSplitOptions.TrimEntries).Contains("spotting", StringComparer.OrdinalIgnoreCase)
+            || new Random(SpotSeed(scope, to)).NextDouble() < with.SpotChance);
+
+    private static int SpotSeed(CompanionStore.ProfileScope scope, string to) =>
+        Seed(scope.ProfileId, scope.Data.Raids.Count, scope.Data.Travel?.RoadsWalked ?? 0, $"{to}~spot");
+
+    /// <summary>The node an encounter opens on: people who know her have one of their own for when she is there.</summary>
+    private static string Start(RoadEncounter encounter, bool withHer) =>
+        withHer && encounter.StartWithHer is { Length: > 0 } hers && encounter.Nodes.ContainsKey(hers) ? hers : encounter.Start;
+
+    /// <summary>Whether a choice is on the card at all: some are only there with her, or once the story has got somewhere.</summary>
+    private bool Offered(CompanionStore.ProfileScope scope, PmcData? pmc, RoadChoice choice) =>
+        choice.Needs == null || perks.Holds(scope, pmc, choice.Needs);
+
+    /// <summary>
+    /// Her line for her stage, picked by the seed: on a card's node from the highest stage at or below hers, from
+    /// a pool (quiet roads, warnings) out of all of those. Null when there is none.
+    /// </summary>
+    private static string? HerLine(CompanionStore.ProfileScope scope, List<RoadHerLine> lines, int seed, bool pool = false)
+    {
+        var stage = scope.Find(scope.Data.ActiveCompanionId)?.StoryStage ?? 0;
+        var fit = lines.Where(l => l.Stage <= stage).ToList();
+        if (fit.Count == 0)
+        {
+            return null;
+        }
+
+        if (!pool)
+        {
+            var top = fit.Max(l => l.Stage);
+            fit = fit.Where(l => l.Stage == top).ToList();
+        }
+
+        return fit[new Random(seed).Next(fit.Count)].Text;
+    }
+
+    /// <summary>The name for the button when she has a scene about the place they are at; null when she hasn't.</summary>
+    private string? HerScene(CompanionStore.ProfileScope scope, PmcData? pmc)
+    {
+        if (!TripState.Together(scope, travel.Enabled) || scope.Data.Travel is not { Road: null, At: not null }
+            || scope.Data.Companions.FirstOrDefault(c => c.BuiltIn != null && TripState.Together(scope, true, c.BuiltIn)) is not { } companion
+            || presence.IsResting(scope, companion))
+        {
+            return null;
+        }
+
+        return scenes.Waiting(scope, companion, scope.Chat(companion.Id), Quests(pmc), together: true) != null
+            ? companion.Name.Split(' ')[0]
+            : null;
+    }
+
+    private static Dictionary<string, QuestStatusEnum> Quests(PmcData? pmc)
+    {
+        var states = new Dictionary<string, QuestStatusEnum>();
+        foreach (var quest in pmc?.Quests ?? [])
+        {
+            states[quest.QId.ToString()] = quest.Status;
+        }
+
+        return states;
     }
 
     /// <summary>What happens on this road: null for a quiet one.</summary>
@@ -977,6 +1067,7 @@ public class RoadService(
         var fromKey = Key(from);
         var open = rules.Encounters.Where(e => !e.Camp && e.Nodes.ContainsKey(e.Start)
                                                && level >= e.MinLevel
+                                               && !HadOnce(scope, e)
                                                && (e.From.Count == 0 || e.From.Contains(fromKey, StringComparer.OrdinalIgnoreCase))
                                                && (e.To.Count == 0 || e.To.Contains(to, StringComparer.OrdinalIgnoreCase))
                                                && (e.Trader == null || TraderOf(e, from, to) != null)
@@ -994,6 +1085,18 @@ public class RoadService(
         }
 
         return open.LastOrDefault();
+    }
+
+    /// <summary>A once-only encounter this save has already had.</summary>
+    private static bool HadOnce(CompanionStore.ProfileScope scope, RoadEncounter encounter) =>
+        encounter.Once && scope.Data.Travel?.Met.Contains(encounter.Id) == true;
+
+    private static void Meet(TravelState state, RoadEncounter? encounter)
+    {
+        if (encounter is { Once: true } && !state.Met.Contains(encounter.Id))
+        {
+            state.Met.Add(encounter.Id);
+        }
     }
 
     private RoadEncounter? Encounter(RoadTrip road) =>
@@ -1094,7 +1197,7 @@ public class RoadService(
     /// the player's health changed (the client then sets its own to the server's).
     /// </summary>
     private bool Apply(string sessionId, PmcData pmc, RoadTrip road, RoadEncounter encounter, RoadOutcome outcome, Random random,
-        List<RoadResultLine> results, ItemEventRouterResponse output)
+        List<RoadResultLine> results, ItemEventRouterResponse output, double hurtFactor)
     {
         var health = false;
         if (outcome.Give != null)
@@ -1109,7 +1212,7 @@ public class RoadService(
             results.Add(new RoadResultLine { Text = Rob(sessionId, pmc, outcome.Rob, random, output), Bad = true });
         }
 
-        if (outcome.Hurt != null && Hurt(pmc, outcome.Hurt, random) is { } wound)
+        if (outcome.Hurt != null && Hurt(pmc, outcome.Hurt, random, hurtFactor) is { } wound)
         {
             results.Add(new RoadResultLine { Text = wound, Bad = true });
             health = true;
@@ -1154,7 +1257,7 @@ public class RoadService(
     }
 
     /// <summary>A wound on one body part, never below 1 HP; maybe a broken limb. The line for the card, or null when nothing could be hurt.</summary>
-    private static string? Hurt(PmcData pmc, RoadHurt hurt, Random random)
+    private static string? Hurt(PmcData pmc, RoadHurt hurt, Random random, double factor)
     {
         var parts = pmc.Health?.BodyParts;
         var pool = (hurt.Parts.Count > 0 ? hurt.Parts : [.. Woundable])
@@ -1167,9 +1270,10 @@ public class RoadService(
         var name = pool[random.Next(pool.Count)];
         var part = parts[name];
         var damage = hurt.Max > hurt.Damage ? random.Next(hurt.Damage, hurt.Max + 1) : hurt.Damage;
+        damage = Math.Max(1, (int)Math.Round(damage * factor));
         var before = part.Health!.Current ?? 0;
         part.Health.Current = Math.Max(1, before - damage);
-        var broken = Breakable.Contains(name) && random.NextDouble() < hurt.Fracture && part.Effects?.ContainsKey(Fracture) != true;
+        var broken = Breakable.Contains(name) && random.NextDouble() < hurt.Fracture * factor && part.Effects?.ContainsKey(Fracture) != true;
         if (broken)
         {
             part.Effects ??= [];
@@ -1453,7 +1557,7 @@ public class RoadService(
     {
         var state = scope.Data.Travel ?? new TravelState();
         var money = pmc == null ? 0 : (long)carry.CarriedRoubles(pmc);
-        var effects = perks.Effects(scope, pmc);
+        var effects = Effects(scope, pmc);
         var refusal = travel.RoadOn ? Refusal(scope, state, pmc, effects.Cost) : ("The road is switched off.", "road_off");
         var places = travel.RoadOn && state.Road == null ? Destinations(state.At) : [];
         var walks = places.ToDictionary(to => to, to => Walking(scope, pmc, effects, state.At, to));
@@ -1473,10 +1577,12 @@ public class RoadService(
             // Listed when hungry too, so the player sees where they could go once they have eaten
             Destinations = places.Select(to =>
                 {
-                    var scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walks[to].Effects) : null;
+                    var spotted = !effects.Scout && TroubleAhead(scope, pmc, state.At, to, walks[to].Effects);
+                    var scouted = effects.Scout ? Scouted(scope, pmc, state.At, to, walks[to].Effects) : spotted ? Trouble : null;
                     return Place(to) with
                     {
                         Scouted = scouted,
+                        Her = spotted && Rules?.Together is { } with ? HerLine(scope, with.SpotLines, SpotSeed(scope, to), pool: true) : null,
                         WalkMinutes = walks[to].Minutes,
                         Arrive = StoryClock.Time(now + walks[to].Minutes),
                         Night = walks[to].Night != null,
@@ -1492,6 +1598,7 @@ public class RoadService(
             Cost = new RoadCostView { Energy = effects.Cost.Energy, Hydration = effects.Cost.Hydration },
             Road = state.Road is { } road && travel.RoadOn ? Card(scope, road, pmc, money, effects, scope.ProfileId) : null,
             Money = money,
+            HerScene = travel.RoadOn ? HerScene(scope, pmc) : null,
             Arrived = arrived,
             Changes = changes,
             Health = health,
@@ -1535,7 +1642,7 @@ public class RoadService(
         var minutes = walk.Minutes + detour.Minutes;
         return new RoadDetourView
         {
-            Scouted = Ahead(scope, pmc, from, to, walk.Effects, detour: true).Encounter?.Kind ?? "quiet",
+            Scouted = walk.Effects.Scout ? Ahead(scope, pmc, from, to, walk.Effects, detour: true).Encounter?.Kind ?? "quiet" : null,
             WalkMinutes = minutes,
             Arrive = StoryClock.Time(now + minutes),
             Night = walk.Night != null,
@@ -1580,6 +1687,12 @@ public class RoadService(
                 RestPrice = RestPrice(pmc, effects.RestPrice),
             }
             : null;
+        // Once a choice has ended the encounter there is no node, and nothing left for her to say
+        var herLines = !TripState.Together(scope, true) || road.Taxi ? null
+            : encounter == null ? road.Camp ? null : Rules?.Together?.Quiet
+            : node?.Her;
+        var her = herLines == null ? null : HerLine(scope, herLines, SeedFor(road.Seed, road.Node ?? "quiet", -3), pool: encounter == null);
+        var offered = node?.Choices.Select((c, i) => (Choice: c, Index: i)).Where(c => Offered(scope, pmc, c.Choice)).ToList() ?? [];
         var kind = road.Taxi ? "taxi" : encounter?.Kind ?? (road.Camp ? "camp" : "quiet");
         return new RoadCardView
         {
@@ -1593,20 +1706,21 @@ public class RoadService(
             Night = NightTier(road.Night)?.Line,
             Camp = road.Camp,
             Text = text,
+            Her = her == null ? null : encounter == null ? her.Replace("{{to}}", Name(road.To ?? Home)) : Texts(her, road, encounter, session),
             Results = road.Results.Select(r => new RoadResultView { Text = r.Text, Bad = r.Bad }).ToList(),
             Trader = encounter == null ? null : TraderOf(encounter, road.From, road.To),
-            Choices = (node?.Choices.Select((c, i) => new RoadChoiceView
+            Choices = offered.Select(o => (o.Index, c: o.Choice)).Select(o => new RoadChoiceView
             {
-                Index = i,
-                Text = Texts(c.Text, road, encounter!, session),
-                Pay = c.Pay,
-                Affordable = money >= c.Pay && (c.Take == null || pmc != null && Has(pmc, c.Take)),
-                Wants = c.Take is { } take ? take.What : null,
-                Ride = c.Ride > 0 ? Ride(road.From, c.Ride).Select(Place).ToList() : null,
-            }) ?? []).Concat(node != null && encounter != null && CanSlip(road, encounter) && Rules?.Detour is { } slip
-                ? [new RoadChoiceView { Index = node.Choices.Count, Text = slip.SlipText, Affordable = true }]
+                Index = o.Index,
+                Text = Texts(o.c.Text, road, encounter!, session),
+                Pay = o.c.Pay,
+                Affordable = money >= o.c.Pay && (o.c.Take == null || pmc != null && Has(pmc, o.c.Take)),
+                Wants = o.c.Take is { } take ? take.What : null,
+                Ride = o.c.Ride > 0 ? Ride(road.From, o.c.Ride).Select(Place).ToList() : null,
+            }).Concat(node != null && encounter != null && CanSlip(road, encounter) && Rules?.Detour is { } slip
+                ? [new RoadChoiceView { Index = node.Choices.Count, Text = road.Spotted && Rules?.Together?.SlipText is { Length: > 0 } hersToo ? hersToo : slip.SlipText, Affordable = true }]
                 : []).ToList(),
-            Over = node == null || node.Choices.Count == 0,
+            Over = offered.Count == 0,
             TurnedBack = road.TurnedBack,
             Post = post,
         };

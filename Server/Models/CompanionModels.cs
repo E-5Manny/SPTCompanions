@@ -113,6 +113,9 @@ public static class PresenceStates
 /// </summary>
 public record Presence
 {
+    /// <summary>What her story has opened up, put here when her presence is read: some of her lines wait for it.</summary>
+    [JsonIgnore] public ICollection<string> Unlocks { get; set; } = [];
+
     [JsonPropertyName("state")] public string State { get; set; } = PresenceStates.Awake;
 
     /// <summary>The hideout area she works at (HideoutAreas name) while working.</summary>

@@ -1546,6 +1546,13 @@ internal static class Along
 
     internal static void Tick()
     {
+        if (Active && Talk.BlocksInput)
+        {
+            // The raid is paused while they talk: nothing else of hers runs
+            Talk.Tick();
+            return;
+        }
+
         if (Active)
         {
             TrackPlayer();
@@ -1557,6 +1564,8 @@ internal static class Along
                 Command.Tick();
                 CommandWheel.Tick();
                 Support.Tick();
+                Talk.Tick();
+                Crossings.Tick();
             }
             catch (Exception ex)
             {
@@ -1730,6 +1739,8 @@ internal static class Along
 
     private static void Reset()
     {
+        Crossings.Reset();
+        Talk.Reset();
         Support.Reset();
         Command.Reset();
         CommandWheel.Close();

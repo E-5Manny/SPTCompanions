@@ -908,7 +908,8 @@ public partial class PresenceService(
         presence.Line = presence.State switch
         {
             PresenceStates.Working => Pick(AreaLines(card, presence.Area, part), presence.Line) ?? "busy",
-            PresenceStates.Awake => Pick(card.Work?.RoutineAt(stage)?.Lines.GetValueOrDefault(part) ?? [], presence.Line) ?? "",
+            PresenceStates.Awake => Pick([.. card.Work?.RoutineAt(stage)?.Lines.GetValueOrDefault(part) ?? [],
+                .. card.Outfits.Where(o => o.Has(presence.Unlocks)).SelectMany(o => o.Lines.GetValueOrDefault(part) ?? [])], presence.Line) ?? "",
             _ => "",
         };
         return true;
@@ -1053,6 +1054,7 @@ public partial class PresenceService(
             scope.Data.Presence[cardId] = presence = new Presence();
         }
 
+        presence.Unlocks = scope.Data.Story.GetValueOrDefault(cardId)?.Unlocks ?? [];
         return presence;
     }
 

@@ -23,8 +23,36 @@ public record StoryScene
     /// </summary>
     [JsonPropertyName("at")] public string? At { get; set; }
 
+    /// <summary>
+    /// For arrive: where in the map the scene's parts happen, by name. A node that names one
+    /// (<see cref="SceneNode.Spot"/>) is played there, in the raid, with her standing beside the player. A
+    /// scene whose every spot has been marked waits for the raid; one with none, or one still unmarked,
+    /// plays in the menus.
+    /// </summary>
+    [JsonPropertyName("spots")] public Dictionary<string, SceneSpot> Spots { get; set; } = [];
+
+    /// <summary>True when the scene can be played in the raid: it opens at a spot, and all its spots are marked.</summary>
+    [JsonIgnore]
+    public bool InRaid => Spots.Count > 0 && Spots.Values.All(s => s.Marked)
+                          && Nodes.TryGetValue(Start, out var first) && first.Spot != null && Spots.ContainsKey(first.Spot);
+
     /// <summary>What changes once the scene has been played to its end.</summary>
     [JsonPropertyName("effects")] public SceneEffects Effects { get; set; } = new();
+}
+
+/// <summary>A place in a map where part of a scene happens. x, y and z are null until the spot has been marked in game.</summary>
+public record SceneSpot
+{
+    /// <summary>What the player is told it is: "the front doors".</summary>
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    [JsonPropertyName("x")] public double? X { get; set; }
+    [JsonPropertyName("y")] public double? Y { get; set; }
+    [JsonPropertyName("z")] public double? Z { get; set; }
+
+    /// <summary>How near the player has to be, in metres.</summary>
+    [JsonPropertyName("radius")] public double Radius { get; set; } = 6;
+
+    [JsonIgnore] public bool Marked => X != null && Y != null && Z != null;
 }
 
 public record SceneEffects
@@ -61,11 +89,22 @@ public static class SceneTriggers
 
     /// <summary>A talk by the fire at the player's camp, with her there (road.json camp): one played per evening asked for, in the order listed, by her stage.</summary>
     public const string Fire = "fire";
+
+    /// <summary>
+    /// Out with the player, she is at the place named by <see cref="SceneTrigger.Place"/> (by road or by
+    /// raid): plays in person there, one a visit, by her stage and once <see cref="SceneTrigger.After"/> is done.
+    /// </summary>
+    public const string Arrive = "arrive";
+
+    /// <summary>The scenes that only play away, with her there: never at the hideout.</summary>
+    public static bool OnTrip(string trigger) => trigger is Fire or Arrive;
 }
 
 public record SceneTrigger
 {
     [JsonPropertyName("on")] public string On { get; set; } = "";
+
+    /// <summary>For questCompleted: the quest. For arrive (optional): only while that quest is running.</summary>
     [JsonPropertyName("quest")] public string? Quest { get; set; }
 
     /// <summary>For hideoutArea: the area's name in the HideoutAreas enum, e.g. "MedStation".</summary>
@@ -74,7 +113,11 @@ public record SceneTrigger
     /// <summary>For hideoutArea: the level the area has to reach. 1 (built) when left out.</summary>
     [JsonPropertyName("level")] public int? Level { get; set; }
 
-    /// <summary>For fire: the lowest and highest relationship stage it fits.</summary>
+    /// <summary>For arrive: the place's key in travel.json, and a scene that has to have been played first (optional).</summary>
+    [JsonPropertyName("place")] public string? Place { get; set; }
+    [JsonPropertyName("after")] public string? After { get; set; }
+
+    /// <summary>For fire and arrive: the lowest and highest relationship stage it fits.</summary>
     [JsonPropertyName("stage")] public int? Stage { get; set; }
     [JsonPropertyName("until")] public int? Until { get; set; }
 }
@@ -89,6 +132,9 @@ public record SceneNode
 
     /// <summary>For a node without choices: the node that follows straight away. Lets branches rejoin.</summary>
     [JsonPropertyName("next")] public string? Next { get; set; }
+
+    /// <summary>For an arrive scene played in the raid: the spot (a name in the scene's spots) this node waits for. Null: where the last one was.</summary>
+    [JsonPropertyName("spot")] public string? Spot { get; set; }
 }
 
 public record SceneChoice

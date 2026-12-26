@@ -274,6 +274,15 @@ public class InputBlockPatch : ModulePatch
         {
             commands.Clear();
         }
+        else if (Raid.Talk.SwallowsInput && IsInputTree(__instance))
+        {
+            // Talking with her, the raid paused: the keys and the mouse answer her, nothing reaches the player
+            commands?.Clear();
+            if (axes != null)
+            {
+                System.Array.Clear(axes, 0, axes.Length);
+            }
+        }
         else if (Raid.CommandWheel.BlocksInput && IsInputTree(__instance))
         {
             // Rhea's order wheel: the mouse picks an order, so the camera stays still and the gun doesn't fire; the

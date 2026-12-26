@@ -1,0 +1,165 @@
+{
+  "id": "place-customs",
+  "trigger": {
+    "on": "arrive",
+    "place": "customs",
+    "stage": 1,
+    "after": "weight-bearing-done"
+  },
+  "spots": {
+    "car": {
+      "label": "the paramedics' car",
+      "x": 575.29,
+      "y": -0.58,
+      "z": -3.85,
+      "radius": 6
+    },
+    "roof": {
+      "label": "the roof above the car",
+      "x": 581.57,
+      "y": 3.07,
+      "z": 1.4,
+      "radius": 3.5
+    }
+  },
+  "start": "car",
+  "nodes": {
+    "car": {
+      "spot": "car",
+      "text": "*Rhea goes once round the car, the way she'd go round somebody lying in a road. The bonnet's up. The back's wide open, and somebody has had everything out of it that could be carried.* \"That's it? All this time I've been picturing a van.\"",
+      "choices": [
+        {
+          "text": "\"You're thinking about taking it.\"",
+          "next": "taking"
+        },
+        {
+          "text": "\"It looked better the last time I saw it.\"",
+          "next": "better"
+        },
+        {
+          "text": "*Look in through the front with her.*",
+          "next": "look"
+        }
+      ]
+    },
+    "taking": {
+      "text": "\"I'm thinking about how I'd pack it.\" *She measures the boot with her forearms.* \"Drips there. Dressings by the wheel, where you can reach them with one hand. Splints flat on the bottom.\" *She stops.* \"It's a good car. Don't tell it.\"",
+      "next": "splint"
+    },
+    "better": {
+      "text": "\"No, it didn't. I asked you what was left in it, and you gave me a look.\"",
+      "next": "splint"
+    },
+    "look": {
+      "text": "*They look in from either side. There's nobody in there.* \"I always check,\" *she says. She stays bent at the window a second longer than checking takes.*",
+      "next": "splint"
+    },
+    "splint": {
+      "text": "*She swings her pack round and takes out an aluminium splint, brand new, still flat.* \"I owe them one. Maybe mine came out of here and maybe it didn't. I never asked you.\" *She lays it in the back, in the middle, where nobody could miss it. There's a strip of tape on it, with neat Russian capitals.* \"It says: *borrowed one, it worked, thank you.*\"",
+      "choices": [
+        {
+          "text": "\"They're not coming back for it.\"",
+          "next": "notback"
+        },
+        {
+          "text": "\"How is the leg?\"",
+          "next": "leg"
+        },
+        {
+          "text": "\"There's a second line on that tape.\"",
+          "next": "second",
+          "flags": [
+            "read_the_second_line"
+          ]
+        }
+      ]
+    },
+    "notback": {
+      "text": "\"No. But somebody'll come past with a bad leg, and they'll look in, because everybody looks in.\" *She straightens it by a centimetre.* \"So it's for them.\"",
+      "next": "steps"
+    },
+    "leg": {
+      "text": "\"Which one?\" *Then, because it's a fair question:* \"It complains on stairs. I complain back.\"",
+      "next": "steps"
+    },
+    "second": {
+      "text": "*She'd hoped to get away with that.* \"It says: *not for shelves.*\" *A shrug.* \"I know people.\"",
+      "next": "steps"
+    },
+    "steps": {
+      "text": "*She closes her pack, and then she sees the building behind the car, and the flat roof one floor up with a rail round it. She looks at it for a while.* \"Seven steps to your door. Eleven seconds. Then I had to sit down.\" *She pulls one strap tight.* \"Count for me. And keep your hands down. I'm still nobody's grandmother.\"",
+      "next": "roof"
+    },
+    "roof": {
+      "spot": "roof",
+      "text": "*Rhea puts a hand on the rail and turns round. She's trying very hard to breathe through her nose.* \"Time.\"",
+      "choices": [
+        {
+          "text": "\"Nine seconds.\"",
+          "next": "nine",
+          "flags": [
+            "lied_about_her_time"
+          ]
+        },
+        {
+          "text": "\"I lost count.\"",
+          "next": "lost"
+        },
+        {
+          "text": "\"You're out of breath.\"",
+          "next": "breath"
+        }
+      ]
+    },
+    "nine": {
+      "text": "\"Liar. I was counting too, and it was a lot more than nine.\" *She looks delighted about it.* \"Write down nine.\"",
+      "next": "far"
+    },
+    "lost": {
+      "text": "\"You had one job.\" *She lets that stand for a moment.* \"You were watching to see if I'd fall. It's all right. So was I.\"",
+      "next": "far"
+    },
+    "breath": {
+      "text": "\"I'm carrying a rifle and half a pharmacy.\" *She holds out for two more seconds, then gives up and breathes.* \"Fine. Some of it's the leg.\"",
+      "next": "far"
+    },
+    "far": {
+      "text": "*She leans on the rail. The road runs off past the works and the tall chimneys, with the trees on the other side, and the city stands small at the far end.* \"That first week I knew how far everything was. The water was four steps. The door was seven. I had the whole world measured, and it was one room.\" *She nods at the road.* \"I've no idea how far that is.\"",
+      "choices": [
+        {
+          "text": "\"Want to find out?\"",
+          "next": "findout"
+        },
+        {
+          "text": "\"I could always carry you.\"",
+          "next": "carry",
+          "flags": [
+            "offered_to_carry_her"
+          ]
+        },
+        {
+          "text": "*Lean on the rail next to her.*",
+          "next": "rail",
+          "flags": [
+            "leaned_on_the_rail"
+          ]
+        }
+      ]
+    },
+    "findout": {
+      "text": "\"Not today.\" *She thinks again.* \"Some of it today.\"",
+      "next": "trap"
+    },
+    "carry": {
+      "text": "\"You did. Half of me, anyway. I bled on you the whole way.\" *She keeps her eyes on the road.* \"It was a good job. I don't think I ever said.\"",
+      "next": "trap"
+    },
+    "rail": {
+      "text": "*She moves her elbow over without looking. There's room for two on it. She seems to have checked.*",
+      "next": "trap"
+    },
+    "trap": {
+      "text": "*She looks down at the car, with its back open and one new splint lying in it.* \"Somebody's going to find that and think it's a trap.\" *She's smiling before she gets to the end of it.* \"I would.\" *She pats the rail and heads for the way down.* \"Come on. Count me down as well. I'm quick at down, and I want it on the record.\""
+    }
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "id": "place-dmitri",
+  "trigger": {
+    "on": "arrive",
+    "place": "shoreline",
+    "stage": 3,
+    "after": "the-name-done"
+  },
+  "spots": {
+    "bridge": {
+      "label": "the footbridge into the village",
+      "x": 380.94,
+      "y": -54.54,
+      "z": -92.0,
+      "radius": 8
+    },
+    "house": {
+      "label": "the house with the fishing net",
+      "x": 377.0,
+      "y": -54.41,
+      "z": -124.47,
+      "radius": 6
+    }
+  },
+  "start": "bridge",
+  "nodes": {
+    "bridge": {
+      "spot": "bridge",
+      "text": "*Rhea stops where the path turns into logs and loose boards, laid across the water.* \"He told me about this. There's one board you don't stand on, and he'd never say which. He thought that was security.\"",
+      "next": "street"
+    },
+    "street": {
+      "spot": "house",
+      "text": "*On the other side there's one street, with a wooden church at the end of it, and nobody. She stops again in front of the house with the fishing net still hanging outside.* \"You came and looked for me, once. You said there was nobody here, and I believed you.\" *She doesn't go any closer.* \"I just need a minute to stop expecting somebody to come out.\"",
+      "choices": [
+        {
+          "text": "*Go first, and wait for her by the wall.*",
+          "next": "first"
+        },
+        {
+          "text": "\"What would you say to his father?\"",
+          "next": "father"
+        },
+        {
+          "text": "*Stand beside her until she's ready.*",
+          "next": "minute"
+        }
+      ]
+    },
+    "first": {
+      "text": "*She follows. She puts her boots exactly where {{user}} put theirs, the way you do in a minefield.*",
+      "next": "house"
+    },
+    "father": {
+      "text": "\"I've had a year to work that out. I've got as far as hello.\"",
+      "next": "house"
+    },
+    "minute": {
+      "text": "*It takes the whole minute. She uses all of it.* \"Right,\" *she says.*",
+      "next": "house"
+    },
+    "house": {
+      "text": "*Most of the roof is lying on the floor. Through the gap in the logs there's an iron bed, under a window.* \"That's the one. Best bed in the village, he said. You could see who was coming over the bridge.\" *She looks at it for a while.* \"He told everybody at the resort that his father had the finest house on the water. I'd pictured something bigger.\"\n\n*It isn't unkind. She lays her palm on the end of a log, the way you'd touch somebody's shoulder, and starts to talk. A few sentences, in Russian, too low to catch. One of the words is his name.*",
+      "choices": [
+        {
+          "text": "\"What did you tell him?\"",
+          "next": "told",
+          "flags": [
+            "asked_what_she_told_dmitri"
+          ]
+        },
+        {
+          "text": "*Say his name, too.*",
+          "next": "name",
+          "flags": [
+            "said_dmitri_at_his_house"
+          ]
+        },
+        {
+          "text": "*Step away, and let her have this.*",
+          "next": "away"
+        }
+      ]
+    },
+    "told": {
+      "text": "\"That his son was good at his job. That he was brave, and he never shut up.\" *She takes her hand back.* \"And that I'm sorry. My accent's terrible, so I said it twice.\"",
+      "next": "net"
+    },
+    "name": {
+      "text": "*She nods, slowly, as if {{user}} had signed something next to her signature.*",
+      "next": "net"
+    },
+    "away": {
+      "text": "*She's a while. When she comes back round the corner her eyes are red, and she doesn't hide it.* \"Thanks for not hearing that.\"",
+      "next": "net"
+    },
+    "net": {
+      "text": "*She gets as far as the net. It's been hanging there so long that it's torn all down one side. She takes hold of the edge and turns it over.* \"He could mend these with his eyes shut. He tried to teach me once. I told him I already knew how to sew, and he laughed so hard he had to sit down.\"\n\n*She already has the suture kit out.* \"Hold that side.\"",
+      "choices": [
+        {
+          "text": "*Hold the net.*",
+          "next": "hold"
+        },
+        {
+          "text": "\"Nobody's going to fish with it.\"",
+          "next": "nobody"
+        },
+        {
+          "text": "\"Show me how.\"",
+          "next": "how",
+          "flags": [
+            "learned_the_net_knot"
+          ]
+        }
+      ]
+    },
+    "hold": {
+      "text": "*It's slow work. {{user}} holds and she stitches, and their hands keep ending up in the same place. Neither of them says anything about it.*",
+      "next": "mended"
+    },
+    "nobody": {
+      "text": "\"No,\" *she agrees, and threads the needle.* \"Hold that side.\"",
+      "next": "mended"
+    },
+    "how": {
+      "text": "\"Over, round, through, and pull until it bites.\" *{{user}}'s first knot comes undone all by itself.* \"That's what mine did. He kept it, the little shit. He said it was for the museum.\"",
+      "next": "mended"
+    },
+    "mended": {
+      "text": "*When she's finished there's a neat black seam down the side of the net, tight enough to hold a fish or close an arm. She leaves the needle in the pole, with thread on it.* \"There. If anybody comes back, that's one job they won't have to do.\"",
+      "next": "leave"
+    },
+    "leave": {
+      "spot": "bridge",
+      "text": "*At the bridge she turns round.* \"He was going to bring us all here when it was over. His father would cook. Marcus was going to wear a tie.\" *Her hand goes up to her cap, and stays there a second.* \"Well. One of us made it.\"\n\n*She looks at {{user}}.* \"Two,\" *she says.*",
+      "next": "board"
+    },
+    "board": {
+      "text": "*Halfway across, a board drops under her boot, and she grabs {{user}}'s arm with both hands. She stands there, holding on, looking down at it.*\n\n\"Found it,\" *she says. She's smiling.*"
+    }
+  }
+}

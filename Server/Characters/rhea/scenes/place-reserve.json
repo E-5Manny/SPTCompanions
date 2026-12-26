@@ -1,0 +1,128 @@
+{
+  "id": "place-reserve",
+  "trigger": {
+    "on": "arrive",
+    "place": "reserve",
+    "stage": 3,
+    "after": "cause-of-death-done"
+  },
+  "spots": {
+    "roof": {
+      "label": "the roof of the White Pawn building, by the antenna",
+      "x": -102.83,
+      "y": 5.34,
+      "z": 89.82,
+      "radius": 8
+    }
+  },
+  "start": "mast",
+  "nodes": {
+    "mast": {
+      "spot": "roof",
+      "text": "*Rhea walks once around the mast, follows a cable with her eyes to where it disappears, and pats the dish like a dog.* \"So this is the ear. Everything we said on the net came in up here, and some poor conscript wrote it down in the bunker.\"\n\n\"They named these buildings after chess pieces, you know. We're standing on a pawn.\" *A pause.* \"There is a rook. I checked.\"\n\n*She leans on the mast.* \"Okie knew they were listening. So he always signed off with the weather, to be polite. It was the same weather every time. It could be hammering down. 'Sunny, twenty-two degrees, light wind off the sea.'\"",
+      "choices": [
+        {
+          "text": "\"Why always the same?\"",
+          "next": "same"
+        },
+        {
+          "text": "\"Did they fall for it?\"",
+          "next": "fall"
+        },
+        {
+          "text": "*Look up at the sky.*",
+          "next": "sky"
+        }
+      ]
+    },
+    "same": {
+      "text": "\"He said if they had to sit there listening to us, they should have something to look forward to.\"",
+      "next": "page"
+    },
+    "fall": {
+      "text": "*The corner of her mouth moves.* \"I'm getting to that.\"",
+      "next": "page"
+    },
+    "sky": {
+      "text": "*She looks up too.* \"He'd have said twenty-two.\"",
+      "next": "page"
+    },
+    "page": {
+      "text": "*She takes a folded grey page out of her vest. It has been folded and unfolded a lot.* \"They logged it. Tuesday: 'USEC weather: sunny.' Wednesday: 'USEC weather: sunny.' And next to that one, in the margin, very small: 'It is raining.'\"\n\n*Her thumb moves to the bottom of the page.* \"Then there's Thursday. The same hand, in the same place. 'No weather today.'\"\n\n*She folds it up along the old creases.* \"I don't know who he was. But he noticed. I thought I was the only one who had.\"",
+      "choices": [
+        {
+          "text": "\"Give them the weather.\"",
+          "next": "idea",
+          "flags": [
+            "told_her_give_the_weather"
+          ]
+        },
+        {
+          "text": "\"So somebody else missed him.\"",
+          "next": "missed",
+          "flags": [
+            "said_somebody_missed_okie"
+          ]
+        },
+        {
+          "text": "*Put an arm around her.*",
+          "next": "arm",
+          "flags": [
+            "arm_around_her_on_the_roof"
+          ]
+        }
+      ]
+    },
+    "idea": {
+      "text": "*She looks at {{user}} for a long moment.* \"That's a terrible idea.\" *She's already getting the handset out.*",
+      "next": "weather"
+    },
+    "missed": {
+      "text": "*She nods, and has to look at the helicopter for a bit.* \"It's a stupid thing to be glad about. I'm glad about it.\"",
+      "next": "weather"
+    },
+    "arm": {
+      "text": "*She leans into it.* \"Careful. I could get used to that.\" *It comes out less like a joke than she meant it to. She gets very busy with the handset.*",
+      "next": "weather"
+    },
+    "weather": {
+      "text": "*She turns the dial to a number written at the top of the page.* \"This was never ours, and it was never Tower's. It was theirs.\" *She clears her throat, twice, and keys it. The voice she puts on is deep, slow and very pleased with itself. It's a terrible impression.* \"Hello, Reserve. Here is the weather. Sunny. Twenty-two degrees. Light wind off the sea.\"\n\n*Her thumb stays down. In her own voice, she says:* \"Sorry it's late.\" *Then she holds the handset out to {{user}}.*",
+      "choices": [
+        {
+          "text": "\"Take an umbrella anyway.\"",
+          "next": "umbrella",
+          "flags": [
+            "told_reserve_to_take_an_umbrella"
+          ]
+        },
+        {
+          "text": "\"Good drying weather.\"",
+          "next": "drying"
+        },
+        {
+          "text": "*Shake your head. It's hers to finish.*",
+          "next": "hers"
+        }
+      ]
+    },
+    "umbrella": {
+      "text": "*She pulls the handset back and says into it, perfectly serious:* \"Ignore that, Reserve. That's my landlord.\"",
+      "next": "clicks"
+    },
+    "drying": {
+      "text": "*She gets the handset back just before she laughs.* \"He'd have hired you.\"",
+      "next": "clicks"
+    },
+    "hers": {
+      "text": "*She nods, and brings it back up to her mouth.* \"Okafor, out,\" *she says, quietly.*",
+      "next": "clicks"
+    },
+    "clicks": {
+      "text": "*She lets go of the key. The set hisses, the way an empty frequency does. She nods, as if that's about what she expected, and reaches for the dial.*\n\n*Click. Click.*\n\n*Somebody, somewhere, has pressed their key twice. It's what you do when you've heard, and you can't talk.*",
+      "next": "copied"
+    },
+    "copied": {
+      "text": "*She stares at the handset.* \"...Somebody copied,\" *she says.*\n\n*She doesn't turn the dial back. She clips the handset to her vest and leaves it on.* \"Come on. Before they ask for tomorrow's.\""
+    }
+  }
+}

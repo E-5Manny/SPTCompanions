@@ -39,6 +39,9 @@ public record CharacterCard
     /// <summary>Her 3D look when she comes on a raid: customization ids (the game's or a mod's). Null: she can't come.</summary>
     [JsonPropertyName("appearance")] public CharacterAppearance? Appearance { get; set; }
 
+    /// <summary>What she can wear on a raid, in the order she gets it: the first is what she has from the start.</summary>
+    [JsonPropertyName("outfits")] public List<CharacterOutfit> Outfits { get; set; } = [];
+
     /// <summary>What the character knows about the quests they give, so chat stays consistent with them.</summary>
     [JsonPropertyName("jobs")] public List<StoryJob> Jobs { get; set; } = [];
 
@@ -247,6 +250,43 @@ public record AreaScene
             .Select(l => l.Value)
             .FirstOrDefault();
         return (text ?? Built).Trim();
+    }
+}
+
+/// <summary>One set of clothes for a raid. A part left out is the one her appearance has.</summary>
+public record CharacterOutfit
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+
+    /// <summary>The story unlock it waits for. Empty when she has it from the start.</summary>
+    [JsonPropertyName("needs")] public string Needs { get; set; } = "";
+
+    [JsonPropertyName("body")] public string Body { get; set; } = "";
+    [JsonPropertyName("hands")] public string Hands { get; set; } = "";
+    [JsonPropertyName("feet")] public string Feet { get; set; } = "";
+
+    /// <summary>What the model is told once she has it, and then whether she goes out in it or not.</summary>
+    [JsonPropertyName("about")] public string About { get; set; } = "";
+    [JsonPropertyName("worn")] public string Worn { get; set; } = "";
+    [JsonPropertyName("kept")] public string Kept { get; set; } = "";
+
+    /// <summary>More of what she can be doing at home once she has it, by part of the day (as the routine's lines).</summary>
+    [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
+
+    /// <summary>Her portrait at home while she wears it, a picture next to the card. Empty: the usual one.</summary>
+    [JsonPropertyName("portrait")] public string Portrait { get; set; } = "";
+
+    /// <summary>The same while she is asked out, in her gear. Empty: the usual geared one.</summary>
+    [JsonPropertyName("geared")] public string Geared { get; set; } = "";
+
+    public bool Has(ICollection<string> unlocks) => Needs.Length == 0 || unlocks.Contains(Needs);
+
+    /// <summary>Which of a character's outfits she wears: the one the player chose, otherwise the last one she got.</summary>
+    public static CharacterOutfit? Choose(IEnumerable<CharacterOutfit> has, string? chosen)
+    {
+        var outfits = has.ToList();
+        return outfits.FirstOrDefault(o => o.Id == chosen) ?? outfits.LastOrDefault();
     }
 }
 

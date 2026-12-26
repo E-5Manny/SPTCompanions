@@ -41,6 +41,8 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyboardShortcut> RaidWheelKey;
     internal static ConfigEntry<bool> RaidStims;
     internal static ConfigEntry<bool> RaidHealPanel;
+    internal static ConfigEntry<KeyboardShortcut> RaidTalkKey;
+    internal static ConfigEntry<KeyboardShortcut> SpotKey;
     internal static ConfigEntry<bool> HangDumps;
 
     /// <summary>Folder players drop their own portrait images into.</summary>
@@ -99,6 +101,11 @@ public class CompanionsPlugin : BaseUnityPlugin
             + "and engages. Mouse3 is the mouse's back side button. Clear it to switch the wheel off.");
         RaidHealPanel = Config.Bind("Rhea in raid", "Healing panel", true,
             "A small panel at the bottom of the screen while she treats you: what she is doing, with what, how far along, and what is next.");
+
+        RaidTalkKey = Config.Bind("Rhea in raid", "Key: talk to her", new KeyboardShortcut(KeyCode.F),
+            "Where she has something to say about a place, she comes over and you talk; the raid is paused meanwhile. Also in the menu when you look at her. With something else under the crosshair the key is the game's.");
+        SpotKey = Config.Bind("Debug", "Key: note this spot", new KeyboardShortcut(KeyCode.F9),
+            "In a raid: writes where you stand and which way you face to BepInEx/RheaSpots.log. For marking where her scenes happen.");
 
         HangDumps = Config.Bind("Debug", "Dump threads when the game hangs", true,
             "When the game draws no frame for 20 seconds, ask Mono to write every thread's stack to BepInEx/RheaHangDumps "
@@ -196,6 +203,10 @@ public class CompanionsPlugin : BaseUnityPlugin
         HookRaid(new Raid.SupportHerGearKnownPatch(), "her gear known to you");
         HookRaid(new Raid.SupportHerContainersSearchedPatch(), "her containers searched");
         HookRaid(new Raid.SupportHerGearExaminedPatch(), "her gear examined");
+        Raid.TalkPause.Hooked = HookRaid(new Raid.TalkPauseUpdatePatch(), "pausing the raid while you talk")
+                                & HookRaid(new Raid.TalkPauseFixedPatch(), "pausing the raid while you talk (physics)");
+        HookRaid(new Raid.TalkPauseBotsPatch(), "pausing the bots while you talk");
+        HookRaid(new Raid.TalkPausePosePatch(), "her hands on her gun while you talk");
         HookRaid(new Raid.AlongHitErrorPatch(), "logging hits that throw");
         HookRaid(new Raid.AlongDamageErrorPatch(), "catching her death throwing in the damage code");
         HookRaid(new Raid.AlongGetHitErrorPatch(), "keeping a hit on her heard by SAIN even if her bot's reaction throws");
@@ -247,6 +258,8 @@ public class CompanionsPlugin : BaseUnityPlugin
         KitScreen.Tick();
         HideoutCatHooks.Tick();
         Raid.Along.Tick();
+        Raid.TalkPause.Tick();
+        Raid.SpotNotes.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)
         {

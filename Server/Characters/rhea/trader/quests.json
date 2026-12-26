@@ -7944,5 +7944,186 @@
     "successMessageText": "12377e76627bba4a571d8960 successMessageText",
     "traderId": "067805d9262a57290d3276df",
     "type": "PickUp"
+  },
+  "ee6e5a493fb6dffd67f4f69a": {
+    "QuestName": "Window Shopping",
+    "_id": "ee6e5a493fb6dffd67f4f69a",
+    "acceptPlayerMessage": "ee6e5a493fb6dffd67f4f69a acceptPlayerMessage",
+    "acceptanceAndFinishingSource": "eft",
+    "arenaLocations": [],
+    "canShowNotificationsInGame": true,
+    "changeQuestMessageText": "ee6e5a493fb6dffd67f4f69a changeQuestMessageText",
+    "completePlayerMessage": "ee6e5a493fb6dffd67f4f69a completePlayerMessage",
+    "conditions": {
+      "AvailableForFinish": [
+        {
+          "conditionType": "FindItem",
+          "countInRaid": false,
+          "id": "4dbba50ae2372905ac2545e4",
+          "index": 0,
+          "dogtagLevel": 0,
+          "dynamicLocale": false,
+          "globalQuestCounterId": "",
+          "isEncoded": false,
+          "maxDurability": 100,
+          "minDurability": 0,
+          "onlyFoundInRaid": false,
+          "parentId": "",
+          "target": [
+            "cd194daf7cadd4d81708b15b"
+          ],
+          "value": 1,
+          "visibilityConditions": []
+        },
+        {
+          "conditionType": "HandoverItem",
+          "id": "3743e700dccbfdf586c1a6dc",
+          "index": 1,
+          "dogtagLevel": 0,
+          "dynamicLocale": false,
+          "globalQuestCounterId": "",
+          "isEncoded": false,
+          "maxDurability": 100,
+          "minDurability": 0,
+          "onlyFoundInRaid": false,
+          "parentId": "",
+          "target": [
+            "cd194daf7cadd4d81708b15b"
+          ],
+          "value": 1,
+          "visibilityConditions": [
+            {
+              "conditionType": "CompleteCondition",
+              "id": "06585fc5cf1e2c3bf2f314cc",
+              "target": "4dbba50ae2372905ac2545e4"
+            }
+          ]
+        }
+      ],
+      "AvailableForStart": [
+        {
+          "compareMethod": ">=",
+          "conditionType": "Level",
+          "dynamicLocale": false,
+          "globalQuestCounterId": "",
+          "id": "1b9ab5654082959a750aedff",
+          "index": 0,
+          "parentId": "",
+          "value": 28,
+          "visibilityConditions": []
+        },
+        {
+          "availableAfter": 0,
+          "conditionType": "Quest",
+          "dispersion": 0,
+          "dynamicLocale": false,
+          "globalQuestCounterId": "",
+          "id": "c803d4b7a68597d8634b1f6e",
+          "index": 1,
+          "parentId": "",
+          "status": [
+            4
+          ],
+          "target": "f0b7c717f6e39eefb8e2632b",
+          "visibilityConditions": []
+        }
+      ],
+      "Fail": []
+    },
+    "declinePlayerMessage": "ee6e5a493fb6dffd67f4f69a declinePlayerMessage",
+    "description": "ee6e5a493fb6dffd67f4f69a description",
+    "failMessageText": "ee6e5a493fb6dffd67f4f69a failMessageText",
+    "gameModes": [],
+    "image": "/files/quest/icon/rhea_smile.jpg",
+    "instantComplete": false,
+    "isKey": false,
+    "location": "5714dbc024597771384a510d",
+    "name": "ee6e5a493fb6dffd67f4f69a name",
+    "note": "ee6e5a493fb6dffd67f4f69a note",
+    "progressSource": "eft",
+    "rankingModes": [],
+    "restartable": false,
+    "rewards": {
+      "Fail": [],
+      "Started": [],
+      "Success": [
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "d61175171aca637cccf71744",
+          "isHidden": false,
+          "type": "Experience",
+          "unknown": false,
+          "value": 18000
+        },
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "caa1e6834c2cef2eb978f3b7",
+          "isHidden": false,
+          "type": "TraderStanding",
+          "unknown": false,
+          "target": "067805d9262a57290d3276df",
+          "value": 0.02
+        },
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "0178c96cbc6ccde9c66cd28a",
+          "isHidden": false,
+          "type": "Item",
+          "unknown": false,
+          "findInRaid": false,
+          "isEncoded": false,
+          "target": "2d2dc517513dd4961819351b",
+          "value": 1,
+          "items": [
+            {
+              "_id": "2d2dc517513dd4961819351b",
+              "_tpl": "619bde3dc9546643a67df6f2",
+              "upd": {
+                "StackObjectsCount": 1
+              }
+            }
+          ]
+        },
+        {
+          "availableInGameEditions": [],
+          "gameMode": [
+            "regular",
+            "pve"
+          ],
+          "id": "0be0dec0ca4175f314655d16",
+          "isHidden": false,
+          "type": "AssortmentUnlock",
+          "unknown": false,
+          "items": [
+            {
+              "_id": "f95e5bffe378261cfdadf54d",
+              "_tpl": "5c10c8fd86f7743d7d706df3"
+            }
+          ],
+          "target": "f95e5bffe378261cfdadf54d",
+          "loyaltyLevel": 1,
+          "traderId": "067805d9262a57290d3276df"
+        }
+      ]
+    },
+    "secretQuest": false,
+    "side": "Pmc",
+    "startedMessageText": "ee6e5a493fb6dffd67f4f69a startedMessageText",
+    "status": 0,
+    "successMessageText": "ee6e5a493fb6dffd67f4f69a successMessageText",
+    "traderId": "067805d9262a57290d3276df",
+    "type": "PickUp"
   }
 }

@@ -56,7 +56,9 @@ public static class AttentionBubble
     private static TextMeshProUGUI _name;
     private static TextMeshProUGUI _what;
 
-    private static bool InMenus => TaskBarHooks.Found ? TaskBarHooks.MenusAvailable : MenuHooks.IsMainMenuVisible;
+    // Away with her the HIDEOUT tab is locked, but she is there to talk to: the taskbar on screen is enough
+    private static bool InMenus => (TaskBarHooks.Found ? TaskBarHooks.MenusAvailable : MenuHooks.IsMainMenuVisible)
+                                   || (Travel.Away && Travel.Together && TaskBarHooks.Visible && !RoadScreen.IsOpen);
 
     /// <summary>Called every frame.</summary>
     internal static void Tick()

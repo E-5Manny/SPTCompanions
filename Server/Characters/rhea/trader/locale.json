@@ -533,5 +533,17 @@
   "12377e76627bba4a571d8960 completePlayerMessage": "",
   "12377e76627bba4a571d8960 note": "",
   "12377e76627bba4a571d8960 changeQuestMessageText": "",
-  "9124a84a279f6a53504f4c67": "Build an MCX .300 Blackout for her and hand it over: suppressed, an Aimpoint Micro T-1, a tactical device, ergonomics 40 or better, recoil 400 or less, no heavier than 4.5 kg, a 30-round magazine or bigger"
+  "9124a84a279f6a53504f4c67": "Build an MCX .300 Blackout for her and hand it over: suppressed, an Aimpoint Micro T-1, a tactical device, ergonomics 40 or better, recoil 400 or less, no heavier than 4.5 kg, a 30-round magazine or bigger",
+  "ee6e5a493fb6dffd67f4f69a name": "Window Shopping",
+  "ee6e5a493fb6dffd67f4f69a description": "There's a gun shop in the mall on Interchange. KIBA. Everybody's had a go at it, and every one of them went for the rifles.\n\nAny shop that lets customers near a loaded gun has to keep a trauma bag. Sealed, checked every year, paid for by somebody who's scared of lawyers. KIBA's is on the last glass case, by the window. You can see it from outside. I have. Often.\n\nYou'll need two keys, one for the front door and one for the grate behind it. I haven't got either. If I had, we wouldn't be talking, I'd be in there.\n\nBring me the bag. You can look at the rifles on the way out.",
+  "ee6e5a493fb6dffd67f4f69a startedMessageText": "There's a gun shop in the mall on Interchange. KIBA. Everybody's had a go at it, and every one of them went for the rifles.\n\nAny shop that lets customers near a loaded gun has to keep a trauma bag. Sealed, checked every year, paid for by somebody who's scared of lawyers. KIBA's is on the last glass case, by the window. You can see it from outside. I have. Often.\n\nYou'll need two keys, one for the front door and one for the grate behind it. I haven't got either. If I had, we wouldn't be talking, I'd be in there.\n\nBring me the bag. You can look at the rifles on the way out.",
+  "ee6e5a493fb6dffd67f4f69a successMessageText": "You got it. And it's still sealed. Put it on the table and don't touch it, the seal's my bit. I'm washing my hands. Come and find me.",
+  "ee6e5a493fb6dffd67f4f69a failMessageText": "",
+  "ee6e5a493fb6dffd67f4f69a acceptPlayerMessage": "",
+  "ee6e5a493fb6dffd67f4f69a declinePlayerMessage": "",
+  "ee6e5a493fb6dffd67f4f69a completePlayerMessage": "",
+  "ee6e5a493fb6dffd67f4f69a note": "",
+  "ee6e5a493fb6dffd67f4f69a changeQuestMessageText": "",
+  "4dbba50ae2372905ac2545e4": "Get the trauma bag out of KIBA Arms on Interchange",
+  "3743e700dccbfdf586c1a6dc": "Hand over the trauma bag"
 }

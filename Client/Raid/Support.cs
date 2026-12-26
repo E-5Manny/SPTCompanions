@@ -31,6 +31,7 @@ internal static class Support
         Pickup,
         Stim,
         Treat,
+        Talk,
     }
 
     /// <summary>An order she is carrying out, or null.</summary>
@@ -91,6 +92,7 @@ internal static class Support
     // She is beside the player (not walking over): the panel says so, and her gun is away
     internal static bool Arrived;
     private static bool _handsAway;
+    private static bool _gunLow;
     private static float _gestureUntil;
 
     // The key's stim picker: her injectors, the one picked, and until when it stays up
@@ -126,6 +128,7 @@ internal static class Support
         _pickerUntil = 0f;
         Arrived = false;
         _handsAway = false;
+        _gunLow = false;
         _gestureUntil = 0f;
         _stepWhat = null;
         RefusalLogged.Clear();
@@ -166,6 +169,7 @@ internal static class Support
         }
 
         HandsBack();
+        Patrol(Along.Bot, false);
         Gesture(false);
         Current = null;
         _effect = null;
@@ -186,6 +190,12 @@ internal static class Support
 
             HealPanel.Hide();
             return;
+        }
+
+        if (_gunLow && Current?.Kind != Kind.Talk)
+        {
+            // Another order took over from the talk
+            Patrol(her, false);
         }
 
         Keys(main);
@@ -1192,6 +1202,36 @@ internal static class Support
         }
     }
 
+    /// <summary>Her gun stays in her hands, held low the way the game's patrols do, while the two of them talk.</summary>
+    internal static void LowerGun(BotOwner her) => Patrol(her, true);
+
+    private static void Patrol(BotOwner her, bool on)
+    {
+        if (_gunLow == on)
+        {
+            return;
+        }
+
+        _gunLow = on;
+        try
+        {
+            if (her != null && her.GetPlayer != null && her.GetPlayer.HealthController.IsAlive)
+            {
+                her.GetPlayer.MovementContext.SetPatrol(on);
+            }
+        }
+        catch (Exception ex)
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: her gun wouldn't go {(on ? "down" : "up")}: {ex.Message}");
+        }
+    }
+
+    /// <summary>The order to come over and talk (<see cref="Talk"/>).</summary>
+    internal static void ComeAndTalk() => Current = new Order { Kind = Kind.Talk, Asked = true, Since = Time.time, What = "talk" };
+
+    /// <summary>How long ago the player was last hurt, in seconds.</summary>
+    internal static float SincePlayerHurt => Time.time - _playerHurtAt;
+
     private static void HandsBack()
     {
         if (!_handsAway)
@@ -1952,6 +1992,11 @@ internal static class Support
         var heal = HealRefusal();
         var bag = BagRefusal(distance);
         var state = new AvailableInteractionState();
+        if (Raid.Talk.Offered)
+        {
+            state.Actions.Add(new InteractionAction { Name = $"Talk to {Along.Name}", Disabled = false, Action = Raid.Talk.Start });
+        }
+
         state.Actions.Add(new InteractionAction
         {
             Name = heal == null ? "Heal me" : $"Heal me ({heal})",

@@ -1,0 +1,77 @@
+{
+  "id": "window-shopping-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "ee6e5a493fb6dffd67f4f69a"
+  },
+  "start": "seal",
+  "nodes": {
+    "seal": {
+      "text": "*The trauma bag is on the table, square to the edge.* \"Look at that,\" *she says.* \"Somebody checked it every year, signed the tag, and hoped.\" *She breaks the seal with her thumbnail and lays it to one side, like something she means to keep.* \"Chest seals. The good gauze. Two tourniquets, still wrapped. This is better than anything USEC ever gave me, and it was sitting in a shop.\" *Last, she holds up a laminated card.* \"'Stay calm.' In three languages.\"",
+      "choices": [
+        {
+          "text": "\"It's good advice.\"",
+          "next": "advice",
+          "flags": [
+            "stay_calm_card"
+          ]
+        },
+        {
+          "text": "\"You really washed your hands for it?\"",
+          "next": "hands"
+        },
+        {
+          "text": "*Pass her things, one at a time.*",
+          "next": "menu"
+        }
+      ]
+    },
+    "advice": {
+      "text": "\"It's the best thing in the bag.\" *She props it up against the wall.* \"It's staying where you can see it from the table. I'm sick of saying it myself.\"",
+      "next": "armband"
+    },
+    "hands": {
+      "text": "\"Twice.\" *She doesn't look up.* \"If I owned a nice shirt, I'd have worn that.\"",
+      "next": "armband"
+    },
+    "menu": {
+      "text": "*It takes a while. She says the name of each one out loud before she puts it down, the way other people read a menu.*",
+      "next": "armband"
+    },
+    "armband": {
+      "text": "*Right at the bottom there's an armband with the KIBA lion on it, still folded.* \"Staff,\" *she says. She turns it over, and then she looks at {{user}}'s arm.* \"They must have kept it for whoever did the first aid. It's never been worn. Hold still.\"",
+      "choices": [
+        {
+          "text": "\"What does it pay?\"",
+          "next": "pay"
+        },
+        {
+          "text": "\"You're the medic, not me.\"",
+          "next": "interview"
+        },
+        {
+          "text": "*Hold still.*",
+          "next": "still",
+          "flags": [
+            "held_still_for_the_armband"
+          ]
+        }
+      ]
+    },
+    "pay": {
+      "text": "\"Nothing. The hours are terrible, and you'd be working with me.\" *She pulls it straight.* \"You start today.\"",
+      "next": "keys"
+    },
+    "interview": {
+      "text": "\"You walked past a wall of guns and came back with bandages. That was the interview.\"",
+      "next": "keys"
+    },
+    "still": {
+      "text": "*She's quick with anything that goes round an arm. She isn't quick with this.*",
+      "next": "keys"
+    },
+    "keys": {
+      "text": "*She steps back to check it's level, and it is, and she fixes it anyway.* \"And hang on to those two keys. If you ever send me to the mall, lend me them. I want to go in by the front door, on my own, and wipe my feet.\""
+    }
+  }
+}

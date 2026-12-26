@@ -210,7 +210,11 @@ public static class RoadMap
                           + $"−{Math.Round(cost.Energy)} energy, −{Math.Round(cost.Hydration)} hydration "
                           + $"(you have {Math.Round(State.Energy)} / {Math.Round(State.Hydration)}) · tiredness {Math.Round(State.Fatigue)}/{Math.Round(State.FatigueMax)}"
                         : State.Reason;
-                    if (State.CanSetOut && RoadScreen.ScoutLine(to.Scouted) is { } scouted)
+                    if (State.CanSetOut && !string.IsNullOrEmpty(to.Her))
+                    {
+                        _line.text += $"\n{to.Her}";
+                    }
+                    else if (State.CanSetOut && RoadScreen.ScoutLine(to.Scouted) is { } scouted)
                     {
                         _line.text += $"\n{scouted}";
                     }
@@ -222,11 +226,11 @@ public static class RoadMap
                         _longButton.Interactable = State.CanSetOut && string.IsNullOrEmpty(detour.Reason);
                         if (State.CanSetOut)
                         {
-                            var seen = RoadScreen.ScoutLine(detour.Scouted)?.Replace("Scouted: ", "") ?? "quiet";
+                            var seen = RoadScreen.ScoutLine(detour.Scouted)?.Replace("Scouted: ", " · on it: ") ?? "";
                             _line.text += !string.IsNullOrEmpty(detour.Reason) ? $"\n{detour.Reason}"
                                 : $"\nThe long way: +{RoadScreen.Duration(detour.ExtraMinutes)}"
                                   + (detour.Fatigue > 0 ? $", +{Math.Round(detour.Fatigue)} tiredness" : "")
-                                  + $", −{Math.Round(detour.Energy)} / −{Math.Round(detour.Hydration)} more · on it: {seen}";
+                                  + $", −{Math.Round(detour.Energy)} / −{Math.Round(detour.Hydration)} more{seen}";
                         }
                     }
 
