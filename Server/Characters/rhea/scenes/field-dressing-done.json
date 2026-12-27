@@ -7,10 +7,10 @@
   "start": "redress",
   "nodes": {
     "redress": {
-      "text": "*She has her leg up on the crate and the old dressing already off by the time {{user}} sits down. The wound underneath is clean at the edges and angry in the middle.* \"Hold this end. No. Tighter. There.\" *She winds the new bandage with quick, even turns.* \"Sealed and in date. You can follow a list, which puts you ahead of half my old squad.\" *Her hands stop for half a second, as if she'd said more than she meant to.*",
+      "text": "*She has her leg up on the crate and the old dressing already off by the time {{user}} sits down. The wound underneath is clean at the edges and angry in the middle.* \"Hold this end. No. Tighter. There.\" *She winds the new bandage with quick, even turns.* \"Sealed and in date. You can follow a list, which puts you ahead of half my squad.\" *Her hands stop for half a second, as if she'd said more than she meant to.*",
       "choices": [
         {
-          "text": "\"Your old squad?\"",
+          "text": "\"Your squad?\"",
           "next": "squad",
           "flags": [
             "asked_about_squad"
@@ -33,7 +33,7 @@
       ]
     },
     "squad": {
-      "text": "\"USEC. A while ago.\" *She ties the bandage off harder than it needs.* \"Not today.\" *It isn't angry. It is a door being closed, carefully, by someone who knows exactly how heavy it is.*",
+      "text": "\"USEC.\" *She ties the bandage off harder than it needs.* \"Not today.\" *It isn't angry. It is a door being closed, carefully, by someone who knows exactly how heavy it is.*",
       "next": "kit"
     },
     "leg": {
@@ -45,7 +45,7 @@
       "next": "kit"
     },
     "kit": {
-      "text": "*She reaches into her pack under the crate and comes up with a car first aid kit, the plastic scuffed white at the corners.* \"Take it. I was keeping it for somebody who'd earn it.\" *She shakes two painkillers into her palm, catches {{user}} watching, and swallows them anyway.* \"Inventory.\" *She nods at the door.* \"There'll be more to do. I'll have it ready when you are.\""
+      "text": "*She reaches under the crate and comes up with a car first aid kit, the plastic scuffed white at the corners.* \"Take it. I was keeping it for somebody who'd earn it.\" *She shakes two painkillers into her palm, catches {{user}} watching, and swallows them anyway.* \"Inventory.\" *She nods at the door.* \"There'll be more to do. I'll have it ready when you are.\""
     }
   }
 }

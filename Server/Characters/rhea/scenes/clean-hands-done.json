@@ -42,7 +42,7 @@
       "next": "flush"
     },
     "flush": {
-      "text": "*She talks {{user}} through it in a flat instructor's voice: where to hold, how much pressure, when to stop. Halfway through the first syringe her hand closes on the edge of the cot and stays there. She doesn't make a sound. By the second, the fluid is running clear.* \"There. That's it. Pack it loose, not tight.\" *She lets her head go back against the concrete and breathes out.* \"I've done that to other people four hundred times. It's worse from this end.\"",
+      "text": "*She talks {{user}} through it in a flat instructor's voice: where to hold, how much pressure, when to stop. Halfway through the first syringe her hand closes on the edge of the cot and stays there.* \"Okie. Light,\" *she says, quite clearly, to {{user}}. A second later she hears it.* \"...Light. Bit to the left.\" *By the second syringe, the fluid is running clear.* \"There. That's it. Pack it loose, not tight.\" *She lets her head go back against the concrete and breathes out.* \"I've done that to other people four hundred times. It's worse from this end.\"",
       "choices": [
         {
           "text": "\"You did fine.\"",
@@ -71,7 +71,7 @@
       "next": "after"
     },
     "after": {
-      "text": "*After a while she pulls the cap back on, which seems to settle something.* \"You've got steady hands when somebody tells you what to do with them. That's rarer than you'd think.\" *She digs in the bag by the cot and holds out a Salewa kit, the orange pouch nearly full.* \"Yours. You know how to use more of what's in it now.\" *She shifts the leg and doesn't quite hide what that costs.* \"I'm going to sleep for four hours. Wake me if the door moves.\""
+      "text": "*After a while she pulls the cap back on, which seems to settle something.* \"You've got steady hands when somebody tells you what to do with them. That's rarer than you'd think.\" *She digs in the bag by the cot and holds out a Salewa kit, the orange pouch nearly full.* \"Yours. You know how to use more of what's in it now.\" *She shifts the leg and doesn't quite hide what that costs.* \"I'm going to sleep for four hours. That'd be a record. Wake me if the door moves.\""
     }
   }
 }

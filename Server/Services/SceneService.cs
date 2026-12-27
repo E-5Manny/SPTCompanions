@@ -208,7 +208,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
         var play = new ScenePlay();
         if (due.Resume)
         {
-            play.Messages.Add(Line(ChatRoles.Companion, scene.Nodes[progress.ActiveNode!].Text, companion, player));
+            play.Messages.Add(Line(ChatRoles.Companion, scene.Nodes[progress.ActiveNode!].TextFor(player.Side), companion, player));
             play.Spots.Add(due.Spot);
             return play;
         }
@@ -395,6 +395,27 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
             .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
     }
 
+    /// <summary>
+    /// The bad day she could have today: one that fits her stage and hasn't been played, the weekday's own first. With
+    /// <paramref name="weekdayOnly"/> only the weekday's. Null while another scene runs or waits.
+    /// </summary>
+    public StoryScene? NextLow(CompanionStore.ProfileScope scope, Companion companion, string weekday, bool weekdayOnly)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || !scope.Data.Story.TryGetValue(card.Id, out var progress) || progress.ActiveScene != null || progress.Queued.Count > 0)
+        {
+            return null;
+        }
+
+        var stage = companion.StoryStage;
+        return card.Scenes.Values
+            .Where(s => s.Trigger.On == SceneTriggers.Low && !progress.Done.Contains(s.Id)
+                        && (s.Trigger.Stage ?? 0) <= stage && stage <= (s.Trigger.Until ?? 99)
+                        && (s.Trigger.After == null || progress.Done.Contains(s.Trigger.After))
+                        && (s.Trigger.Weekday == null ? !weekdayOnly : s.Trigger.Weekday == weekday))
+            .OrderBy(s => s.Trigger.Weekday == null).ThenBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
+    }
+
     /// <summary>Lines up a scene the player picked, ahead of anything else waiting.</summary>
     public void QueuePicked(CompanionStore.ProfileScope scope, CharacterCard card, StoryScene scene)
     {
@@ -446,6 +467,14 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
                 if (scope.Data.Presence.TryGetValue(card.Id, out var presence))
                 {
                     presence.EveningDay = null;
+                }
+            }
+            else if (scene.Trigger.On == SceneTriggers.Low)
+            {
+                // She is still having the day she was having
+                if (scope.Data.Presence.TryGetValue(card.Id, out var presence))
+                {
+                    presence.Low = scene.Id;
                 }
             }
             else if (scene.Trigger.On != SceneTriggers.Arrive)
@@ -500,7 +529,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
         {
             if (!string.IsNullOrWhiteSpace(node.Text))
             {
-                var line = Line(ChatRoles.Companion, node.Text, companion, player);
+                var line = Line(ChatRoles.Companion, node.TextFor(player.Side), companion, player);
                 chat.Messages.Add(line);
                 added.Messages.Add(line);
                 added.Spots.Add(node.Spot == null ? null : scene.Spots.GetValueOrDefault(node.Spot));

@@ -37,6 +37,9 @@ public static class StoryClock
 
     public static int DayNumber(long clock) => (int)(clock / Day) + 1;
 
+    /// <summary>The day of the week, in lower case. Day 1, the day of Ground Zero, was a Friday.</summary>
+    public static string Weekday(long clock) => ((DayOfWeek)((DayNumber(clock) + 4) % 7)).ToString().ToLowerInvariant();
+
     public static int MinuteOfDay(long clock) => (int)(((clock % Day) + Day) % Day);
 
     public static string Time(long clock) => $"{MinuteOfDay(clock) / 60:00}:{MinuteOfDay(clock) % 60:00}";

@@ -8,3 +8,6 @@ Release/
 
 # Python caches from tools/
 __pycache__/
+
+# Working notes, kept local
+CLAUDE.md

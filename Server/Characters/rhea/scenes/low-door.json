@@ -1,0 +1,49 @@
+{
+  "id": "low-door",
+  "trigger": {
+    "on": "low",
+    "text": "*Go over to where she's sitting.*",
+    "stage": 0,
+    "until": 0,
+    "line": "sitting against the wall, facing the door. She hasn't moved in a while",
+    "label": "Go to her"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She is on the floor with her back to the wall and her bad leg out, facing the door. The pistol is on the concrete by her hand. She's been there long enough that the coffee next to her has a skin on it.* \"I'm not tired,\" *she says, before {{user}} has said anything.*",
+      "choices": [
+        {
+          "text": "\"When did you last sleep?\"",
+          "next": "sleep"
+        },
+        {
+          "text": "\"Give me the door. I'll watch it.\"",
+          "next": "watch"
+        },
+        {
+          "text": "*Sit down between her and the door.*",
+          "next": "between"
+        }
+      ]
+    },
+    "sleep": {
+      "text": "*She thinks about it honestly, and doesn't like the answer.* \"I shut my eyes and I'm somewhere else. So I don't shut them.\"",
+      "next": "end"
+    },
+    "watch": {
+      "text": "*She looks at {{user}} for some time.* \"You don't have to do that.\" *She hasn't said no.*",
+      "next": "end"
+    },
+    "between": {
+      "text": "\"...You're in my line of fire.\" *She doesn't ask them to move.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It takes a while. She talks a little, about nothing: the pipes, the right way to fold a dressing. Then the gaps get longer. The last thing she does is push the pistol across the floor to {{user}}, grip first.* \"If it moves, wake me.\"\n\n*It doesn't move. She sleeps two hours sitting up, with one hand closed round the strap of {{user}}'s pack, so that she'd know.*"
+    }
+  },
+  "effects": {
+    "minutes": 120
+  }
+}

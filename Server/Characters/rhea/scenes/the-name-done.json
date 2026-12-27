@@ -30,7 +30,7 @@
       ]
     },
     "ask_name": {
-      "text": "\"I'm getting to it. I've been getting to it for a year.\"",
+      "text": "\"I'm getting to it. I've been getting to it since that Thursday.\"",
       "next": "triage"
     },
     "wait_name": {
@@ -42,7 +42,7 @@
       "next": "triage"
     },
     "triage": {
-      "text": "*She takes her hands off the book and holds them in her lap.* \"I told you all three went down in the first minute. That's true. I didn't tell you how. Marcus took two in the chest. Okie took one through the pelvis. And the kid...\" *She puts two fingers on her own left thigh, on the scar {{user}} once flushed out with saline.* \"Here. Through and through. Missed the bone.\"\n\n*She lets that sit.*\n\n\"I've had that wound. You've seen exactly what it does. You walk on it in three weeks, if somebody's there. I knew what I was looking at in that bunker. I knew in the first ten seconds, because knowing is my whole job. Two men who were going to die whatever I did, and one who'd live if I got him on my shoulder and left.\"\n\n*Her voice doesn't break. It goes flat, which is worse.* \"That's triage. It's the first thing they teach you and it's the only thing that matters. You spend what you have on the one you can save.\"\n\n\"I didn't. I put a tourniquet on him, told him to keep pressure on it, and turned my back. And I spent everything else I had, every dressing, every minute, on two men I already knew were dead. Because they were my friends, and I couldn't look at them and do the arithmetic. By the time I'd finished being loyal, the kid couldn't lift his head.\"",
+      "text": "*She takes her hands off the book and holds them in her lap.* \"I told you all three went down in the first minute. That's true. I didn't tell you how. Marcus took two in the chest. Okie took one through the pelvis. And the kid...\" *She puts two fingers on her own left thigh, on the scar {{user}} once flushed out with saline.* \"Here. Through and through. Missed the bone.\"\n\n*She lets that sit.*\n\n\"I've had that wound. Eight days after him. Same leg, near enough the same hole. I sat in that road with the strap in my teeth and I thought: well, of course. You've seen exactly what it does. You walk on it in three weeks, if somebody's there.\" *She looks at {{user}}.* \"Somebody was.\"\n\n\"I knew what I was looking at in that bunker. I knew in the first ten seconds, because knowing is my whole job. Two men who were going to die whatever I did, and one who'd live if I got him on my shoulder and left.\"\n\n*Her voice doesn't break. It goes flat, which is worse.* \"That's triage. It's the first thing they teach you and it's the only thing that matters. You spend what you have on the one you can save.\"\n\n\"I didn't. I put a tourniquet on him, told him to keep pressure on it, and turned my back. And I spent everything else I had, every dressing, every minute, on two men I already knew were dead. Because they were my friends, and I couldn't look at them and do the arithmetic. By the time I'd finished being loyal, the kid couldn't lift his head.\"",
       "choices": [
         {
           "text": "\"You were trying to save all of them.\"",
@@ -80,7 +80,7 @@
       "next": "promise"
     },
     "promise": {
-      "text": "\"When Marcus ordered me out, the kid was awake. He couldn't get up. He'd worked out why I wasn't taking him. He wasn't stupid. He asked me one thing.\" *For the first time her voice isn't steady.* \"He asked if I was coming back. And I said yes.\"\n\n*A long silence.*\n\n\"That's why I can't write it. The other two I wrote the day I got clear, because they were dead when I left, whatever their eyes were doing. But I told him I was coming back. If I write his name on a pack, then I'm not.\"\n\n*She picks up the marker. Takes the cap off. Holds the tip over the blank cardboard for a long moment.*\n\n*She puts the cap back on.*\n\n\"I can't. Not yet. But I can do this.\" *She looks at {{user}}, and says it clearly, like signing for something.* \"Dmitri. Dmitri Orlov. He was twenty years old, and he wanted to see Seattle.\"",
+      "text": "\"When Marcus ordered me out, the kid was awake. He couldn't get up. He'd worked out why I wasn't taking him. He wasn't stupid. He asked me one thing.\" *For the first time her voice isn't steady.* \"He asked if I was coming back. And I said yes.\"\n\n*A long silence.*\n\n\"That's why I can't write it. The other two I wrote that same night, because they were dead when I left, whatever their eyes were doing. But I told him I was coming back. If I write his name on a pack, then I'm not.\"\n\n*She picks up the marker. Takes the cap off. Holds the tip over the blank cardboard for a long moment.*\n\n*She puts the cap back on.*\n\n\"I can't. Not yet. But I can do this.\" *She looks at {{user}}, and says it clearly, like signing for something.* \"Dmitri. Dmitri Orlov. He was twenty years old, and he wanted to see Seattle.\"",
       "choices": [
         {
           "text": "\"Dmitri Orlov.\" *Say it back to her.*",

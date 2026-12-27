@@ -7,7 +7,7 @@
   "start": "write",
   "nodes": {
     "write": {
-      "text": "*She has a board across her knees and a pen she has tested on her thumbnail. The first sheet says only \"Dear Mrs. Okafor,\" and has said it for some time.* \"I've written casualty reports. Time, mechanism, treatment given, outcome. I can do those in my sleep.\" *She looks at the sheet.* \"You can't send that to somebody's mother. What do you tell her?\"",
+      "text": "*She has a board across her knees and a pen she has tested on her thumbnail. The first sheet says only \"Dear Mrs. Okafor,\" and has said it for some time.* \"I've written casualty reports. Time, mechanism, treatment given, outcome. I can do those in my sleep.\" *She looks at the sheet.* \"As far as she knows, the post is slow. You can't send that to somebody's mother. What do you tell her?\"",
       "choices": [
         {
           "text": "\"Tell her what he was like.\"",
@@ -39,7 +39,7 @@
       "next": "sealed"
     },
     "sealed": {
-      "text": "*She writes both letters without stopping again, folds them in three, and puts the one for Tacoma on top.* \"Victor's man flies on the first clear night. He's never lost a parcel of mine.\" *She squares the two letters with the side of her hand, the way she squares bandages.* \"A year late. But they'll know somebody was there.\""
+      "text": "*She writes both letters without stopping again, folds them in three, and puts the one for Tacoma on top.* \"Victor's man flies on the first clear night. He's never lost a parcel of mine.\" *She squares the two letters with the side of her hand, the way she squares bandages, and keeps her hand flat on them for a while.* \"Tonight they both still think he's just bad at writing back. When these get there, they won't. But they'll know somebody was there.\""
     }
   }
 }

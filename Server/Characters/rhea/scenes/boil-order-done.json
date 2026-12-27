@@ -7,7 +7,7 @@
   "start": "boil",
   "nodes": {
     "boil": {
-      "text": "*A fuel tablet burns blue under a dented mess tin. She has the two bottles lined up on the crate beside it and pours the first one in with the care of somebody measuring out medication.* \"Everything gets boiled. Ten minutes, rolling. I don't care what the label says, I've seen what this city does to a sealed bottle.\" *She opens a tin of Tushonka with her knife, splits it into two mess tins by eye, looks at them, and moves a spoonful from hers to {{user}}'s.* \"Sit. You eat when I eat. That way I know you did.\"",
+      "text": "*A fuel tablet burns blue under a dented mess tin. She has the two bottles lined up on the crate beside it and pours the first one in with the care of somebody measuring out medication.* \"Everything gets boiled. Ten minutes, rolling. I don't care what the label says, I've seen what this city does to a sealed bottle.\" *She opens a tin of Tushonka with her knife and sets out the mess tins. Four of them. She has the first spoonful over the third before she stops.*\n\n*She looks at them. Then she puts two back inside each other, without hurrying, splits the food between the two that are left, and moves a spoonful from hers to {{user}}'s.* \"Sit. You eat when I eat. That way I know you did.\"",
       "choices": [
         {
           "text": "\"You need that more than I do.\"",
@@ -17,7 +17,7 @@
           ]
         },
         {
-          "text": "\"You counted those.\"",
+          "text": "\"You put out four.\"",
           "next": "counted"
         },
         {
@@ -31,7 +31,7 @@
       "next": "question"
     },
     "counted": {
-      "text": "\"I count everything. It's how you know when something's missing.\" *She taps the rim of the lighter tin, hers.* \"And that count is correct.\" *She nudges the tin toward {{user}}.*",
+      "text": "\"I miscounted.\" *She has counted every pill and bandage in this room twice today. She nudges the tin toward {{user}}.* \"Eat.\"",
       "next": "question"
     },
     "eat": {

@@ -122,6 +122,11 @@ public record Presence
     /// <summary>The story day the player last spent an evening with her: there is one an evening.</summary>
     [JsonPropertyName("eveningDay")] public int? EveningDay { get; set; }
 
+    /// <summary>The scene of the bad day she is having (until the player goes to her, or the day ends), the story day it began, and the last day it was asked whether she has one.</summary>
+    [JsonPropertyName("low")] public string? Low { get; set; }
+    [JsonPropertyName("lowDay")] public int? LowDay { get; set; }
+    [JsonPropertyName("lowAsked")] public int? LowAsked { get; set; }
+
     [JsonPropertyName("state")] public string State { get; set; } = PresenceStates.Awake;
 
     /// <summary>The hideout area she works at (HideoutAreas name) while working.</summary>

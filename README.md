@@ -2,8 +2,9 @@
 
 A story companion for **Single Player Tushonka 5.0.x**. (For SPT 4.1, use the 4.1 download: neither version loads on the other.)
 
-You meet **Rhea "Rook" Mercer**, an ex-USEC combat medic, in a firefight you both barely survive. She
-takes a round through the leg, you get her back to your hideout, and she stays: she runs the medical
+You meet **Rhea "Rook" Mercer**, an ex-USEC combat medic, on the evening TerraGroup's office on Ground Zero
+blows up, just outside the gate. She takes a round through the leg, the two of you find a bunker to hide in,
+and she stays: she runs the medical
 side of the bunker, trades through a few old contacts, and slowly tells you what happened to her
 squad. She has her own section in the main menu, her own trader, a four-act questline, and, once she
 is on her feet again, loot runs of her own while you raid.
@@ -26,10 +27,11 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 |---|---|
 | **COMPANIONS** button in the main menu and a tab in the bottom taskbar (both cloned from the game's own HIDEOUT ones), plus an F7 hotkey | client |
 | **Rhea**, a built-in story character: her card ships inside the mod and is added to every profile | server |
-| **Scripted scenes** with reply choices at story moments: getting back to your hideout after the firefight where you met, handing in her quests, and building the hideout areas she cares about. Your choices are remembered and colour how she talks to you later | client + server |
+| **Scripted scenes** with reply choices at story moments: the evening you meet outside Ground Zero and find the bunker, handing in her quests, and building the hideout areas she cares about. Your choices are remembered and colour how she talks to you later | client + server |
 | A **chat bubble** over the menus when she has a scene waiting for you or is back from a loot run: it points at the COMPANIONS tab, and clicking it opens her conversation or her Loot Runs page | client + server |
 | Hideout awareness: a chat note when an upgrade completes, and a description of the hideout as you have actually built it in her context | server |
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
+| **Her bad days**: her loss is fresh when you meet, and some days it catches up with her. She won't call you: the bar in her chat only says what she is doing, and **Go to her** appears beside it. If you don't go, the day passes. A few days apart, each scene once. No AI key needed | client + server |
 | **Evenings with her**: after the ending, **Spend the evening with her** appears in her chat when it is evening at home: nine short scenes, one an evening, each once. Three are for the two of you as friends, six for the two of you together, and some wait for the finished rest space or kitchen. No AI key needed | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, at different points of her story and with what you have built (she eats from a can until there is a kitchen, and has a side of the sofa once there is one): on her back with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
@@ -233,7 +235,7 @@ what she saw of your raids (the map, roughly how long, how it ended, one item yo
 1. Main menu → **COMPANIONS**, the **COMPANIONS** tab in the bottom taskbar, or **F7** in the main menu.
 2. **Rhea** is already there. Her portrait goes with what she wears;
    **Change portrait** lets you keep one of hers whatever she has on. A portrait shows up there once she has the clothes in it.
-3. **Talk** tab: the first time, the two of you have just made it back to your hideout after a firefight, and you answer her by picking replies. A scene
+3. **Talk** tab: the first time, the two of you meet outside the gate of Ground Zero and find the bunker, and you answer her by picking replies. A scene
    like this also starts when you hand in one of her quests or build certain hideout areas. While one is running, the text box is
    replaced by the reply buttons. When a scene is waiting, a chat bubble with her portrait appears over the
    menus, above the COMPANIONS tab: click it to open her chat, or press its **X** to hide it until she has

@@ -7,7 +7,7 @@
   "start": "call",
   "nodes": {
     "call": {
-      "text": "*She has a handset radio propped against the coffee tin, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n[Tower] \"Rook. I had you down as dead again. That's twice this year.\"\n\n\"Paperwork error. I've got Strike and I've got batteries. What have you got?\"\n\n[Tower] \"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where I always leave it. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
+      "text": "*She has a handset radio propped against the coffee tin, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n[Tower] \"Rook. I had you down as dead again. That's twice now.\"\n\n\"Paperwork error. My batteries went before I did. I've got Strike. What have you got?\"\n\n[Tower] \"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where the last one was. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
       "choices": [
         {
           "text": "\"Who is he?\"",
@@ -31,7 +31,7 @@
       "next": "line"
     },
     "trust": {
-      "text": "*She considers it properly, which is its own answer.* \"He's kept me supplied for months and never once asked where I sleep. Out here that's as close to trust as it gets.\" *A shrug.* \"I trust him to be Victor.\"",
+      "text": "*She considers it properly, which is its own answer.* \"He talked me into this city. A week of nights, two drops, and he never once made me say why it was only me. Out here that's as close to trust as it gets.\" *A shrug.* \"I trust him to be Victor.\"",
       "next": "line"
     },
     "glad": {

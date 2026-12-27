@@ -7,7 +7,7 @@
   "start": "back",
   "nodes": {
     "back": {
-      "text": "*She is sitting on the floor by the door with her back against the wall, which is where she waits now when {{user}} is out on a job of hers. The two old packs are in her hands, WOODS and OKAFOR, the cellophane gone as soft as cloth. She looks up, and reads the answer off {{user}} before anything is said.* \"They're down. And you covered them.\" *She breathes out, a long one.* \"You don't have to describe it. I know what's on those walls now, the net's been full of it for months. Circles and writing. That's somebody else's religion, and it came after. When I left that room it was concrete, and three people breathing.\"\n\n*She turns the packs over.* \"And I know what a year does. Whatever is under that fleece is all three of them, and nobody has to count. Two names on top, because two is what I could write.\" *A knuckle pops.* \"Tell me one thing. Was it right? Leaving them there.\"",
+      "text": "*She is sitting on the floor by the door with her back against the wall, which is where she waits now when {{user}} is out on a job of hers. The two old packs are in her hands, WOODS and OKAFOR, the cellophane gone as soft as cloth. She looks up, and reads the answer off {{user}} before anything is said.* \"They're down. And you covered them.\" *She breathes out, a long one.* \"You don't have to describe it. I know what's on those walls now, the net's been full of it for weeks. Circles and writing. That's somebody else's religion, and it came after. When I left that room it was concrete, and three people breathing.\"\n\n*She turns the packs over.* \"And I know what weeks do. I told you to cover your face and you did, and that's all either of us is going to say about it. Whatever you could make out, it's all three of them under there. Two names on top, because two is what I could write.\" *A knuckle pops.* \"Tell me one thing. Was it right? Leaving them there.\"",
       "choices": [
         {
           "text": "\"It was the right place.\"",
@@ -31,14 +31,18 @@
     },
     "right": {
       "text": "*She nods, slowly, several times.* \"Good. I needed that from somebody who'd stood in it.\"",
-      "next": "clean"
+      "next": "words"
     },
     "more": {
       "text": "\"They should have had a flight home and a flag, and an officer lying to somebody's mother.\" *She squares the two packs against each other.* \"They got cardboard, a length of fleece and you. I know which of those I'd take.\"",
-      "next": "clean"
+      "next": "words"
     },
     "sit": {
       "text": "*She shifts over a hand's width to make room, which from her is an invitation.* \"...Yeah. That'll do.\"",
+      "next": "words"
+    },
+    "words": {
+      "text": "*She holds the two old packs against her chest.* \"Nobody said anything over them. I've been sitting here trying to think what you say. All I've got is the voice I do reports in.\"\n\n*So she uses that one, quietly, to the door.* \"Marcus Woods. Tobias Okafor. And one more.\" *Her breath catches on the last one and she has to wait for it.* \"That's them buried, then. That's what that was, isn't it. You buried them for me.\"",
       "next": "clean"
     },
     "clean": {
@@ -66,7 +70,7 @@
       "next": "book"
     },
     "change": {
-      "text": "\"It doesn't bring three people back.\" *A pause.* \"It might change who I've been angry at. For a year that's been me. I'd want to be very sure before I gave that up. I've got used to it.\"",
+      "text": "\"It doesn't bring three people back.\" *A pause.* \"It might change who I've been angry at. So far that's been me. I'd want to be very sure before I gave that up. It's holding a lot of this up.\"",
       "next": "book"
     },
     "sure": {

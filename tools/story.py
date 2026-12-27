@@ -305,7 +305,7 @@ def check(character):
         if scene.get("start") not in nodes:
             problems.append(f"{label}: start node '{scene.get('start')}' doesn't exist")
         trigger = scene.get("trigger", {})
-        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire", "item", "arrive", "ask", "evening"):
+        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire", "item", "arrive", "ask", "evening", "low"):
             problems.append(f"{label}: unknown trigger '{trigger.get('on')}'")
         if trigger.get("on") in ("cat", "catPetted"):
             cat_scenes.append(trigger["on"])
@@ -368,10 +368,26 @@ def check(character):
                 problems.append(f"{label}: an evening that needs a room names a hideout 'area' and its 'level'")
             if scene.get("at"):
                 problems.append(f"{label}: an evening plays when the player asks for it; it takes no 'at'")
+        elif trigger.get("on") == "low":
+            # A bad day at home: the chat bar says what she looks like, the player goes to her or doesn't
+            lo, hi = trigger.get("stage", 0), trigger.get("until", 99)
+            if not isinstance(lo, int) or not isinstance(hi, int) or lo > hi:
+                problems.append(f"{label}: a bad day's 'stage' and 'until' should be whole numbers, lowest first")
+            for key in ("line", "label", "text"):
+                if not str(trigger.get(key) or "").strip():
+                    problems.append(f"{label}: a bad day needs '{key}' (what she is doing, what the button says, what the player does)")
+            if str(trigger.get("line") or "").endswith("."):
+                problems.append(f"{label}: the bar puts the full stop after 'line' itself")
+            if trigger.get("weekday", "monday") not in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"):
+                problems.append(f"{label}: weekday '{trigger.get('weekday')}' isn't a day")
+            if trigger.get("after") and trigger["after"] not in {(load(p) or {}).get("id") for p in (folder / "scenes").glob("*.json")}:
+                problems.append(f"{label}: after '{trigger['after']}' isn't a scene")
+            if scene.get("at"):
+                problems.append(f"{label}: a bad day plays when the player goes to her; it takes no 'at'")
         elif "stage" in trigger or "until" in trigger:
-            problems.append(f"{label}: 'stage' and 'until' are only for fire, item, arrive and evening scenes")
-        if trigger.get("on") != "arrive" and ("place" in trigger or "after" in trigger):
-            problems.append(f"{label}: 'place' and 'after' are only for arrive scenes")
+            problems.append(f"{label}: 'stage' and 'until' are only for fire, item, arrive, evening and low scenes")
+        if trigger.get("on") != "arrive" and ("place" in trigger or ("after" in trigger and trigger.get("on") != "low")):
+            problems.append(f"{label}: 'place' is only for arrive scenes, 'after' for arrive and low")
         # Spots in the map: an arrive scene whose every spot is marked is played in the raid, part by part
         spots = scene.get("spots") or {}
         if spots and trigger.get("on") != "arrive":
@@ -449,6 +465,9 @@ def check(character):
         for node_id, node in nodes.items():
             if not node.get("text", "").strip():
                 problems.append(f"{label}: node '{node_id}' has no text")
+            for side, text in (node.get("bySide") or {}).items():
+                if side not in ("bear", "usec") or not str(text or "").strip():
+                    problems.append(f"{label}: node '{node_id}': 'bySide' takes a text for \"bear\" and \"usec\"")
             if node.get("choices") and node.get("next"):
                 problems.append(f"{label}: node '{node_id}' has both choices and next; next is ignored")
             if len(node.get("choices", [])) == 1:

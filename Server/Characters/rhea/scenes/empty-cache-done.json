@@ -39,7 +39,7 @@
       "next": "run_out"
     },
     "run_out": {
-      "text": "*She looks at her forearm, at the ink.* \"And then that crew ended up dead beside their car, and somebody put a match to the car. On the same piece of map, in the same week.\" *A knuckle pops.* \"For a year I've been telling myself I ran out. That I didn't carry enough, didn't ration right, picked wrong.\" *Very level:* \"I didn't run out. I was run out.\"",
+      "text": "*She looks at her forearm, at the ink.* \"And then that crew ended up dead beside their car, and somebody put a match to the car. On the same piece of map, in the same week.\" *A knuckle pops.* \"Every night since Woods I've been telling myself I ran out. That I didn't carry enough, didn't ration right, picked wrong.\" *Very level:* \"I didn't run out. I was run out.\"",
       "choices": [
         {
           "text": "\"You've been blaming the wrong person.\"",
@@ -62,7 +62,7 @@
       ]
     },
     "wrong": {
-      "text": "*She doesn't answer for a while.* \"Maybe. Don't take it off me all at once. I've had it a long time, and I don't know what's under it.\"",
+      "text": "*She doesn't answer for a while.* \"Maybe. Don't take it off me all at once. I don't know what's under it.\"",
       "next": "ears"
     },
     "do": {

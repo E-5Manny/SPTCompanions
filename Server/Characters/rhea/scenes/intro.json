@@ -6,10 +6,10 @@
   "start": "arrive",
   "nodes": {
     "arrive": {
-      "text": "*The steel door sticks, the way it always does: pull, then push, and {{user}} has to put a shoulder into it. Then it groans shut behind them, and the noise of the street cuts off as if somebody has closed a book. The hideout is dark and cold and smells, now, of blood.*\n\n*The woman {{user}} met forty minutes ago lets go of their shoulder and slides down the wall until she is sitting on the concrete. Platinum hair braided along a shaved scalp, under a camo cap. Tattoos down both arms. A USEC patch on her sleeve. Her left thigh is cinched with a tourniquet above a dark, wet hole in her cargo pants, and she already has a knife out and is cutting the fabric away.*\n\n\"Light.\" *Her voice is low and level, as if she were asking the time.* \"Then let me look at this.\"",
+      "text": "*The green smoke is still pouring off the gate, and the three Scavs who were waiting beside it aren't going to be getting up. They'd had the way out covered from both sides. They'd also had to keep looking over their shoulders, because somebody out on the road was shooting back.*\n\n*Somebody is sitting against the wheel of an army jeep, just past the gate: a woman with a USEC patch on her sleeve, platinum hair braided along a shaved scalp under a camo cap, a tourniquet strap in her teeth. There is a dark, wet hole in the left leg of her cargo pants. She hauls the strap tight around her thigh without a sound, and the pistol in her other hand never quite stops pointing at {{user}}.*\n\n\"If you wanted to shoot me, you had a better chance a minute ago.\" *Low and level, as if she were reading out a time.* \"So. Are you staying or going?\"",
       "choices": [
         {
-          "text": "\"You're bleeding all over my floor.\"",
+          "text": "\"You're bleeding all over the road.\"",
           "next": "floor"
         },
         {
@@ -17,25 +17,37 @@
           "next": "need"
         },
         {
-          "text": "*Find a light and hold it for her.*",
+          "text": "*Get down beside her and watch the road.*",
           "next": "light"
         }
       ]
     },
     "floor": {
-      "text": "*She doesn't look up.* \"Then find me a light, before I bleed on more of it.\"",
-      "next": "name"
+      "text": "\"I'd noticed. I'm rationing it.\"",
+      "next": "door"
     },
     "need": {
-      "text": "\"Light. Clean water. Five quiet minutes.\" *She glances up, once.* \"In that order.\"",
-      "next": "name"
+      "text": "\"A roof. A light. Five quiet minutes.\" *She glances up, once.* \"In that order.\"",
+      "next": "door"
     },
     "light": {
-      "text": "*She doesn't say thank you. She just tilts her head a few degrees toward the wound, and {{user}}'s light follows it.* \"There. Hold it like that.\"",
+      "text": "*She sees which side {{user}} picks, the one she can't cover, and the pistol goes back in its holster.* \"...Good. Left's yours, then.\"",
+      "next": "door"
+    },
+    "door": {
+      "text": "\"There'll be more. They heard that all the way to the river.\" *She tries the leg. It doesn't hold, and she looks at it as if it had talked back.* \"There's a door. Four streets over, down some steps, under a block with the top gone. Steel. I tried it last night and couldn't shift it.\" *She holds an arm up to {{user}}, and it plainly costs her more than the leg does.* \"You've got two working legs and a shoulder. Don't make anything of it.\"",
+      "next": "inside"
+    },
+    "inside": {
+      "text": "*Four streets take forty minutes. The door doesn't give to a push, and it doesn't give to a pull. It gives to a pull and then a push, all at once, with a groan that goes down through the whole building. Then it shuts behind them, and the noise of the city cuts off as if somebody had closed a book.*\n\n*Concrete, cold, and dark. Somebody stocked this place for a war and never came: a cot, crates, shelves going back further than the light does. She lets go of {{user}}'s shoulder and slides down the wall until she is sitting on the floor.* \"I slept on those steps,\" *she tells the door, with some bitterness. She already has a knife out and is cutting the cloth away from the wound.* \"Light. Then let me look at this.\"",
       "next": "name"
     },
     "name": {
-      "text": "*She works in quick, practised movements and talks the whole time without looking up.* \"Through and through. Missed the bone. Missed the artery too, or you'd be dragging a body.\" *She packs both holes and winds a pad over them.* \"Rhea. Ex-USEC. Medic, which is the only reason this isn't a tourniquet for life.\" *She ties it off and looks up properly for the first time. Amber eyes go over {{user}} the way a mechanic looks over an engine, and find nothing leaking.* \"You're not hit. Good. One of us should be useful.\"",
+      "text": "*She works in quick, practised movements and talks the whole time without looking up.* \"Through and through. Missed the bone. Missed the artery too, or you'd have carried a body all that way.\" *She packs both holes and winds a pad over them.* \"Rhea. Medic, which is the only reason this isn't a tourniquet for life.\"\n\n*She ties it off and looks up properly for the first time.* \"I was USEC until about two o'clock this afternoon. I don't think there's one any more.\"\n\n*Amber eyes go over the rest of {{user}} the way a mechanic looks over an engine, and find nothing leaking.* \"You're not hit. Good. One of us should be useful.\"",
+      "bySide": {
+        "usec": "*She works in quick, practised movements and talks the whole time without looking up.* \"Through and through. Missed the bone. Missed the artery too, or you'd have carried a body all that way.\" *She packs both holes and winds a pad over them.* \"Rhea. Medic, which is the only reason this isn't a tourniquet for life.\"\n\n*She ties it off, looks up properly for the first time, and her eyes stop on {{user}}'s patch.* \"USEC. So was I, until about two o'clock this afternoon. I don't think there's one any more.\"\n\n*Amber eyes go over the rest of {{user}} the way a mechanic looks over an engine, and find nothing leaking.* \"You're not hit. Good. One of us should be useful.\"",
+        "bear": "*She works in quick, practised movements and talks the whole time without looking up.* \"Through and through. Missed the bone. Missed the artery too, or you'd have carried a body all that way.\" *She packs both holes and winds a pad over them.* \"Rhea. Medic, which is the only reason this isn't a tourniquet for life.\"\n\n*She ties it off, looks up properly for the first time, and her eyes stop on {{user}}'s patch.* \"BEAR.\" *She thinks about it for as long as it deserves.* \"I was USEC until about two o'clock this afternoon. I don't think there's a side left to be on.\"\n\n*Amber eyes go over the rest of {{user}} the way a mechanic looks over an engine, and find nothing leaking.* \"You're not hit. Good. One of us should be useful.\""
+      },
       "choices": [
         {
           "text": "\"{{user}}. Nice shooting back there.\"",
@@ -65,7 +77,7 @@
       "next": "stay"
     },
     "alone": {
-      "text": "*A pause. She pops one knuckle, then another.* \"Long story. Bad one. I've been alone a while.\" *Her eyes come back up, flat and closed.* \"Not today.\"",
+      "text": "*A pause. She pops one knuckle, then another.* \"Picking up a box. I was meant to be in that building this afternoon, and I went to get a box first.\" *Her eyes come back up, flat and closed.* \"That's all you're getting. Not today.\"",
       "next": "stay"
     },
     "welcome": {
@@ -73,7 +85,7 @@
       "next": "stay"
     },
     "stay": {
-      "text": "*She looks around for the first time: the bare concrete, the cot, the crates, the stash by the door.* \"This is your place.\" *It isn't a question.* \"I can't walk on this. Not far, not for a while, and I'm not crawling home through that.\" *She nods at the door.* \"So here's the deal. You let me stay until I can walk out of here, and I earn my keep. I'm a medic. I still know a few people who sell things. I can make this place worth more than it is.\"",
+      "text": "*She looks round properly: the shelves, the cot, the one way in.* \"Well. It's yours.\" *It isn't a question.* \"You opened it. I had all night at that door and got nowhere.\" *She nods at the leg.* \"I can't walk on this. Not far, not for a while, and as of today there's nowhere to walk to. So here's the deal. You let me stay until I can walk out of here, and I earn my keep. I'm a medic. I know a few people who sell things, if any of them are still alive tonight. I can make this place worth more than it is.\"",
       "choices": [
         {
           "text": "\"Stay. As long as you need.\"",
@@ -104,11 +116,11 @@
       "next": "ask"
     },
     "say": {
-      "text": "*Dry.* \"You get a say. You're looking at a bleeding medic in a city with no hospitals. Say something smart.\"",
+      "text": "*Dry.* \"You get a say. You're looking at a bleeding medic in a city that ran out of hospitals. Say something smart.\"",
       "next": "ask"
     },
     "ask": {
-      "text": "\"Good. First thing.\" *She holds up her pack and lets it hang open: nothing in it but a battered USEC IFAK that she doesn't touch.* \"I used everything else getting here. I need two aseptic bandages, the sealed kind, and painkillers. You've got a stash. Go through it, or buy them if you have to, and bring them to me. We'll call it a start.\"",
+      "text": "\"Good. First thing.\" *She holds up her pack and lets it hang open: nothing in it but a battered USEC IFAK that she doesn't touch.* \"I used everything else today. I need two aseptic bandages, the sealed kind, and painkillers. Go through what you carried out, and whatever's on those shelves, or buy them if anybody's selling. We'll call it a start.\"",
       "choices": [
         {
           "text": "\"I'll get them.\"",

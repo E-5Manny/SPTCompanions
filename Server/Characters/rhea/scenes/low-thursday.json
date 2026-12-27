@@ -1,0 +1,50 @@
+{
+  "id": "low-thursday",
+  "trigger": {
+    "on": "low",
+    "text": "*Go over to the table.*",
+    "stage": 2,
+    "until": 3,
+    "weekday": "thursday",
+    "line": "sitting at the table with her boots laced, not doing anything",
+    "label": "Go to her"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She is at the table with her boots laced and her jacket on, as if there were somewhere to be. The cup in front of her is full. There's a second one across from it, also full, and it isn't {{user}}'s.* \"It's Thursday,\" *she says.*",
+      "choices": [
+        {
+          "text": "\"Do you want to talk about it?\"",
+          "next": "talk"
+        },
+        {
+          "text": "\"Tell me something good about them.\"",
+          "next": "good"
+        },
+        {
+          "text": "*Sit down with her. Leave the second cup where it is.*",
+          "next": "cup"
+        }
+      ]
+    },
+    "talk": {
+      "text": "\"No.\" *Then, to the cup:* \"I was awake before five. I lie there and it gets to six, and I know where everybody is. Okie's got the mug on his pack, where it bangs. And I can't tell them.\"",
+      "next": "end"
+    },
+    "good": {
+      "text": "*It catches her out.* \"...Marcus sang. Hymns, on the march, under his breath, so we'd all have to walk in time to it. He was terrible.\" *Her mouth does something complicated.* \"Nobody ever asks you that one.\"",
+      "next": "end"
+    },
+    "cup": {
+      "text": "*She sees {{user}} not move it.* \"...Thank you.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She lifts her hand off the table. It isn't steady, and for once she doesn't put it away where nobody can see.* \"I keep thinking it'll be a smaller day. It's the same size every week.\"\n\n*At some point she puts her forehead down on her arms, and her shoulders go, without any noise at all, and it takes as long as it takes.*\n\n\"Same time next week?\" *she says into her sleeve, eventually. It's nearly a joke.*"
+    }
+  },
+  "effects": {
+    "minutes": 60
+  }
+}

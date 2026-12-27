@@ -375,7 +375,9 @@ def main():
             # Her days follow her story: the bar's line now comes from the routine of the stage reached
             presence = call("/companions/presence/state", {"companionId": companion_id})
             line = presence.get("idleLine")
-            allowed = idle_lines(card, expected_stage, hideout_levels(pmc()))
+            # Or a bad day of hers (tools/low_test.py), which shows in the same place
+            allowed = [*idle_lines(card, expected_stage, hideout_levels(pmc())),
+                       *(s["trigger"]["line"] for s in map(load, (folder / "scenes").glob("low-*.json")))]
             if line:
                 check(f"what she is doing fits stage {expected_stage}", line in allowed, line)
 

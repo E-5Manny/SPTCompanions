@@ -366,11 +366,17 @@ public partial class ChatService(
             }
 
             var evening = presence.Evening(scope, companion);
-            var scene = scenes.ToAsk(scope, companion).Append(evening).FirstOrDefault(s => s != null && s.Id == request.SceneId)
+            var low = presence.Low(scope, companion);
+            var scene = scenes.ToAsk(scope, companion).Append(evening).Append(low).FirstOrDefault(s => s != null && s.Id == request.SceneId)
                         ?? throw new ChatException("That moment has passed.", "scene_stale");
             if (scene == evening)
             {
                 presence.SpendEvening(scope, companion);
+            }
+
+            if (scene == low)
+            {
+                presence.WentToHer(scope, companion);
             }
 
             var chat = scope.Chat(companion.Id);

@@ -98,8 +98,11 @@ public partial class PresenceService(
                 throw new ChatException(view.Reason ?? "She can't work there yet.", "work_closed");
             }
 
+            // Sent to work on a bad day: she goes, and the day passes
+            here.Presence.Low = null;
             if (here.Presence.State == PresenceStates.Working && here.Presence.Area == view.Area)
             {
+                here.Scope.MarkDataDirty();
                 return null;
             }
 
@@ -636,6 +639,13 @@ public partial class PresenceService(
                 : $"Until {{{{user}}}} turned up, {{{{char}}}} was {presence.Line}.",
             _ => "",
         };
+        if (Low(scope, companion) is { } low)
+        {
+            // Told as it looks, never what is behind it: at the first stages the model doesn't know that yet
+            doing = (radio ? "Until {{user}} called on the radio" : "Until {{user}} turned up") + $", {{{{char}}}} was {low.Trigger.Line}."
+                    + " {{char}} is having a bad day: the last weeks have caught up with her. She hasn't said so and doesn't start on it by herself. It shows: she is slower, quieter, loses the thread, and forgets to be dry about things. If {{user}} notices or is kind about it, she lets them, a little.";
+        }
+
         if (presence.State != PresenceStates.Resting && StoryClock.Asleep(now, Window(card, companion.StoryStage)))
         {
             doing += " At this hour {{char}} would normally be asleep, and it shows.";
@@ -700,6 +710,9 @@ public partial class PresenceService(
             here.Scope.MarkDataDirty();
         }
 
+        // On a bad day she isn't found at her work (what she has set going there keeps its speed)
+        var low = AtHome(here) ? LowToday(here) : null;
+        working = working && low == null;
         var now = Clock(presence);
         var window = Window(here.Card, Stage(here));
         return new PresenceResponse
@@ -710,18 +723,18 @@ public partial class PresenceService(
             PartOfDay = StoryClock.Part(now),
             SleepFrom = StoryClock.TimeOfDay(window.From),
             SleepUntil = StoryClock.TimeOfDay(window.Until),
-            IdleLine = presence.State == PresenceStates.Awake && presence.Line.Length > 0 ? presence.Line : null,
+            IdleLine = low?.Trigger.Line ?? (presence.State == PresenceStates.Awake && presence.Line.Length > 0 ? presence.Line : null),
             CatLine = cat.Line(here.Scope, here.Companion, presence),
-            State = presence.State,
+            State = low != null ? PresenceStates.Awake : presence.State,
             Area = working ? presence.Area : null,
             AreaName = working ? AreaName(presence.Area) : null,
             Line = working ? presence.Line : null,
             Held = presence.Held.Count,
             Debriefable = presence.State != PresenceStates.Resting && (presence.Held.Count > 0 || presence.HeldHideout.Count > 0 || presence.Trip.Count > 1 || presence.Roads.Count > 0),
             Asks = AtHome(here) && presence.State != PresenceStates.Resting
-                ? scenes.ToAsk(here.Scope, here.Companion).Select(s => new SceneChoiceView { Id = s.Id, Text = s.Trigger.Label }).ToList()
+                ? (low == null ? [] : new[] { low }).Concat(scenes.ToAsk(here.Scope, here.Companion)).Select(s => new SceneChoiceView { Id = s.Id, Text = s.Trigger.Label }).ToList()
                 : [],
-            Evening = AtHome(here) && Evening(here.Scope, here.Companion) is { } evening
+            Evening = AtHome(here) && low == null && Evening(here.Scope, here.Companion) is { } evening
                 ? new SceneChoiceView { Id = evening.Id, Text = "Spend the evening with her" }
                 : null,
             WorkEnabled = config.EnableHerWork && here.Card.Work is { Areas.Count: > 0 },
@@ -746,6 +759,61 @@ public partial class PresenceService(
                && StoryClock.Part(now) is DayParts.Evening or DayParts.LateEvening
             ? scenes.NextEvening(scope, companion, presence.Built)
             : null;
+    }
+
+    /// <summary>Days between two bad days (one that belongs to a weekday doesn't wait for it).</summary>
+    private const int LowEvery = 4;
+
+    /// <summary>
+    /// Whether she is having a bad day at home, asked once a story day: from Day 2 on, some days after the last one. Nobody
+    /// is told but by what she is doing. It passes with the day, and is offered again another time if nobody came.
+    /// </summary>
+    private StoryScene? LowToday(Here here)
+    {
+        var presence = here.Presence;
+        var day = StoryClock.DayNumber(Clock(presence));
+        if (presence.State == PresenceStates.Resting || presence.With != null || presence.CameHome != null)
+        {
+            return null;
+        }
+
+        if (presence.LowAsked != day)
+        {
+            presence.LowAsked = day;
+            presence.Low = day < 2 ? null
+                : scenes.NextLow(here.Scope, here.Companion, StoryClock.Weekday(Clock(presence)), presence.LowDay is { } last && day - last < LowEvery)?.Id;
+            if (presence.Low != null)
+            {
+                presence.LowDay = day;
+            }
+
+            here.Scope.MarkDataDirty();
+        }
+
+        return Low(here.Scope, here.Companion);
+    }
+
+    /// <summary>The bad day she is having right now, awake and at home; null when she isn't.</summary>
+    public StoryScene? Low(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (companion.BuiltIn == null || characters.Get(companion.BuiltIn) is not { } card)
+        {
+            return null;
+        }
+
+        var presence = Of(scope, companion.BuiltIn);
+        return presence.Low != null && presence.State != PresenceStates.Resting && presence.With == null
+               && presence.LowDay == StoryClock.DayNumber(Clock(presence))
+               && scope.Data.Story.GetValueOrDefault(card.Id)?.ActiveScene == null
+            ? card.Scenes.GetValueOrDefault(presence.Low)
+            : null;
+    }
+
+    /// <summary>The player went to her: the bad day has had its company.</summary>
+    public void WentToHer(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        Of(scope, companion.BuiltIn!).Low = null;
+        scope.MarkDataDirty();
     }
 
     /// <summary>They spend this evening together: the next one is another day's.</summary>

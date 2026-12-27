@@ -127,6 +127,13 @@ public static class SceneTriggers
     /// </summary>
     public const string Evening = "evening";
 
+    /// <summary>
+    /// She is having a bad day at home. She doesn't call: her chat bar says what she looks like (<see cref="SceneTrigger.Line"/>)
+    /// and offers a button (<see cref="SceneTrigger.Label"/>), and if nobody comes the day passes and it is offered another
+    /// time. By her stage, once <see cref="SceneTrigger.After"/> is done, on one weekday only when it names one; played once.
+    /// </summary>
+    public const string Low = "low";
+
     /// <summary>The scenes the player starts by the fire: they are lined up when picked.</summary>
     public static bool ByFire(string trigger) => trigger is Fire or Item;
 
@@ -158,7 +165,11 @@ public record SceneTrigger
     /// <summary>For item: what the player picks by the fire to start it. For ask: what the player says to start it.</summary>
     [JsonPropertyName("text")] public string Text { get; set; } = "";
 
-    /// <summary>For ask: the flag that has to be held, and what the button says.</summary>
+    /// <summary>For low: what she is doing, as her chat bar puts it ("sitting at the table..."), and the only day of the week it happens on ("thursday").</summary>
+    [JsonPropertyName("line")] public string Line { get; set; } = "";
+    [JsonPropertyName("weekday")] public string? Weekday { get; set; }
+
+    /// <summary>For ask: the flag that has to be held, and what the button says (low: the button too).</summary>
     [JsonPropertyName("flag")] public string? Flag { get; set; }
     [JsonPropertyName("label")] public string Label { get; set; } = "";
 
@@ -171,6 +182,12 @@ public record SceneNode
 {
     /// <summary>What the character says or does here. One chat message.</summary>
     [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>The same moment worded for the player's side ("bear", "usec"), where it matters to her. A side not listed gets <see cref="Text"/>.</summary>
+    [JsonPropertyName("bySide")] public Dictionary<string, string>? BySide { get; set; }
+
+    public string TextFor(string side) =>
+        BySide?.GetValueOrDefault(side.ToLowerInvariant()) is { Length: > 0 } text ? text : Text;
 
     /// <summary>Replies the player can pick. Empty means the character keeps going (see Next) or the scene ends.</summary>
     [JsonPropertyName("choices")] public List<SceneChoice> Choices { get; set; } = [];

@@ -1,0 +1,50 @@
+{
+  "id": "low-forecast",
+  "trigger": {
+    "on": "low",
+    "text": "*Go and see what's keeping her.*",
+    "stage": 2,
+    "until": 3,
+    "after": "empty-cache-done",
+    "line": "sitting on the edge of the bed with one boot on",
+    "label": "Go to her"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*One boot is on and the other is in her hand. By the look of it, it's been in her hand for some time.* \"I was going to go out,\" *she says.* \"Then I couldn't think what for.\"",
+      "choices": [
+        {
+          "text": "\"Good evening, Reserve. Tonight: concrete, with a chance of Tushonka.\"",
+          "next": "weather"
+        },
+        {
+          "text": "*Kneel down and unlace the other one.*",
+          "next": "unlace"
+        },
+        {
+          "text": "*Sit down next to her, close enough to lean on.*",
+          "next": "lean"
+        }
+      ]
+    },
+    "weather": {
+      "text": "*She stares. It starts as a breath through the nose. Then she's laughing, properly, bent over the boot, and it goes on too long, and somewhere in the middle it stops being laughing.* \"He did one about fog,\" *she gets out.* \"For a week. There wasn't any fog. They sent a patrol out to look for it.\"",
+      "next": "end"
+    },
+    "unlace": {
+      "text": "*She watches {{user}} do it.* \"I do that for people,\" *she says, and doesn't seem to know what to do with her hands.*",
+      "next": "end"
+    },
+    "lean": {
+      "text": "*It takes her about a minute. Then she leans.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She ends up with her head on {{user}}'s shoulder and both boots on the floor.* \"I'm not going anywhere today. Is that all right?\" *She asks as if it might really not be.*"
+    }
+  },
+  "effects": {
+    "minutes": 60
+  }
+}

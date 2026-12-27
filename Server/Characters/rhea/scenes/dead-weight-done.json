@@ -7,7 +7,7 @@
   "start": "back",
   "nodes": {
     "back": {
-      "text": "*She is field-stripping her pistol on the crate, the parts laid out in a row on a rag, and she doesn't look up when the door groans.* \"You found them.\" *It isn't a question.* \"By the vehicles. Nobody's moved them, nobody's buried them, and anything worth carrying was gone inside a week.\" *She runs a patch through the barrel.* \"I knew all of that before you left. I didn't send you for their kit.\"",
+      "text": "*She is field-stripping her pistol on the crate, the parts laid out in a row on a rag, and she doesn't look up when the door groans.* \"You found them.\" *It isn't a question.* \"By the vehicles. Nobody's moved them, nobody's buried them, and anything worth carrying was gone inside a day.\" *She runs a patch through the barrel.* \"I knew all of that before you left. I didn't send you for their kit.\"",
       "choices": [
         {
           "text": "\"Then why did you send me?\"",
@@ -27,7 +27,7 @@
       ]
     },
     "why": {
-      "text": "\"Because somebody should have gone and looked.\" *She holds the barrel up to the light and checks it, which takes longer than it needs to.* \"I heard them on the net the day it happened. Then I didn't. I've been walking around that for a long time, and I couldn't walk to it.\" *She sets the barrel down.* \"You could. So now somebody's been.\"",
+      "text": "\"Because somebody should have gone and looked.\" *She holds the barrel up to the light, which takes longer than it needs to.* \"I was a few streets away with a box under my arm and new batteries in my handset, and they were on the net asking for a pickup. Then they weren't.\" *She sets the barrel down.* \"I've been walking round that ever since, and I can't walk to it. You could. So now somebody's been.\"",
       "next": "kept"
     },
     "knew": {
@@ -35,7 +35,7 @@
       "next": "kept"
     },
     "wait": {
-      "text": "*She works for a full minute without speaking. The barrel goes in. The spring. The slide.* \"They were on the net the day it came apart. Calling for a pickup that wasn't coming.\" *She racks the slide once and lets it go home.* \"I wanted to know somebody had stood there since. That's all it was.\"",
+      "text": "*She works for a full minute without speaking. The barrel goes in. The spring. The slide.* \"They were calling for a pickup that wasn't coming. I told them to hold on.\" *She racks the slide once and lets it go home.* \"I don't know if they heard me. I wanted to know somebody had stood there since. That's all it was.\"",
       "next": "kept"
     },
     "kept": {

@@ -7,7 +7,7 @@
   "start": "kit",
   "nodes": {
     "kit": {
-      "text": "*She is kitted up. It is the first time {{user}} has seen it: the rig snug and flat across her chest, magazines seated, the battered IFAK moved to the front where her left hand falls on it, cap pulled low. She looks like what she is. She does a slow turn with her arms out, deadpan.* \"Second opinion. Anything rattle? Anything shine?\" *She bounces twice on her toes, and only someone watching for it would see the left leg land a fraction late.*",
+      "text": "*She is kitted up. The night they met she was wearing whatever she had left. This is the first time {{user}} has seen it whole: the rig snug and flat across her chest, magazines seated, the battered IFAK moved to the front where her left hand falls on it, cap pulled low. She looks like what she is. She does a slow turn with her arms out, deadpan.* \"Second opinion. Anything rattle? Anything shine?\" *She bounces twice on her toes, and only someone watching for it would see the left leg land a fraction late.*",
       "choices": [
         {
           "text": "\"You look ready.\"",
@@ -67,7 +67,7 @@
       "next": "three"
     },
     "buckle": {
-      "text": "*She lets {{user}} do it, which a month ago she would not have.* \"My hands are fine. It's not my hands.\" *Quieter:* \"It isn't the leg either.\"",
+      "text": "*She lets {{user}} do it, which a few weeks ago she would not have.* \"My hands are fine. It's not my hands.\" *Quieter:* \"It isn't the leg either.\"",
       "next": "three"
     },
     "three": {

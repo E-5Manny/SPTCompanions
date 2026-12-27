@@ -31,6 +31,50 @@ style (originals in `/home/manny/Pictures/rhea_/NEW REAH/`). **This is canon now
 - The old look (wavy blue-gray hair, the black cap with a yellow "DONT TREAD ON ME" snake patch) is
   gone; the intro scene's line about it was rewritten.
 
+## The day of Ground Zero, and the eight days before it (branch `spt-5.0`, decided with the user 2026-12-27)
+
+SPT 5.0 opens with a tutorial: the day TerraGroup's office blows up. The player walks out of the gate alone and meets her
+in the road outside it that same evening. `main` (4.1) keeps the old start. The user's rule for all of it: **grounded**. Her
+loss is a week old when they meet, not a year, and it has to read that way.
+
+| Day | What happened |
+|---|---|
+| Wed | TerraGroup is closing the coast. The squad is told to leave the resort for the camp on Woods. 22:40, 23:05, 23:30: Tower's three transmissions |
+| Thu, day 0 | Ambush just after 06:00. She drags all three into the bunker. Her handset gets nothing under the mountain. The cache is empty. 10:00: Victor writes "Confirmed complete. Four." Marcus orders her out. The shooters are between her and the camp, so she goes the other way. She writes WOODS and OKAFOR that night |
+| Fri, day 1 | On the river road the handset works and she raises Tower. She knows how long the three had, so she asks only for bandages. Victor hears a dead woman: come to the city, but don't report in at the office until I've squared the paperwork |
+| Sat to Wed | She walks to the city, at night, off the roads, alone. Victor talks her to two drops on the way |
+| Thu, day 7 | She reaches the city after dark, finds the steel door, can't shift it, sleeps on the steps. The handset's batteries die after Victor's last message: box first, then the office |
+| Fri, day 8 | She is at the drop, a few streets away, when the building goes up. New batteries in the box: she hears the USEC team at the parking lot call for a pickup. Scavs corner her at dusk. The player comes out of the gate |
+
+- Nobody corrected Victor's "four" because the company was gone that same day. Whether he knew about the building when he
+  sent her for the box first is **never answered**.
+- She took the same wound as Dmitri, eight days after his.
+- **Time words**: "days" and "weeks" in Acts I and II, "since Woods" or "since that Thursday" in Act III, "months" only from
+  Act IV. Never "a year". Never a number of days except the eight. (The clock shows the player the day: a fast playthrough
+  reaches Roll Call around day 35 and the ending around day 82.)
+- **Her grief**: Act I is shock (busy, no sleep, slips she covers: four mess tins, "Okie. Light"). Act II is avoiding it, and Roll
+  Call is the first time she tells anyone. Act III hurts more, not less. Act IV is anger, then emptiness. After the ending she
+  is not healed: more nights sleep than not, some bad days.
+- The AI is told only how she behaves at stage 0; the eight days are in the stage 1 text, after Weight Bearing has said them.
+
+Done: batch 1 (the first meeting, Act I) and batch 2 (Act II). In Act II: her handset has been dead since the day they met, so
+the AA batteries of Old Numbers are hers; Victor "never once made me say why it was only me" (kind on a first read, not after
+Act III); Roll Call says it was a Thursday just after six, that the shooters were between her and the camp, and that on the
+Friday she asked for bandages, not a stretcher. Batch 3 (Act III): Last Rites is a burial (she warns the player to cover
+their face, and says the names over them in her report voice); the coffee ring on Marcus's book is Okie's, from the Monday;
+the families still think the post is slow; Victor "walked me home"; Dmitri's wound and hers, eight days apart.
+**Act IV and the side texts still say "a year" and "months"** until their batches
+are read with the user.
+
+### Her bad days (the user's idea, 2026-12-27)
+
+"Perhaps some scenes where the player goes out of his way to cheer her or comfort her when she is feeling down." She doesn't
+call: her chat bar says what she looks like and offers **Go to her**; if nobody comes, the day passes and it is offered again
+another time. **Four in the Morning** (`low-door`, stage 0: she won't sleep; the player takes the door), **Thursday**
+(`low-thursday`, stages 2 and 3, only on a Thursday: the hour it happened, "it's the same size every week"), **The Forecast**
+(`low-forecast`, stages 2 and 3, after Empty Cache: the player does Okie's weather report). Planned, not written yet: **The Smell**
+(stage 1, a sealed dressing), **Clean** (stage 3, hands scrubbed raw), **"I'm Having One"** (after the ending: she says so herself).
+
 ## Shape
 
 20 main quests, five per act, from level 1 to 40, and five side quests. The first three stages are
@@ -104,18 +148,18 @@ Agreed with the user. Acts I and II are written to it; the rest is to be written
 
 ## Act I, Rescued (built)
 
-She met the player in a Scav ambush and is living in their hideout with a bullet hole in her
-thigh. She is benched and hates it, and hates owing them more. The jobs are about making the place
+She met the player in a Scav ambush outside the gate of Ground Zero, on the day it blew up, and is living in the
+bunker they opened together with a bullet hole in her thigh. She is benched and hates it, and hates owing them more. The jobs are about making the place
 hold and about her leg, and each one makes her accept a little more help than she wants to. The
 first two ask for things a new character already has in their stash.
 
 | # | Lvl | Quest | What the player does | Scene |
 |---|---|---|---|---|
-| 1 | 1 | Field Dressing | Hand over 2 aseptic bandages, 1 Analgin (from the starting stash) | She redresses the leg; lets slip "half my old squad" |
-| 2 | 2 | Boil Order | Hand over 2 water, 2 large Tushonka (from the starting stash) | First shared meal. She moves food to their side and asks what they were before |
-| 3 | 2 | Clean Hands | Find in raid: 1 saline, 2 syringes | The wound has closed badly. She talks them through flushing it: the first time she is the patient |
-| 4 | 6 | Dead Weight | Ground Zero: the dead USEC team at the TerraGroup parking lot | She did not send them for kit. She heard that team die on the radio. "Same patch, different team" |
-| 5 | 8 | Weight Bearing | Customs: the paramedic's car; hand over an aluminium splint | She walks to the door and back. "I had a squad. They're dead. I walked away." **Stage 1** |
+| 1 | 1 | Field Dressing | Hand over 2 aseptic bandages, 1 Analgin (from the starting stash) | She redresses the leg; lets slip "half my squad" |
+| 2 | 2 | Boil Order | Hand over 2 water, 2 large Tushonka (from the starting stash) | First shared meal. She sets out four mess tins before she catches herself. She moves food to their side and asks what they were before |
+| 3 | 2 | Clean Hands | Find in raid: 1 saline, 2 syringes | The wound has closed badly. She talks them through flushing it: the first time she is the patient. Feverish, she calls the player Okie |
+| 4 | 6 | Dead Weight | Ground Zero: the dead USEC team at the TerraGroup parking lot | She did not send them for kit. She was a few streets away and heard that team on the radio. "Same patch, different team" |
+| 5 | 8 | Weight Bearing | Customs: the paramedic's car; hand over an aluminium splint | She walks to the door and back. "I had a squad. They're dead. I walked away. The day you found me, it was eight days old." **Stage 1** |
 
 Side quests: **For the Inventory** (lvl 3, 3 Analgin found in raid; unlocks ibuprofen in her stock;
 no scene) and **Cold Coffee** (lvl 5, a can of Majaica; short scene).
