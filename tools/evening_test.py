@@ -21,6 +21,7 @@ import ssl
 import sys
 import time
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 import zlib
 
 from story import HIDEOUT_AREAS, ROOT, hideout_levels, idle_lines, load

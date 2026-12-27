@@ -690,7 +690,7 @@ public class RoadService(
             {
                 var name = TraderName(trader, scope.ProfileId);
                 var info = pmc?.TradersInfo?.GetValueOrDefault(new MongoId(trader));
-                var known = info?.Unlocked == true && info.Disabled != true;
+                var known = TravelService.Met(pmc, trader) && info?.Disabled != true;
                 var level = Math.Max(1, info?.LoyaltyLevel ?? 1);
                 var price = bed.PriceByLoyalty.Count > 0 ? bed.PriceByLoyalty[Math.Min(level, bed.PriceByLoyalty.Count) - 1] : bed.Price;
                 list.Add(new RoadSleepView
@@ -701,7 +701,7 @@ public class RoadService(
                     Hours = bed.Minutes / 60.0,
                     Fatigue = bed.Fatigue,
                     Open = known && money >= price,
-                    Reason = !known ? $"{name} doesn't know you well enough." : money < price ? "You don't have that much money on you." : null,
+                    Reason = !known ? $"You haven't met {name} yet." : money < price ? "You don't have that much money on you." : null,
                 });
             }
         }
@@ -1070,7 +1070,7 @@ public class RoadService(
                                                && !HadOnce(scope, e)
                                                && (e.From.Count == 0 || e.From.Contains(fromKey, StringComparer.OrdinalIgnoreCase))
                                                && (e.To.Count == 0 || e.To.Contains(to, StringComparer.OrdinalIgnoreCase))
-                                               && (e.Trader == null || TraderOf(e, from, to) != null)
+                                               && (e.Trader == null || TraderOf(e, from, to) is { } runs && TravelService.Met(pmc, runs))
                                                && (e.Needs == null || perks.Holds(scope, pmc, e.Needs))
                                                && e.Weight * effects.Weight(e.Kind) > 0).ToList();
         var total = open.Sum(e => e.Weight * effects.Weight(e.Kind));
@@ -1181,7 +1181,7 @@ public class RoadService(
     }
 
     private string TraderName(string? trader, string sessionId) =>
-        trader != null && MongoId.IsValidMongoId(trader) ? traderHelper.GetTrader(new MongoId(trader), new MongoId(sessionId))?.Nickname ?? "a trader" : "a trader";
+        travel.TraderName(trader) ?? "a trader";
 
     /// <summary>An encounter's text with {{to}}, {{from}} and {{trader}} filled in.</summary>
     private string Texts(string text, RoadTrip road, RoadEncounter encounter, string sessionId) =>

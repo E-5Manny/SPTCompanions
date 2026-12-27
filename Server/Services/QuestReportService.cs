@@ -202,7 +202,7 @@ public class QuestReportService(
             }
 
             var locale = localeService.GetLocaleDb("en");
-            var name = locale.GetValueOrDefault($"{questId} name") ?? quest.QuestName ?? "a task";
+            var name = locale.GetValueOrDefault($"{questId} name") ?? "a task";
             var trader = locale.GetValueOrDefault($"{quest.TraderId} Nickname") ?? "a trader";
             var note = $"Task completed for {trader}: {name}.";
 

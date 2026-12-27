@@ -10,8 +10,10 @@
     "woods": { "name": "Woods", "maps": ["woods"] },
     "shoreline": { "name": "Shoreline", "maps": ["shoreline"] },
     "lighthouse": { "name": "Lighthouse", "maps": ["lighthouse"] },
-    "labs": { "name": "The Lab", "maps": ["laboratory"] },
-    "labyrinth": { "name": "The Labyrinth", "maps": ["labyrinth"] }
+    "labs": { "name": "The Lab", "maps": ["laboratory", "laboratory_dark"] },
+    "labyrinth": { "name": "The Labyrinth", "maps": ["labyrinth"] },
+    "icebreaker": { "name": "the Icebreaker", "maps": ["icebreaker"] },
+    "terminal": { "name": "Terminal", "maps": ["terminal", "terminal_ui"] }
   },
   "neighbours": {
     "groundzero": ["streets", "labs"],
@@ -21,13 +23,16 @@
     "factory": ["customs", "woods", "labs"],
     "woods": ["factory", "reserve", "lighthouse"],
     "reserve": ["customs", "woods", "lighthouse"],
-    "lighthouse": ["woods", "reserve", "shoreline"],
-    "shoreline": ["lighthouse"],
+    "lighthouse": ["woods", "reserve", "shoreline", "icebreaker"],
+    "shoreline": ["lighthouse", "icebreaker"],
+    "icebreaker": ["lighthouse", "shoreline"],
     "labs": ["streets", "factory", "groundzero"]
   },
   "extractTo": {
     "labs": "streets",
-    "labyrinth": "shoreline"
+    "labyrinth": "shoreline",
+    "icebreaker": "lighthouse",
+    "terminal": "shoreline"
   },
   "traders": {
     "54cb50c76803fa8b248b4571": "reserve",

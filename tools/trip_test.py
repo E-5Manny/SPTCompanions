@@ -17,6 +17,7 @@ import pathlib
 import sys
 import time
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 
 import along_test as t
 from along_test import call, check, pmc, under, MEDKIT, MEDICAL, WEAPON, VEST, BACKPACK

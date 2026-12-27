@@ -37,7 +37,6 @@ public class OrderService(
     CarryTradeService carry,
     TradeHelper tradeHelper,
     TraderAssortHelper assorts,
-    TraderHelper traderHelper,
     PaymentService payment,
     ItemHelper itemHelper,
     MailSendService mail,
@@ -185,7 +184,7 @@ public class OrderService(
 
         return rules.Traders
             .Where(t => rules.Places.ContainsKey(t.Value) && !travel.IsHomePlace(t.Value)
-                        && pmc.TradersInfo?.GetValueOrDefault(new MongoId(t.Key))?.Unlocked != false)
+                        && TravelService.Met(pmc, t.Key))
             .Select(t => t.Key)
             .ToList();
     }
@@ -260,7 +259,7 @@ public class OrderService(
         (pmc.Inventory?.Items ?? []).Where(i => i.Template == currency).Sum(i => i.Upd?.StackObjectsCount ?? 1);
 
     private string TraderName(string trader, string sessionId) =>
-        traderHelper.GetTrader(new MongoId(trader), new MongoId(sessionId))?.Nickname ?? "the trader";
+        travel.TraderName(trader) ?? "the trader";
 
     // ---------- delivery ----------
 

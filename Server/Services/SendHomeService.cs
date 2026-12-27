@@ -162,9 +162,14 @@ public class SendHomeService(
         }
 
         var place = travel.Rules?.Traders.GetValueOrDefault(traderId);
-        return place != null && string.Equals(place, at, StringComparison.OrdinalIgnoreCase)
+        if (place == null || !string.Equals(place, at, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Only the trader who lives here sends things home.";
+        }
+
+        return TravelService.Met(profileHelper.GetPmcProfile(new MongoId(sessionId)), traderId)
             ? null
-            : "Only the trader who lives here sends things home.";
+            : $"You haven't met {travel.TraderName(traderId) ?? "that trader"} yet.";
     }
 
     private sealed record Candidate(Item Root, SendableItemView View);

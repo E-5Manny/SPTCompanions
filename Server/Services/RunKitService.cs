@@ -104,24 +104,24 @@ public class RunKitService(
         /// the middle. A gap makes the game refuse to load the whole profile. How many were mended.
         /// </summary>
         public int MendMagazines() =>
-            All.Where(i => i.SlotId == "cartridges" && i.ParentId != null && Position(i.Location) != null)
+            All.Where(i => i.SlotId == "cartridges" && i.ParentId != null && Position(i.Location?.Value) != null)
                .Select(i => i.ParentId!).Distinct().ToList().Count(Renumber);
 
         private bool Renumber(string magazine)
         {
             var rounds = inventory.Where(i => i.ParentId == magazine && i.SlotId == "cartridges").ToList();
-            if (rounds.Any(i => Position(i.Location) == null))
+            if (rounds.Any(i => Position(i.Location?.Value) == null))
             {
                 return false; // an ammo box: its rounds have no places
             }
 
             var mended = false;
             var n = 0;
-            foreach (var stack in rounds.OrderBy(i => Position(i.Location)))
+            foreach (var stack in rounds.OrderBy(i => Position(i.Location?.Value)))
             {
-                if (Position(stack.Location) != n)
+                if (Position(stack.Location?.Value) != n)
                 {
-                    stack.Location = n;
+                    stack.Location = new ItemLocationOrIndex(n);
                     mended = true;
                 }
 

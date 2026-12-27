@@ -5,6 +5,7 @@ using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Match;
+using SPTarkov.Server.Core.Services.Locales;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -25,8 +26,12 @@ public class TravelService(
     CharacterCatalog characters,
     RoadPerks perks,
     PresenceService presence,
-    ProfileHelper profileHelper)
+    ProfileHelper profileHelper,
+    LocaleService locales)
 {
+    /// <summary>The game's own tutorial, played on a map of its own right after a character is made.</summary>
+    private const string TutorialMap = "sandbox_start";
+
     // Profile id -> the place the player is at (null at home), for the patches, which must not wait on the store
     private readonly ConcurrentDictionary<string, string?> _at = new();
 
@@ -239,6 +244,21 @@ public class TravelService(
             ? string.Equals(place, TravelPlaces.Home, StringComparison.OrdinalIgnoreCase) || IsHome(place)
             : string.Equals(place, at, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// The player has met this trader. Most of them stay locked until the game's story introduces them:
+    /// walking to their place is fine, but their bed, orders, runners and tasks wait until then.
+    /// </summary>
+    public static bool Met(PmcData? pmc, string trader) =>
+        pmc?.TradersInfo?.GetValueOrDefault(new MongoId(trader))?.Unlocked == true;
+
+    /// <summary>A trader's name as the game shows it (the nickname in their own data is all lower case).</summary>
+    public string? TraderName(string? trader) =>
+        trader != null && locales.GetLocaleDb("en").TryGetValue($"{trader} Nickname", out var name) && !string.IsNullOrWhiteSpace(name) ? name.Trim() : null;
+
+    /// <summary>The tutorial isn't a raid of the player's: she hears nothing of it and no time passes.</summary>
+    public static bool IsTutorial(string? location) =>
+        string.Equals((location ?? "").Split('.')[0], TutorialMap, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The trader travel.json puts at the roadside post.</summary>
     public bool IsPostTrader(string traderId) =>
@@ -552,7 +572,7 @@ public class TravelService(
             return [];
         }
 
-        return rules.Traders.Where(t => rules.Places.ContainsKey(t.Value) && !IsHome(t.Value)).Select(t => t.Key).ToList();
+        return rules.Traders.Where(t => rules.Places.ContainsKey(t.Value) && !IsHome(t.Value) && Met(pmc, t.Key)).Select(t => t.Key).ToList();
     }
 
     // ---------- for the client ----------
@@ -567,7 +587,8 @@ public class TravelService(
             SwitchTraders(scope, new MongoId(sessionId));
             var post = AtPost(scope);
             var listed = Rules?.Traders.Keys.ToList() ?? [];
-            var tasks = TasksOnly(scope, profileHelper.GetPmcProfile(new MongoId(sessionId)));
+            var pmc = profileHelper.GetPmcProfile(new MongoId(sessionId));
+            var tasks = TasksOnly(scope, pmc);
             return new TravelStateResponse
             {
                 Enabled = Enabled,
@@ -590,7 +611,7 @@ public class TravelService(
                 PostTrader = Rules?.Road?.PostTrader,
                 Clock = Enabled ? ClockView(Now(scope)) : null,
                 SendHome = Enabled && at != null
-                    ? listed.Where(t => string.Equals(Rules!.Traders[t], at, StringComparison.OrdinalIgnoreCase)).ToList()
+                    ? listed.Where(t => string.Equals(Rules!.Traders[t], at, StringComparison.OrdinalIgnoreCase) && Met(pmc, t)).ToList()
                     : [],
                 Together = TripState.Together(scope, Enabled),
                 TogetherName = TripState.Name(scope, Enabled),

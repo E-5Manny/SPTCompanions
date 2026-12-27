@@ -34,6 +34,11 @@ public class EndLocalRaidPatch : AbstractPatch
     [PatchPrefix]
     public static void Prefix(MongoId sessionId, EndLocalRaidRequestData request)
     {
+        if (TravelService.IsTutorial(request.ServerId))
+        {
+            return;
+        }
+
         // Her part first, if she came: it goes into the raid's own note, which is the one she answers
         var along = _runs?.AlongEnded(sessionId);
         _reports?.Record(sessionId, request, along);

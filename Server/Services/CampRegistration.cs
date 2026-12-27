@@ -118,7 +118,7 @@ public class CampRegistration(
 
         foreach (var condition in rules.Conditions.Where(c => c.Buff.Length > 0))
         {
-            buffs[condition.Buff] = condition.Buffs.Select(b => new Buff
+            buffs[condition.Buff] = condition.Buffs.Select(b => new SPTarkov.Server.Core.Models.Spt.Tables.Globals.StimulatorBuff
             {
                 BuffType = b.Type,
                 Value = b.Value,

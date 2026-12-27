@@ -20,6 +20,7 @@ import ssl
 import sys
 import time
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 import zlib
 
 ROUBLES = "5449016a4bdc2d6f028b456f"

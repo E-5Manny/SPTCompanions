@@ -14,7 +14,7 @@ public record ModMetadata : IModMetadata
     public SemanticVersioning.Version Version { get; init; } = new("1.0.0");
 
     // Matches the NuGet package version we compile against; ~ allows any 4.1.x at or above it.
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.6");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
 
     public List<string>? Incompatibilities { get; init; }
 
@@ -22,7 +22,7 @@ public record ModMetadata : IModMetadata
     // Players also need WTT-ClientCommonLib, which is what makes a zone exist in a raid.
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; } = new()
     {
-        ["com.wtt.commonlib"] = new SemanticVersioning.Range("^3.0.6"),
+        ["com.wtt.commonlib"] = new SemanticVersioning.Range("^4.0.0"),
     };
 
     public string? Url { get; init; }

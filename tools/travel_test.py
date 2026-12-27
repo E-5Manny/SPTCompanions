@@ -23,6 +23,7 @@ import secrets
 import ssl
 import sys
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 import zlib
 
 ROUBLES = "5449016a4bdc2d6f028b456f"
@@ -192,7 +193,7 @@ def main():
     if not check("travel is on and the player starts at home", home.get("enabled") and home.get("home") and home.get("at") is None, json.dumps(home)):
         return 1
     check("home raids are Ground Zero and Streets, and their neighbours Interchange and the Lab",
-          set(m.lower() for m in home["raidMaps"]) == {"sandbox", "sandbox_high", "tarkovstreets", "interchange", "laboratory"}, str(home["raidMaps"]))
+          set(m.lower() for m in home["raidMaps"]) == {"sandbox", "sandbox_high", "tarkovstreets", "interchange", "laboratory", "laboratory_dark"}, str(home["raidMaps"]))
     baseline = locked_maps()
     check("at home the server locks no map (the client locks PMC raids)", "bigmap" not in baseline and "tarkovstreets" not in baseline, str(sorted(baseline)))
     off = disabled_traders()

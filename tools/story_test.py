@@ -34,6 +34,7 @@ import ssl
 import sys
 import time
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 import uuid
 import zlib
 

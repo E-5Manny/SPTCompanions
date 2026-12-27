@@ -40,7 +40,7 @@ objective is open she sends the item again whenever the player has none.
 crudest version of the thing (the level 1 Medstation is boxes on pallets, the level 1 Lavatory a
 bucket), and her text for a level may only describe what the game shows at that level.
 
-`item`, `hideout` and `scaffold` need the game folder (default /home/manny/Games/SPT, or --game <folder>).
+`item`, `hideout` and `scaffold` need the game folder (default /home/manny/Games/SPT5, or --game <folder>).
 """
 import argparse
 import hashlib
@@ -778,7 +778,7 @@ def check_travel(travel, folder, problems):
                     problems.append(f"travel.json wake (stage {entry.get('stage')}) bySide {side}: no '{key}'")
 
 
-DEFAULT_GAME = "/home/manny/Games/SPT"
+DEFAULT_GAME = "/home/manny/Games/SPT5"
 ROAD_KINDS = ("post", "btr", "pmc", "trouble", "find", "trader", "local", "friend", "radio", "camp", "rhea")
 ROAD_OUTCOME_KEYS = {"give", "time", "turnBack", "hurt", "rob", "bars", "heal", "standing", "fatigue", "told"}
 ROAD_CHOICE_KEYS = {"text", "needs", "next", "pay", "take", "ride", "chance", "fail"} | ROAD_OUTCOME_KEYS

@@ -24,6 +24,7 @@ import ssl
 import sys
 import time
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 import zlib
 
 AK74N = "5644bd2b4bdc2d3b4c8b4572"

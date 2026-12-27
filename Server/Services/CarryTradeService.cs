@@ -135,13 +135,13 @@ public class CarryTradeService(
             var root = items[0];
             root.ParentId = container.Id;
             root.SlotId = grid;
-            root.Location = new ItemLocation
+            root.Location = new ItemLocationOrIndex(new ItemLocation
             {
                 X = slot.X,
                 Y = slot.Y,
                 R = slot.Rotation == true ? ItemRotation.Vertical : ItemRotation.Horizontal,
                 Rotation = slot.Rotation,
-            };
+            });
 
             // As the game's own stash placement does: found-in-raid as asked (never on ammo), no trader stock fields
             foreach (var item in items)
@@ -354,7 +354,7 @@ public class CarryTradeService(
         }
 
         var info = pmc.TradersInfo![traderId];
-        info.SalesSum += amount;
+        info.SalesSum += (long) Math.Round(amount ?? 0);
         traderHelper.LevelUp(traderId, pmc);
         return true;
     }

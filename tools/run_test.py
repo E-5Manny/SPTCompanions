@@ -24,6 +24,7 @@ import secrets
 import ssl
 import sys
 import urllib.request
+import wire  # noqa: F401  (SPT 5.0 request format)
 import zlib
 
 args = None
