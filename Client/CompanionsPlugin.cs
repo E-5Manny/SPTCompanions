@@ -2,7 +2,8 @@ using System;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
-using SPT.Reflection.Patching;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.Patches;
 using SPTCompanions.Client.UI;
 using UnityEngine;
@@ -10,20 +11,24 @@ using UnityEngine;
 namespace SPTCompanions.Client;
 
 [BepInPlugin(Guid, "Rhea Companion", Version)]
-[BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
+[BepInDependency("com.sptushonka.core", BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(HideoutCatHooks.CatGuid, BepInDependency.DependencyFlags.SoftDependency)]
+#if RHEA_IN_RAID
 [BepInDependency(Raid.Follow.BigBrainGuid, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(Raid.MapMarks.MapGuid, BepInDependency.DependencyFlags.SoftDependency)]
-public class CompanionsPlugin : BaseUnityPlugin
+#endif
+public class CompanionsPlugin : BasePlugin
 {
     public const string Guid = "com.e4manny.rheacompanion";
     public const string Version = "1.0.0";
 
-    internal static ManualLogSource Log;
+    internal static new ManualLogSource Log;
     internal static ConfigEntry<KeyboardShortcut> OpenShortcut;
     internal static ConfigEntry<bool> ShowMenuButton;
     internal static ConfigEntry<bool> ShowTaskBarButton;
     internal static ConfigEntry<bool> ShowChatBubble;
+    internal static ConfigEntry<KeyboardShortcut> SpotKey;
+#if RHEA_IN_RAID
     internal static ConfigEntry<bool> RaidReshape;
     internal static ConfigEntry<string> RaidReshapePreset;
     internal static ConfigEntry<bool> RaidOrbit;
@@ -41,12 +46,11 @@ public class CompanionsPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> RaidStims;
     internal static ConfigEntry<bool> RaidHealPanel;
     internal static ConfigEntry<KeyboardShortcut> RaidTalkKey;
-    internal static ConfigEntry<KeyboardShortcut> SpotKey;
-    internal static ConfigEntry<bool> HangDumps;
+#endif
 
-    private void Awake()
+    public override void Load()
     {
-        Log = Logger;
+        Log = base.Log;
 
         OpenShortcut = Config.Bind("General", "Open Companions", new KeyboardShortcut(KeyCode.F7),
             "Opens the Companions screen from the main menu.");
@@ -58,6 +62,7 @@ public class CompanionsPlugin : BaseUnityPlugin
         ShowChatBubble = Config.Bind("General", "Show chat bubble", true,
             "Shows a chat bubble over the menus when a story character is waiting to talk to you. Click it to open the conversation.");
 
+#if RHEA_IN_RAID
         RaidReshape = Config.Bind("Rhea in raid", "Fem Reshape her like a player", true,
             "With Fem Reshape Everything: her body is reshaped like another player's, with the preset below. Off: Fem Reshape treats her as any PMC bot "
             + "(reshaped only with its \"PMC bots\" switch on).");
@@ -100,48 +105,16 @@ public class CompanionsPlugin : BaseUnityPlugin
 
         RaidTalkKey = Config.Bind("Rhea in raid", "Key: talk to her", new KeyboardShortcut(KeyCode.F),
             "Where she has something to say about a place, she comes over and you talk; the raid is paused meanwhile. Also in the menu when you look at her. With something else under the crosshair the key is the game's.");
+#endif
         SpotKey = Config.Bind("Debug", "Key: note this spot", new KeyboardShortcut(KeyCode.F9),
             "In a raid: writes where you stand and which way you face to BepInEx/RheaSpots.log. For marking where her scenes happen.");
 
-        HangDumps = Config.Bind("Debug", "Dump threads when the game hangs", true,
-            "When the game draws no frame for 20 seconds, ask Mono to write every thread's stack to BepInEx/RheaHangDumps "
-            + "(at most three times a session). Changes nothing in the game; for finding freezes. Read at game start.");
-        if (HangDumps.Value)
-        {
-            try
-            {
-                Util.HangWatch.Start(BepInEx.Paths.BepInExRootPath);
-                Log.LogInfo($"Hang watch: on; a freeze of 20 s writes thread dumps into {Util.HangWatch.Folder}");
-            }
-            catch (Exception ex)
-            {
-                Log.LogWarning($"Hang watch: couldn't start: {ex.Message}");
-            }
-        }
-
         WinterDecalFix.Init();
-        new MenuScreenAwakePatch().Enable();
-        new MenuTaskBarAwakePatch().Enable();
-        new InputBlockPatch().Enable();
-        try
-        {
-            new ProductionEnergyPatch().Enable();
-        }
-        catch (Exception ex)
-        {
-            // Crafts only keep their own speed
-            Log.LogWarning($"Couldn't hook the hideout's craft timers: {ex.Message}");
-        }
-
-        try
-        {
-            new RaidStartedPatch().Enable();
-        }
-        catch (Exception ex)
-        {
-            // Only the story's touches to the maps are lost
-            Log.LogWarning($"Couldn't hook the start of a raid: {ex.Message}");
-        }
+        Hook(new MenuScreenAwakePatch(), "the main menu (the hotkey still opens her screen)");
+        Hook(new MenuTaskBarAwakePatch(), "the taskbar");
+        Hook(new InputBlockPatch(), "the game's hotkeys (typing to her may trigger them)");
+        Hook(new ProductionEnergyPatch(), "the hideout's craft timers (crafts keep their own speed)");
+        Hook(new RaidStartedPatch(), "the start of a raid (the story's touches to the maps are lost)");
 
         // Travel: each hook on its own, so one the game has changed doesn't take the others with it
         Hook(new TraderScreenOpenPatch(), "the trader screen");
@@ -157,9 +130,9 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new CarriedMoneyPatch(), "the trade screen's money");
         Hook(new CarriedTradeGridsPatch(), "the trade screen's gear");
         Hook(new CarriedTradeGridsClosePatch(), "the trade screen closing");
-        Hook(new QuestHandoverItemsPatch(), "the items a task hand-in offers");
+        Hook(new QuestHandoverSourcePatch(), "where a task hand-in looks for items");
         Hook(new QuestHandoverWeaponsPatch(), "the guns a task hand-in offers");
-        Hook(new QuestHandoverMoneyButtonPatch(), "a task's money hand-in button");
+        Hook(new QuestHandoverWeaponButtonPatch(), "a gun hand-in's button");
         Hook(new FleaSearchAwayPatch(), "the flea market's searches");
         Hook(new FleaOfferAwayPatch(), "an item's flea market offer");
         Hook(new CarryLimitAwayPatch(), "the carry limit of figurines away");
@@ -167,10 +140,10 @@ public class CompanionsPlugin : BaseUnityPlugin
         Hook(new TraderTasksOnlyPatch(), "a trader open for tasks only");
         Hook(new QuestHandoverElsewherePatch(), "hand-ins with a trader who isn't here");
         Hook(new InsurersTasksOnlyPatch(), "the insurers list");
-        Hook(new SkipInsuranceWithNoInsurersPatch(), "the insurance screen with nobody to insure with");
         Hook(new RepairersTasksOnlyPatch(), "the repairers list");
 
         HideoutCatHooks.Init();
+#if RHEA_IN_RAID
         Raid.MapMarks.Hook(new HarmonyLib.Harmony(Guid + ".map"));
 
         // Rhea in raid: each hook on its own; without the death and raid-end hooks she isn't asked for
@@ -210,6 +183,10 @@ public class CompanionsPlugin : BaseUnityPlugin
         {
             Raid.Follow.Disable("a game hook she needs failed");
         }
+#endif
+
+        // Everything that runs each frame: a plugin is no Unity component any more, so it has one of its own
+        AddComponent<Heart>();
 
         Log.LogInfo($"Companions {Version} loaded");
     }
@@ -222,10 +199,11 @@ public class CompanionsPlugin : BaseUnityPlugin
         }
         catch (Exception ex)
         {
-            Log.LogWarning($"Travel: couldn't hook {what}: {ex.Message}");
+            Log.LogWarning($"Couldn't hook {what}: {ex.Message}");
         }
     }
 
+#if RHEA_IN_RAID
     private static bool HookRaid(ModulePatch patch, string what)
     {
         try
@@ -239,10 +217,11 @@ public class CompanionsPlugin : BaseUnityPlugin
             return false;
         }
     }
+#endif
 
-    private void Update()
+    /// <summary>Runs every frame, from <see cref="Heart"/>.</summary>
+    internal static void Tick()
     {
-        Util.HangWatch.Beat();
         MenuHooks.SyncWithMenu();
         TaskBarHooks.Sync();
         AttentionBubble.Tick();
@@ -250,13 +229,41 @@ public class CompanionsPlugin : BaseUnityPlugin
         Travel.Tick();
         KitScreen.Tick();
         HideoutCatHooks.Tick();
+#if RHEA_IN_RAID
         Raid.Along.Tick();
         Raid.TalkPause.Tick();
+#endif
         Raid.SpotNotes.Tick();
 
         if (OpenShortcut.Value.IsDown() && MenuHooks.IsMainMenuVisible && !CompanionScreen.IsOpen)
         {
             CompanionScreen.Open();
+        }
+    }
+}
+
+/// <summary>The mod's one always-running component. An error is logged once per message, not once per frame.</summary>
+public class Heart : MonoBehaviour
+{
+    private string _last;
+
+    public Heart(IntPtr pointer) : base(pointer)
+    {
+    }
+
+    private void Update()
+    {
+        try
+        {
+            CompanionsPlugin.Tick();
+        }
+        catch (Exception ex)
+        {
+            if (_last != ex.Message)
+            {
+                _last = ex.Message;
+                CompanionsPlugin.Log.LogError($"Each frame: {ex}");
+            }
         }
     }
 }

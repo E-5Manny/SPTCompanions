@@ -6,7 +6,7 @@ using EFT.HealthSystem;
 using EFT.Interactive;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SPTCompanions.Client.Raid;
 

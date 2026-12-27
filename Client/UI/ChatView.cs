@@ -154,7 +154,7 @@ public class ChatView
         UIKit.HStack(composer, 10, null, controlHeight: true, expandHeight: true);
         _composerSize = UIKit.Layout(composer, minHeight: ComposerMinHeight, preferredHeight: ComposerMinHeight);
         _input = UIKit.Input(composer, "Say something...", multiline: true, height: ComposerMinHeight, characterLimit: 4000);
-        _input.onValidateInput = OnValidateInput;
+        _input.onValidateInput = new Func<string, int, char, char>(OnValidateInput);
         _input.onValueChanged.AddListener(_ => ResizeComposer());
         _sendButton = UIKit.Button(composer, "Send", () => _sendRequested = true, ButtonStyle.Primary, height: ComposerMinHeight, width: 132);
 
@@ -1374,7 +1374,7 @@ public class ChatView
 
         var input = UIKit.Input(bubble, "", multiline: true, height: ComposerMinHeight, characterLimit: 4000);
         input.text = message.Text;
-        input.onValidateInput = OnValidateEdit;
+        input.onValidateInput = new Func<string, int, char, char>(OnValidateEdit);
         input.onValueChanged.AddListener(_ => FitInput(input, ComposerMinHeight, 420f));
 
         var buttons = UIKit.Node("EditButtons", bubble);

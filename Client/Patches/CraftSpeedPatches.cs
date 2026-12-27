@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT.Hideout;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.Net;
 using UnityEngine;
 
@@ -18,8 +18,6 @@ namespace SPTCompanions.Client.Patches;
 /// </summary>
 public static class CraftSpeed
 {
-    private static readonly FieldInfo AreaProducersField = AccessTools.Field(typeof(ProductionController), "_areaProducers");
-
     private static ProductionController _controller;
     private static bool? _energy;
     private static int _area = -1;
@@ -101,7 +99,7 @@ public static class CraftSpeed
     {
         _controller = controller;
         _energy = isEnergyOn;
-        if (_area < 0 || _speed <= 1f || !(AreaProducersField?.GetValue(controller) is IDictionary<AreaData, List<ItemsProducerBase>> areas))
+        if (_area < 0 || _speed <= 1f || !(controller._areaProducers is { } areas))
         {
             return;
         }

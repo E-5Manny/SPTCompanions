@@ -16,6 +16,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class ShareWindow : MonoBehaviour
 {
+    public ShareWindow(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private static ShareWindow Instance;
     private static int _closedFrame = -100;
 

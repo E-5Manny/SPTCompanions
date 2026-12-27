@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using EFT.InputSystem;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.UI;
 using TMPro;
 using UnityEngine;
@@ -16,15 +16,6 @@ namespace SPTCompanions.Client.Patches;
 /// <summary>Shared state for the main-menu integration.</summary>
 public static class MenuHooks
 {
-    private static readonly FieldInfo HideoutButtonField = AccessTools.Field(typeof(MenuScreen), "_hideoutButton");
-    private static readonly FieldInfo TradeButtonField = AccessTools.Field(typeof(MenuScreen), "_tradeButton");
-    private static readonly FieldInfo ExitButtonField = AccessTools.Field(typeof(MenuScreen), "_exitButton");
-    private static readonly FieldInfo HeaderLabelField = AccessTools.Field(typeof(DefaultUIButton), "_headerLabel");
-    private static readonly FieldInfo OnClickField = AccessTools.Field(typeof(DefaultUIButton), "OnClick");
-    private static readonly FieldInfo FontSizeField = AccessTools.Field(typeof(DefaultUIButton), "_fontSize");
-    private static readonly MethodInfo SetRawTextMethod =
-        AccessTools.Method(typeof(DefaultUIButton), "SetRawText", new[] { typeof(string), typeof(int) });
-
     internal static MenuScreen Menu;
     internal static GameObject CompanionButton;
     private static DefaultUIButton _hideoutButton;
@@ -44,7 +35,7 @@ public static class MenuHooks
     internal static void InjectButton(MenuScreen menu)
     {
         Menu = menu;
-        var template = HideoutButtonField?.GetValue(menu) as DefaultUIButton;
+        var template = menu._hideoutButton;
         if (template == null)
         {
             CompanionsPlugin.Log.LogWarning("Hideout button not found; use the hotkey to open Companions.");
@@ -65,9 +56,8 @@ public static class MenuHooks
 
         // Detach anything the template was wired to outside of itself (e.g. "open hideout").
         // Listeners pointing inside the clone (hover sounds, animations) are kept.
-        // Members are accessed by reflection so this compiles against the stock (non-publicized) game assembly.
         var button = clone.GetComponent<DefaultUIButton>();
-        if (OnClickField?.GetValue(button) is UnityEvent onClick)
+        if (button.OnClick is { } onClick)
         {
             Retarget(onClick, clone);
             onClick.AddListener(CompanionScreen.Open); // Open() is idempotent, so double wiring is harmless
@@ -95,8 +85,8 @@ public static class MenuHooks
     {
         var hideout = (RectTransform)template.transform;
         var grouped = hideout.parent.GetComponent<LayoutGroup>() != null;
-        var trade = (TradeButtonField?.GetValue(menu) as DefaultUIButton)?.transform;
-        var exit = (ExitButtonField?.GetValue(menu) as DefaultUIButton)?.transform;
+        var trade = menu._tradeButton != null ? menu._tradeButton.transform : null;
+        var exit = menu._exitButton != null ? menu._exitButton.transform : null;
 
         // One slot = the distance from TRADERS to HIDEOUT. If they aren't stacked the way we expect,
         // fall back to the button's own height plus a small gap.
@@ -141,15 +131,14 @@ public static class MenuHooks
 
     internal static void SetLabel(DefaultUIButton button, string text)
     {
-        var size = FontSizeField?.GetValue(button) is int fontSize ? fontSize : 0;
-        if (SetRawTextMethod != null && size > 0)
+        if (button._fontSize > 0)
         {
-            SetRawTextMethod.Invoke(button, new object[] { text, size });
+            button.SetRawText(text, button._fontSize);
             return;
         }
 
         // Fallback: write the label directly
-        var label = HeaderLabelField?.GetValue(button) as TextMeshProUGUI ?? button.GetComponentInChildren<TextMeshProUGUI>(true);
+        var label = button._headerLabel != null ? button._headerLabel : button.GetComponentInChildren<TextMeshProUGUI>(true);
         if (label != null)
         {
             label.text = text;
@@ -160,7 +149,7 @@ public static class MenuHooks
     /// A copy of one of the game's buttons next to it (at <paramref name="index"/> among its siblings), with
     /// only our click on it: the copy's own serialized listeners that point outside it are switched off.
     /// </summary>
-    internal static DefaultUIButton CloneButton(DefaultUIButton template, string name, int index, UnityAction click)
+    internal static DefaultUIButton CloneButton(DefaultUIButton template, string name, int index, Action click)
     {
         var clone = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent, false);
         clone.name = name;
@@ -206,7 +195,7 @@ public static class MenuHooks
             return;
         }
 
-        var label = HeaderLabelField?.GetValue(template) as TextMeshProUGUI ?? template.GetComponentInChildren<TextMeshProUGUI>(true);
+        var label = template._headerLabel != null ? template._headerLabel : template.GetComponentInChildren<TextMeshProUGUI>(true);
         Theme.Font = label != null ? label.font : null;
 
         Theme.EnsureFont();
@@ -265,15 +254,16 @@ public class MenuScreenAwakePatch : ModulePatch
 public class InputBlockPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
-        AccessTools.Method(AccessTools.TypeByName("EFT.InputSystem.InputNodeAbstract"), "TranslateInput");
+        AccessTools.Method(typeof(InputNodeAbstract), nameof(InputNodeAbstract.TranslateInput));
 
     [PatchPrefix]
-    public static void Prefix(object __instance, List<ECommand> commands, ref float[] axes)
+    public static void Prefix(InputNodeAbstract __instance, Il2CppSystem.Collections.Generic.List<ECommand> commands, ref Il2CppStructArray<float> axes)
     {
         if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput || ShareWindow.BlocksInput || OrderWindow.BlocksInput) && commands != null && IsInputTree(__instance))
         {
             commands.Clear();
         }
+#if RHEA_IN_RAID
         else if (Raid.Talk.SwallowsInput && IsInputTree(__instance))
         {
             // Talking with her, the raid paused: the keys and the mouse answer her, nothing reaches the player
@@ -289,19 +279,9 @@ public class InputBlockPatch : ModulePatch
             // player can still walk
             Raid.CommandWheel.Filter(commands, axes);
         }
+#endif
     }
 
     /// <summary>Only act at the root of the input tree (InputTree), not on every child node.</summary>
-    private static bool IsInputTree(object instance)
-    {
-        for (var type = instance?.GetType(); type != null; type = type.BaseType)
-        {
-            if (type.Name == "InputTree")
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool IsInputTree(InputNodeAbstract instance) => instance is InputTree;
 }

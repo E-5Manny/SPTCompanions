@@ -5,6 +5,7 @@
 #   ./build.sh "/path/to/SPT game folder" --install  # also copy into the game folder
 #
 # Optional: SERVER_FOLDER=SomethingElse ./build.sh ...   (default: SPT_Runtime)
+#           WTT_SERVER_LIB=/path/WTT-ServerCommonLib.dll    (default: the one in the game folder's server mods)
 set -euo pipefail
 
 GAME_PATH="${1:?Usage: ./build.sh <game folder> [--install]}"
@@ -13,18 +14,20 @@ SERVER_FOLDER="${SERVER_FOLDER:-SPT_Runtime}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 MOD_FOLDER="e4manny-rhea-companion"
 VERSION="1.0.0"
+SPT="spt5.0"
 
-if [[ ! -f "$GAME_PATH/EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll" ]]; then
-  echo "Couldn't find EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll under '$GAME_PATH'." >&2
+if [[ ! -f "$GAME_PATH/GameAssembly.dll" ]]; then
+  echo "Couldn't find GameAssembly.dll under '$GAME_PATH'. This version of the mod is for SPT 5.0." >&2
   exit 1
 fi
 
 echo "==> Building server mod"
 # SptPath is where the server project finds WTT-ServerCommonLib, which it is compiled against
-dotnet build "$ROOT/Server/SPTCompanions.Server.csproj" -c Release -p:SptPath="$GAME_PATH" -p:SptServerFolder="$SERVER_FOLDER"
+dotnet build "$ROOT/Server/SPTCompanions.Server.csproj" -c Release -p:SptPath="$GAME_PATH" -p:SptServerFolder="$SERVER_FOLDER" \
+  ${WTT_SERVER_LIB:+-p:WttServerLib="$WTT_SERVER_LIB"}
 
 echo "==> Building client plugin"
-dotnet build "$ROOT/Client/SPTCompanions.Client.csproj" -c Release -p:EFTPath="$GAME_PATH"
+dotnet build "$ROOT/Client/SPTCompanions.Client.csproj" -c Release
 
 STAGE="$ROOT/Release/stage"
 rm -rf "$STAGE"
@@ -39,7 +42,7 @@ cp -r "$ROOT/Server/db" "$SERVER_OUT/"
 cp "$ROOT/README.md" "$SERVER_OUT/"
 cp "$ROOT/Client/bin/Release/SPTCompanions.Client.dll" "$CLIENT_OUT/"
 
-ZIP="$ROOT/Release/$MOD_FOLDER-$VERSION.zip"
+ZIP="$ROOT/Release/$MOD_FOLDER-$VERSION-$SPT.zip"
 rm -f "$ZIP"
 (cd "$STAGE" && zip -qr "$ZIP" .)
 echo "Created $ZIP"

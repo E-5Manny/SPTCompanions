@@ -440,6 +440,12 @@ public class RunsView
             return;
         }
 
+#if !RHEA_IN_RAID
+        // This client can't bring her into a raid, whatever the server would say
+        along.Open = false;
+        along.Reason = "Not on SPT 5.0 yet: coming into raids with you is still being moved over. Everything else about her works.";
+#endif
+
         var asked = _state.Pending == AlongKind;
         var panel = Panel("Along", horizontal: true);
         if (asked)

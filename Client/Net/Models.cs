@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using Newtonsoft.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace SPTCompanions.Client.Net
 {
@@ -7,85 +8,85 @@ namespace SPTCompanions.Client.Net
 
     public class ApiResult
     {
-        [JsonProperty("ok")] public bool Ok;
-        [JsonProperty("error")] public string Error;
-        [JsonProperty("code")] public string Code;
+        [JsonPropertyName("ok")] public bool Ok;
+        [JsonPropertyName("error")] public string Error;
+        [JsonPropertyName("code")] public string Code;
     }
 
     public class Companion
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("callsign")] public string Callsign = "";
-        [JsonProperty("tagline")] public string Tagline = "";
-        [JsonProperty("personality")] public string Personality = "";
-        [JsonProperty("traits")] public List<string> Traits = new List<string>();
-        [JsonProperty("scenario")] public string Scenario = "";
-        [JsonProperty("speechStyle")] public string SpeechStyle = "";
-        [JsonProperty("exampleDialogue")] public string ExampleDialogue = "";
-        [JsonProperty("greeting")] public string Greeting = "";
-        [JsonProperty("memory")] public string Memory = "";
-        [JsonProperty("portraitVersion")] public int PortraitVersion;
-        [JsonProperty("portraitFile")] public string PortraitFile;
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("callsign")] public string Callsign = "";
+        [JsonPropertyName("tagline")] public string Tagline = "";
+        [JsonPropertyName("personality")] public string Personality = "";
+        [JsonPropertyName("traits")] public List<string> Traits = new List<string>();
+        [JsonPropertyName("scenario")] public string Scenario = "";
+        [JsonPropertyName("speechStyle")] public string SpeechStyle = "";
+        [JsonPropertyName("exampleDialogue")] public string ExampleDialogue = "";
+        [JsonPropertyName("greeting")] public string Greeting = "";
+        [JsonPropertyName("memory")] public string Memory = "";
+        [JsonPropertyName("portraitVersion")] public int PortraitVersion;
+        [JsonPropertyName("portraitFile")] public string PortraitFile;
 
         // Server-owned: set for characters that ship with the mod
-        [JsonProperty("builtIn")] public string BuiltIn;
-        [JsonProperty("cardVersion")] public int CardVersion;
-        [JsonProperty("storyStage")] public int StoryStage;
+        [JsonPropertyName("builtIn")] public string BuiltIn;
+        [JsonPropertyName("cardVersion")] public int CardVersion;
+        [JsonPropertyName("storyStage")] public int StoryStage;
     }
 
     public class CompanionSummary
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("callsign")] public string Callsign;
-        [JsonProperty("tagline")] public string Tagline;
-        [JsonProperty("portraitVersion")] public int PortraitVersion;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("callsign")] public string Callsign;
+        [JsonPropertyName("tagline")] public string Tagline;
+        [JsonPropertyName("portraitVersion")] public int PortraitVersion;
     }
 
     public class TraitDefinition
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("label")] public string Label;
-        [JsonProperty("description")] public string Description;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("label")] public string Label;
+        [JsonPropertyName("description")] public string Description;
     }
 
     public class ServiceStatus
     {
-        [JsonProperty("aiConfigured")] public bool AiConfigured;
-        [JsonProperty("model")] public string Model;
-        [JsonProperty("provider")] public string Provider;
-        [JsonProperty("problem")] public string Problem;
+        [JsonPropertyName("aiConfigured")] public bool AiConfigured;
+        [JsonPropertyName("model")] public string Model;
+        [JsonPropertyName("provider")] public string Provider;
+        [JsonPropertyName("problem")] public string Problem;
     }
 
     /// <summary>The player as they describe themselves on the PROFILE tab. An empty name means the PMC's nickname.</summary>
     public class PlayerProfile
     {
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("gender")] public string Gender = "";
-        [JsonProperty("pronouns")] public string Pronouns = "";
-        [JsonProperty("age")] public string Age = "";
-        [JsonProperty("appearance")] public string Appearance = "";
-        [JsonProperty("background")] public string Background = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("gender")] public string Gender = "";
+        [JsonPropertyName("pronouns")] public string Pronouns = "";
+        [JsonPropertyName("age")] public string Age = "";
+        [JsonPropertyName("appearance")] public string Appearance = "";
+        [JsonPropertyName("background")] public string Background = "";
     }
 
     public class PlayerResponse : ApiResult
     {
-        [JsonProperty("player")] public PlayerProfile Player = new PlayerProfile();
-        [JsonProperty("playerName")] public string PlayerName;
+        [JsonPropertyName("player")] public PlayerProfile Player = new PlayerProfile();
+        [JsonPropertyName("playerName")] public string PlayerName;
     }
 
     public class BootstrapResponse : ApiResult
     {
-        [JsonProperty("modVersion")] public string ModVersion;
-        [JsonProperty("status")] public ServiceStatus Status = new ServiceStatus();
+        [JsonPropertyName("modVersion")] public string ModVersion;
+        [JsonPropertyName("status")] public ServiceStatus Status = new ServiceStatus();
         // The name she knows the player by (the profile's, else the PMC's), the PMC's own, and the profile
-        [JsonProperty("playerName")] public string PlayerName;
-        [JsonProperty("nickname")] public string Nickname;
-        [JsonProperty("player")] public PlayerProfile Player = new PlayerProfile();
-        [JsonProperty("traits")] public List<TraitDefinition> Traits = new List<TraitDefinition>();
-        [JsonProperty("companions")] public List<CompanionSummary> Companions = new List<CompanionSummary>();
-        [JsonProperty("activeCompanionId")] public string ActiveCompanionId;
+        [JsonPropertyName("playerName")] public string PlayerName;
+        [JsonPropertyName("nickname")] public string Nickname;
+        [JsonPropertyName("player")] public PlayerProfile Player = new PlayerProfile();
+        [JsonPropertyName("traits")] public List<TraitDefinition> Traits = new List<TraitDefinition>();
+        [JsonPropertyName("companions")] public List<CompanionSummary> Companions = new List<CompanionSummary>();
+        [JsonPropertyName("activeCompanionId")] public string ActiveCompanionId;
     }
 
     public static class AttentionKinds
@@ -98,39 +99,39 @@ namespace SPTCompanions.Client.Net
     public class AttentionResponse : ApiResult
     {
         // Null when nobody is waiting
-        [JsonProperty("from")] public CompanionSummary From;
-        [JsonProperty("kind")] public string Kind;
+        [JsonPropertyName("from")] public CompanionSummary From;
+        [JsonPropertyName("kind")] public string Kind;
 
         // Names this one thing, to tell a new one from one already shown
-        [JsonProperty("key")] public string Key;
-        [JsonProperty("sceneId")] public string SceneId;
+        [JsonPropertyName("key")] public string Key;
+        [JsonPropertyName("sceneId")] public string SceneId;
     }
 
     public class CompanionResponse : ApiResult
     {
-        [JsonProperty("companion")] public Companion Companion;
+        [JsonPropertyName("companion")] public Companion Companion;
     }
 
     public class PortraitResponse : ApiResult
     {
-        [JsonProperty("companionId")] public string CompanionId;
-        [JsonProperty("version")] public int Version;
-        [JsonProperty("dataBase64")] public string DataBase64;
+        [JsonPropertyName("companionId")] public string CompanionId;
+        [JsonPropertyName("version")] public int Version;
+        [JsonPropertyName("dataBase64")] public string DataBase64;
     }
 
     public class PortraitChoicesResponse : ApiResult
     {
-        [JsonProperty("companionId")] public string CompanionId;
-        [JsonProperty("choices")] public List<PortraitChoice> Choices = new List<PortraitChoice>();
+        [JsonPropertyName("companionId")] public string CompanionId;
+        [JsonPropertyName("choices")] public List<PortraitChoice> Choices = new List<PortraitChoice>();
     }
 
     /// <summary>One of her portraits. Without an id: the one that goes with what she wears.</summary>
     public class PortraitChoice
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("picked")] public bool Picked;
-        [JsonProperty("dataBase64")] public string DataBase64;
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("picked")] public bool Picked;
+        [JsonPropertyName("dataBase64")] public string DataBase64;
     }
 
     public static class Roles
@@ -142,74 +143,74 @@ namespace SPTCompanions.Client.Net
 
     public class ChatMessage
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("role")] public string Role;
-        [JsonProperty("text")] public string Text;
-        [JsonProperty("createdAt")] public long CreatedAt;
-        [JsonProperty("clientMessageId")] public string ClientMessageId;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("role")] public string Role;
+        [JsonPropertyName("text")] public string Text;
+        [JsonPropertyName("createdAt")] public long CreatedAt;
+        [JsonPropertyName("clientMessageId")] public string ClientMessageId;
 
         // True for lines from a scripted scene
-        [JsonProperty("scripted")] public bool Scripted;
+        [JsonPropertyName("scripted")] public bool Scripted;
 
         // True for a note that only marks the time ("Day 12 · 21:40")
-        [JsonProperty("divider")] public bool Divider;
+        [JsonPropertyName("divider")] public bool Divider;
 
         // True for the player's debrief: the trip home told in one go, a heading line and then one per thing
-        [JsonProperty("debrief")] public bool Debrief;
+        [JsonPropertyName("debrief")] public bool Debrief;
 
         // The story clock when it was said (minutes since Day 1, 00:00); null on messages from before the clock
-        [JsonProperty("storyAt")] public long? StoryAt;
+        [JsonPropertyName("storyAt")] public long? StoryAt;
 
         // Said over the radio, the player away from home
-        [JsonProperty("radio")] public bool Radio;
+        [JsonPropertyName("radio")] public bool Radio;
     }
 
     public class SceneChoice
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("text")] public string Text;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("text")] public string Text;
     }
 
     /// <summary>A scripted moment waiting for the player: the replies they can pick from.</summary>
     public class SceneView
     {
-        [JsonProperty("sceneId")] public string SceneId;
-        [JsonProperty("nodeId")] public string NodeId;
-        [JsonProperty("choices")] public List<SceneChoice> Choices = new List<SceneChoice>();
+        [JsonPropertyName("sceneId")] public string SceneId;
+        [JsonPropertyName("nodeId")] public string NodeId;
+        [JsonPropertyName("choices")] public List<SceneChoice> Choices = new List<SceneChoice>();
     }
 
     public class SceneChooseResponse : ApiResult
     {
-        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
-        [JsonProperty("scene")] public SceneView Scene;
+        [JsonPropertyName("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
+        [JsonPropertyName("scene")] public SceneView Scene;
 
         // One per message: the spot in the map that line waits for in the raid, or null
-        [JsonProperty("spots")] public List<SceneSpot> Spots = new List<SceneSpot>();
+        [JsonPropertyName("spots")] public List<SceneSpot> Spots = new List<SceneSpot>();
     }
 
     // A place in the map where part of a scene happens
     public class SceneSpot
     {
-        [JsonProperty("label")] public string Label;
-        [JsonProperty("way")] public string Way;
-        [JsonProperty("x")] public float? X;
-        [JsonProperty("y")] public float? Y;
-        [JsonProperty("z")] public float? Z;
-        [JsonProperty("radius")] public float Radius = 6f;
+        [JsonPropertyName("label")] public string Label;
+        [JsonPropertyName("way")] public string Way;
+        [JsonPropertyName("x")] public float? X;
+        [JsonPropertyName("y")] public float? Y;
+        [JsonPropertyName("z")] public float? Z;
+        [JsonPropertyName("radius")] public float Radius = 6f;
     }
 
     // The scenes she has for the raid under way, each with where it starts (or goes on)
     public class RaidScenesResponse : ApiResult
     {
-        [JsonProperty("companionId")] public string CompanionId;
-        [JsonProperty("scenes")] public List<RaidScene> Scenes = new List<RaidScene>();
+        [JsonPropertyName("companionId")] public string CompanionId;
+        [JsonPropertyName("scenes")] public List<RaidScene> Scenes = new List<RaidScene>();
     }
 
     public class RaidScene
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("spot")] public SceneSpot Spot;
-        [JsonProperty("resume")] public bool Resume;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("spot")] public SceneSpot Spot;
+        [JsonPropertyName("resume")] public bool Resume;
     }
 
     public static class JobStates
@@ -221,109 +222,109 @@ namespace SPTCompanions.Client.Net
 
     public class ChatMessageResponse : ApiResult
     {
-        [JsonProperty("message")] public ChatMessage Message;
+        [JsonPropertyName("message")] public ChatMessage Message;
     }
 
     public class ChatJobResponse : ApiResult
     {
-        [JsonProperty("clientMessageId")] public string ClientMessageId;
-        [JsonProperty("state")] public string State;
-        [JsonProperty("userMessage")] public ChatMessage UserMessage;
-        [JsonProperty("reply")] public ChatMessage Reply;
+        [JsonPropertyName("clientMessageId")] public string ClientMessageId;
+        [JsonPropertyName("state")] public string State;
+        [JsonPropertyName("userMessage")] public ChatMessage UserMessage;
+        [JsonPropertyName("reply")] public ChatMessage Reply;
     }
 
     /// <summary>One part of what her kit is worth, out of the points that part can give.</summary>
     public class KitPart
     {
-        [JsonProperty("label")] public string Label;
-        [JsonProperty("points")] public float Points;
-        [JsonProperty("max")] public float Max;
-        [JsonProperty("note")] public string Note;
+        [JsonPropertyName("label")] public string Label;
+        [JsonPropertyName("points")] public float Points;
+        [JsonPropertyName("max")] public float Max;
+        [JsonPropertyName("note")] public string Note;
     }
 
     /// <summary>Something she can be asked to look for.</summary>
     public class RunType
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("blurb")] public string Blurb;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("blurb")] public string Blurb;
     }
 
     /// <summary>Something the story has given her that makes every run go better.</summary>
     public class RunPerk
     {
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("blurb")] public string Blurb;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("blurb")] public string Blurb;
     }
 
     /// <summary>Her chances for one kind of run at one place, with the kit she has now, in percent.</summary>
     public class RunChance
     {
-        [JsonProperty("type")] public string Type;
-        [JsonProperty("haulChance")] public int HaulChance;
-        [JsonProperty("hurtChance")] public int HurtChance;
+        [JsonPropertyName("type")] public string Type;
+        [JsonPropertyName("haulChance")] public int HaulChance;
+        [JsonPropertyName("hurtChance")] public int HurtChance;
     }
 
     /// <summary>An item that is, or could be put, on her wish list.</summary>
     public class RunWish
     {
-        [JsonProperty("tpl")] public string Tpl;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("price")] public long Price;
+        [JsonPropertyName("tpl")] public string Tpl;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("price")] public long Price;
     }
 
     /// <summary>The chance of one wanted item on a haul at one place, in percent.</summary>
     public class RunWishChance
     {
-        [JsonProperty("tpl")] public string Tpl;
-        [JsonProperty("chance")] public int Chance;
+        [JsonPropertyName("tpl")] public string Tpl;
+        [JsonPropertyName("chance")] public int Chance;
     }
 
     public class RunItemSearchResponse : ApiResult
     {
-        [JsonProperty("items")] public List<RunWish> Items = new List<RunWish>();
+        [JsonPropertyName("items")] public List<RunWish> Items = new List<RunWish>();
     }
 
     /// <summary>A key that opens something at a place, and whether she has it.</summary>
     public class RunKey
     {
-        [JsonProperty("tpl")] public string Tpl;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("carried")] public bool Carried;
+        [JsonPropertyName("tpl")] public string Tpl;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("carried")] public bool Carried;
 
         // Uses left on the one she carries; -1 for a key that never wears out
-        [JsonProperty("usesLeft")] public int UsesLeft;
+        [JsonPropertyName("usesLeft")] public int UsesLeft;
 
         // Another key she must also carry for this one to be any use, while she doesn't; null otherwise
-        [JsonProperty("needs")] public string Needs;
+        [JsonPropertyName("needs")] public string Needs;
     }
 
     /// <summary>Somewhere she can be sent, or can't yet, or won't.</summary>
     public class RunPlace
     {
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("blurb")] public string Blurb;
-        [JsonProperty("open")] public bool Open;
-        [JsonProperty("runsToOpen")] public int RunsToOpen;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("blurb")] public string Blurb;
+        [JsonPropertyName("open")] public bool Open;
+        [JsonPropertyName("runsToOpen")] public int RunsToOpen;
 
         // Her answer when she will never go there; null for anywhere she does go
-        [JsonProperty("refuses")] public string Refuses;
+        [JsonPropertyName("refuses")] public string Refuses;
 
         // How dangerous and how rich it is next to the other places, 0 to 100
-        [JsonProperty("risk")] public int Risk;
-        [JsonProperty("loot")] public int Loot;
-        [JsonProperty("chances")] public List<RunChance> Chances = new List<RunChance>();
-        [JsonProperty("keys")] public List<RunKey> Keys = new List<RunKey>();
-        [JsonProperty("wishes")] public List<RunWishChance> Wishes = new List<RunWishChance>();
+        [JsonPropertyName("risk")] public int Risk;
+        [JsonPropertyName("loot")] public int Loot;
+        [JsonPropertyName("chances")] public List<RunChance> Chances = new List<RunChance>();
+        [JsonPropertyName("keys")] public List<RunKey> Keys = new List<RunKey>();
+        [JsonPropertyName("wishes")] public List<RunWishChance> Wishes = new List<RunWishChance>();
     }
 
     public class RunInjury
     {
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("raidsLeft")] public int RaidsLeft;
-        [JsonProperty("hideoutBonus")] public int HideoutBonus;
-        [JsonProperty("canTreat")] public bool CanTreat;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("raidsLeft")] public int RaidsLeft;
+        [JsonPropertyName("hideoutBonus")] public int HideoutBonus;
+        [JsonPropertyName("canTreat")] public bool CanTreat;
     }
 
     public static class RunOutcomes
@@ -336,26 +337,26 @@ namespace SPTCompanions.Client.Net
     /// <summary>One line of a run report: an item, how many, and a word on what happened to it.</summary>
     public class RunItem
     {
-        [JsonProperty("tpl")] public string Tpl;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("count")] public int Count = 1;
-        [JsonProperty("note")] public string Note;
+        [JsonPropertyName("tpl")] public string Tpl;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("count")] public int Count = 1;
+        [JsonPropertyName("note")] public string Note;
     }
 
     /// <summary>How one run went.</summary>
     public class RunReport
     {
-        [JsonProperty("type")] public string Type;
-        [JsonProperty("place")] public string Place;
-        [JsonProperty("outcome")] public string Outcome;
-        [JsonProperty("injury")] public string Injury;
-        [JsonProperty("at")] public long At;
-        [JsonProperty("line")] public string Line;
-        [JsonProperty("found")] public List<RunItem> Found = new List<RunItem>();
-        [JsonProperty("value")] public long Value;
-        [JsonProperty("used")] public List<RunItem> Used = new List<RunItem>();
-        [JsonProperty("worn")] public List<RunItem> Worn = new List<RunItem>();
-        [JsonProperty("lost")] public List<RunItem> Lost = new List<RunItem>();
+        [JsonPropertyName("type")] public string Type;
+        [JsonPropertyName("place")] public string Place;
+        [JsonPropertyName("outcome")] public string Outcome;
+        [JsonPropertyName("injury")] public string Injury;
+        [JsonPropertyName("at")] public long At;
+        [JsonPropertyName("line")] public string Line;
+        [JsonPropertyName("found")] public List<RunItem> Found = new List<RunItem>();
+        [JsonPropertyName("value")] public long Value;
+        [JsonPropertyName("used")] public List<RunItem> Used = new List<RunItem>();
+        [JsonPropertyName("worn")] public List<RunItem> Worn = new List<RunItem>();
+        [JsonPropertyName("lost")] public List<RunItem> Lost = new List<RunItem>();
     }
 
     public static class RunStatuses
@@ -369,189 +370,189 @@ namespace SPTCompanions.Client.Net
     public class RunMed
     {
         // The item in the save; with several alike, one of them
-        [JsonProperty("id")] public string Id;
-        [JsonProperty("tpl")] public string Tpl;
-        [JsonProperty("name")] public string Name;
+        [JsonPropertyName("id")] public string Id;
+        [JsonPropertyName("tpl")] public string Tpl;
+        [JsonPropertyName("name")] public string Name;
 
         // What is left in it: "220 HP", "5 uses"
-        [JsonProperty("note")] public string Note;
-        [JsonProperty("inKit")] public bool InKit;
-        [JsonProperty("count")] public int Count = 1;
+        [JsonPropertyName("note")] public string Note;
+        [JsonPropertyName("inKit")] public bool InKit;
+        [JsonPropertyName("count")] public int Count = 1;
 
         // Raids she is fit sooner with it (0: less than a raid), whether it heals her outright,
         // and whether there is more in it than meds can still do
-        [JsonProperty("raids")] public int Raids;
-        [JsonProperty("fit")] public bool Fit;
-        [JsonProperty("over")] public bool Over;
+        [JsonPropertyName("raids")] public int Raids;
+        [JsonPropertyName("fit")] public bool Fit;
+        [JsonPropertyName("over")] public bool Over;
     }
 
     public class RunMedsResponse : ApiResult
     {
-        [JsonProperty("meds")] public List<RunMed> Meds = new List<RunMed>();
-        [JsonProperty("raidsLeft")] public int RaidsLeft;
-        [JsonProperty("raidsByMeds")] public int RaidsByMeds;
+        [JsonPropertyName("meds")] public List<RunMed> Meds = new List<RunMed>();
+        [JsonPropertyName("raidsLeft")] public int RaidsLeft;
+        [JsonPropertyName("raidsByMeds")] public int RaidsByMeds;
 
         // Her line when there is nothing to pick from, or nothing more meds can do
-        [JsonProperty("said")] public string Said;
+        [JsonPropertyName("said")] public string Said;
     }
 
     public class RunsStateResponse : ApiResult
     {
         // False for a character without runs: the page is hidden
-        [JsonProperty("available")] public bool Available;
-        [JsonProperty("unlocked")] public bool Unlocked;
+        [JsonPropertyName("available")] public bool Available;
+        [JsonPropertyName("unlocked")] public bool Unlocked;
 
         // Where her kit is in the save, as a hideout area number
-        [JsonProperty("kitArea")] public int KitArea;
-        [JsonProperty("kitReady")] public bool KitReady;
+        [JsonPropertyName("kitArea")] public int KitArea;
+        [JsonPropertyName("kitReady")] public bool KitReady;
 
         // What the kit is worth, 0 to 100
-        [JsonProperty("score")] public int Score;
-        [JsonProperty("parts")] public List<KitPart> Parts = new List<KitPart>();
+        [JsonPropertyName("score")] public int Score;
+        [JsonPropertyName("parts")] public List<KitPart> Parts = new List<KitPart>();
 
         // Room for loot in cells, and the dearest single item she would bring back, in roubles
-        [JsonProperty("freeCells")] public int FreeCells;
-        [JsonProperty("topPrice")] public long TopPrice;
+        [JsonPropertyName("freeCells")] public int FreeCells;
+        [JsonPropertyName("topPrice")] public long TopPrice;
 
-        [JsonProperty("types")] public List<RunType> Types = new List<RunType>();
-        [JsonProperty("places")] public List<RunPlace> Places = new List<RunPlace>();
+        [JsonPropertyName("types")] public List<RunType> Types = new List<RunType>();
+        [JsonPropertyName("places")] public List<RunPlace> Places = new List<RunPlace>();
 
         // Runs she has come home from, which is what opens places
-        [JsonProperty("runsDone")] public int RunsDone;
+        [JsonPropertyName("runsDone")] public int RunsDone;
 
         // Her wish list, and how many things it can hold
-        [JsonProperty("wanted")] public List<RunWish> Wanted = new List<RunWish>();
-        [JsonProperty("wishMax")] public int WishMax;
+        [JsonPropertyName("wanted")] public List<RunWish> Wanted = new List<RunWish>();
+        [JsonPropertyName("wishMax")] public int WishMax;
 
         // What the story has given her that makes every run go better
-        [JsonProperty("perks")] public List<RunPerk> Perks = new List<RunPerk>();
-        [JsonProperty("status")] public string Status;
+        [JsonPropertyName("perks")] public List<RunPerk> Perks = new List<RunPerk>();
+        [JsonPropertyName("status")] public string Status;
 
         // The run she has been asked for and where, while Status is "asked"
-        [JsonProperty("pending")] public string Pending;
-        [JsonProperty("pendingPlace")] public string PendingPlace;
+        [JsonPropertyName("pending")] public string Pending;
+        [JsonPropertyName("pendingPlace")] public string PendingPlace;
 
         // Her line when she won't go as things stand; null when she will
-        [JsonProperty("blocker")] public string Blocker;
+        [JsonPropertyName("blocker")] public string Blocker;
 
         // What the last action did, in the mod's voice, for a message on screen
-        [JsonProperty("notice")] public string Notice;
+        [JsonPropertyName("notice")] public string Notice;
 
         // Her portrait's version: it moves on when she is asked out and when she is back (geared, then not)
-        [JsonProperty("portraitVersion")] public int PortraitVersion;
+        [JsonPropertyName("portraitVersion")] public int PortraitVersion;
 
         // Her answer to what was just done on the page
-        [JsonProperty("said")] public string Said;
-        [JsonProperty("injury")] public RunInjury Injury;
-        [JsonProperty("last")] public RunReport Last;
+        [JsonPropertyName("said")] public string Said;
+        [JsonPropertyName("injury")] public RunInjury Injury;
+        [JsonPropertyName("last")] public RunReport Last;
 
         // Taking her along on the next raid; null when that isn't offered at all
-        [JsonProperty("along")] public RunAlongView Along;
+        [JsonPropertyName("along")] public RunAlongView Along;
 
         // What she wears on raids and what else she could; null when she has no look for a raid
-        [JsonProperty("clothes")] public RunClothes Clothes;
+        [JsonPropertyName("clothes")] public RunClothes Clothes;
     }
 
     // Her clothes for a raid. Changed with /companions/runs/clothes; it counts from the next raid.
     public class RunClothes
     {
-        [JsonProperty("wearing")] public string Wearing = "";
-        [JsonProperty("head")] public string Head = "";
-        [JsonProperty("tops")] public List<RunGarment> Tops = new List<RunGarment>();
-        [JsonProperty("bottoms")] public List<RunGarment> Bottoms = new List<RunGarment>();
+        [JsonPropertyName("wearing")] public string Wearing = "";
+        [JsonPropertyName("head")] public string Head = "";
+        [JsonPropertyName("tops")] public List<RunGarment> Tops = new List<RunGarment>();
+        [JsonPropertyName("bottoms")] public List<RunGarment> Bottoms = new List<RunGarment>();
     }
 
     // A top (body and hands) or trousers (feet) she could wear; one of hers goes by our name for it
     public class RunGarment
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("hers")] public bool Hers;
-        [JsonProperty("worn")] public bool Worn;
-        [JsonProperty("body")] public string Body;
-        [JsonProperty("hands")] public string Hands;
-        [JsonProperty("feet")] public string Feet;
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("hers")] public bool Hers;
+        [JsonPropertyName("worn")] public bool Worn;
+        [JsonPropertyName("body")] public string Body;
+        [JsonPropertyName("hands")] public string Hands;
+        [JsonPropertyName("feet")] public string Feet;
     }
 
     // Taking her along, as the page shows it. Asked with /companions/runs/start and type "along".
     public class RunAlongView
     {
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("blurb")] public string Blurb = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("blurb")] public string Blurb = "";
 
         // True when she can be asked now (her kit's own blocker aside); else why not
-        [JsonProperty("open")] public bool Open;
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("open")] public bool Open;
+        [JsonPropertyName("reason")] public string Reason;
     }
 
     // /companions/along/profile: whether she comes on the raid starting now, and her bot when she does
     public class AlongProfileRequest
     {
-        [JsonProperty("location")] public string Location;
-        [JsonProperty("scav")] public bool Scav;
+        [JsonPropertyName("location")] public string Location;
+        [JsonPropertyName("scav")] public bool Scav;
     }
 
     public class AlongProfileResponse : ApiResult
     {
-        [JsonProperty("along")] public bool Along;
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("along")] public bool Along;
+        [JsonPropertyName("reason")] public string Reason;
 
         // Her bot as /client/game/bot/generate answers one: parse it into a ProfileDescriptor
-        [JsonProperty("profile")] public Newtonsoft.Json.Linq.JObject Profile;
-        [JsonProperty("botId")] public string BotId;
-        [JsonProperty("nickname")] public string Nickname;
+        [JsonPropertyName("profile")] public JsonObject Profile;
+        [JsonPropertyName("botId")] public string BotId;
+        [JsonPropertyName("nickname")] public string Nickname;
     }
 
     // /companions/along/report, sent as the raid ends and before the raid's own end
     public class AlongReportRequest
     {
-        [JsonProperty("botId")] public string BotId;
+        [JsonPropertyName("botId")] public string BotId;
 
         // "out" (on her feet at the end) or "withdrew" (went down and was taken out)
-        [JsonProperty("outcome")] public string Outcome;
+        [JsonPropertyName("outcome")] public string Outcome;
 
         // Her bot's items as the game flattens them (_id, _tpl, parentId, slotId, location, upd), her equipment among them
-        [JsonProperty("items")] public Newtonsoft.Json.Linq.JArray Items;
-        [JsonProperty("limbs")] public List<AlongLimb> Limbs = new List<AlongLimb>();
-        [JsonProperty("kills")] public int Kills;
+        [JsonPropertyName("items")] public JsonArray Items;
+        [JsonPropertyName("limbs")] public List<AlongLimb> Limbs = new List<AlongLimb>();
+        [JsonPropertyName("kills")] public int Kills;
     }
 
     public class AlongLimb
     {
-        [JsonProperty("part")] public string Part;
-        [JsonProperty("current")] public double Current;
-        [JsonProperty("max")] public double Max;
+        [JsonPropertyName("part")] public string Part;
+        [JsonPropertyName("current")] public double Current;
+        [JsonPropertyName("max")] public double Max;
     }
 
     public class ChatHistoryResponse : ApiResult
     {
-        [JsonProperty("companionId")] public string CompanionId;
-        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
-        [JsonProperty("hasMore")] public bool HasMore;
-        [JsonProperty("pendingClientMessageId")] public string PendingClientMessageId;
-        [JsonProperty("scene")] public SceneView Scene;
+        [JsonPropertyName("companionId")] public string CompanionId;
+        [JsonPropertyName("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
+        [JsonPropertyName("hasMore")] public bool HasMore;
+        [JsonPropertyName("pendingClientMessageId")] public string PendingClientMessageId;
+        [JsonPropertyName("scene")] public SceneView Scene;
 
         // How many of the last messages a scene that began just now posted: played one at a time
-        [JsonProperty("fresh")] public int Fresh;
+        [JsonPropertyName("fresh")] public int Fresh;
 
         // Sitting by the fire with her: what can be talked about; null when not
-        [JsonProperty("fire")] public FireTalkView Fire;
+        [JsonPropertyName("fire")] public FireTalkView Fire;
     }
 
     public class FireTalkView
     {
-        [JsonProperty("options")] public List<SceneChoice> Options = new List<SceneChoice>();
-        [JsonProperty("line")] public string Line = "";
+        [JsonPropertyName("options")] public List<SceneChoice> Options = new List<SceneChoice>();
+        [JsonPropertyName("line")] public string Line = "";
     }
 
     public class FireTalkResponse : ApiResult
     {
-        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
-        [JsonProperty("scene")] public SceneView Scene;
-        [JsonProperty("fire")] public FireTalkView Fire;
+        [JsonPropertyName("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
+        [JsonPropertyName("scene")] public SceneView Scene;
+        [JsonPropertyName("fire")] public FireTalkView Fire;
 
         /// <summary>The item a scene used up, in the game's item event format; null when nothing was.</summary>
-        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+        [JsonPropertyName("changes")] public JsonObject Changes;
     }
 
     public static class PresenceStates
@@ -572,547 +573,547 @@ namespace SPTCompanions.Client.Net
     public class PresenceResponse : ApiResult
     {
         // False for a character with no presence of their own: no controls
-        [JsonProperty("available")] public bool Available;
+        [JsonPropertyName("available")] public bool Available;
 
         // The story clock: the day (shown to the player only), the time, the part of the day
-        [JsonProperty("day")] public int Day;
-        [JsonProperty("time")] public string Time = "";
-        [JsonProperty("partOfDay")] public string PartOfDay = "";
+        [JsonPropertyName("day")] public int Day;
+        [JsonPropertyName("time")] public string Time = "";
+        [JsonPropertyName("partOfDay")] public string PartOfDay = "";
 
         // When she sleeps on her own at her stage of the story ("22:00" to "08:00" while she is hurt)
-        [JsonProperty("sleepFrom")] public string SleepFrom = "";
-        [JsonProperty("sleepUntil")] public string SleepUntil = "";
+        [JsonPropertyName("sleepFrom")] public string SleepFrom = "";
+        [JsonPropertyName("sleepUntil")] public string SleepUntil = "";
 
         // What she is doing while awake and not working
-        [JsonProperty("idleLine")] public string IdleLine;
+        [JsonPropertyName("idleLine")] public string IdleLine;
 
         // What the hideout cat is up to, a whole sentence; null when nothing
-        [JsonProperty("catLine")] public string CatLine;
-        [JsonProperty("state")] public string State = PresenceStates.Awake;
-        [JsonProperty("area")] public string Area;
-        [JsonProperty("areaName")] public string AreaName;
-        [JsonProperty("line")] public string Line;
+        [JsonPropertyName("catLine")] public string CatLine;
+        [JsonPropertyName("state")] public string State = PresenceStates.Awake;
+        [JsonPropertyName("area")] public string Area;
+        [JsonPropertyName("areaName")] public string AreaName;
+        [JsonPropertyName("line")] public string Line;
 
         // Notes waiting for the next homecoming
-        [JsonProperty("held")] public int Held;
+        [JsonPropertyName("held")] public int Held;
 
         // Something to tell her and she is awake: the DEBRIEF button
-        [JsonProperty("debriefable")] public bool Debriefable;
+        [JsonPropertyName("debriefable")] public bool Debriefable;
 
         // What the player can bring up with her right now, at home: a button each
-        [JsonProperty("asks")] public List<SceneChoice> Asks = new List<SceneChoice>();
-        [JsonProperty("evening")] public SceneChoice Evening;
-        [JsonProperty("workEnabled")] public bool WorkEnabled;
-        [JsonProperty("areas")] public List<WorkAreaView> Areas = new List<WorkAreaView>();
+        [JsonPropertyName("asks")] public List<SceneChoice> Asks = new List<SceneChoice>();
+        [JsonPropertyName("evening")] public SceneChoice Evening;
+        [JsonPropertyName("workEnabled")] public bool WorkEnabled;
+        [JsonPropertyName("areas")] public List<WorkAreaView> Areas = new List<WorkAreaView>();
 
         // For the game's own craft timers: the area (EAreaType number) whose crafts run faster, and how much. -1 and 1 when none.
-        [JsonProperty("craftArea")] public int CraftArea = -1;
-        [JsonProperty("craftSpeed")] public double CraftSpeed = 1;
-        [JsonProperty("notice")] public string Notice;
+        [JsonPropertyName("craftArea")] public int CraftArea = -1;
+        [JsonPropertyName("craftSpeed")] public double CraftSpeed = 1;
+        [JsonPropertyName("notice")] public string Notice;
 
         // The note the action put in her chat
-        [JsonProperty("message")] public ChatMessage Message;
+        [JsonPropertyName("message")] public ChatMessage Message;
     }
 
     public class WorkAreaView
     {
-        [JsonProperty("area")] public string Area;
-        [JsonProperty("name")] public string Name;
-        [JsonProperty("percent")] public int Percent;
-        [JsonProperty("open")] public bool Open;
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("area")] public string Area;
+        [JsonPropertyName("name")] public string Name;
+        [JsonPropertyName("percent")] public int Percent;
+        [JsonPropertyName("open")] public bool Open;
+        [JsonPropertyName("reason")] public string Reason;
     }
 
     // Where the player is between raids (travel), and what is open to them there
     public class TravelStateResponse : ApiResult
     {
         // False with travel switched off: everything open as in the base game
-        [JsonProperty("enabled")] public bool Enabled;
-        [JsonProperty("home")] public bool Home = true;
+        [JsonPropertyName("enabled")] public bool Enabled;
+        [JsonPropertyName("home")] public bool Home = true;
 
         // The place ("customs"), null at home, and its name
-        [JsonProperty("at")] public string At;
-        [JsonProperty("atName")] public string AtName = "";
+        [JsonPropertyName("at")] public string At;
+        [JsonPropertyName("atName")] public string AtName = "";
 
         // Location ids a PMC raid may start on from here; empty with travel off
-        [JsonProperty("raidMaps")] public List<string> RaidMaps = new List<string>();
+        [JsonPropertyName("raidMaps")] public List<string> RaidMaps = new List<string>();
 
         // Of the traders travel.json places: open here, and not
-        [JsonProperty("traders")] public List<string> Traders = new List<string>();
-        [JsonProperty("closedTraders")] public List<string> ClosedTraders = new List<string>();
+        [JsonPropertyName("traders")] public List<string> Traders = new List<string>();
+        [JsonPropertyName("closedTraders")] public List<string> ClosedTraders = new List<string>();
 
         // What only home has
-        [JsonProperty("stash")] public bool Stash = true;
-        [JsonProperty("flea")] public bool Flea = true;
-        [JsonProperty("hideout")] public bool Hideout = true;
-        [JsonProperty("scav")] public bool Scav = true;
+        [JsonPropertyName("stash")] public bool Stash = true;
+        [JsonPropertyName("flea")] public bool Flea = true;
+        [JsonPropertyName("hideout")] public bool Hideout = true;
+        [JsonPropertyName("scav")] public bool Scav = true;
 
         // Raids played since leaving home
-        [JsonProperty("legs")] public int Legs;
+        [JsonPropertyName("legs")] public int Legs;
 
         // Away, with a radio at her end (the intelligence center, or "On the Net"): her chat opens as the radio
-        [JsonProperty("radio")] public bool Radio;
+        [JsonPropertyName("radio")] public bool Radio;
 
         // The road: on at all, a road can be set out on now, one is under way
-        [JsonProperty("road")] public bool Road;
-        [JsonProperty("canSetOut")] public bool CanSetOut;
-        [JsonProperty("onRoad")] public bool OnRoad;
+        [JsonPropertyName("road")] public bool Road;
+        [JsonPropertyName("canSetOut")] public bool CanSetOut;
+        [JsonPropertyName("onRoad")] public bool OnRoad;
 
         // The roadside post's trader, hidden from the trader list unless the player is at a post
-        [JsonProperty("postTrader")] public string PostTrader;
+        [JsonPropertyName("postTrader")] public string PostTrader;
 
         // The traders here who send things home (the map's own trader, away from home)
-        [JsonProperty("sendHome")] public List<string> SendHome = new List<string>();
+        [JsonPropertyName("sendHome")] public List<string> SendHome = new List<string>();
 
         // Orders from traders away can be placed now (the perk, at home, off the road)
-        [JsonProperty("orders")] public bool Orders;
+        [JsonPropertyName("orders")] public bool Orders;
 
         // Traders away open at home for their tasks only (the "tasks" road perk); they are in Traders too
-        [JsonProperty("tasksOnly")] public List<string> TasksOnly = new List<string>();
+        [JsonPropertyName("tasksOnly")] public List<string> TasksOnly = new List<string>();
 
         // The story clock, for the taskbar; null with travel off
-        [JsonProperty("clock")] public StoryClockView Clock;
+        [JsonPropertyName("clock")] public StoryClockView Clock;
 
         // Rhea is out with the player on this trip (away or on a road): her chat opens in person, and she can be sent home
-        [JsonProperty("together")] public bool Together;
-        [JsonProperty("togetherName")] public string TogetherName;
+        [JsonPropertyName("together")] public bool Together;
+        [JsonPropertyName("togetherName")] public string TogetherName;
 
         // At the player's camp: the character screen shows its storage where the stash would be
-        [JsonProperty("campHere")] public bool CampHere;
+        [JsonPropertyName("campHere")] public bool CampHere;
 
         // Where the camp is pitched (its name and the game's location ids), for the map select; null and empty when none
-        [JsonProperty("campAt")] public string CampAt;
-        [JsonProperty("campMaps")] public List<string> CampMaps = new List<string>();
+        [JsonPropertyName("campAt")] public string CampAt;
+        [JsonPropertyName("campMaps")] public List<string> CampMaps = new List<string>();
 
         // What the last camp night earned for the next PMC raid, put on the player at its start
-        [JsonProperty("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
+        [JsonPropertyName("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
     }
 
     // The story clock as the player sees it: "Day 3 · 22:10", and whether it is night on the road
     public class StoryClockView
     {
-        [JsonProperty("minutes")] public long Minutes;
-        [JsonProperty("day")] public int Day;
-        [JsonProperty("time")] public string Time = "";
-        [JsonProperty("part")] public string Part = "";
-        [JsonProperty("night")] public bool Night;
+        [JsonPropertyName("minutes")] public long Minutes;
+        [JsonPropertyName("day")] public int Day;
+        [JsonPropertyName("time")] public string Time = "";
+        [JsonPropertyName("part")] public string Part = "";
+        [JsonPropertyName("night")] public bool Night;
     }
 
     // A way to sleep from here: "camp", "trader" or "post"
     public class RoadSleep
     {
-        [JsonProperty("kind")] public string Kind = "";
-        [JsonProperty("label")] public string Label = "";
-        [JsonProperty("price")] public int Price;
-        [JsonProperty("hours")] public double Hours;
+        [JsonPropertyName("kind")] public string Kind = "";
+        [JsonPropertyName("label")] public string Label = "";
+        [JsonPropertyName("price")] public int Price;
+        [JsonPropertyName("hours")] public double Hours;
 
         // Tiredness left after it
-        [JsonProperty("fatigue")] public double Fatigue;
-        [JsonProperty("open")] public bool Open;
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("fatigue")] public double Fatigue;
+        [JsonPropertyName("open")] public bool Open;
+        [JsonPropertyName("reason")] public string Reason;
     }
 
     // What the player wears for the night: "none", "light" or "nvg", and what it does
     public class RoadNightGear
     {
-        [JsonProperty("tier")] public string Tier = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("effect")] public string Effect = "";
+        [JsonPropertyName("tier")] public string Tier = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("effect")] public string Effect = "";
     }
 
     public class SendableResponse : ApiResult
     {
-        [JsonProperty("sends")] public bool Sends;
-        [JsonProperty("reason")] public string Reason;
-        [JsonProperty("minimum")] public int Minimum;
-        [JsonProperty("money")] public long Money;
-        [JsonProperty("items")] public List<SendableItem> Items = new List<SendableItem>();
+        [JsonPropertyName("sends")] public bool Sends;
+        [JsonPropertyName("reason")] public string Reason;
+        [JsonPropertyName("minimum")] public int Minimum;
+        [JsonPropertyName("money")] public long Money;
+        [JsonPropertyName("items")] public List<SendableItem> Items = new List<SendableItem>();
     }
 
     public class SendableItem
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("tpl")] public string Tpl = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("count")] public int Count = 1;
-        [JsonProperty("cells")] public int Cells;
-        [JsonProperty("price")] public int Price;
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("tpl")] public string Tpl = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("count")] public int Count = 1;
+        [JsonPropertyName("cells")] public int Cells;
+        [JsonPropertyName("price")] public int Price;
     }
 
     public class SendHomeResponse : ApiResult
     {
-        [JsonProperty("paid")] public int Paid;
-        [JsonProperty("money")] public long Money;
-        [JsonProperty("notice")] public string Notice;
+        [JsonPropertyName("paid")] public int Paid;
+        [JsonPropertyName("money")] public long Money;
+        [JsonPropertyName("notice")] public string Notice;
 
         // What left the bags and the money paid, in the game's own format
-        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+        [JsonPropertyName("changes")] public JsonObject Changes;
     }
 
     public class RoadStateResponse : ApiResult
     {
-        [JsonProperty("enabled")] public bool Enabled;
-        [JsonProperty("canSetOut")] public bool CanSetOut;
+        [JsonPropertyName("enabled")] public bool Enabled;
+        [JsonPropertyName("canSetOut")] public bool CanSetOut;
 
         // Why not, when it can't and no road is under way
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("reason")] public string Reason;
 
-        [JsonProperty("at")] public string At;
-        [JsonProperty("atName")] public string AtName = "";
+        [JsonPropertyName("at")] public string At;
+        [JsonPropertyName("atName")] public string AtName = "";
 
         // Where the player is, with its maps (the map select draws the roads from there)
-        [JsonProperty("here")] public RoadPlace Here = new RoadPlace();
+        [JsonPropertyName("here")] public RoadPlace Here = new RoadPlace();
 
         // She has a scene about the place they are at: her name, for the button; null when not
-        [JsonProperty("herScene")] public string HerScene;
-        [JsonProperty("destinations")] public List<RoadPlace> Destinations = new List<RoadPlace>();
+        [JsonPropertyName("herScene")] public string HerScene;
+        [JsonPropertyName("destinations")] public List<RoadPlace> Destinations = new List<RoadPlace>();
 
         // The road under way; null when on none
-        [JsonProperty("road")] public RoadCard Road;
+        [JsonPropertyName("road")] public RoadCard Road;
 
         // Roubles the player carries
-        [JsonProperty("money")] public long Money;
+        [JsonPropertyName("money")] public long Money;
 
         // After a road ends: where the player is now
-        [JsonProperty("arrived")] public RoadPlace Arrived;
+        [JsonPropertyName("arrived")] public RoadPlace Arrived;
 
         // What the action changed in the profile, in the game's own format ("items", "traderRelations")
-        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+        [JsonPropertyName("changes")] public JsonObject Changes;
 
         // Energy and hydration as they now stand, and what a road takes
-        [JsonProperty("energy")] public double Energy;
-        [JsonProperty("energyMax")] public double EnergyMax;
-        [JsonProperty("hydration")] public double Hydration;
-        [JsonProperty("hydrationMax")] public double HydrationMax;
-        [JsonProperty("cost")] public RoadCost Cost = new RoadCost();
+        [JsonPropertyName("energy")] public double Energy;
+        [JsonPropertyName("energyMax")] public double EnergyMax;
+        [JsonPropertyName("hydration")] public double Hydration;
+        [JsonPropertyName("hydrationMax")] public double HydrationMax;
+        [JsonPropertyName("cost")] public RoadCost Cost = new RoadCost();
 
         // This action changed energy and hydration (setting out, a rest): the game's bars are set to the numbers above
-        [JsonProperty("health")] public bool Health;
+        [JsonPropertyName("health")] public bool Health;
 
         // With health: every body part as the server now has it (after a wound or a patch-up)
-        [JsonProperty("limbs")] public List<RoadLimb> Limbs;
+        [JsonPropertyName("limbs")] public List<RoadLimb> Limbs;
 
-        [JsonProperty("notice")] public string Notice;
+        [JsonPropertyName("notice")] public string Notice;
 
         // What helps on the road: the perks earned, and the ones still to earn
-        [JsonProperty("perks")] public List<RoadPerk> Perks = new List<RoadPerk>();
+        [JsonPropertyName("perks")] public List<RoadPerk> Perks = new List<RoadPerk>();
 
         // Where a taxi goes from here and for how much; empty without the perk, or on a road
-        [JsonProperty("taxis")] public List<RoadTaxi> Taxis = new List<RoadTaxi>();
-        [JsonProperty("taxiCost")] public RoadCost TaxiCost = new RoadCost();
+        [JsonPropertyName("taxis")] public List<RoadTaxi> Taxis = new List<RoadTaxi>();
+        [JsonPropertyName("taxiCost")] public RoadCost TaxiCost = new RoadCost();
 
         // Why no taxi can be taken now; null when one can
-        [JsonProperty("taxiReason")] public string TaxiReason;
+        [JsonPropertyName("taxiReason")] public string TaxiReason;
 
         // Roubles a taxi can be paid with: at home the stash's too, away only what is carried
-        [JsonProperty("taxiMoney")] public long TaxiMoney;
+        [JsonPropertyName("taxiMoney")] public long TaxiMoney;
 
         // The story clock now
-        [JsonProperty("clock")] public StoryClockView Clock = new StoryClockView();
+        [JsonPropertyName("clock")] public StoryClockView Clock = new StoryClockView();
 
         // How tired the player is, the most, and where tired and exhausted start
-        [JsonProperty("fatigue")] public double Fatigue;
-        [JsonProperty("fatigueMax")] public double FatigueMax = 100;
-        [JsonProperty("tired")] public double Tired;
-        [JsonProperty("exhausted")] public double Exhausted;
+        [JsonPropertyName("fatigue")] public double Fatigue;
+        [JsonPropertyName("fatigueMax")] public double FatigueMax = 100;
+        [JsonPropertyName("tired")] public double Tired;
+        [JsonPropertyName("exhausted")] public double Exhausted;
 
         // A road walked now: its minutes on foot, and the night gear worn
-        [JsonProperty("walkMinutes")] public int WalkMinutes;
-        [JsonProperty("nightGear")] public RoadNightGear NightGear;
+        [JsonPropertyName("walkMinutes")] public int WalkMinutes;
+        [JsonPropertyName("nightGear")] public RoadNightGear NightGear;
 
         // Ways to sleep from here (away: a camp and the trader's bed; at a post: its bed)
-        [JsonProperty("sleeps")] public List<RoadSleep> Sleeps = new List<RoadSleep>();
+        [JsonPropertyName("sleeps")] public List<RoadSleep> Sleeps = new List<RoadSleep>();
 
         // After a road, a camp or a bed: the clock when it began and now, and the minutes of it slept
-        [JsonProperty("departedAt")] public long? DepartedAt;
-        [JsonProperty("arrivedAt")] public long? ArrivedAt;
-        [JsonProperty("slept")] public int Slept;
+        [JsonPropertyName("departedAt")] public long? DepartedAt;
+        [JsonPropertyName("arrivedAt")] public long? ArrivedAt;
+        [JsonPropertyName("slept")] public int Slept;
 
         // The road walked was a night road: its line
-        [JsonProperty("nightLine")] public string NightLine;
+        [JsonPropertyName("nightLine")] public string NightLine;
 
         // The camp page; null at home, on a road, or with no camp rules
-        [JsonProperty("camp")] public CampView Camp;
+        [JsonPropertyName("camp")] public CampView Camp;
     }
 
     public class CampView
     {
         // Where the camp is pitched (its name), and whether the player is at it
-        [JsonProperty("pitched")] public string Pitched;
-        [JsonProperty("here")] public bool Here;
-        [JsonProperty("canPitch")] public bool CanPitch;
-        [JsonProperty("pitchReason")] public string PitchReason;
-        [JsonProperty("canStrike")] public bool CanStrike;
-        [JsonProperty("strikeReason")] public string StrikeReason;
-        [JsonProperty("stored")] public int Stored;
-        [JsonProperty("storageLine")] public string StorageLine = "";
+        [JsonPropertyName("pitched")] public string Pitched;
+        [JsonPropertyName("here")] public bool Here;
+        [JsonPropertyName("canPitch")] public bool CanPitch;
+        [JsonPropertyName("pitchReason")] public string PitchReason;
+        [JsonPropertyName("canStrike")] public bool CanStrike;
+        [JsonPropertyName("strikeReason")] public string StrikeReason;
+        [JsonPropertyName("stored")] public int Stored;
+        [JsonPropertyName("storageLine")] public string StorageLine = "";
 
-        [JsonProperty("fire")] public CampNeed Fire = new CampNeed();
-        [JsonProperty("bedding")] public CampNeed Bedding = new CampNeed();
+        [JsonPropertyName("fire")] public CampNeed Fire = new CampNeed();
+        [JsonPropertyName("bedding")] public CampNeed Bedding = new CampNeed();
 
-        [JsonProperty("together")] public bool Together;
-        [JsonProperty("herName")] public string HerName;
-        [JsonProperty("herLine")] public string HerLine;
+        [JsonPropertyName("together")] public bool Together;
+        [JsonPropertyName("herName")] public string HerName;
+        [JsonPropertyName("herLine")] public string HerLine;
 
-        [JsonProperty("shares")] public List<CampItem> Shares = new List<CampItem>();
-        [JsonProperty("meals")] public List<CampItem> Meals = new List<CampItem>();
-        [JsonProperty("talked")] public bool Talked;
+        [JsonPropertyName("shares")] public List<CampItem> Shares = new List<CampItem>();
+        [JsonPropertyName("meals")] public List<CampItem> Meals = new List<CampItem>();
+        [JsonPropertyName("talked")] public bool Talked;
 
         // What was shared with her this evening, its template, and what she said to it; null when nothing
-        [JsonProperty("shared")] public string Shared;
-        [JsonProperty("sharedTpl")] public string SharedTpl;
-        [JsonProperty("sharedLine")] public string SharedLine;
+        [JsonPropertyName("shared")] public string Shared;
+        [JsonPropertyName("sharedTpl")] public string SharedTpl;
+        [JsonPropertyName("sharedLine")] public string SharedLine;
 
-        [JsonProperty("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
-        [JsonProperty("earned")] public List<CampCondition> Earned = new List<CampCondition>();
+        [JsonPropertyName("conditions")] public List<CampCondition> Conditions = new List<CampCondition>();
+        [JsonPropertyName("earned")] public List<CampCondition> Earned = new List<CampCondition>();
     }
 
     public class CampNeed
     {
-        [JsonProperty("ok")] public bool Ok;
-        [JsonProperty("line")] public string Line = "";
+        [JsonPropertyName("ok")] public bool Ok;
+        [JsonPropertyName("line")] public string Line = "";
     }
 
     public class CampItem
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("tpl")] public string Tpl = "";
-        [JsonProperty("name")] public string Name = "";
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("tpl")] public string Tpl = "";
+        [JsonPropertyName("name")] public string Name = "";
 
         // "drink", "smoke" or "food"; "carried" or "camp"
-        [JsonProperty("kind")] public string Kind = "";
-        [JsonProperty("where")] public string Where = "";
+        [JsonPropertyName("kind")] public string Kind = "";
+        [JsonPropertyName("where")] public string Where = "";
     }
 
     public class CampCondition
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("blurb")] public string Blurb = "";
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("blurb")] public string Blurb = "";
 
         // The buff set's name in the game's globals
-        [JsonProperty("buff")] public string Buff = "";
+        [JsonPropertyName("buff")] public string Buff = "";
 
         // "comfort" or "her"; the night as it stands earns it, else why not
-        [JsonProperty("needs")] public string Needs = "";
-        [JsonProperty("ready")] public bool Ready;
-        [JsonProperty("why")] public string Why;
+        [JsonPropertyName("needs")] public string Needs = "";
+        [JsonPropertyName("ready")] public bool Ready;
+        [JsonPropertyName("why")] public string Why;
     }
 
     public class RoadTaxi
     {
-        [JsonProperty("place")] public RoadPlace Place = new RoadPlace();
-        [JsonProperty("price")] public int Price;
+        [JsonPropertyName("place")] public RoadPlace Place = new RoadPlace();
+        [JsonPropertyName("price")] public int Price;
 
         // How many roads it saves walking
-        [JsonProperty("roads")] public int Roads;
-        [JsonProperty("affordable")] public bool Affordable;
+        [JsonPropertyName("roads")] public int Roads;
+        [JsonPropertyName("affordable")] public bool Affordable;
     }
 
     public class OrderCatalogueResponse : ApiResult
     {
         // Orders can be placed now; when not, Reason says why
-        [JsonProperty("open")] public bool Open;
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("open")] public bool Open;
+        [JsonPropertyName("reason")] public string Reason;
 
-        [JsonProperty("traders")] public List<OrderTrader> Traders = new List<OrderTrader>();
+        [JsonPropertyName("traders")] public List<OrderTrader> Traders = new List<OrderTrader>();
 
         // The trader shown and their offers
-        [JsonProperty("trader")] public string Trader;
-        [JsonProperty("offers")] public List<OrderOffer> Offers = new List<OrderOffer>();
+        [JsonPropertyName("trader")] public string Trader;
+        [JsonPropertyName("offers")] public List<OrderOffer> Offers = new List<OrderOffer>();
 
         // How long an order takes (real minutes) and the markup on top (percent)
-        [JsonProperty("minutes")] public int Minutes;
-        [JsonProperty("markup")] public int Markup;
+        [JsonPropertyName("minutes")] public int Minutes;
+        [JsonPropertyName("markup")] public int Markup;
 
         // What the player has of each currency ("RUB", "USD", "EUR"), stash and all
-        [JsonProperty("money")] public Dictionary<string, long> Money = new Dictionary<string, long>();
+        [JsonPropertyName("money")] public Dictionary<string, long> Money = new Dictionary<string, long>();
 
-        [JsonProperty("pending")] public List<OrderPending> Pending = new List<OrderPending>();
-        [JsonProperty("notice")] public string Notice;
+        [JsonPropertyName("pending")] public List<OrderPending> Pending = new List<OrderPending>();
+        [JsonPropertyName("notice")] public string Notice;
 
         // What the order took out of the stash, in the game's own format ("items")
-        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
+        [JsonPropertyName("changes")] public JsonObject Changes;
     }
 
     public class OrderTrader
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("place")] public string Place = "";
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("place")] public string Place = "";
     }
 
     public class OrderOffer
     {
-        [JsonProperty("offer")] public string Offer = "";
-        [JsonProperty("tpl")] public string Tpl = "";
-        [JsonProperty("name")] public string Name = "";
+        [JsonPropertyName("offer")] public string Offer = "";
+        [JsonPropertyName("tpl")] public string Tpl = "";
+        [JsonPropertyName("name")] public string Name = "";
 
         // The price of one with the markup, and its currency
-        [JsonProperty("price")] public long Price;
-        [JsonProperty("currency")] public string Currency = "RUB";
+        [JsonPropertyName("price")] public long Price;
+        [JsonPropertyName("currency")] public string Currency = "RUB";
 
         // How many can be ordered now; null when there's no limit
-        [JsonProperty("left")] public int? Left;
+        [JsonPropertyName("left")] public int? Left;
 
         // The handbook's top category, for the window's filters: "Weapons", "Ammo", "Medication"...
-        [JsonProperty("category")] public string Category = "";
+        [JsonPropertyName("category")] public string Category = "";
     }
 
     public class OrderPending
     {
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("trader")] public string Trader = "";
-        [JsonProperty("minutesLeft")] public int MinutesLeft;
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("trader")] public string Trader = "";
+        [JsonPropertyName("minutesLeft")] public int MinutesLeft;
     }
 
     public class RoadPerk
     {
-        [JsonProperty("id")] public string Id = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("blurb")] public string Blurb = "";
-        [JsonProperty("earned")] public bool Earned;
+        [JsonPropertyName("id")] public string Id = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("blurb")] public string Blurb = "";
+        [JsonPropertyName("earned")] public bool Earned;
 
         // What it needs, in words: "Intelligence center level 2"
-        [JsonProperty("needs")] public string Needs = "";
+        [JsonPropertyName("needs")] public string Needs = "";
     }
 
     public class RoadCost
     {
-        [JsonProperty("energy")] public double Energy;
-        [JsonProperty("hydration")] public double Hydration;
+        [JsonPropertyName("energy")] public double Energy;
+        [JsonPropertyName("hydration")] public double Hydration;
     }
 
     public class RoadPlace
     {
-        [JsonProperty("key")] public string Key = "";
-        [JsonProperty("name")] public string Name = "";
-        [JsonProperty("home")] public bool Home;
+        [JsonPropertyName("key")] public string Key = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("home")] public bool Home;
 
         // The game's location ids that are this place (every home map for "home")
-        [JsonProperty("maps")] public List<string> Maps = new List<string>();
+        [JsonPropertyName("maps")] public List<string> Maps = new List<string>();
 
         // With scouting, what is on the road there: "quiet" or an encounter's kind ("post", "trouble", ...); null without
-        [JsonProperty("scouted")] public string Scouted;
+        [JsonPropertyName("scouted")] public string Scouted;
 
         // A destination: how long the walk takes from now (minutes), when it arrives ("00:40"), and whether it is a night road
-        [JsonProperty("walkMinutes")] public int WalkMinutes;
-        [JsonProperty("arrive")] public string Arrive;
-        [JsonProperty("night")] public bool Night;
+        [JsonPropertyName("walkMinutes")] public int WalkMinutes;
+        [JsonPropertyName("arrive")] public string Arrive;
+        [JsonPropertyName("night")] public bool Night;
 
         // With scouting, when trouble is ahead: the long way round; null otherwise
-        [JsonProperty("detour")] public RoadDetour Detour;
+        [JsonPropertyName("detour")] public RoadDetour Detour;
 
         // What she says about the road there, when it was she who saw the trouble on it; null otherwise
-        [JsonProperty("her")] public string Her;
+        [JsonPropertyName("her")] public string Her;
     }
 
     // The long way round scouted trouble: what is on it, how long, when it arrives, and what it costs on top
     public class RoadDetour
     {
         // Null without scouting: she saw the trouble, not what is on the long way
-        [JsonProperty("scouted")] public string Scouted;
-        [JsonProperty("walkMinutes")] public int WalkMinutes;
-        [JsonProperty("arrive")] public string Arrive;
-        [JsonProperty("night")] public bool Night;
-        [JsonProperty("extraMinutes")] public int ExtraMinutes;
-        [JsonProperty("fatigue")] public double Fatigue;
-        [JsonProperty("energy")] public double Energy;
-        [JsonProperty("hydration")] public double Hydration;
+        [JsonPropertyName("scouted")] public string Scouted;
+        [JsonPropertyName("walkMinutes")] public int WalkMinutes;
+        [JsonPropertyName("arrive")] public string Arrive;
+        [JsonPropertyName("night")] public bool Night;
+        [JsonPropertyName("extraMinutes")] public int ExtraMinutes;
+        [JsonPropertyName("fatigue")] public double Fatigue;
+        [JsonPropertyName("energy")] public double Energy;
+        [JsonPropertyName("hydration")] public double Hydration;
 
         // Why it can't be walked now (too hungry for the extra); null when it can
-        [JsonProperty("reason")] public string Reason;
+        [JsonPropertyName("reason")] public string Reason;
     }
 
     public class RoadPictureResponse : ApiResult
     {
-        [JsonProperty("name")] public string Name = "";
+        [JsonPropertyName("name")] public string Name = "";
 
         // Null when there is no such picture
-        [JsonProperty("dataBase64")] public string DataBase64;
+        [JsonPropertyName("dataBase64")] public string DataBase64;
     }
 
     public class RoadCard
     {
-        [JsonProperty("from")] public RoadPlace From = new RoadPlace();
-        [JsonProperty("to")] public RoadPlace To = new RoadPlace();
+        [JsonPropertyName("from")] public RoadPlace From = new RoadPlace();
+        [JsonPropertyName("to")] public RoadPlace To = new RoadPlace();
 
         // post, btr, pmc, trouble, find, trader, local, friend, radio, taxi or quiet
-        [JsonProperty("kind")] public string Kind = "";
+        [JsonPropertyName("kind")] public string Kind = "";
 
         // The picture shipped for this card (its encounter id or its kind); null when there is none
-        [JsonProperty("picture")] public string Picture;
-        [JsonProperty("title")] public string Title = "";
-        [JsonProperty("text")] public string Text = "";
+        [JsonPropertyName("picture")] public string Picture;
+        [JsonPropertyName("title")] public string Title = "";
+        [JsonPropertyName("text")] public string Text = "";
 
         // What she says or does here, when she is with the player; null otherwise
-        [JsonProperty("her")] public string Her;
+        [JsonPropertyName("her")] public string Her;
 
         // What the last choice did, a line each, losses marked
-        [JsonProperty("results")] public List<RoadResult> Results = new List<RoadResult>();
+        [JsonPropertyName("results")] public List<RoadResult> Results = new List<RoadResult>();
 
         // The trader the encounter is about, for the portrait; null when none
-        [JsonProperty("trader")] public string Trader;
+        [JsonPropertyName("trader")] public string Trader;
 
-        [JsonProperty("choices")] public List<RoadChoice> Choices = new List<RoadChoice>();
+        [JsonPropertyName("choices")] public List<RoadChoice> Choices = new List<RoadChoice>();
 
         // The encounter is over: the player goes on (or back)
-        [JsonProperty("over")] public bool Over;
-        [JsonProperty("turnedBack")] public bool TurnedBack;
+        [JsonPropertyName("over")] public bool Over;
+        [JsonPropertyName("turnedBack")] public bool TurnedBack;
 
         // At a post: rest and trade
-        [JsonProperty("post")] public RoadPost Post;
+        [JsonPropertyName("post")] public RoadPost Post;
 
         // "Set out 22:10", and the night's line on a night road
-        [JsonProperty("setOut")] public string SetOut;
-        [JsonProperty("night")] public string Night;
+        [JsonPropertyName("setOut")] public string SetOut;
+        [JsonPropertyName("night")] public string Night;
 
         // A night in a rough camp rather than a road
-        [JsonProperty("camp")] public bool Camp;
+        [JsonPropertyName("camp")] public bool Camp;
     }
 
     public class RoadChoice
     {
-        [JsonProperty("index")] public int Index;
-        [JsonProperty("text")] public string Text = "";
-        [JsonProperty("pay")] public int Pay;
-        [JsonProperty("affordable")] public bool Affordable = true;
+        [JsonPropertyName("index")] public int Index;
+        [JsonPropertyName("text")] public string Text = "";
+        [JsonPropertyName("pay")] public int Pay;
+        [JsonPropertyName("affordable")] public bool Affordable = true;
 
         // What it asks the player to hand over ("a bandage"); null when nothing
-        [JsonProperty("wants")] public string Wants;
+        [JsonPropertyName("wants")] public string Wants;
 
         // A ride: where it can go
-        [JsonProperty("ride")] public List<RoadPlace> Ride;
+        [JsonPropertyName("ride")] public List<RoadPlace> Ride;
     }
 
     public class RoadResult
     {
-        [JsonProperty("text")] public string Text = "";
-        [JsonProperty("bad")] public bool Bad;
+        [JsonPropertyName("text")] public string Text = "";
+        [JsonPropertyName("bad")] public bool Bad;
     }
 
     public class RoadLimb
     {
         // The game's body part name (EBodyPart): Head, Chest, Stomach, LeftArm, RightArm, LeftLeg, RightLeg
-        [JsonProperty("part")] public string Part = "";
-        [JsonProperty("current")] public double Current;
-        [JsonProperty("max")] public double Max;
-        [JsonProperty("fracture")] public bool Fracture;
+        [JsonPropertyName("part")] public string Part = "";
+        [JsonPropertyName("current")] public double Current;
+        [JsonPropertyName("max")] public double Max;
+        [JsonPropertyName("fracture")] public bool Fracture;
     }
 
     public class RoadPost
     {
-        [JsonProperty("trader")] public string Trader = "";
-        [JsonProperty("energy")] public double Energy;
-        [JsonProperty("energyMax")] public double EnergyMax;
-        [JsonProperty("hydration")] public double Hydration;
-        [JsonProperty("hydrationMax")] public double HydrationMax;
-        [JsonProperty("restPrice")] public int RestPrice;
+        [JsonPropertyName("trader")] public string Trader = "";
+        [JsonPropertyName("energy")] public double Energy;
+        [JsonPropertyName("energyMax")] public double EnergyMax;
+        [JsonPropertyName("hydration")] public double Hydration;
+        [JsonPropertyName("hydrationMax")] public double HydrationMax;
+        [JsonPropertyName("restPrice")] public int RestPrice;
     }
 
     public class RadioCheckInResponse : ApiResult
     {
         // The player's call, then her answer (or a note that nobody answered)
-        [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
+        [JsonPropertyName("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
     }
 }

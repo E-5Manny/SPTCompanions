@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Il2CppInterop.Runtime;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,11 +24,14 @@ public static class UIKit
 
     public static RectTransform Node(string name, Transform parent)
     {
-        var go = new GameObject(name, typeof(RectTransform)) { layer = UiLayer };
+        var go = NewObject(name);
         var rt = (RectTransform)go.transform;
         rt.SetParent(parent, false);
         return rt;
     }
+
+    /// <summary>An empty UI object on the UI layer: a RectTransform instead of a plain Transform.</summary>
+    public static GameObject NewObject(string name) => new GameObject(name, Il2CppType.Of<RectTransform>()) { layer = UiLayer };
 
     public static RectTransform Stretch(RectTransform rt, float left = 0, float top = 0, float right = 0, float bottom = 0)
     {
@@ -425,6 +429,10 @@ public static class UIKit
 /// </summary>
 public class Hover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
+    public Hover(IntPtr pointer) : base(pointer)
+    {
+    }
+
     public event Action Entered;
     public event Action Left;
 

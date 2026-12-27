@@ -1,4 +1,5 @@
 using System;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SPTCompanions.Client.Net;
 using SPTCompanions.Client.Patches;
 using TMPro;
@@ -28,7 +29,7 @@ public static class AttentionBubble
     // Menus swapping screens can hide the taskbar for a moment; that isn't worth a request
     private const float AwayLimit = 2f;
 
-    private static readonly Vector3[] Corners = new Vector3[4];
+    private static readonly Il2CppStructArray<Vector3> Corners = new Il2CppStructArray<Vector3>(4);
 
     private static CompanionSummary _from;
     private static string _kind;

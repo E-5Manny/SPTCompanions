@@ -18,6 +18,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class SendHomeWindow : MonoBehaviour
 {
+    public SendHomeWindow(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private static SendHomeWindow Instance;
     private static int _closedFrame = -100;
 

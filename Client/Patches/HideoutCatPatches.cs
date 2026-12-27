@@ -1,9 +1,9 @@
 using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.Net;
 
 namespace SPTCompanions.Client.Patches;
@@ -22,7 +22,7 @@ public static class HideoutCatHooks
     private static bool _asking;
     private static DateTime _lastPet;
 
-    internal static bool Present => Chainloader.PluginInfos.ContainsKey(CatGuid);
+    internal static bool Present => IL2CPPChainloader.Instance.Plugins.ContainsKey(CatGuid);
 
     /// <summary>At start: hooks the cat's "Pet" when the mod is there.</summary>
     internal static void Init()
@@ -82,7 +82,7 @@ public static class HideoutCatHooks
     {
         try
         {
-            var config = Chainloader.PluginInfos[CatGuid].Instance?.Config;
+            var config = (IL2CPPChainloader.Instance.Plugins[CatGuid].Instance as BasePlugin)?.Config;
             return config?[new ConfigDefinition("Cat", "Coat")]?.BoxedValue?.ToString();
         }
         catch

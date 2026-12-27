@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using EFT;
 using EFT.HealthSystem;
@@ -10,13 +10,13 @@ using EFT.InventoryLogic;
 using EFT.Trading;
 using EFT.UI;
 using EFT.UI.Screens;
-using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using JsonType;
-using Newtonsoft.Json.Linq;
-using SPT.Reflection.Utils;
+using SPTushonka.Reflection.Utils;
 using SPTCompanions.Client.Net;
 using SPTCompanions.Client.Patches;
 using TMPro;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,6 +32,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class RoadScreen : MonoBehaviour
 {
+    public RoadScreen(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private static RoadScreen Instance;
     private static int _closedFrame = -100;
     private static bool _reopenAfterTrade;
@@ -1167,24 +1171,21 @@ public class RoadScreen : MonoBehaviour
 /// </summary>
 public static class RoadGame
 {
-    private static readonly FieldInfo UpdatersField = AccessTools.Field(typeof(ClientBackendSession), "_profileUpdaters");
-
-    private static object Menu => AccessTools.Field(ClientAppUtils.GetMainApp().GetType(), "_menuOperation")?.GetValue(ClientAppUtils.GetMainApp());
-
-    private static MainMenuShowOperation MenuOperation => Menu as MainMenuShowOperation;
+    /// <summary>The game's menus; null in a raid.</summary>
+    internal static MainMenuShowOperation Menu => ClientAppUtils.GetMainApp()?._menuOperation;
 
     /// <summary>The player's profile as the menus hold it; null outside the menus.</summary>
-    internal static Profile Profile => MenuOperation?.iEftSession?.Profile;
+    internal static Profile Profile => Session?.Profile;
 
     /// <summary>The menus' session; null outside the menus.</summary>
-    internal static IEftSession Session => MenuOperation?.iEftSession;
+    internal static IEftSession Session => Menu?._session;
 
     /// <summary>The game holds inventory changes for a while before sending them; send them first, so the server sees what the player has.</summary>
     public static async Task Flush()
     {
-        if (MenuOperation?.iEftSession is { } session)
+        if (Session is { } session)
         {
-            await session.FlushOperationQueue();
+            await session.FlushOperationQueue().AsManaged();
         }
     }
 
@@ -1212,40 +1213,40 @@ public static class RoadGame
     }
 
     /// <summary>Hands the server's changes (the game's item event format: items, traders) to the game's own profile updater.</summary>
-    internal static void ApplyChanges(JObject changes)
+    internal static void ApplyChanges(JsonObject changes)
     {
-        var menu = MenuOperation;
-        var session = menu?.iEftSession as ClientBackendSession;
+        var session = Session?.TryCast<ClientBackendSession>();
         var profile = session?.Profile;
-        if (profile == null || UpdatersField?.GetValue(session) is not Dictionary<string, IProfileUpdatesHandler> updaters
-            || !updaters.TryGetValue(profile.Id, out var updater) || updater is not ProfileUpdatesHandler handler)
+        if (profile == null || session._profileUpdaters == null || !session._profileUpdaters.TryGetValue(profile.Id, out var updater)
+            || updater?.TryCast<ProfileUpdatesHandler>() is not { } handler)
         {
             CompanionsPlugin.Log.LogWarning("Road: the game's profile updater isn't there; the changes show after the next raid.");
             return;
         }
 
-        if (changes["traderRelations"] is JObject traders)
+        if (changes["traderRelations"] is JsonObject traders)
         {
-            handler.ApplyTradersChanges(traders.ToString().ParseJsonTo<Dictionary<string, TraderData>>());
+            handler.ApplyTradersChanges(traders.ToJsonString().ParseJsonTo<Il2CppSystem.Collections.Generic.Dictionary<string, TraderData>>());
         }
 
-        if (changes["items"] is JObject items)
+        if (changes["items"] is JsonObject items)
         {
-            var stash = items.ToString().ParseJsonTo<StashChangesResponse>();
-            var all = profile.Inventory.GetPlayerItems().ToList();
-            handler.ManageDeletedItems(all, stash.del);
-            handler.ManageChangedItems(all, stash.change);
-            handler.ManageNewItems(stash.@new);
+            var stash = items.ToJsonString().ParseJsonTo<StashChangesResponse>();
+            var all = profile.Inventory.GetPlayerItems().ToManagedList().ToIl2CppList();
+            handler.ManageDeletedItems(all, stash.del ?? NoItems);
+            handler.ManageChangedItems(all, stash.change ?? NoItems);
+            handler.ManageNewItems(stash.@new ?? NoItems);
         }
 
         CompanionsPlugin.Log.LogInfo("Road: changes applied");
     }
 
-    /// <summary>After a rest the server's energy and hydration are full: the game's bars are filled the way its treatment screen does it.</summary>
+    private static Il2CppReferenceArray<FlatItem> NoItems => new Il2CppReferenceArray<FlatItem>(0);
+
     /// <summary>The game's energy and hydration set to the server's numbers, the way its treatment screen changes them.</summary>
     private static void SetBars(double energy, double hydration)
     {
-        if (MenuOperation?._healthController is not OfflineHealthController health)
+        if (Menu?.HealthController?.TryCast<OfflineHealthController>() is not { } health)
         {
             return;
         }
@@ -1260,7 +1261,7 @@ public static class RoadGame
     /// </summary>
     private static void SetLimbs(List<RoadLimb> limbs)
     {
-        if (limbs == null || MenuOperation?._healthController is not OfflineHealthController health)
+        if (limbs == null || Menu?.HealthController?.TryCast<OfflineHealthController>() is not { } health)
         {
             return;
         }
@@ -1295,10 +1296,7 @@ public static class RoadGame
     {
         try
         {
-            var manager = EftScreenManager.Instance;
-            var current = (object)manager.CurrentScreenController
-                          ?? AccessTools.Property(manager.GetType(), "CurrentBaseScreenController")?.GetValue(manager);
-            if (current is TraderScreensGroup.TraderScreenController trader)
+            if (EftScreenManager.Instance?.CurrentScreenController?.TryCast<TraderScreensGroup.TraderScreenController>() is { } trader)
             {
                 trader.CloseScreen();
             }
@@ -1312,9 +1310,14 @@ public static class RoadGame
     /// <summary>Opens the game's trade screen on one trader, as the game does from a trader's dialog. Null when it opened.</summary>
     public static string OpenTrader(string traderId)
     {
-        var menu = MenuOperation;
-        var session = menu?.iEftSession;
-        var trader = session?.Traders.FirstOrDefault(t => t.Id == traderId);
+        var menu = Menu;
+        var session = menu?._session;
+        Trader trader = null;
+        foreach (var one in session?.Traders.ToManagedList() ?? new List<Trader>())
+        {
+            trader = one.Id == traderId ? one : trader;
+        }
+
         if (trader == null)
         {
             return "The post's trader isn't loaded. Restart the game once.";
@@ -1325,8 +1328,8 @@ public static class RoadGame
             return "The post isn't open to you right now.";
         }
 
-        new TraderScreensGroup.TraderScreenController(trader, new[] { trader }, session.Profile, menu.InventoryController, menu._healthController,
-            menu._questController, menu.achievementsController, session).ShowScreen(EScreenState.Queued);
+        new TraderScreensGroup.TraderScreenController(trader, Travel.ForGame(new[] { trader }), session.Profile, menu.InventoryController,
+            menu.HealthController, menu.QuestController, menu.AchievementController, session).ShowScreen(EScreenState.Queued);
         return null;
     }
 }

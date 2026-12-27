@@ -1,6 +1,6 @@
 # Rhea Companion — v1.0.0
 
-A story companion for **Single Player Tushonka 4.1.x** (built against 4.1.6).
+A story companion for **Single Player Tushonka 5.0.x**. (For SPT 4.1, use the 4.1 download: neither version loads on the other.)
 
 You meet **Rhea "Rook" Mercer**, an ex-USEC combat medic, in a firefight you both barely survive. She
 takes a round through the leg, you get her back to your hideout, and she stays: she runs the medical
@@ -12,9 +12,11 @@ Her story is told in **scripted scenes**: at the moments that matter she speaks 
 pick your reply from a few options, so the story plays the same for everyone and works with no AI
 key. Between scenes, with an AI key, you can talk to her about anything.
 
-> **Status: complete on SPT 4.1.6.** Her whole story (four acts, 25 quests, every scene) has been
-> played through in game, along with her trader, her loot runs and the AI chat. The scripts in
-> `tools/` check every server route, the whole questline and the loot runs on a real 4.1.6 server.
+> **Status on SPT 5.0: being moved over.** The mod is complete on SPT 4.1. On 5.0 her story, her
+> trader, the AI chat, her loot runs, the hideout, travel and the road are in. **Rhea coming into
+> your raids isn't yet**: that also needs SAIN and COD Head Pack 1, which have no 5.0 versions so
+> far. Until then she can't be asked along, so what needs her beside you (the road, the camp fire and
+> the places she knows with her) waits too. The scripts in `tools/` check the server on a real 5.0 one.
 
 ---
 
@@ -71,8 +73,8 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 
 ## Requirements
 
-- Single Player Tushonka **4.1.x** (tested target: 4.1.6)
-- **WTT-CommonLib 3.0.6 or newer**, both halves: `WTT-ServerCommonLib` in the server's `user/mods` and
+- Single Player Tushonka **5.0.x**
+- **WTT-CommonLib 4.0.0 or newer**, both halves: `WTT-ServerCommonLib` in the server's `user/mods` and
   `WTT-ClientCommonLib` in `BepInEx/plugins`. From her third act on, several of Rhea's quests send
   you to spots and things this mod adds to the maps (on Woods, Shoreline, Reserve and Lighthouse),
   and that library is what puts them there. Without the server half this mod doesn't load; without
@@ -97,8 +99,9 @@ From this folder, in PowerShell (Windows) or a terminal (Linux):
 ```
 
 The path is your SPT game folder (the one containing `EscapeFromTarkov.exe`), with WTT-ServerCommonLib
-already installed in it: the server mod is compiled against that DLL. The script builds
-both projects and writes `Release/e4manny-rhea-companion-1.0.0.zip`. Add `-Install` (`--install` on
+already installed in it: the server mod is compiled against that DLL (if it is somewhere else, give
+its path with `-WttServerLib`, or `WTT_SERVER_LIB=...` on Linux). The script builds
+both projects and writes `Release/e4manny-rhea-companion-1.0.0-spt5.0.zip`. Add `-Install` (`--install` on
 Linux) to also copy the files into your game folder.
 
 If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
@@ -111,8 +114,8 @@ If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
 # or pass -p:WttServerLib="<path>\WTT-ServerCommonLib.dll")
 dotnet build Server\SPTCompanions.Server.csproj -c Release -p:SptPath="C:\Games\SPT"
 
-# Client plugin (references DLLs from your game install)
-dotnet build Client\SPTCompanions.Client.csproj -c Release -p:EFTPath="C:\Games\SPT"
+# Client plugin (needs no game install: its references come from SPT's package feed, see nuget.config)
+dotnet build Client\SPTCompanions.Client.csproj -c Release
 ```
 
 Debug builds copy themselves into the game for quick iteration (the server one includes its `db` folder):
@@ -598,7 +601,7 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
     RunService.cs            her loot runs: the page, playing a run out, treating her
     RunKitService.cs         her kit in the save: scoring it, wearing it, keys
   Patches/                   hooks on raid end, game start, hideout upgrades and quest completion
-Client/                      BepInEx plugin (netstandard2.1)
+Client/                      BepInEx 6 plugin (IL2CPP, net10.0)
   CompanionsPlugin.cs        entry point, config, hotkey
   Patches/MenuPatches.cs     menu button, menu state, input blocking
   Patches/TaskBarPatches.cs  COMPANIONS tab in the bottom taskbar

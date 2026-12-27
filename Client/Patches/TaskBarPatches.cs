@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.UI;
 using TMPro;
 using UnityEngine;
@@ -22,8 +22,6 @@ namespace SPTCompanions.Client.Patches;
 /// </summary>
 public static class TaskBarHooks
 {
-    private static readonly FieldInfo ToggleButtonsField = AccessTools.Field(typeof(MenuTaskBar), "_toggleButtons");
-
     private static GameObject _tab;
     private static CanvasGroup _tabGroup;
     private static GameObject _hideoutTab;
@@ -41,7 +39,7 @@ public static class TaskBarHooks
             return;
         }
 
-        var toggles = ToggleButtonsField?.GetValue(taskBar) as Dictionary<EMenuType, AnimatedToggle>;
+        var toggles = taskBar._toggleButtons;
         if (toggles == null || !toggles.TryGetValue(EMenuType.Hideout, out var hideoutToggle) || hideoutToggle == null)
         {
             CompanionsPlugin.Log.LogWarning("Taskbar hideout tab not found; no Companions tab added.");
@@ -144,9 +142,13 @@ public static class TaskBarHooks
         }
 
         // Drop what belongs to the hideout: its craft counters, its tooltip and its localized label
-        foreach (var child in tab.transform.Cast<Transform>().Where(c => c != toggle.transform).ToList())
+        for (var i = tab.transform.childCount - 1; i >= 0; i--)
         {
-            UnityEngine.Object.DestroyImmediate(child.gameObject);
+            var child = tab.transform.GetChild(i);
+            if (child != toggle.transform)
+            {
+                UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
         }
 
         foreach (var tooltip in tab.GetComponentsInChildren<HoverTooltipArea>(true))

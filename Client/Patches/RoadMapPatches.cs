@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using EFT;
 using EFT.UI;
 using EFT.UI.Matchmaker;
 using HarmonyLib;
 using JsonType;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.Net;
 using SPTCompanions.Client.UI;
 using TMPro;
@@ -27,18 +28,6 @@ namespace SPTCompanions.Client.Patches;
 /// </summary>
 public static class RoadMap
 {
-    private static readonly FieldInfo AcceptField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_acceptButton");
-    private static readonly FieldInfo ButtonsField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_locationButtonsContainer");
-    private static readonly FieldInfo ConditionsField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_conditions");
-    private static readonly FieldInfo SessionField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_session");
-    private static readonly FieldInfo LockedIconField = AccessTools.Field(typeof(LocationButton), "_lockedIcon");
-    private static readonly FieldInfo AvailableIconField = AccessTools.Field(typeof(LocationButton), "_availableIcon");
-    private static readonly FieldInfo InfoPanelField = AccessTools.Field(typeof(LocationButton), "_infoPanel");
-    private static readonly FieldInfo InfoTextField = AccessTools.Field(typeof(LocationButton), "_infoText");
-    private static readonly FieldInfo SideField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "_chosenSideType");
-    private static readonly FieldInfo ControllerField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "ScreenController");
-    private static readonly FieldInfo HeaderLabelField = AccessTools.Field(typeof(DefaultUIButton), "_headerLabel");
-
     private static MatchMakerSelectionLocationScreen _screen;
     private static DefaultUIButton _button;
     private static DefaultUIButton _longButton;
@@ -59,7 +48,7 @@ public static class RoadMap
     internal static bool Live => _screen != null && _screen.isActiveAndEnabled;
 
     private static bool Pmc(MatchMakerSelectionLocationScreen screen) =>
-        SideField?.GetValue(screen) is ESideType side && side == ESideType.Pmc;
+        screen._chosenSideType == ESideType.Pmc;
 
     private static bool On => State is { Enabled: true };
 
@@ -136,7 +125,7 @@ public static class RoadMap
         {
             var screen = _screen;
             await Travel.RefreshAsync();
-            if (screen != _screen || !Live || ControllerField?.GetValue(screen) is not MatchMakerSelectionLocationScreen.SelectionLocationScreenController controller)
+            if (screen != _screen || !Live || screen.ScreenController is not { } controller)
             {
                 return;
             }
@@ -305,7 +294,8 @@ public static class RoadMap
             return true;
         }
 
-        if (AcceptField?.GetValue(screen) is not DefaultUIButton accept)
+        var accept = screen._acceptButton;
+        if (accept == null)
         {
             return false;
         }
@@ -316,8 +306,8 @@ public static class RoadMap
         var sleep = MenuHooks.CloneButton(accept, "RheaSleepButton", taxi.transform.GetSiblingIndex() + 1, SleepClick);
         var clone = sleep.gameObject;
 
-        var font = (HeaderLabelField?.GetValue(accept) as TextMeshProUGUI)?.font;
-        var lineGo = new GameObject("RheaWalkLine", typeof(RectTransform));
+        var font = accept._headerLabel != null ? accept._headerLabel.font : null;
+        var lineGo = UIKit.NewObject("RheaWalkLine");
         lineGo.transform.SetParent(accept.transform.parent, false);
         lineGo.transform.SetSiblingIndex(clone.transform.GetSiblingIndex() + 1);
         Theme.EnsureFont();
@@ -336,7 +326,7 @@ public static class RoadMap
         _taxiButton = taxi;
         _sleepButton = sleep;
         _line = line;
-        _conditions = (ConditionsField?.GetValue(screen) as Component)?.transform as RectTransform;
+        _conditions = screen._conditions != null ? screen._conditions.transform as RectTransform : null;
         if (_conditions != null)
         {
             _conditionsY = _conditions.anchoredPosition.y;
@@ -361,8 +351,8 @@ public static class RoadMap
 
         var column = (RectTransform)_button.transform.parent;
         LayoutRebuilder.ForceRebuildLayoutImmediate(column);
-        var columnCorners = new Vector3[4];
-        var panelCorners = new Vector3[4];
+        var columnCorners = new Il2CppStructArray<Vector3>(4);
+        var panelCorners = new Il2CppStructArray<Vector3>(4);
         column.GetWorldCorners(columnCorners);
         _conditions.GetWorldCorners(panelCorners);
         var gap = 12f * _conditions.lossyScale.y;
@@ -463,7 +453,7 @@ public static class RoadMap
         Drawn.Clear();
         try
         {
-            if (!Pmc(screen) || !On || SessionField?.GetValue(screen) is not IEftSession session)
+            if (!Pmc(screen) || !On || screen._session is not { } session)
             {
                 return;
             }
@@ -475,7 +465,7 @@ public static class RoadMap
             // A road to each place: from the nearest of the maps here to the nearest of that place's maps,
             // a solid line of our own under the map's labels (the game's own transit lines are dotted)
             // On a road, only the road being walked
-            var buttons = ButtonsField?.GetValue(screen) as RectTransform;
+            var buttons = screen._locationButtonsContainer as RectTransform;
             if (buttons != null)
             {
                 var drawn = 0;
@@ -552,13 +542,13 @@ public static class RoadMap
         return shadow.gameObject;
     }
 
-    /// <summary>The game's button for the map at this point, and the name on it ("Button Panel/MapButton").</summary>
+    /// <summary>The game's button for the map at this point, and the name on it ("Button Panel/AnimatedToggle").</summary>
     private static (RectTransform root, RectTransform name)? NameOf(Transform buttons, Vector2 at)
     {
         foreach (var button in buttons.GetComponentsInChildren<LocationButton>(false))
         {
             var root = (RectTransform)button.transform;
-            if ((root.anchorMin - at).sqrMagnitude < 1e-6f && root.Find("Button Panel/MapButton") is RectTransform name)
+            if ((root.anchorMin - at).sqrMagnitude < 1e-6f && root.Find("Button Panel/AnimatedToggle") is RectTransform name)
             {
                 return (root, name);
             }
@@ -577,12 +567,24 @@ public static class RoadMap
                 continue;
             }
 
-            (LockedIconField?.GetValue(button) as GameObject)?.SetActive(false);
-            (AvailableIconField?.GetValue(button) as GameObject)?.SetActive(true);
-            (InfoPanelField?.GetValue(button) as GameObject)?.SetActive(true);
-            if (InfoTextField?.GetValue(button) is TMP_Text info)
+            if (button._lockedIcon != null)
             {
-                info.text = "ON FOOT";
+                button._lockedIcon.SetActive(false);
+            }
+
+            if (button._availableIcon != null)
+            {
+                button._availableIcon.SetActive(true);
+            }
+
+            if (button._infoPanel != null)
+            {
+                button._infoPanel.SetActive(true);
+            }
+
+            if (button._infoText != null)
+            {
+                button._infoText.text = "ON FOOT";
             }
         }
     }
@@ -597,7 +599,7 @@ public static class RoadMap
         // Beside the place's own name, where the map is usually clear; under its icon if the name isn't found
         if (NameOf(parent, at) is { } button)
         {
-            var corners = new Vector3[4];
+            var corners = new Il2CppStructArray<Vector3>(4);
             button.name.GetWorldCorners(corners);
             rt.SetParent(button.root, false);
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0, 0.5f);

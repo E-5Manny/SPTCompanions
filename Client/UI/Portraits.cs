@@ -14,6 +14,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class PortraitView : MonoBehaviour
 {
+    public PortraitView(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private RawImage _image;
     private TextMeshProUGUI _initials;
     private Image _background;

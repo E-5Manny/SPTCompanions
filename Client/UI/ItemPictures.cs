@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
-using System.Threading.Tasks;
-using HarmonyLib;
+using Comfort.Common;
+using EFT;
+using EFT.UI.DragAndDrop;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 
 namespace SPTCompanions.Client.UI;
@@ -19,11 +20,7 @@ public static class ItemPictures
     private static readonly Dictionary<string, List<Action<Sprite>>> Waiting = new Dictionary<string, List<Action<Sprite>>>();
     private static readonly HashSet<string> Failed = new HashSet<string>();
 
-    private static bool _resolved;
     private static bool _reported;
-    private static PropertyInfo _factory;
-    private static MethodInfo _create;
-    private static MethodInfo _sprite;
 
     /// <summary>Calls <paramref name="ready"/> with the picture once there is one. It may never be called.</summary>
     public static async void Load(string tpl, Action<Sprite> ready)
@@ -49,16 +46,15 @@ public static class ItemPictures
         Sprite sprite = null;
         try
         {
-            Resolve();
-            var item = _create?.Invoke(_factory?.GetValue(null), new object[] { tpl });
-            if (item != null && _sprite?.Invoke(null, new[] { item, 1 }) is Task<Sprite> rendering)
+            var item = Singleton<ItemFactory>.Instance?.GetPresetItem(tpl);
+            if (item != null)
             {
-                sprite = await rendering;
+                sprite = await ItemViewFactory.GetItemSpriteAsync(item, 1).AsManaged();
             }
         }
         catch (Exception ex)
         {
-            CompanionsPlugin.Log.LogWarning($"No picture for item {tpl}: {(ex.InnerException ?? ex).Message}");
+            CompanionsPlugin.Log.LogWarning($"No picture for item {tpl}: {ex.Message}");
         }
 
         var callbacks = Waiting[tpl];
@@ -85,25 +81,6 @@ public static class ItemPictures
         foreach (var callback in callbacks)
         {
             callback(sprite);
-        }
-    }
-
-    /// <summary>Finds the game's item factory and icon maker once. By reflection, as elsewhere in this plugin.</summary>
-    private static void Resolve()
-    {
-        if (_resolved)
-        {
-            return;
-        }
-
-        _resolved = true;
-        var factory = AccessTools.TypeByName("EFT.ItemFactory");
-        _factory = typeof(Comfort.Common.Singleton<>).MakeGenericType(factory).GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
-        _create = AccessTools.Method(factory, "GetPresetItem", new[] { typeof(string) });
-        _sprite = AccessTools.Method(AccessTools.TypeByName("EFT.UI.DragAndDrop.ItemViewFactory"), "GetItemSpriteAsync");
-        if (_factory == null || _create == null || _sprite == null)
-        {
-            CompanionsPlugin.Log.LogWarning("Item pictures are unavailable: the game's item factory or icon maker wasn't found.");
         }
     }
 }

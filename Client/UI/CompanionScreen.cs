@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SPTCompanions.Client.Net;
-using SPTCompanions.Client.Util;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,6 +16,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class CompanionScreen : MonoBehaviour
 {
+    public CompanionScreen(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private enum Tab
     {
         Talk,

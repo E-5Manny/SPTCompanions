@@ -18,6 +18,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class RoadPicture : MonoBehaviour
 {
+    public RoadPicture(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private RawImage _image;
     private RectTransform _insetBox;
     private RawImage _inset;

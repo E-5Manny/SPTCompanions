@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using SPT.Common.Http;
+using System.Text.Json;
+using SPTushonka.Common.Http;
 
 namespace SPTCompanions.Client.Net;
 
@@ -23,6 +23,10 @@ public class ApiException : Exception
 /// </summary>
 public static class CompanionApi
 {
+    // The contract's classes are plain fields (Models.cs). System.Text.Json is what the client's .NET brings: the game's own
+    // Newtonsoft.Json is IL2CPP code now, and a second copy of it under the same name would clash with that.
+    private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { IncludeFields = true };
+
     public static Task<BootstrapResponse> Bootstrap() => Post<BootstrapResponse>("/companions/bootstrap", new { });
 
     public static Task<AttentionResponse> Attention() => Post<AttentionResponse>("/companions/attention", new { });
@@ -188,8 +192,8 @@ public static class CompanionApi
     {
         try
         {
-            var raw = RequestHandler.PostJson("/companions/along/report", JsonConvert.SerializeObject(report));
-            var result = JsonConvert.DeserializeObject<ApiResult>(raw);
+            var raw = RequestHandler.PostJson("/companions/along/report", JsonSerializer.Serialize(report, Json));
+            var result = JsonSerializer.Deserialize<ApiResult>(raw, Json);
             return result != null && result.Ok;
         }
         catch (Exception ex)
@@ -207,7 +211,7 @@ public static class CompanionApi
         string raw;
         try
         {
-            var json = JsonConvert.SerializeObject(body);
+            var json = JsonSerializer.Serialize(body, Json);
             raw = await Task.Run(() => RequestHandler.PostJsonAsync(path, json));
         }
         catch (Exception ex)
@@ -219,7 +223,7 @@ public static class CompanionApi
         T result;
         try
         {
-            result = JsonConvert.DeserializeObject<T>(raw);
+            result = JsonSerializer.Deserialize<T>(raw, Json);
         }
         catch (Exception ex)
         {

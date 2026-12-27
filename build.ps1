@@ -9,6 +9,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$GamePath,
     [string]$ServerFolder = "SPT_Runtime",
+    # WTT-ServerCommonLib.dll, when it isn't in the game folder's server mods
+    [string]$WttServerLib = "",
     [switch]$Install
 )
 
@@ -16,18 +18,21 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $modFolder = "e4manny-rhea-companion"
 $version = "1.0.0"
+$spt = "spt5.0"
 
-if (-not (Test-Path (Join-Path $GamePath "EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll"))) {
-    throw "Couldn't find EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll under '$GamePath'. Point -GamePath at your SPT game folder."
+if (-not (Test-Path (Join-Path $GamePath "GameAssembly.dll"))) {
+    throw "Couldn't find GameAssembly.dll under '$GamePath'. Point -GamePath at your SPT 5.0 game folder."
 }
 
 Write-Host "Building server mod..." -ForegroundColor Cyan
 # SptPath is where the server project finds WTT-ServerCommonLib, which it is compiled against
-dotnet build "$root\Server\SPTCompanions.Server.csproj" -c Release -p:SptPath="$GamePath" -p:SptServerFolder=$ServerFolder
+$serverArgs = @("-p:SptPath=$GamePath", "-p:SptServerFolder=$ServerFolder")
+if ($WttServerLib) { $serverArgs += "-p:WttServerLib=$WttServerLib" }
+dotnet build "$root\Server\SPTCompanions.Server.csproj" -c Release @serverArgs
 if ($LASTEXITCODE -ne 0) { throw "Server build failed" }
 
 Write-Host "Building client plugin..." -ForegroundColor Cyan
-dotnet build "$root\Client\SPTCompanions.Client.csproj" -c Release -p:EFTPath="$GamePath"
+dotnet build "$root\Client\SPTCompanions.Client.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Client build failed" }
 
 # Stage the release layout
@@ -44,7 +49,7 @@ Copy-Item "$root\Server\db" $serverOut -Recurse
 Copy-Item "$root\README.md" $serverOut
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
 
-$zip = Join-Path $root "Release\$modFolder-$version.zip"
+$zip = Join-Path $root "Release\$modFolder-$version-$spt.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
 Write-Host "Created $zip" -ForegroundColor Green

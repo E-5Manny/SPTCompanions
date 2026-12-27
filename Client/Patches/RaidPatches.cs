@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.World;
 
 namespace SPTCompanions.Client.Patches;
@@ -29,6 +29,7 @@ public class RaidStartedPatch : ModulePatch
 
         Raid.CampBuffs.RaidStarted(__instance);
 
+#if RHEA_IN_RAID
         try
         {
             Raid.SoftHooks.EnsureHooked();
@@ -38,5 +39,6 @@ public class RaidStartedPatch : ModulePatch
         {
             CompanionsPlugin.Log.LogError($"Raid start (Rhea in raid): {ex}");
         }
+#endif
     }
 }

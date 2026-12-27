@@ -18,6 +18,10 @@ namespace SPTCompanions.Client.UI;
 /// </summary>
 public class OrderWindow : MonoBehaviour
 {
+    public OrderWindow(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private static OrderWindow Instance;
     private static int _closedFrame = -100;
 

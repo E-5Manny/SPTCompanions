@@ -6,10 +6,10 @@ using EFT;
 using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.Utilities;
-using HarmonyLib;
 using JsonType;
 using SPTCompanions.Client.Net;
 using TMPro;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -18,9 +18,10 @@ namespace SPTCompanions.Client.UI;
 
 /// <summary>
 /// Her clothes on her kit screen: the TOP and BOTTOM dropdowns either side of the weight, and a window that shows her
-/// as she is dressed there, clothes and kit, following every change the player makes to it. Both are copies of the game's own, taken from the screen that shows another player's profile
-/// (nothing is ever loaded in that one's preview until the player opens it). The game's screen is the hideout's Gear
-/// rack as well, so all of it is hidden there. Without the copies the kit screen works as before.
+/// as she is dressed there, clothes and kit, following every change the player makes to it. The dropdowns are ours; the
+/// picture is a copy of the game's own, taken from the screen that shows another player's profile (nothing is ever loaded
+/// in that one's preview until the player opens it). The game's screen is the hideout's Gear rack as well, so all of it
+/// is hidden there. Without the copy the kit screen and the dropdowns work as before.
 /// </summary>
 internal static class KitClothes
 {
@@ -48,11 +49,10 @@ internal static class KitClothes
     internal static Wardrobe Current;
 
     // Made once for each time the game loads its menus, inside the kit screen
-    private static Component _screen;
+    private static HideoutMannequinEquipmentScreen _screen;
     private static RectTransform _dropdowns;
-    private static DropDownBox _top;
-    private static DropDownBox _bottom;
-    private static readonly List<Action> Listening = new List<Action>();
+    private static PickList _top;
+    private static PickList _bottom;
 
     private static RectTransform _window;
     private static PlayerModelView _view;
@@ -75,7 +75,7 @@ internal static class KitClothes
     private static int _pick;
 
     /// <summary>The kit screen is up on her kit.</summary>
-    internal static void Show(Component screen)
+    internal static void Show(HideoutMannequinEquipmentScreen screen)
     {
         try
         {
@@ -119,12 +119,6 @@ internal static class KitClothes
     {
         try
         {
-            foreach (var stop in Listening)
-            {
-                stop?.Invoke();
-            }
-
-            Listening.Clear();
             if (_dropdowns != null && _dropdowns.gameObject.activeSelf)
             {
                 _top.Close();
@@ -145,18 +139,11 @@ internal static class KitClothes
     private static void Build(Transform screen)
     {
         var bar = screen.Find("Items Panel/Left Panel") ?? throw new MissingMemberException("the kit screen's left panel");
-        var game = Source()._clothingPanel;
-        if (game == null)
-        {
-            throw new MissingMemberException("the game's clothing dropdowns");
-        }
-
         if (_dropdowns != null)
         {
             UnityEngine.Object.Destroy(_dropdowns.gameObject);
         }
 
-        // Off while it is put together, so nothing in the copies starts before it is ours
         _dropdowns = UIKit.Node("Rhea's clothes", bar);
         _dropdowns.gameObject.SetActive(false);
         _dropdowns.anchorMin = Vector2.zero;
@@ -164,8 +151,8 @@ internal static class KitClothes
         _dropdowns.pivot = new Vector2(0.5f, 0f);
         _dropdowns.offsetMin = Vector2.zero;
         _dropdowns.offsetMax = new Vector2(0f, 105f);
-        _top = Half(game, game._upperButtonDropDown, "TOP", 0f);
-        _bottom = Half(game, game._lowerButtonDropDown, "BOTTOM", 1f);
+        _top = Half("TOP", 0f);
+        _bottom = Half("BOTTOM", 1f);
 
         // Over the weight, between the two
         var show = UIKit.Button(_dropdowns, "Show her", Toggle, height: 26, width: 124);
@@ -177,44 +164,20 @@ internal static class KitClothes
         _showLabel = show.GetComponentInChildren<TextMeshProUGUI>(true);
     }
 
-    /// <summary>One half of the game's panel (the icon and its dropdown), at the left or right end of the bar.</summary>
-    private static DropDownBox Half(InventoryClothingSelectionPanel panel, DropDownBox box, string caption, float side)
+    /// <summary>One of the two, at the left or right end of the bar.</summary>
+    private static PickList Half(string caption, float side)
     {
-        var half = box.transform;
-        while (half.parent != panel.transform)
-        {
-            half = half.parent ?? throw new MissingMemberException("the half of the clothing panel its dropdown is in");
-        }
-
-        var copy = (RectTransform)UnityEngine.Object.Instantiate(half.gameObject, _dropdowns, false).transform;
-        copy.gameObject.SetActive(true);
-        copy.anchorMin = copy.anchorMax = new Vector2(side, 0f);
-        copy.pivot = new Vector2(side, 0.5f);
-        copy.sizeDelta = new Vector2(226f, 40f);
-        copy.anchoredPosition = new Vector2(side < 0.5f ? 4f : -4f, 42f);
-
-        var label = UIKit.Text(copy, caption, 12f, Theme.TextDim, TextAlignmentOptions.BottomLeft, wrap: false).rectTransform;
-        label.anchorMin = new Vector2(0f, 1f);
-        label.anchorMax = Vector2.one;
-        label.pivot = new Vector2(0f, 0f);
-        label.offsetMin = new Vector2(46f, 0f);
-        label.offsetMax = new Vector2(0f, 16f);
-        return copy.GetComponentInChildren<DropDownBox>(true);
+        var list = new PickList(_dropdowns, caption);
+        var place = list.Root;
+        place.anchorMin = place.anchorMax = new Vector2(side, 0f);
+        place.pivot = new Vector2(side, 0.5f);
+        place.sizeDelta = new Vector2(226f, 34f);
+        place.anchoredPosition = new Vector2(side < 0.5f ? 4f : -4f, 42f);
+        return list;
     }
 
-    private static void Fill(DropDownBox box, List<RunGarment> garments, Action<RunGarment> picked)
-    {
-        box.Show(garments.Select(Name));
-        box.UpdateValue(Math.Max(0, garments.FindIndex(g => g.Worn)), sendCallback: false);
-        box.Interactable = garments.Count > 1;
-        Listening.Add(box.OnValueChanged.Subscribe(index =>
-        {
-            if (index >= 0 && index < garments.Count)
-            {
-                picked(garments[index]);
-            }
-        }));
-    }
+    private static void Fill(PickList list, List<RunGarment> garments, Action<RunGarment> picked) =>
+        list.Show(garments.Select(Name).ToList(), Math.Max(0, garments.FindIndex(g => g.Worn)), index => picked(garments[index]));
 
     /// <summary>The game's name for it, in the player's language; hers go by ours.</summary>
     private static string Name(RunGarment garment)
@@ -302,6 +265,12 @@ internal static class KitClothes
     /// <summary>What she wears redraws itself; what she holds doesn't, so that is looked at now and then.</summary>
     internal static void Tick()
     {
+        if (_dropdowns != null && _dropdowns.gameObject.activeInHierarchy)
+        {
+            _top.Tick();
+            _bottom.Tick();
+        }
+
         if (!Shown || Current == null || Time.unscaledTime < _nextLook)
         {
             return;
@@ -326,15 +295,14 @@ internal static class KitClothes
 
     /// <summary>The kit on the screen, the real one.</summary>
     private static InventoryEquipment Kit() =>
-        AccessTools.Field(_screen.GetType(), "_currentEquipment")?.GetValue(_screen) as InventoryEquipment
-        ?? throw new MissingMemberException("her kit on this screen");
+        _screen._currentEquipment ?? throw new MissingMemberException("her kit on this screen");
 
     /// <summary>The gun the game puts in her hands (the first she has, as its loader picks it) and everything on it.</summary>
     private static string Held(InventoryEquipment kit)
     {
         var gun = new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon, EquipmentSlot.Holster, EquipmentSlot.Scabbard }
             .Select(slot => kit.GetSlot(slot).ContainedItem).FirstOrDefault(item => item != null);
-        return gun == null ? "" : string.Join(" ", gun.GetAllItems().Where(item => !(item is Ammo)).Select(item => item.Id));
+        return gun == null ? "" : string.Join(" ", gun.GetAllItems().ToManagedList().Where(item => item.TryCast<Ammo>() == null).Select(item => item.Id));
     }
 
     private static void Preview(Wardrobe wardrobe)
@@ -386,7 +354,7 @@ internal static class KitClothes
     {
         try
         {
-            await _view.Show(shown, null, () =>
+            await _view.Show(shown, null, new Action(() =>
             {
                 if (_view != null && _view.ModelPlayerPoser != null)
                 {
@@ -397,7 +365,7 @@ internal static class KitClothes
                         _turn.SetRotation(_yaw);
                     }
                 }
-            });
+            })).AsManaged();
         }
         catch (Exception ex)
         {
@@ -458,7 +426,7 @@ internal static class KitClothes
         UIKit.Border(back, Theme.Border);
 
         var view = (RectTransform)UnityEngine.Object.Instantiate(picture.gameObject, _window, false).transform;
-        foreach (var name in new[] { "IconsContainer", "BottomField" })
+        foreach (var name in new[] { "IconsContainerLeft", "IconsContainerRight", "BottomField" })
         {
             if (view.Find(name) is { } extra)
             {
@@ -508,7 +476,7 @@ internal static class KitClothes
     /// <summary>The game's window with a player, their clothes and their stats, the one for other players' profiles if it is there.</summary>
     private static InventoryPlayerModelWithStatsWindow Source() =>
         Resources.FindObjectsOfTypeAll<InventoryPlayerModelWithStatsWindow>()
-            .Where(w => w != null && w.gameObject.scene.IsValid() && w._clothingPanel != null && w._playerModelView != null)
+            .Where(w => w != null && w.gameObject.scene.IsValid() && w._playerModelView != null)
             .OrderBy(w => w._playerModelView.PlayerBody == null ? 0 : 1)
             .ThenBy(w => w.transform.parent != null && w.transform.parent.name == "InventoryOtherPlayerProfile" ? 0 : 1)
             .FirstOrDefault()

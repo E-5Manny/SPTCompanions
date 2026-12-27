@@ -1,7 +1,8 @@
 using System;
 using System.Reflection;
+using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.UI;
 
 namespace SPTCompanions.Client.Patches;
@@ -13,10 +14,11 @@ namespace SPTCompanions.Client.Patches;
 /// </summary>
 public class KitScreenClosePatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() => AccessTools.Method(KitScreen.ControllerType, "CloseAction");
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(HideoutMannequinEquipmentScreen.HideoutMannequinEquipmentScreenController),
+        nameof(HideoutMannequinEquipmentScreen.HideoutMannequinEquipmentScreenController.CloseAction));
 
     [PatchPostfix]
-    public static void Postfix(object __instance, bool __0)
+    public static void Postfix(HideoutMannequinEquipmentScreen.HideoutMannequinEquipmentScreenController __instance, bool __0)
     {
         try
         {
@@ -35,10 +37,10 @@ public class KitScreenClosePatch : ModulePatch
 /// </summary>
 public class KitScreenTabsPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() => AccessTools.Method(KitScreen.ScreenType, "UpdateTabGroup", new[] { typeof(int) });
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(HideoutMannequinEquipmentScreen), nameof(HideoutMannequinEquipmentScreen.UpdateTabGroup));
 
     [PatchPostfix]
-    public static void Postfix(object __instance)
+    public static void Postfix(HideoutMannequinEquipmentScreen __instance)
     {
         try
         {
