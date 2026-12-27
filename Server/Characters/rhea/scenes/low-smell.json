@@ -1,0 +1,49 @@
+{
+  "id": "low-smell",
+  "trigger": {
+    "on": "low",
+    "text": "*Go over to the shelf.*",
+    "stage": 1,
+    "until": 1,
+    "line": "standing at the shelf with an open dressing in her hand",
+    "label": "Go to her"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*The packet is open and the dressing is still in it. She's holding it a little away from herself. Her breathing is wrong: high up, and too quick.* \"It's the smell,\" *she says.* \"When you open them. It's just the smell.\"",
+      "choices": [
+        {
+          "text": "\"Breathe with me. In for four.\"",
+          "next": "breathe"
+        },
+        {
+          "text": "\"You're in the bunker. Ours. The door's shut.\"",
+          "next": "bunker"
+        },
+        {
+          "text": "*Take the dressing out of her hand and put it down.*",
+          "next": "take"
+        }
+      ]
+    },
+    "breathe": {
+      "text": "*She shoots {{user}} a look, because that's her line. Then she does it.* \"...Three. Four.\" *The second one goes lower.*",
+      "next": "end"
+    },
+    "bunker": {
+      "text": "*Her eyes go to the door and check.* \"Ours,\" *she says.* \"Pull, then push.\"",
+      "next": "end"
+    },
+    "take": {
+      "text": "*Her fingers stay the shape of it for a moment.* \"I had forty of those,\" *she says.* \"I opened every one.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It takes a few minutes to pass. She's angry with it by the end, which seems to help.* \"I've got to be able to open a dressing. It's the whole job.\"\n\n*She picks up a new packet, looks at {{user}}, and holds it out.* \"You do the first one. I'll stand here.\""
+    }
+  },
+  "effects": {
+    "minutes": 20
+  }
+}

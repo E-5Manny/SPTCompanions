@@ -40,7 +40,7 @@
       "next": "told"
     },
     "told": {
-      "text": "[Tower] *When the voice comes back there is no smile in it. It sounds like a much older man.* \"...Where did you get that.\"\n\n\"Off a chair in an office, where it's been lying for a year. 'Received and read. V.' 'Confirmed complete. Four.' That's your hand.\"\n\n[Tower] \"It is.\" *A breath, on the key.* \"Rook. I was told to. I want you to know that before anything else. It came down typed, with a code on it, and a card to read from. I knew what happened to people on that desk who didn't read what they were given. So I read it. That's all Tower ever did.\"\n\n*Her face doesn't change.* \"And then?\"\n\n[Tower] \"And then I wrote four in the box where it asked for a number. And on the Friday a medic who was supposed to be dead called me up asking for bandages.\" *The voice cracks, and steadies.* \"I never corrected it. Not once in a year. I've kept you fed and I've kept you off every list there is. That has to count for something.\"",
+      "text": "[Tower] *When the voice comes back there is no smile in it. It sounds like a much older man.* \"...Where did you get that.\"\n\n\"Off a chair in an office, where it's been lying since that Thursday. 'Received and read. V.' 'Confirmed complete. Four.' That's your hand.\"\n\n[Tower] \"It is.\" *A breath, on the key.* \"Rook. I was told to. I want you to know that before anything else. It came down typed, with a code on it, and a card to read from. I knew what happened to people on that desk who didn't read what they were given. So I read it. That's all Tower ever did.\"\n\n*Her face doesn't change.* \"And then?\"\n\n[Tower] \"And then I wrote four in the box where it asked for a number. And on the Friday a medic who was supposed to be dead called me up asking for bandages.\" *The voice cracks, and steadies.* \"I never corrected it. I kept you out of that office until there wasn't an office. I've kept you fed ever since. That has to count for something.\"",
       "choices": [
         {
           "text": "\"It doesn't.\"",
@@ -63,11 +63,11 @@
       ]
     },
     "no": {
-      "text": "*She keys it so that he hears.* \"You heard my landlord. It counts for what it is. A year of boxes. It doesn't go on the same page as the other thing.\"",
+      "text": "*She keys it so that he hears.* \"You heard my landlord. It counts for what it is. A stack of Friday boxes. It doesn't go on the same page as the other thing.\"",
       "next": "names"
     },
     "ask": {
-      "text": "\"I'm going to.\" *Her thumb is already on the key.*",
+      "text": "\"I'm going to. One thing first.\" *Her thumb is already on the key.*",
       "next": "names"
     },
     "hers": {
@@ -75,7 +75,7 @@
       "next": "names"
     },
     "names": {
-      "text": "\"Tower. You logged them. You wrote a number where their names should have been. Say them. On the air, where everybody who was listening that night can hear you.\"\n\n[Tower] \"Rook, don't make me...\"\n\n\"Say them.\"\n\n[Tower] *The hiss. Then, slowly, as if each one has to be lifted:* \"...Woods. Marcus Woods. Sergeant.\" *A long breath.* \"Okafor. Tobias. He used to give me the weather.\" *The voice is going.* \"Orlov. Dmitri. He was a boy, Rook. I didn't know they'd put a boy on it until I was reading it out, and by then I was reading it out.\"\n\n*She has closed her eyes. She opens them.* \"And the fourth.\"\n\n[Tower] \"...Mercer.\"\n\n\"Mercer's dead. You wrote it yourself. You've spent a year talking to nobody.\" *Her voice does not shake at all.* \"Tower, Rook. Out.\"",
+      "text": "\"The last night before my batteries went. You said box first, then the office. I was a few streets away when that building went up. Did you know?\"\n\n[Tower] *Only the hiss, and him breathing on the key. It goes on long enough to be an answer, and it isn't one.* \"...I had your box made up, Rook.\"\n\n*She nods, as if he could see it.* \"Then say their names. You logged them. You wrote a number where their names should have been. On the air, where everybody who was listening that night can hear you.\"\n\n[Tower] \"Rook, don't make me...\"\n\n\"Say them.\"\n\n[Tower] *The hiss. Then, slowly, as if each one has to be lifted:* \"...Woods. Marcus Woods. Sergeant.\" *A long breath.* \"Okafor. Tobias. He used to give me the weather.\" *The voice is going.* \"Orlov. Dmitri. He was a boy, Rook. I didn't know they'd put a boy on it until I was reading it out, and by then I was reading it out.\"\n\n*She has closed her eyes. She opens them.* \"And the fourth.\"\n\n[Tower] \"...Mercer.\"\n\n\"Mercer's dead. You wrote it yourself. You've been talking to nobody.\" *Her voice does not shake at all.* \"Tower, Rook. Out.\"",
       "next": "dial"
     },
     "dial": {
@@ -103,7 +103,7 @@
       "next": "write"
     },
     "done": {
-      "text": "\"It's done.\" *She says it over to herself, testing the weight.* \"A year I've waited to find out what that would feel like. It feels like putting a pack down.\"",
+      "text": "\"It's done.\" *She says it over to herself, and waits.* \"I've been angry since the tape. I thought there'd be something under it.\" *She waits a bit longer.* \"There isn't. It's just quiet.\"",
       "next": "write"
     },
     "takeset": {
@@ -111,7 +111,7 @@
       "next": "write"
     },
     "write": {
-      "text": "*She reaches into her vest, on the left, and takes out the blank pack of Strike. The cellophane is as soft as cloth. She sets it down, squares it, and takes the cap off the marker.*\n\n\"I said I'd find out who sat at the desk, and then I'd write his name. In that order.\" *The tip of the marker stops a finger's width above the cardboard, the way it did before. This time it comes down.*\n\n*She writes slowly, in small square capitals, the same hand as the other two. Five letters. ORLOV.*\n\n*She looks at it for a long time.* \"I told him I was coming back.\" *Very low.* \"I can't. I've known that for a year, and I couldn't write it, because writing it was saying so.\" *She caps the marker.* \"So I'm saying so. I'm not coming back, Dmitri. I'm sending the only person I'd trust to go in my place.\"\n\n*She slides the pack across to {{user}}, and keeps two fingers on it a moment longer.* \"Not tonight. When you're ready. Lay him down with the others.\""
+      "text": "*She reaches into her vest, on the left, and takes out the blank pack of Strike. The cellophane is as soft as cloth. She sets it down, squares it, and takes the cap off the marker.*\n\n\"I said I'd find out who sat at the desk, and then I'd write his name. In that order.\" *The tip of the marker stops a finger's width above the cardboard, the way it did before. This time it comes down.*\n\n*She writes slowly, in small square capitals, the same hand as the other two. Five letters. ORLOV.*\n\n*She looks at it for a long time.* \"I told him I was coming back.\" *Very low.* \"I can't. I've known that since I was halfway down the mountain, and I couldn't write it, because writing it was saying so.\" *She caps the marker.* \"So I'm saying so. I'm not coming back, Dmitri. I'm sending the only person I'd trust to go in my place.\"\n\n*She slides the pack across to {{user}}, and keeps two fingers on it a moment longer.* \"Not tonight. When you're ready. Lay him down with the others.\""
     }
   }
 }

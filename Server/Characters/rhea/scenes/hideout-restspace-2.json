@@ -36,7 +36,7 @@
       "next": "table"
     },
     "tv": {
-      "text": "\"It won't get a signal. There's nobody left to send one.\" *She looks at the dead grey screen a moment longer.* \"...It can stay. Rooms used to have one. I remember that much.\"",
+      "text": "\"It won't get a signal. There's nobody left to send one.\" *She looks at the dead grey screen a moment longer.* \"...It can stay. There was one where I was before. It only got static, and people still fought over the remote.\" *She doesn't say which people.*",
       "next": "table"
     },
     "table": {

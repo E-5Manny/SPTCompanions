@@ -543,7 +543,24 @@ def check(character):
             check_road_together(road.get("together"), card, problems)
             check_road_rest(road, problems)
             check_road_camp(road.get("camp"), problems, notes)
+    check_time_words(folder, problems)
     return problems, notes
+
+
+# Her squad died eight days before she met the player, so nothing of hers is "a year" old (docs/story-bible.md,
+# "The day of Ground Zero"). Anything here that is right all the same goes into YEAR_IS_FINE, as it is written.
+STALE_TIME = re.compile(r"\b(?:(?:a|one|this|last|whole|entire|over a|first) year|years? alone|months alone|years ago)\b", re.IGNORECASE)
+YEAR_IS_FINE = ()
+
+
+def check_time_words(folder, problems):
+    """Every text of hers, and the words the AI is given, for a time that is too long to be true."""
+    for path in sorted([*folder.rglob("*.json"), *folder.rglob("*.md")]):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for found in STALE_TIME.finditer(line):
+                around = line[max(0, found.start() - 50):found.end() + 30].strip()
+                if not any(fine in line for fine in YEAR_IS_FINE):
+                    problems.append(f"{path.relative_to(folder)}:{number}: '{found.group(0)}' is longer ago than her story: ...{around}...")
 
 
 # The customization tree's node for each part of her look (templates/customization.json), and the

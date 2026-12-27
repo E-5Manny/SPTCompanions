@@ -1,0 +1,50 @@
+{
+  "id": "low-clean",
+  "trigger": {
+    "on": "low",
+    "text": "*Go over to the basin.*",
+    "stage": 3,
+    "until": 3,
+    "after": "the-name-done",
+    "line": "washing her hands. She has been for some time",
+    "label": "Go to her"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*The water in the basin went cold a while ago. She's still going, up to the elbow, the way she does before a wound, and her knuckles are raw.* \"Nearly done,\" *she says. There is nothing on her hands.*",
+      "choices": [
+        {
+          "text": "\"They're clean, Rhea.\"",
+          "next": "know"
+        },
+        {
+          "text": "*Take the brush out of her hand.*",
+          "next": "brush"
+        },
+        {
+          "text": "\"Whose is it?\"",
+          "next": "whose"
+        }
+      ]
+    },
+    "know": {
+      "text": "\"I know.\" *She doesn't stop.* \"I know they are.\"",
+      "next": "end"
+    },
+    "brush": {
+      "text": "*She lets go of it at once, as if she'd been waiting for somebody to ask.*",
+      "next": "end"
+    },
+    "whose": {
+      "text": "*She doesn't pretend not to understand.* \"His. I put the strap on and I turned round, and it was on my hands the whole time I was working on the others.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*{{user}} dries them for her, one finger at a time, and does the knuckles with the balm in the red tin. She watches it as if it were happening to somebody she used to know.*\n\n\"He'd have said sorry,\" *she says.* \"For the mess. He was like that.\" *She doesn't take her hands back.*"
+    }
+  },
+  "effects": {
+    "minutes": 30
+  }
+}

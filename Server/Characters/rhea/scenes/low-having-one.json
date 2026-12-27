@@ -1,0 +1,48 @@
+{
+  "id": "low-having-one",
+  "trigger": {
+    "on": "low",
+    "text": "*Put down what you're doing.*",
+    "stage": 4,
+    "line": "standing in the doorway, working up to something",
+    "label": "Go to her"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "\"I'm having one,\" *she says.* \"A bad one. I'm not asking for anything. I thought I'd say so, this time, instead of you having to find me.\"",
+      "choices": [
+        {
+          "text": "\"Thanks for telling me.\"",
+          "next": "thanks"
+        },
+        {
+          "text": "\"What do you need?\"",
+          "next": "need"
+        },
+        {
+          "text": "*Move over and make room.*",
+          "next": "room"
+        }
+      ]
+    },
+    "thanks": {
+      "text": "\"Don't make it a ceremony.\" *But her shoulders come down.*",
+      "next": "end"
+    },
+    "need": {
+      "text": "*She actually thinks about it.* \"Company. Noise. Not advice.\"",
+      "next": "end"
+    },
+    "room": {
+      "text": "*She's there before {{user}} has finished moving.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It isn't a short one. She talks through some of it, and some of it she just sits. Somewhere in the middle she eats something without being told to.*\n\n\"It used to be the whole week,\" *she says.* \"Now it's a day.\" *She sounds surprised.* \"I'll take a day.\""
+    }
+  },
+  "effects": {
+    "minutes": 120
+  }
+}

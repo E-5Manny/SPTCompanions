@@ -63,8 +63,14 @@ Act III); Roll Call says it was a Thursday just after six, that the shooters wer
 Friday she asked for bandages, not a stretcher. Batch 3 (Act III): Last Rites is a burial (she warns the player to cover
 their face, and says the names over them in her report voice); the coffee ring on Marcus's book is Okie's, from the Monday;
 the families still think the post is slow; Victor "walked me home"; Dmitri's wound and hers, eight days apart.
-**Act IV and the side texts still say "a year" and "months"** until their batches
-are read with the user.
+Batch 4 (Act IV and after, read with the user 2026-12-27): after the tape she throws Victor's last box off the shelf and picks the
+dressings up again. Chain of Command is where the player first hears that Victor told her not to report in until he had "squared
+the paperwork" (his "four" was the paperwork), and that his last message was "box first, then the office". On the open net she asks
+him whether he knew about the building; he only says "I had your box made up, Rook". After him the anger is gone and there is
+nothing under it. At the end "there'll still be Thursdays".
+Batch 5 (the side texts, read with the user the same day): the last "a year" lines are gone, and four early scenes show the loss: she
+reads at night because she is awake anyway, the wooden cat "doesn't ask anything", three people talked over the film, and people
+fought over the remote where she was before. `story.py check` fails on "a year", "months alone" and the like in any of her texts.
 
 ### Her bad days (the user's idea, 2026-12-27)
 
@@ -72,8 +78,10 @@ are read with the user.
 call: her chat bar says what she looks like and offers **Go to her**; if nobody comes, the day passes and it is offered again
 another time. **Four in the Morning** (`low-door`, stage 0: she won't sleep; the player takes the door), **Thursday**
 (`low-thursday`, stages 2 and 3, only on a Thursday: the hour it happened, "it's the same size every week"), **The Forecast**
-(`low-forecast`, stages 2 and 3, after Empty Cache: the player does Okie's weather report). Planned, not written yet: **The Smell**
-(stage 1, a sealed dressing), **Clean** (stage 3, hands scrubbed raw), **"I'm Having One"** (after the ending: she says so herself).
+(`low-forecast`, stages 2 and 3, after Empty Cache: the player does Okie's weather report). **The Smell**
+(`low-smell`, stage 1: a sealed dressing, opened; she had forty and opened every one), **Clean** (`low-clean`, stage 3, after The
+Name: hands scrubbed raw, Dmitri's blood), **"I'm Having One"** (`low-having-one`, from the ending on: she comes and says so
+herself; "it used to be the whole week, now it's a day").
 
 ## Shape
 
@@ -241,7 +249,7 @@ What those two places really are, from the user playing them on 2026-10-11:
   the walls, a cultist circle, and two bodies: one under a tarp, one dead BEAR PMC. Her text says
   so before the player goes: it was bare concrete when she left, the cultists took those hills
   afterwards, and anybody else lying in there came later.
-- **All three of the squad are under the tarp** (decided by the user). After a year nobody counts
+- **All three of the squad are under the tarp** (decided by the user). Nobody counts
   what is left. She never covered them, because they were still breathing when she left; the
   player brings the fleece and does it, so her scene can open on "you covered them".
 - **What lies there now (2026-10-15, the user's idea):** the map's own cloth in the bunker covers a
@@ -286,7 +294,7 @@ Set up for Act IV:
 
 Decided by the user on 2026-10-12:
 - **Victor was told to.** The order came from above him and he was the calm voice that passed it
-  on. The company that gave it is gone. He is guilty of obeying and of a year of silence.
+  on. The company that gave it is gone. He is guilty of obeying and of keeping quiet about it.
 - **She cuts him off.** She makes him say the names on the open net and never answers him again.
   Her stock then comes from a new source found during the act, an ex-USEC at Lighthouse.
 - **Places and items, plus some kill objectives.**
@@ -494,7 +502,7 @@ Five small quests at level 40 after "Rook", then the player chooses. Read with t
   and doesn't notice. (She doesn't say where the cook book is from: "By the Clock" may not have been done.)
 - **The Back of My Head**: the braid she can't see. She doesn't let people stand behind her, and has stopped checking on the player.
 - **Slow Song**: Hale plays records on a dead frequency on Tuesday nights; nobody had ever answered. Her leg has been fine for months.
-- **Spare**: two tags, "MERCER, R.", a number and a blood group (never say which). On paper she has been dead for a year. The player has the
+- **Spare**: two tags, "MERCER, R.", a number and a blood group (never say which). On paper she has been dead since before the player met her. The player has the
   spare; she wears the other, with one of the player's if they gave it. "I've got a system for bad days, and you're not in it."
 - **Blank**: she had tried to write the player's name on a pack, in case, and couldn't. She says it first: "I'm in love with you. I'm
   sure. I checked it twice." She opens the new pack; the old blank one she keeps (after a no and a later yes, she gives it to the player).

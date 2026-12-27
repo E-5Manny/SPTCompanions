@@ -7,7 +7,7 @@
   "start": "start",
   "nodes": {
     "start": {
-      "text": "*Her hair is wet, and it's down, which {{user}} has never seen. She's sitting the wrong way round on a chair, with her back to them, holding a comb out behind her, handle first, the way she'd pass a scalpel.* \"I can do the sides. I can do the top. There's one at the back I can't see. I've been doing it by feel for a year, and it's never once been straight.\" *It takes her a moment.* \"So that's the second part.\"",
+      "text": "*Her hair is wet, and it's down, which {{user}} has never seen. She's sitting the wrong way round on a chair, with her back to them, holding a comb out behind her, handle first, the way she'd pass a scalpel.* \"I can do the sides. I can do the top. There's one at the back I can't see. I've been doing it by feel since I left the resort, and it's never once been straight.\" *It takes her a moment.* \"So that's the second part.\"",
       "choices": [
         {
           "text": "\"I've never braided anything.\"",

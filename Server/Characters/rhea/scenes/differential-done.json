@@ -72,10 +72,10 @@
       "next": "after"
     },
     "after": {
-      "text": "*She switches it off. For a long time the only sound is the motor running down.*\n\n\"A year. Every drop. Every 'good to hear the callsign'.\" *Level and exact, the voice she uses to read out a wound.* \"The first thing he said to me, when I raised him from this bunker. 'I had you down as dead again.'\" *She looks at what is left of the handset on the rag.* \"I thought it was a joke.\"",
+      "text": "*She switches it off. For a long time the only sound is the motor running down. Then she gets up, goes to the shelf, and puts her whole arm through Victor's last box. Dressings, tape, ampoules, all over the floor.*\n\n\"Every drop. Every 'good to hear the callsign'.\" *Level and exact, the voice she uses to read out a wound.* \"The first thing he said to me, when I raised him from this bunker. 'I had you down as dead again.' I thought it was a joke.\" *She's already on her knees picking the dressings up, because they're dressings.*",
       "choices": [
         {
-          "text": "\"He's kept you alive for a year.\"",
+          "text": "\"He's kept you alive.\"",
           "next": "alive",
           "flags": [
             "said_victor_kept_her_alive"
@@ -89,25 +89,25 @@
           ]
         },
         {
-          "text": "\"What do you need from me?\"",
-          "next": "need"
+          "text": "*Get down on the floor and help her.*",
+          "next": "floor"
         }
       ]
     },
     "alive": {
-      "text": "\"I know.\" *It is the first thing that has cracked.* \"That's the part that won't fit. A man sells four people off a desk, and then spends a year feeding the one who walked out. I can make him a liar or I can make him a friend. I can't make him both, and he's both.\"",
+      "text": "\"I know.\" *It is the first thing that has cracked.* \"That's the part that won't fit. A man sells four people off a desk, and on the Friday he picks up the radio and walks the one who got out all the way to the city. Every night, for a week. I can make him a liar or I can make him a friend. I can't make him both, and he's both.\"",
       "next": "paper"
     },
     "where": {
       "text": "\"No.\" *Immediate.* \"Not you, and not like that. I don't know where he sits and I've never asked. And when this is done, it's going to be done on a radio, in front of everybody who is still listening. He did it with his voice. He can answer with it.\"",
       "next": "paper"
     },
-    "need": {
-      "text": "\"The same thing I always need. Somebody who'll go where I can't, and come back.\"",
+    "floor": {
+      "text": "*They work in from opposite ends. When they meet in the middle she stays there a second.* \"Nothing broke,\" *she says.* \"I couldn't even throw it properly. I know what it's worth.\"",
       "next": "paper"
     },
     "paper": {
-      "text": "*She starts putting the handset back together, quickly, without looking at her hands.* \"I'm not calling him. Not yet. If I key this now I get a calm voice and a reason, and he's had a year to get the reason smooth. I'd never know if it was true.\"\n\n\"Tower doesn't write orders. That much I do know about how it worked. Tower reads them out. Somebody put that page in front of him, and I want to be holding it before he says one word to me.\" *The casing clicks shut.* \"I said I'd find out who sat at the desk and then write Dmitri's name. In that order. It isn't in order yet. I know who. I don't know why.\"\n\n*She stands the handset upright where it always stands.* \"He gets his Strike on Friday, same as ever. And on the air I'm still a medic who ran out of bandages.\" *She looks at {{user}}, and there is nothing dry in it.* \"I'm going to say thank you to him. Watch me do it.\""
+      "text": "*She starts putting the handset back together, quickly, without looking at her hands.* \"I'm not calling him. Not yet. If I key this now I get a calm voice and a reason, and he's had since that Thursday to get the reason smooth. I'd never know if it was true.\"\n\n\"Tower doesn't write orders. That much I do know about how it worked. Tower reads them out. Somebody put that page in front of him, and I want to be holding it before he says one word to me.\" *The casing clicks shut.* \"I said I'd find out who sat at the desk and then write Dmitri's name. In that order. It isn't in order yet. I know who. I don't know why.\"\n\n*She stands the handset upright where it always stands.* \"He gets his Strike on Friday, same as ever. And on the air I'm still a medic who ran out of bandages.\" *She looks at {{user}}, and there is nothing dry in it.* \"I'm going to say thank you to him. Watch me do it.\""
     }
   }
 }

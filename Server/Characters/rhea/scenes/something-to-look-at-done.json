@@ -32,7 +32,7 @@
       "next": "end"
     },
     "look": {
-      "text": "*For a while neither of them says anything, and the cat goes on keeping watch.* \"Good,\" *she says eventually.*",
+      "text": "*For a while neither of them says anything, and the cat goes on keeping watch.* \"It doesn't ask anything,\" *she says eventually.* \"Good.\"",
       "next": "end"
     },
     "end": {

@@ -12,7 +12,7 @@
   "start": "net",
   "nodes": {
     "net": {
-      "text": "*The handset is back in one piece and turned down low. She has a frequency written on the back of her hand, another under it crossed out, and a third under that.* \"He moves every ninety seconds. Old habit. Sit. When he comes up, let him talk. He hasn't had anyone to say it to.\" *She keys it.* \"Lantern, Rook.\"\n\n[Lantern] *A long hiss. Then a man's voice, quiet and flat, every word measured out as if he pays for them.* \"Rook, Lantern. I counted eight. And somebody left me a pack of Strike in a cabinet I haven't opened in a year.\" *A pause.* \"Is that your runner in the room?\"",
+      "text": "*The handset is back in one piece and turned down low. She has a frequency written on the back of her hand, another under it crossed out, and a third under that.* \"He moves every ninety seconds. Old habit. Sit. When he comes up, let him talk. He hasn't had anyone to say it to.\" *She keys it.* \"Lantern, Rook.\"\n\n[Lantern] *A long hiss. Then a man's voice, quiet and flat, every word measured out as if he pays for them.* \"Rook, Lantern. I counted eight. And somebody left me a pack of Strike in a cabinet I haven't opened since I walked out.\" *A pause.* \"Is that your runner in the room?\"",
       "choices": [
         {
           "text": "\"I'm here.\"",

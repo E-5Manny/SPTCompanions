@@ -13,7 +13,7 @@
     "cost": { "energy": 10, "hydration": 10 },
     "texts": [
       { "text": "You leave the road where you'd planned to and go the long way: through back gardens, over two fences, along a stream bed with water over your boots. Somewhere off to your right is whatever was waiting on the road. You never hear it. {{to}} comes up out of the trees half an hour late." },
-      { "text": "The long way is a railway cutting, then a field of dead sunflowers, then a farm track nobody has driven in a year. It's slow and your legs feel every metre of it. Nothing moves on it but crows. You come into {{to}} from the wrong side." },
+      { "text": "The long way is a railway cutting, then a field of dead sunflowers, then a farm track nobody has driven since the roads closed. It's slow and your legs feel every metre of it. Nothing moves on it but crows. You come into {{to}} from the wrong side." },
       { "text": "You give the road a wide berth: up the slope, along the ridge, down again a kilometre on. From up there you can see the road where the trouble was, small and quiet. Then it's behind you, and {{to}} is ahead." }
     ],
     "line": "the long way round",
@@ -1961,7 +1961,7 @@
           "text": "Two rifles leaning on a slide, and the two of you going up and down out of time with each other. Then, for a few seconds, in time. She reaches across the gap and gets hold of your hand, and you both go crooked and nearly off.",
           "fatigue": -10,
           "her": [
-            { "text": "\"Worst idea I've had in a year,\" says Rhea. She still has hold of your hand." }
+            { "text": "\"Worst idea I've had all month,\" says Rhea. She still has hold of your hand." }
           ]
         }
       }

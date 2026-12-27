@@ -69,7 +69,7 @@
       "next": "confirmed"
     },
     "confirmed": {
-      "text": "*At the bottom of the sheet the typing stops and the handwriting begins: two lines, in the same blue pen.* \"'Received and read. V.' Twenty-two fifteen, Wednesday.\" *Her voice has gone exact.* \"And under it. Thursday, ten hundred. 'Confirmed complete. Four.'\"\n\n*She sits back.* \"Four. He confirmed four. At ten hundred on Thursday I was on my feet, running the wrong way through the trees. He couldn't have known I was dead. He wrote it anyway.\" *It arrives slowly, and she lets it.* \"'I had you down as dead again.' He wasn't joking. He was telling me. I've been dead on that company's books for a year because he put me there. That's why nobody ever came to finish it.\"",
+      "text": "*At the bottom of the sheet the typing stops and the handwriting begins: two lines, in the same blue pen.* \"'Received and read. V.' Twenty-two fifteen, Wednesday.\" *Her voice has gone exact.* \"And under it. Thursday, ten hundred. 'Confirmed complete. Four.'\"\n\n*She sits back.* \"Four. He confirmed four. At ten hundred on Thursday I was on my feet, running the wrong way through the trees. He couldn't have known I was dead. He wrote it anyway.\"\n\n*It arrives slowly, and she lets it.* \"And on the Friday I called him up. He told me to come to the city, but not to report in. Not until he'd squared the paperwork. I thought he meant my pay.\" *She puts one finger on the four.* \"This is the paperwork. If I'd walked into that office on my own feet, somebody would have had to make it true. 'I had you down as dead again.' He wasn't joking. He was telling me.\"\n\n\"And the last night, before my batteries went. 'Box first, then the office.' So that's where I was when the building went up. Fetching a box.\" *She looks at {{user}}.* \"I don't know if he knew. I've been sitting here trying to remember how he said it.\"",
       "choices": [
         {
           "text": "\"He saved your life.\"",
@@ -92,7 +92,7 @@
       ]
     },
     "saved": {
-      "text": "\"After. He saved it after.\" *She shakes her head.* \"You don't get to push three people under and then be thanked for pulling the fourth out by the hair.\"",
+      "text": "\"After. He saved it after. Maybe twice.\" *She shakes her head.* \"You don't get to push three people under and then be thanked for pulling the fourth out by the hair.\"",
       "next": "voice"
     },
     "warned": {
