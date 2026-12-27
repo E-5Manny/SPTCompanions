@@ -1,0 +1,47 @@
+{
+  "id": "item-whiskey",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "5d403f9186f7743cac3f229b"
+    ],
+    "usedUp": true,
+    "text": "*Take out the whiskey.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She reads the label right to the end, small print and all.* \"Do you know how many wounds I could clean with this?\" *She hands it back.* \"You open it. If I do it, I'll start rationing.\"",
+      "choices": [
+        {
+          "text": "\"To absent friends.\"",
+          "next": "absent"
+        },
+        {
+          "text": "\"To bad roads.\"",
+          "next": "roads"
+        },
+        {
+          "text": "*Open it, and pass it to her first.*",
+          "next": "first"
+        }
+      ]
+    },
+    "absent": {
+      "text": "*She holds the bottle up to the dark, not to the fire.* \"Absent friends.\" *She drinks, and then lets three drops fall on the ground. She counts them.*",
+      "next": "end"
+    },
+    "roads": {
+      "text": "\"And short ones.\" *She drinks, and her eyes water.* \"God. That's lovely. That's horrible.\"",
+      "next": "end"
+    },
+    "first": {
+      "text": "*She wipes the neck with a sterile swab. Then she looks at the swab.* \"Habit,\" *she says.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*An hour later she's explaining shock to you, with diagrams, in the dirt.* \"And you keep them talking. That's the whole trick. You find out what they like, and you stay on it.\" *She stops drawing.* \"Nobody's ever let me get to the end of that one.\" *She looks at you a good deal longer than she means to. Then she screws the cap back on.* \"That's enough of that,\" *she tells the bottle.*"
+    }
+  }
+}

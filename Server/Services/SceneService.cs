@@ -120,7 +120,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
         if (together)
         {
             progress.Queued.RemoveAll(id => progress.Done.Contains(id) || !card.Scenes.ContainsKey(id));
-            return progress.Queued.Select(id => card.Scenes[id]).FirstOrDefault(s => s.Trigger.On == SceneTriggers.Fire)
+            return progress.Queued.Select(id => card.Scenes[id]).FirstOrDefault(s => SceneTriggers.ByFire(s.Trigger.On))
                    ?? AtPlace(scope, card, companion, progress, quests);
         }
 
@@ -346,6 +346,62 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
             .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
     }
 
+    /// <summary>The scenes about a thing by the fire that fit her stage and haven't been played or lined up, by id.</summary>
+    public List<StoryScene> ItemScenes(CompanionStore.ProfileScope scope, CharacterCard card, int stage)
+    {
+        var progress = Progress(scope, card);
+        return card.Scenes.Values
+            .Where(s => s.Trigger.On == SceneTriggers.Item && !progress.Done.Contains(s.Id) && !progress.Queued.Contains(s.Id)
+                        && progress.ActiveScene != s.Id && (s.Trigger.Stage ?? 0) <= stage && stage <= (s.Trigger.Until ?? 99))
+            .OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>What the player can bring up with her at home right now; nothing while a scene waits for a reply.</summary>
+    public List<StoryScene> ToAsk(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null || !scope.Data.Story.TryGetValue(card.Id, out var progress) || progress.ActiveScene != null)
+        {
+            return [];
+        }
+
+        return card.Scenes.Values.Where(s => s.Trigger.On == SceneTriggers.Ask && s.Trigger.Flag != null && progress.Flags.Contains(s.Trigger.Flag))
+            .OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// The next evening with her that fits her stage and what is built in the hideout, and hasn't been played; null
+    /// when there is none or a scene waits for a reply.
+    /// </summary>
+    public StoryScene? NextEvening(CompanionStore.ProfileScope scope, Companion companion, IReadOnlyDictionary<string, int> built)
+    {
+        var card = characters.Get(companion.BuiltIn);
+        if (card == null)
+        {
+            return null;
+        }
+
+        var progress = scope.Data.Story.GetValueOrDefault(card.Id);
+        if (progress?.ActiveScene != null)
+        {
+            return null;
+        }
+
+        var stage = companion.StoryStage;
+        return card.Scenes.Values
+            .Where(s => s.Trigger.On == SceneTriggers.Evening && progress?.Done.Contains(s.Id) != true
+                        && (s.Trigger.Stage ?? 0) <= stage && stage <= (s.Trigger.Until ?? 99)
+                        && (s.Trigger.Area == null || built.GetValueOrDefault(s.Trigger.Area) >= (s.Trigger.Level ?? 1)))
+            .OrderBy(s => s.Trigger.Stage ?? 0).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    /// <summary>Lines up a scene the player picked, ahead of anything else waiting.</summary>
+    public void QueuePicked(CompanionStore.ProfileScope scope, CharacterCard card, StoryScene scene)
+    {
+        Progress(scope, card).Queued.Insert(0, scene.Id);
+        scope.MarkDataDirty();
+    }
+
     /// <summary>True when a scene with that trigger has been played to its end, or is under way or lined up.</summary>
     public bool Reached(CompanionStore.ProfileScope scope, CharacterCard card, string trigger, bool finished = true)
     {
@@ -381,9 +437,18 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
             return;
         }
 
-        if (card.Scenes.TryGetValue(progress.ActiveScene, out var scene) && scene.Trigger.On != SceneTriggers.FirstMeeting)
+        // The first meeting starts by itself in an empty chat, and what the player brings up is theirs to bring up again
+        if (card.Scenes.TryGetValue(progress.ActiveScene, out var scene) && scene.Trigger.On is not (SceneTriggers.FirstMeeting or SceneTriggers.Ask))
         {
-            if (scene.Trigger.On != SceneTriggers.Arrive)
+            if (scene.Trigger.On == SceneTriggers.Evening)
+            {
+                // Theirs to start again, this same evening
+                if (scope.Data.Presence.TryGetValue(card.Id, out var presence))
+                {
+                    presence.EveningDay = null;
+                }
+            }
+            else if (scene.Trigger.On != SceneTriggers.Arrive)
             {
                 progress.Queued.Insert(0, scene.Id);
             }
@@ -430,6 +495,7 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
     /// </summary>
     private static void Play(CompanionStore.ProfileScope scope, CharacterCard card, StoryScene scene, string? nodeId, StoryProgress progress, Companion companion, ChatLog chat, PlayerContext player, ScenePlay added)
     {
+        SceneNode? last = null;
         for (var guard = 0; guard < 16 && nodeId != null && scene.Nodes.TryGetValue(nodeId, out var node); guard++)
         {
             if (!string.IsNullOrWhiteSpace(node.Text))
@@ -447,22 +513,36 @@ public class SceneService(CharacterCatalog characters, CompanionConfig config)
                 return;
             }
 
+            last = node;
             nodeId = node.Next;
         }
 
         progress.ActiveScene = null;
         progress.ActiveNode = null;
-        if (!progress.Done.Contains(scene.Id))
+        if (scene.Trigger.On != SceneTriggers.Ask && !progress.Done.Contains(scene.Id))
         {
             progress.Done.Add(scene.Id);
         }
 
-        if (scene.Effects.Stage is { } stage && stage > companion.StoryStage)
+        added.Ended.Add(scene.Effects);
+        Apply(scope, card, scene.Effects, progress, companion);
+        if (last?.Effects is { } ending)
+        {
+            added.Ended.Add(ending);
+            Apply(scope, card, ending, progress, companion);
+        }
+    }
+
+    /// <summary>What a scene changes once it is over.</summary>
+    private static void Apply(CompanionStore.ProfileScope scope, CharacterCard card, SceneEffects effects, StoryProgress progress, Companion companion)
+    {
+        progress.Flags.RemoveAll(effects.Forgets.Contains);
+        if (effects.Stage is { } stage && stage > companion.StoryStage)
         {
             companion.StoryStage = stage;
         }
 
-        foreach (var unlock in scene.Effects.Unlocks.Where(u => !progress.Unlocks.Contains(u)))
+        foreach (var unlock in effects.Unlocks.Where(u => !progress.Unlocks.Contains(u)))
         {
             progress.Unlocks.Add(unlock);
 
@@ -502,4 +582,7 @@ public class ScenePlay
 {
     public List<ChatMessage> Messages { get; } = [];
     public List<SceneSpot?> Spots { get; } = [];
+
+    /// <summary>What the scene changed, once it is over; empty while it goes on.</summary>
+    public List<SceneEffects> Ended { get; } = [];
 }

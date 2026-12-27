@@ -7,7 +7,7 @@
   "start": "clear",
   "nodes": {
     "clear": {
-      "text": "*The handset is up on the crate again, and for once the voice that comes out of it is clean: no hiss, no dropouts, a warm, slightly hoarse baritone that sounds as if it is smiling.*\n\n[Tower] \"...and there they are. Rook won't tell me a thing about you, so I'll introduce myself. I'm Tower. You must be the landlord.\"\n\n*{{char}} rolls her eyes at the ceiling.*\n\n[Tower] \"Whoever you are: thank you for the batteries, I can hear myself think. And look after yourself out there. If you stop coming back she stops calling, and then who do I argue with about prices?\"",
+      "text": "*The handset is up on the table again, and for once the voice that comes out of it is clean: no hiss, no dropouts, a warm, slightly hoarse baritone that sounds as if it is smiling.*\n\n[Tower] \"...and there they are. Rook won't tell me a thing about you, so I'll introduce myself. I'm Tower. You must be the landlord.\"\n\n*{{char}} rolls her eyes at the ceiling.*\n\n[Tower] \"Whoever you are: thank you for the batteries, I can hear myself think. And look after yourself out there. If you stop coming back she stops calling, and then who do I argue with about prices?\"",
       "choices": [
         {
           "text": "\"Good to put a voice to the name, Tower.\"",

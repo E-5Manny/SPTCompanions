@@ -1,0 +1,47 @@
+{
+  "id": "item-pickles",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "67586af7036d7f3da60c3612"
+    ],
+    "usedUp": true,
+    "text": "*Hand her the pickles.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She holds the jar up to the fire like an X-ray.* \"Lid's flat. Not cloudy. Somebody's grandmother knew what she was doing.\" *She takes hold of the lid. Nothing happens. She takes hold of it properly. Nothing happens again.* \"It's a very good seal,\" *she says, through her nose.*",
+      "choices": [
+        {
+          "text": "\"Want me to try?\"",
+          "next": "try"
+        },
+        {
+          "text": "\"You've loosened it.\"",
+          "next": "loosened"
+        },
+        {
+          "text": "*Say nothing.*",
+          "next": "nothing"
+        }
+      ]
+    },
+    "try": {
+      "text": "*You both try. Then you both try at once, with her on the jar and you on the lid, nose to nose and swearing at it.*",
+      "next": "end"
+    },
+    "loosened": {
+      "text": "\"Don't.\" *She points the jar at you.* \"Don't you dare be nice about this.\"",
+      "next": "end"
+    },
+    "nothing": {
+      "text": "\"I can hear you not saying it.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*In the end she turns it over and hits it once with the heel of her hand, the way you'd help somebody who was choking. It opens with a pop, and half the brine goes up her sleeve.* \"Nobody,\" *she says, with great dignity,* \"hears about this.\" *You get the first one. She gets the next four.*"
+    }
+  }
+}

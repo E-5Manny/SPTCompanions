@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Helpers.Items;
@@ -8,6 +9,7 @@ using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
+using SPTarkov.Server.Core.Utils;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -31,7 +33,8 @@ public class CampService(
     RunKitService kits,
     SceneService scenes,
     ProfileHelper profileHelper,
-    ItemHelper itemHelper)
+    ItemHelper itemHelper,
+    JsonUtil jsonUtil)
 {
     /// <summary>The camp's key under hideoutAreaStashes (her kit is 9401; the game's areas are 0 to 27).</summary>
     public const int CampArea = 9402;
@@ -180,8 +183,9 @@ public class CampService(
     }
 
     /// <summary>
-    /// Sitting down by the fire with her: from here her chat offers the fire talks (her fire scene when one is due
-    /// for her stage, then the written talks not had yet). Lasts the evening.
+    /// Sitting down by the fire with her: from here her chat offers the fire talks (what the player has with them that
+    /// she has something to say about, her fire scene when one is due for her stage, then the written talks not had
+    /// yet; a few at a time). Lasts the evening.
     /// </summary>
     public void Sit(CompanionStore.ProfileScope scope)
     {
@@ -201,25 +205,46 @@ public class CampService(
         }
 
         var (card, companion) = found;
-        var options = new List<SceneChoiceView>();
+        var options = ItemScenes(scope, state, card, companion)
+            .Select(s => new SceneChoiceView { Id = ItemScene + s.Scene.Id, Text = s.Scene.Trigger.Text }).ToList();
         if (scenes.NextFire(scope, card, companion.StoryStage) != null)
         {
             options.Add(new SceneChoiceView { Id = FireScene, Text = rules.Lines.FireScene });
         }
 
         options.AddRange(Talks(rules, state, companion.StoryStage).Select(t => new SceneChoiceView { Id = t.Id, Text = t.You }));
+        options = options.Take(Math.Max(1, rules.Offered)).ToList();
         return new FireTalkView { Options = options, Line = options.Count == 0 ? rules.Lines.FireDone : "" };
     }
 
     /// <summary>The option picked for a fire scene.</summary>
     public const string FireScene = "scene";
 
-    /// <summary>
-    /// A talk by the fire: "scene" lines up her fire scene (the caller begins it), a written talk's id posts it
-    /// through <paramref name="post"/>. Either way the evening counts as talked. Returns the scene's id, or null.
-    /// </summary>
-    public string? Talk(CompanionStore.ProfileScope scope, string id, Action<CampTalk> post)
+    /// <summary>The option picked for a scene about a thing: this, then the scene's id.</summary>
+    public const string ItemScene = "item:";
+
+    /// <summary>The scenes about things the player has with them now, each with the item it would use.</summary>
+    private List<(StoryScene Scene, Item Item)> ItemScenes(CompanionStore.ProfileScope scope, TravelState state, CharacterCard card, Companion companion)
     {
+        var open = scenes.ItemScenes(scope, card, companion.StoryStage);
+        if (open.Count == 0)
+        {
+            return [];
+        }
+
+        var around = Around(state, profileHelper.GetPmcProfile(new MongoId(scope.ProfileId)));
+        return open.Select(s => (Scene: s, around.FirstOrDefault(a => In(s.Trigger.Items, a.Item)).Item)).Where(s => s.Item != null).ToList();
+    }
+
+    /// <summary>
+    /// A talk by the fire: "scene" lines up her fire scene, "item:..." a scene about a thing the player has (used up
+    /// when the scene says so: <paramref name="changes"/>, in the game's item event format); the caller begins them. A
+    /// written talk's id posts it through <paramref name="post"/>. Either way the evening counts as talked. Returns the
+    /// scene's id, or null.
+    /// </summary>
+    public string? Talk(CompanionStore.ProfileScope scope, string id, Action<CampTalk> post, out JsonNode? changes)
+    {
+        changes = null;
         var state = Evening(scope, out var found);
         var (card, companion) = found;
         var rules = Rules!;
@@ -228,6 +253,27 @@ public class CampService(
         {
             scene = scenes.QueueFire(scope, card, companion.StoryStage)
                     ?? throw new ChatException("There's nothing more of that tonight.", "fire_gone");
+        }
+        else if (id.StartsWith(ItemScene, StringComparison.Ordinal))
+        {
+            var (picked, item) = ItemScenes(scope, state, card, companion).FirstOrDefault(s => ItemScene + s.Scene.Id == id);
+            if (picked == null)
+            {
+                throw new ChatException("You don't have that with you any more.", "fire_gone");
+            }
+
+            scenes.QueuePicked(scope, card, picked);
+            scene = picked.Id;
+            if (picked.Trigger.UsedUp)
+            {
+                var session = new MongoId(scope.ProfileId);
+                var pmc = profileHelper.GetPmcProfile(session)!;
+                var output = RoadService.Output(scope.ProfileId, pmc);
+                Use(session, pmc, item, output);
+                changes = JsonNode.Parse(jsonUtil.Serialize(new Dictionary<string, object> { ["items"] = output.ProfileChanges[session].Items! })!);
+            }
+
+            logger.Info($"[Companions] Camp: {picked.Id} by the fire, over the {ItemName(item)}{(picked.Trigger.UsedUp ? " (used up)" : "")}.");
         }
         else
         {

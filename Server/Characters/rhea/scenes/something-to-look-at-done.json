@@ -7,7 +7,7 @@
   "start": "cat",
   "nodes": {
     "cat": {
-      "text": "*She sets the cat on top of the nearest supply box, moves it an inch, then turns it so it faces the door.* \"There.\" *She sits back and looks at it. It is small and black and polished smooth, and it does absolutely nothing.* \"It's keeping watch.\"",
+      "text": "*She sets the cat on the nearest shelf, moves it an inch, then turns it so it faces the door.* \"There.\" *She sits back and looks at it. It is small and black and polished smooth, and it does absolutely nothing.* \"It's keeping watch.\"",
       "choices": [
         {
           "text": "\"Does it have a name?\"",

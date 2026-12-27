@@ -156,8 +156,11 @@ def main():
     check("the bar has the day and the time", state.get("day") == 1 and state.get("time", "") >= "18:00", f"Day {state.get('day')} {state.get('time')}")
     check("picking replies moved it a little", state.get("time") != "18:00", state.get("time"))
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Server", "Characters", "rhea", "card.json"), encoding="utf-8") as f:
-        hurt = json.load(f)["work"]["routine"]["0"]
-    check("she is doing something of her evening, and hurt", state.get("idleLine") in hurt["lines"]["evening"], state.get("idleLine"))
+        work = json.load(f)["work"]
+    # Nothing is built yet: the lines of a bare bunker count too
+    hurt = work["routine"]["0"]["lines"]["evening"] + [l for h in work.get("home", []) if not h.get("level") and not h.get("stage")
+                                                       for l in h["lines"].get("evening", [])]
+    check("she is doing something of her evening, and hurt", state.get("idleLine") in hurt, state.get("idleLine"))
     check("hurt, she sleeps from 22:00 to 08:00", state.get("sleepFrom") == "22:00" and state.get("sleepUntil") == "08:00",
           f"{state.get('sleepFrom')}-{state.get('sleepUntil')}")
 

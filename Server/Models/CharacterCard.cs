@@ -128,6 +128,12 @@ public record WorkRules
     /// </summary>
     [JsonPropertyName("routine")] public Dictionary<int, RoutineStage> Routine { get; set; } = [];
 
+    /// <summary>
+    /// More lines for her routine that hold only while a hideout area stands at some level: a can eaten cold
+    /// until there is a kitchen, the sofa once there is one.
+    /// </summary>
+    [JsonPropertyName("home")] public List<HomeLines> Home { get; set; } = [];
+
     /// <summary>The routine for a character at <paramref name="stage"/>. Null when there is none.</summary>
     public RoutineStage? RoutineAt(int stage) =>
         Routine.Where(r => r.Key <= stage).OrderByDescending(r => r.Key).Select(r => r.Value).FirstOrDefault();
@@ -140,6 +146,27 @@ public record RoutineStage
 
     /// <summary>Her lines by part of the day (DayParts names).</summary>
     [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
+}
+
+public record HomeLines
+{
+    /// <summary>Hideout area (HideoutAreas name) and the levels it has to stand at: from <see cref="Level"/> to <see cref="Until"/>.</summary>
+    [JsonPropertyName("area")] public string Area { get; set; } = "";
+    [JsonPropertyName("level")] public int Level { get; set; }
+    [JsonPropertyName("until")] public int? Until { get; set; }
+
+    /// <summary>The relationship stages the lines fit.</summary>
+    [JsonPropertyName("stage")] public int Stage { get; set; }
+    [JsonPropertyName("untilStage")] public int? UntilStage { get; set; }
+
+    /// <summary>Her lines by part of the day (DayParts names).</summary>
+    [JsonPropertyName("lines")] public Dictionary<string, List<string>> Lines { get; set; } = [];
+
+    public bool Holds(IReadOnlyDictionary<string, int> built, int stage)
+    {
+        var level = built.GetValueOrDefault(Area);
+        return level >= Level && level <= (Until ?? int.MaxValue) && stage >= Stage && stage <= (UntilStage ?? int.MaxValue);
+    }
 }
 
 public record WorkArea
@@ -220,6 +247,9 @@ public record StoryJob
 
     /// <summary>How it went and what it meant to them, once the quest is completed.</summary>
     [JsonPropertyName("done")] public string Done { get; set; } = "";
+
+    /// <summary>The relationship stage the quest waits for, on top of the game's own conditions. Null: none.</summary>
+    [JsonPropertyName("stage")] public int? Stage { get; set; }
 }
 
 /// <summary>How the character experiences the hideout, so the scene follows what the player has built.</summary>

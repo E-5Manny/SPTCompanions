@@ -1,0 +1,47 @@
+{
+  "id": "item-plushie",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "60b0f7057897d47c5b04ab94"
+    ],
+    "usedUp": false,
+    "text": "*Introduce her to the plushie.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "\"Who's this?\" *She doesn't wait for an answer. She has him on his back across her knee.* \"No pulse. Seam's gone under the arm. How long has he been like this?\"",
+      "choices": [
+        {
+          "text": "\"Can you save him?\"",
+          "next": "save"
+        },
+        {
+          "text": "\"He carries the loot.\"",
+          "next": "loot"
+        },
+        {
+          "text": "*Hold the light for her.*",
+          "next": "light"
+        }
+      ]
+    },
+    "save": {
+      "text": "\"I've saved worse. I've saved worse who complained more.\" *Six stitches, very small.*",
+      "next": "end"
+    },
+    "loot": {
+      "text": "\"Then you're working him too hard. Look at his back.\" *Six stitches, very small, and a look at you after each one.*",
+      "next": "end"
+    },
+    "light": {
+      "text": "*Six stitches, as small and neat as she'd give anybody.* \"Good light,\" *she says.* \"I've had surgeons who couldn't do that.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She ties a strip of gauze round his arm, writes the time on it, and props him against your pack, facing out.* \"Light duties,\" *she tells him. When you look again later, he has a corner of her blanket.*"
+    }
+  }
+}

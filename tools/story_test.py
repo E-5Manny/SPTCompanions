@@ -37,7 +37,7 @@ import urllib.request
 import uuid
 import zlib
 
-from story import MAPS, ROOT, load, start_conditions
+from story import MAPS, ROOT, hideout_levels, idle_lines, load, start_conditions
 
 # Map id in a quest -> the location name a raid is started with
 RAID_MAPS = {
@@ -81,16 +81,33 @@ def history(companion_id):
     return call("/companions/chat/history", {"companionId": companion_id, "limit": 500})
 
 
+# The replies to pick where the first one isn't wanted: (scene, node) -> index
+PICKS = {}
+
+
 def play_scene(companion_id, log):
-    """Picks the first reply until the scene is over. Returns the scene's id, or None if none was waiting."""
+    """Picks the first reply (or the one in PICKS) until the scene is over. Returns the scene's id, or None if none was waiting."""
     scene = log.get("scene")
     scene_id = scene["sceneId"] if scene else None
     for _ in range(30):
         if not scene:
             break
+        index = PICKS.get((scene["sceneId"], scene["nodeId"]), 0)
         scene = call("/companions/scene/choose", {"companionId": companion_id, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
-                                                   "choiceId": scene["choices"][0]["id"]}).get("scene")
+                                                   "choiceId": scene["choices"][index]["id"]}).get("scene")
     return scene_id
+
+
+def effects_of(scene):
+    """What the scene changes, its own effects and those of the node it ends on when play_scene plays it."""
+    node_id, last = scene["start"], None
+    while node_id:
+        last = node_id
+        node = scene["nodes"][node_id]
+        choices = node.get("choices")
+        node_id = choices[PICKS.get((scene["id"], node_id), 0)].get("next") if choices else node.get("next")
+    own, ending = scene.get("effects", {}), scene["nodes"][last].get("effects", {})
+    return {"stage": max(own.get("stage", 0), ending.get("stage", 0)), "unlocks": own.get("unlocks", []) + ending.get("unlocks", [])}
 
 
 def mail_items(trader_id):
@@ -182,8 +199,11 @@ def prompt_check(companion_id, quests, done, locked, stage_text):
     wrongly = [quests[q]["QuestName"] for q in locked if quests[q]["QuestName"] in told]
     check("the AI is not told about quests that aren't open yet", not wrongly, f"told about: {told}")
     check("the AI knows the finished quests", all(f"- {quests[q]['QuestName']} (done)" in system for q in done), f"{len(done)} done")
-    opening = stage_text.split("{{")[0].strip()
-    check("the AI gets this stage's relationship text", opening in system, opening)
+    # The longest stretch with no name in it that only this stage has
+    others = [st["relationship"] for st in load(ROOT / args.character / "card.json")["stages"] if st["relationship"] != stage_text]
+    parts = [part.strip() for line in stage_text.split("\n") for part in line.replace("{{user}}", "|").replace("{{char}}", "|").split("|")]
+    telling = max((part for part in parts if not any(part in other for other in others)), key=len)
+    check("the AI gets this stage's relationship text", len(telling) > 40 and telling in system, telling[:80])
 
 
 def main():
@@ -194,6 +214,7 @@ def main():
     parser.add_argument("--character", default="rhea")
     parser.add_argument("--mock", help="address of tools/mock_llm.py, to check what the AI is told")
     parser.add_argument("--server-dir", help="server folder (contains user/), to check what the story unlocked")
+    parser.add_argument("--no", action="store_true", help="answer \"not like that\" in Blank, then bring it up again")
     args = parser.parse_args()
 
     folder = ROOT / args.character
@@ -204,6 +225,13 @@ def main():
     quest_assort = load(folder / "trader" / "questassort.json") or {}
     unlocks, resupply = quest_assort.get("success", {}), quest_assort.get("started", {})
     scenes = {s["trigger"].get("quest"): s for s in (load(p) for p in sorted((folder / "scenes").glob("*.json"))) if s["trigger"].get("on") == "questCompleted"}
+    asks = {s["trigger"]["flag"]: s for s in (load(p) for p in sorted((folder / "scenes").glob("*.json"))) if s["trigger"].get("on") == "ask"}
+    if args.no:
+        for scene in scenes.values():
+            for node_id, node in scene["nodes"].items():
+                for i, choice in enumerate(node.get("choices", [])):
+                    if set(choice.get("flags", [])) & set(asks):
+                        PICKS[(scene["id"], node_id)] = i
     trader_id = card["traderId"]
     # By level, but never before a quest it follows (a side quest can share its level with that quest)
     by_level, order = sorted(quests, key=lambda q: (start_conditions(quests[q])[0], quests[q]["QuestName"])), []
@@ -236,7 +264,8 @@ def main():
         prompt_check(companion_id, quests, [], [q for q in order if q not in first], card["stages"][0]["relationship"])
 
     done, expected_stage, expected_unlocks = [], 0, set()
-    for quest_id in order:
+    def play(quest_id):
+        nonlocal expected_stage
         quest = quests[quest_id]
         level, after = start_conditions(quest)
         conditions = quest["conditions"]["AvailableForFinish"]
@@ -250,7 +279,7 @@ def main():
         other = [c["conditionType"] for c in conditions if c["conditionType"] not in ("HandoverItem", "WeaponAssembly", "FindItem", "CounterCreator", "LeaveItemAtLocation")]
         if other:
             check("only objectives this tool can play", False, f"can't play {other}")
-            continue
+            return
 
         if level > pmc()["Info"]["Level"]:
             check("not offered below its level", quest_id not in offered(trader_id))
@@ -335,18 +364,17 @@ def main():
         played = play_scene(companion_id, history(companion_id))
         if scene:
             check(f"her scene '{scene['id']}' played to its end", played == scene["id"] and history(companion_id).get("scene") is None, f"played: {played}")
-            expected_stage = max(expected_stage, scene.get("effects", {}).get("stage", 0))
-            expected_unlocks.update(scene.get("effects", {}).get("unlocks", []))
+            changes = effects_of(scene)
+            expected_stage = max(expected_stage, changes["stage"])
+            expected_unlocks.update(changes["unlocks"])
         else:
             check("no scene for this quest, and none started", played is None, f"played: {played}")
         check(f"relationship stage is {expected_stage}", stage() == expected_stage, f"stage={stage()}")
-        if scene and scene.get("effects", {}).get("stage") is not None:
+        if scene and changes["stage"]:
             # Her days follow her story: the bar's line now comes from the routine of the stage reached
-            routine = card.get("work", {}).get("routine", {})
-            at = max((int(k) for k in routine if int(k) <= expected_stage), default=None)
             presence = call("/companions/presence/state", {"companionId": companion_id})
             line = presence.get("idleLine")
-            allowed = {l for lines in routine.get(str(at), {}).get("lines", {}).values() for l in lines} if at is not None else set()
+            allowed = idle_lines(card, expected_stage, hideout_levels(pmc()))
             if line:
                 check(f"what she is doing fits stage {expected_stage}", line in allowed, line)
 
@@ -372,8 +400,24 @@ def main():
                 check("and the ones her scenes opened are open at once, however few runs she has done", all(pl["open"] for pl in opened),
                       ", ".join(f"{pl['id']}: {'open' if pl['open'] else str(pl.get('runsToOpen')) + ' more runs'}" for pl in opened))
 
+    # Quests that wait for a stage of the story, on top of level and earlier quests
+    staged = [j["questId"] for j in card["jobs"] if j.get("stage")]
+    needs = {j["questId"]: j["stage"] for j in card["jobs"] if j.get("stage")}
+    for quest_id in order:
+        if quest_id not in staged:
+            play(quest_id)
+            early = [q for q in staged if needs[q] > stage() and q in offered(trader_id)]
+            if early:
+                check("a quest that waits for the story isn't offered before its stage", False, str(early))
+    ready = {q for q in staged if needs[q] <= stage() and set(start_conditions(quests[q])[1]) <= set(done)}
+    check(f"those that wait for the story ({len(staged)}) are offered only at their stage", set(staged) & offered(trader_id) == ready,
+          f"stage {stage()}, {len(ready)} open")
+    waiting_for_stage = [q for q in staged if needs[q] > stage()]
+    for quest_id in [q for q in order if q in staged and q not in waiting_for_stage]:
+        play(quest_id)
+
     print("\n== after the last quest")
-    check("every quest was completed", len(done) == len(order), f"{len(done)} of {len(order)}")
+    check("every quest open to the player was completed", len(done) == len(order) - len(waiting_for_stage), f"{len(done)} of {len(order)}")
     check("no scene is left waiting", history(companion_id).get("scene") is None)
     check("and she no longer asks for the player", call("/companions/attention").get("from") is None)
     if args.server_dir:
@@ -381,7 +425,49 @@ def main():
         unlocked = set(saved.get("story", {}).get(args.character, {}).get("unlocks", []))
         check("what the scenes unlock is recorded in the save", unlocked == expected_unlocks, f"recorded {sorted(unlocked)}, expected {sorted(expected_unlocks)}")
     if args.mock:
-        prompt_check(companion_id, quests, done, [], card["stages"][expected_stage]["relationship"])
+        prompt_check(companion_id, quests, done, waiting_for_stage, card["stages"][expected_stage]["relationship"])
+
+    presence = lambda: call("/companions/presence/state", {"companionId": companion_id})
+    if not args.no:
+        check("nothing to bring up again: she has her answer", presence().get("asks") == [], json.dumps(presence().get("asks")))
+    else:
+        print("\n== not like that, and bringing it up again")
+        flag, ask = next(iter(asks.items()))
+        top = max(n["effects"]["stage"] for n in ask["nodes"].values() if n.get("effects"))
+        check(f"still at stage {expected_stage}", stage() == expected_stage < top, f"stage={stage()}")
+        offer = [{"id": ask["id"], "text": ask["trigger"]["label"]}]
+        check("her chat has the button for it", presence().get("asks") == offer, json.dumps(presence().get("asks")))
+
+        call("/companions/presence/rest", {"companionId": companion_id})
+        check("not while she sleeps", presence().get("asks") == []
+              and call("/companions/scene/ask", {"companionId": companion_id, "sceneId": ask["id"]}).get("code") == "resting")
+        call("/companions/presence/wake", {"companionId": companion_id})
+        start = ask["nodes"][ask["start"]]["choices"]
+        ends = lambda i: ask["nodes"][start[i]["next"]].get("next")
+        leave, take = next(i for i in range(len(start)) if not ends(i)), next(i for i in range(len(start)) if ends(i))
+        for index, wanted in ((leave, expected_stage), (take, top)):
+            PICKS[(ask["id"], ask["start"])] = index
+            begun = call("/companions/scene/ask", {"companionId": companion_id, "sceneId": ask["id"]})
+            said = begun.get("messages") or []
+            check("brought up: your line, then hers", [m["role"] for m in said] == ["user", "companion"] and said[0]["text"] == ask["trigger"]["text"]
+                  and (begun.get("scene") or {}).get("sceneId") == ask["id"], json.dumps(begun)[:300])
+            twice = call("/companions/scene/ask", {"companionId": companion_id, "sceneId": ask["id"]})
+            check("not twice at once", twice.get("code") == "scene_active", json.dumps(twice)[:160])
+            play_scene(companion_id, begun)
+            check(f"answered {start[index]['text']}: stage {wanted}", stage() == wanted and history(companion_id).get("scene") is None, f"stage={stage()}")
+            check("the button " + ("is still there" if index == leave else "is gone"), presence().get("asks") == (offer if index == leave else []))
+        gone = call("/companions/scene/ask", {"companionId": companion_id, "sceneId": ask["id"]})
+        check("and it can't be asked any more", gone.get("ok") is False and gone.get("code") == "scene_stale", json.dumps(gone)[:160])
+        expected_stage = top
+        for quest_id in [q for q in order if q in waiting_for_stage]:
+            play(quest_id)
+        check("and with her answer the last quests opened, and are done", len(done) == len(order), f"{len(done)} of {len(order)}")
+        if args.mock:
+            prompt_check(companion_id, quests, done, [], card["stages"][top]["relationship"])
+            with urllib.request.urlopen(args.mock + "/last-chat", timeout=10) as response:
+                system = json.load(response)["messages"][0]["content"]
+            told = lambda key: card["flagNotes"][key].split("{{user}}")[-1].strip() in system
+            check("the AI hears that they came back to it, and no longer that it was a no", told("came_back_to_it") and not told(flag))
 
     print(f"\n{'ALL PASSED' if failures == 0 else f'{failures} CHECK(S) FAILED'}")
     return 1 if failures else 0

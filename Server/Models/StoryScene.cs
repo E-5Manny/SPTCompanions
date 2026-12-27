@@ -68,6 +68,15 @@ public record SceneEffects
     /// The scene only records them; the feature behind a name checks for it.
     /// </summary>
     [JsonPropertyName("unlocks")] public List<string> Unlocks { get; set; } = [];
+
+    /// <summary>Flags an earlier reply set that no longer hold ("not like that", once the player has said otherwise).</summary>
+    [JsonPropertyName("forgets")] public List<string> Forgets { get; set; } = [];
+
+    /// <summary>How long it took, in minutes on her clock, on top of the talking.</summary>
+    [JsonPropertyName("minutes")] public int Minutes { get; set; }
+
+    /// <summary>True when she is asleep at the end of it.</summary>
+    [JsonPropertyName("rests")] public bool Rests { get; set; }
 }
 
 public static class SceneTriggers
@@ -99,8 +108,30 @@ public static class SceneTriggers
     /// </summary>
     public const string Arrive = "arrive";
 
+    /// <summary>
+    /// By the fire, about a thing the player has with them (<see cref="SceneTrigger.Items"/>): offered as
+    /// <see cref="SceneTrigger.Text"/> while one is carried or lies in the camp, played once.
+    /// </summary>
+    public const string Item = "item";
+
+    /// <summary>
+    /// Something the player can bring up again at home, while they hold the flag named by <see cref="SceneTrigger.Flag"/>:
+    /// a button in her chat (<see cref="SceneTrigger.Label"/>). Never counted as played, so it can be had again until an
+    /// ending of it takes the flag away.
+    /// </summary>
+    public const string Ask = "ask";
+
+    /// <summary>
+    /// The player spends the evening with her at home (a button in her chat): from <c>stage</c> to <c>until</c>, and
+    /// with <c>area</c> and <c>level</c> only once that room is built. Once per save, one an evening.
+    /// </summary>
+    public const string Evening = "evening";
+
+    /// <summary>The scenes the player starts by the fire: they are lined up when picked.</summary>
+    public static bool ByFire(string trigger) => trigger is Fire or Item;
+
     /// <summary>The scenes that only play away, with her there: never at the hideout.</summary>
-    public static bool OnTrip(string trigger) => trigger is Fire or Arrive;
+    public static bool OnTrip(string trigger) => trigger is Fire or Arrive or Item;
 }
 
 public record SceneTrigger
@@ -120,7 +151,18 @@ public record SceneTrigger
     [JsonPropertyName("place")] public string? Place { get; set; }
     [JsonPropertyName("after")] public string? After { get; set; }
 
-    /// <summary>For fire and arrive: the lowest and highest relationship stage it fits.</summary>
+    /// <summary>For item: the things it is about (any one of them), and whether playing it uses one up.</summary>
+    [JsonPropertyName("items")] public List<string> Items { get; set; } = [];
+    [JsonPropertyName("usedUp")] public bool UsedUp { get; set; }
+
+    /// <summary>For item: what the player picks by the fire to start it. For ask: what the player says to start it.</summary>
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>For ask: the flag that has to be held, and what the button says.</summary>
+    [JsonPropertyName("flag")] public string? Flag { get; set; }
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+
+    /// <summary>For fire, item and arrive: the lowest and highest relationship stage it fits.</summary>
     [JsonPropertyName("stage")] public int? Stage { get; set; }
     [JsonPropertyName("until")] public int? Until { get; set; }
 }
@@ -138,6 +180,9 @@ public record SceneNode
 
     /// <summary>For an arrive scene played in the raid: the spot (a name in the scene's spots) this node waits for. Null: where the last one was.</summary>
     [JsonPropertyName("spot")] public string? Spot { get; set; }
+
+    /// <summary>For a node the scene ends on: what changes when it ends here, on top of the scene's own effects.</summary>
+    [JsonPropertyName("effects")] public SceneEffects? Effects { get; set; }
 }
 
 public record SceneChoice

@@ -1,0 +1,78 @@
+{
+  "id": "slow-song-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "5c6907abbeee27a9f3f44575"
+  },
+  "at": "late-evening",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*The set is on the table with its back off and new wire coming out of it like a drip line. There's nothing on it but hiss. She holds up one finger.* \"Wait for it.\" *The hiss goes on. Then there's a click, and a needle coming down, and a slow tune on a piano from a very long way off.* \"There he is,\" *she says, very quietly, as if he might hear.*",
+      "choices": [
+        {
+          "text": "\"Do you know it?\"",
+          "next": "know"
+        },
+        {
+          "text": "\"Dance with me.\"",
+          "next": "dance",
+          "flags": [
+            "asked_her_to_dance"
+          ]
+        },
+        {
+          "text": "*Just listen.*",
+          "next": "listen"
+        }
+      ]
+    },
+    "know": {
+      "text": "\"The first minute of it. The set always died on me after that. I've no idea how it ends.\" *She gets up to turn the volume, and doesn't sit down again. She looks at the bit of floor between the two of them.* \"Well,\" *she says.* \"There's room.\"",
+      "next": "floor"
+    },
+    "dance": {
+      "text": "*She looks at {{user}}, and then at her leg, and then at the door. None of them gets her out of it.* \"I'm not good at it,\" *she says. She's already up.*",
+      "next": "floor"
+    },
+    "listen": {
+      "text": "*After a while her foot is keeping time. She looks at it as if it belonged to somebody else.* \"If it's going to do that anyway,\" *she says, and gets up, and holds out a hand.*",
+      "next": "floor"
+    },
+    "floor": {
+      "text": "*There's a whole bunker of floor, and they use about a metre of it. She counts under her breath for the first turn. She holds {{user}} the way she'd hold somebody who might go over, with one hand flat on their back, ready.* \"If the leg goes, you're coming down with me.\"",
+      "choices": [
+        {
+          "text": "\"There's nothing wrong with your leg.\"",
+          "next": "leg"
+        },
+        {
+          "text": "\"You're leading.\"",
+          "next": "leading"
+        },
+        {
+          "text": "*Hold her a little closer.*",
+          "next": "closer",
+          "flags": [
+            "held_her_close_dancing"
+          ]
+        }
+      ]
+    },
+    "leg": {
+      "text": "\"There hasn't been for months.\" *She does another half turn on it, to be sure.* \"I'd got used to having a reason to sit down next to you.\"",
+      "next": "end"
+    },
+    "leading": {
+      "text": "\"Somebody has to.\" *Four bars later she isn't any more. She doesn't seem to have noticed.*",
+      "next": "end"
+    },
+    "closer": {
+      "text": "*She loses count. She doesn't start again.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*The record jumps, and catches, and goes on to an ending she's never heard. Then there's only hiss, and the two of them are still going round in it.* \"It's finished,\" *she says into {{user}}'s shoulder. Neither of them stops. Before he can go off the air she reaches out, finds the key without looking, and presses it twice.* \"There,\" *she says.* \"Now he knows somebody's listening.\""
+    }
+  }
+}

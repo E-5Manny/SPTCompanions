@@ -1,0 +1,48 @@
+{
+  "id": "evening-dumplings",
+  "trigger": {
+    "on": "evening",
+    "text": "*Go and see what's happening in the kitchen.*",
+    "stage": 5,
+    "area": "Kitchen",
+    "level": 3
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*There's flour on the kitchen table, on the floor and in her eyebrows. She has made eleven dumplings, and given {{user}} the only chair. Every dumpling is folded like a field dressing.* \"They're secure,\" *she says.* \"Nothing's getting out of those.\"",
+      "choices": [
+        {
+          "text": "\"They're beautiful.\"",
+          "next": "beautiful"
+        },
+        {
+          "text": "\"You've got flour on your face.\"",
+          "next": "flour"
+        },
+        {
+          "text": "*Fold one yourself.*",
+          "next": "fold"
+        }
+      ]
+    },
+    "beautiful": {
+      "text": "\"They're sterile. Beautiful is a different page.\"",
+      "next": "end"
+    },
+    "flour": {
+      "text": "\"Where?\" *{{user}} shows her. It takes longer than it needs to, and she lets it.*",
+      "next": "end"
+    },
+    "fold": {
+      "text": "*{{user}}'s comes open at one end. She closes it with two fingers, without a word, and puts it next to hers.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*Nine of them survive the water. She gives {{user}} five and says she's had hers, and {{user}} puts one back on her plate. She looks at it.* \"I do that,\" *she says.* \"That's my move.\" *She eats it, though.*"
+    }
+  },
+  "effects": {
+    "minutes": 60
+  }
+}

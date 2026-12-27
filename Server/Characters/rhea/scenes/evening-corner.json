@@ -1,0 +1,46 @@
+{
+  "id": "evening-corner",
+  "trigger": {
+    "on": "evening",
+    "text": "*Sit down across from her.*",
+    "stage": 4
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She has drawn a chessboard on the back of a ration box. The pawns are pistol rounds, and the kings are two bottle caps.* \"Marcus taught me. I lost every game for two years. He said I was getting worse in interesting ways.\"",
+      "choices": [
+        {
+          "text": "\"Then I've got a chance.\"",
+          "next": "chance"
+        },
+        {
+          "text": "\"Which one's the rook?\"",
+          "next": "rook"
+        },
+        {
+          "text": "*Move a pawn.*",
+          "next": "pawn"
+        }
+      ]
+    },
+    "chance": {
+      "text": "\"You've got a very good chance. That's why I asked you.\"",
+      "next": "end"
+    },
+    "rook": {
+      "text": "*She touches a rifle round in the corner.* \"That one. It just stands there. Everybody forgets about it.\"",
+      "next": "end"
+    },
+    "pawn": {
+      "text": "*She looks at the move, and at {{user}}, and at the move.* \"All right,\" *she says.* \"So that's how it's going to be.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*An hour later the round in the corner goes the whole length of the board, and it's over. She stares at it.* \"I won,\" *she says.* \"I've never won. I don't know what you do next.\" *She sets the pieces up again, so she doesn't have to find out.*"
+    }
+  },
+  "effects": {
+    "minutes": 60
+  }
+}

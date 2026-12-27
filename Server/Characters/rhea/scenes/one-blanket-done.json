@@ -1,0 +1,43 @@
+{
+  "id": "one-blanket-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "e6f79b44ae045bf4783e2b54"
+  },
+  "at": "late-evening",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*It's laid out flat, waiting to be admired.* \"Two pieces, one seam. There used to be a gap down the middle, and my back was always in it.\"",
+      "choices": [
+        {
+          "text": "\"That's the straightest seam I've ever seen.\"",
+          "next": "seam"
+        },
+        {
+          "text": "\"There still isn't room for two.\"",
+          "next": "room"
+        },
+        {
+          "text": "*Get under it.*",
+          "next": "under"
+        }
+      ]
+    },
+    "seam": {
+      "text": "\"Nobody's ever kept that still for me before.\"",
+      "next": "end"
+    },
+    "room": {
+      "text": "\"No,\" *she says, very pleased.* \"That's the other half of the plan.\"",
+      "next": "end"
+    },
+    "under": {
+      "text": "\"Boots,\" *she says.* *{{user}} takes them off.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It covers both of them, with a hand's width to spare. She checks all four edges anyway.* \"I've closed a lot of people up,\" *she says.* \"I've never sewn anybody in.\""
+    }
+  }
+}

@@ -50,6 +50,8 @@ public class ChatView
     private Button _restButton;
     private Button _workButton;
     private Button _skipButton;
+    private Button _askButton;
+    private Button _eveningButton;
     private Button _checkInButton;
     private Button _sendHomeButton;
     private PresenceResponse _presence;
@@ -127,6 +129,10 @@ public class ChatView
         _sendHomeButton = UIKit.Button(presence.transform, "Send her home", AskSendHome, ButtonStyle.Ghost, height: 30);
         _sendHomeButton.gameObject.SetActive(false);
         _debriefButton = UIKit.Button(presence.transform, "Debrief her", Debrief, ButtonStyle.Secondary, height: 30);
+        _askButton = UIKit.Button(presence.transform, "Bring it up again", Ask, ButtonStyle.Secondary, height: 30);
+        _askButton.gameObject.SetActive(false);
+        _eveningButton = UIKit.Button(presence.transform, "Spend the evening with her", SpendEvening, ButtonStyle.Secondary, height: 30);
+        _eveningButton.gameObject.SetActive(false);
         _restButton = UIKit.Button(presence.transform, "Let her rest", ToggleRest, ButtonStyle.Ghost, height: 30);
         _workButton = UIKit.Button(presence.transform, "Put her to work", ToggleWork, ButtonStyle.Ghost, height: 30);
         _skipButton = UIKit.Button(presence.transform, "Skip time", AskSkip, ButtonStyle.Ghost, height: 30);
@@ -344,7 +350,25 @@ public class ChatView
         HideError();
         try
         {
+            // A scene about a thing the player has may use it up: the server has to know of every move first
+            if (id.StartsWith("item:", StringComparison.Ordinal))
+            {
+                await RoadGame.Flush();
+            }
+
             var result = await CompanionApi.CampTalk(id);
+            if (result.Changes != null)
+            {
+                try
+                {
+                    RoadGame.ApplyChanges(result.Changes);
+                }
+                catch (Exception ex)
+                {
+                    CompanionsPlugin.Log.LogWarning($"By the fire: what was used up shows after the next raid: {ex}");
+                }
+            }
+
             if (token != _loadToken)
             {
                 return;
@@ -430,7 +454,30 @@ public class ChatView
         button.onClick.AddListener(() => onClick());
     }
 
-    private async void Choose(SceneView scene, string choiceId)
+    private void Choose(SceneView scene, string choiceId) => PlayScene(id => CompanionApi.ChooseReply(id, scene, choiceId));
+
+    /// <summary>The player brings up what the bar's button names: their line, hers, and the replies to pick.</summary>
+    private void Ask()
+    {
+        if (_presence?.Asks?.Count > 0 && _scene == null)
+        {
+            var id = _presence.Asks[0].Id;
+            _askButton.gameObject.SetActive(false);
+            PlayScene(companion => CompanionApi.SceneAsk(companion, id));
+        }
+    }
+
+    private void SpendEvening()
+    {
+        if (_presence?.Evening != null && _scene == null)
+        {
+            var id = _presence.Evening.Id;
+            _eveningButton.gameObject.SetActive(false);
+            PlayScene(companion => CompanionApi.SceneAsk(companion, id));
+        }
+    }
+
+    private async void PlayScene(Func<string, Task<SceneChooseResponse>> call)
     {
         if (_busy || _companion == null)
         {
@@ -442,7 +489,7 @@ public class ChatView
         HideError();
         try
         {
-            var result = await CompanionApi.ChooseReply(_companion.Id, scene, choiceId);
+            var result = await call(_companion.Id);
             if (token != _loadToken)
             {
                 return;
@@ -585,6 +632,20 @@ public class ChatView
         _presence = presence;
         CraftSpeed.Apply(presence);
         _sendHomeButton.gameObject.SetActive(false);
+        var ask = presence != null && !_radio && !_screen.Together && presence.Asks?.Count > 0 ? presence.Asks[0] : null;
+        _askButton.gameObject.SetActive(ask != null);
+        if (ask != null)
+        {
+            UIKit.SetLabel(_askButton, ask.Text);
+        }
+
+        var evening = presence != null && !_radio && !_screen.Together ? presence.Evening : null;
+        _eveningButton.gameObject.SetActive(evening != null);
+        if (evening != null)
+        {
+            UIKit.SetLabel(_eveningButton, evening.Text);
+        }
+
         if (presence != null && _screen.Together)
         {
             // Out on the trip together: where they are, and what she is up to beside the player
@@ -1578,6 +1639,8 @@ public class ChatView
         _debriefButton.interactable = !busy;
         _checkInButton.interactable = !busy;
         _sendHomeButton.interactable = !busy;
+        _askButton.interactable = !busy;
+        _eveningButton.interactable = !busy;
     }
 
     private void SetTyping(bool on)

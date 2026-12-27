@@ -80,6 +80,13 @@ public record SceneChooseRequest : IRequestData
     [JsonPropertyName("choiceId")] public string? ChoiceId { get; set; }
 }
 
+/// <summary>Something the player brings up with her: one of <see cref="PresenceResponse.Asks"/>.</summary>
+public record SceneAskRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+    [JsonPropertyName("sceneId")] public string? SceneId { get; set; }
+}
+
 public record RunStartRequest : IRequestData
 {
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
@@ -221,7 +228,7 @@ public record CampShareRequest : IRequestData
 
 public record FireTalkRequest : IRequestData
 {
-    /// <summary>The option picked: a written talk's id, or "scene" for her fire scene.</summary>
+    /// <summary>The option picked: a written talk's id, "scene" for her fire scene, or "item:" and a scene's id.</summary>
     [JsonPropertyName("id")] public string? Id { get; set; }
 }
 
@@ -485,6 +492,9 @@ public record FireTalkResponse
     /// <summary>A fire scene that began, waiting for a reply; null otherwise.</summary>
     [JsonPropertyName("scene")] public SceneView? Scene { get; init; }
     [JsonPropertyName("fire")] public FireTalkView? Fire { get; init; }
+
+    /// <summary>The item a scene used up, in the game's item event format; null when nothing was.</summary>
+    [JsonPropertyName("changes")] public System.Text.Json.Nodes.JsonNode? Changes { get; init; }
 }
 
 /// <summary>One part of what her kit is worth (weapon, armour, medical...), out of the points that part can give.</summary>
@@ -815,6 +825,12 @@ public record PresenceResponse
 
     /// <summary>True when there is something to tell her and she is awake to hear it: the DEBRIEF button.</summary>
     [JsonPropertyName("debriefable")] public bool Debriefable { get; init; }
+
+    /// <summary>What the player can bring up with her right now, at home and with her awake: a button each.</summary>
+    [JsonPropertyName("asks")] public List<SceneChoiceView> Asks { get; init; } = [];
+
+    /// <summary>The evening the player can spend with her now (a scene for /companions/scene/ask), null when there is none.</summary>
+    [JsonPropertyName("evening")] public SceneChoiceView? Evening { get; init; }
 
     /// <summary>False when her work is switched off in the config: no work button.</summary>
     [JsonPropertyName("workEnabled")] public bool WorkEnabled { get; init; }

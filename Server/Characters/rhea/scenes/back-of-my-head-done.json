@@ -1,0 +1,74 @@
+{
+  "id": "back-of-my-head-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "7803ec707740a440257c8c4b"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*Her hair is wet, and it's down, which {{user}} has never seen. She's sitting the wrong way round on a chair, with her back to them, holding a comb out behind her, handle first, the way she'd pass a scalpel.* \"I can do the sides. I can do the top. There's one at the back I can't see. I've been doing it by feel for a year, and it's never once been straight.\" *It takes her a moment.* \"So that's the second part.\"",
+      "choices": [
+        {
+          "text": "\"I've never braided anything.\"",
+          "next": "never"
+        },
+        {
+          "text": "\"You could have just asked.\"",
+          "next": "asked"
+        },
+        {
+          "text": "*Take the comb.*",
+          "next": "comb"
+        }
+      ]
+    },
+    "never": {
+      "text": "\"It's three strands. Left over the middle, right over the middle. If it bleeds, stop.\"",
+      "next": "shoulders"
+    },
+    "asked": {
+      "text": "\"This is me asking.\" *She holds the comb out a bit further.* \"I practised. It was worse before.\"",
+      "next": "shoulders"
+    },
+    "comb": {
+      "text": "*She lets go of it a second late.* \"Take your time. I'm not going anywhere.\" *She hears that, and sits up straighter.*",
+      "next": "shoulders"
+    },
+    "shoulders": {
+      "text": "*She's bad at it. For the first minute her shoulders are up round her ears. Then {{user}} gets to a knot, and works it loose instead of pulling, and the shoulders come down, one and then the other.* \"I don't let people stand behind me,\" *she says.* \"I always know where everybody is. I've just noticed I stopped checking on you.\"",
+      "choices": [
+        {
+          "text": "\"When was that?\"",
+          "next": "when"
+        },
+        {
+          "text": "\"I can come round where you can see me.\"",
+          "next": "round",
+          "flags": [
+            "offered_to_stand_in_front"
+          ]
+        },
+        {
+          "text": "*Keep braiding.*",
+          "next": "braiding"
+        }
+      ]
+    },
+    "when": {
+      "text": "\"I don't know. That's what's bothering me. I'd usually have written it down.\"",
+      "next": "end"
+    },
+    "round": {
+      "text": "\"No.\" *It's out before she's looked at it.* \"Stay there,\" *she says, more quietly.* \"There's fine.\"",
+      "next": "end"
+    },
+    "braiding": {
+      "text": "*She tips her head back a little, to make it easier. It doesn't make it easier. {{user}} doesn't mention it.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*When it's done she reaches back and goes along it with two fingers, the way she checks a row of stitches.* \"It's crooked,\" *she says.* \"It's a lot more crooked than mine.\" *She ties the end off with a strip of bandage. {{user}} offers to do it again, and her hand is over it before they can reach.* \"Leave it. You don't redo something that's holding.\" *Later, when she thinks nobody's looking, she's still got two fingers on it.*"
+    }
+  }
+}

@@ -275,6 +275,8 @@ def check(character):
             problems.append(f"quest {name}: no entry under \"jobs\" in card.json, so she won't know she asked for it")
         elif not job.get("brief") or not job.get("done"):
             problems.append(f"quest {name}: its job entry needs both \"brief\" and \"done\"")
+        elif "stage" in job and (not isinstance(job["stage"], int) or not 0 < job["stage"] < len(card.get("stages", []))):
+            problems.append(f"quest {name}: its job waits for stage {job['stage']}, which card.json doesn't have")
         elif "TODO" in job["brief"] + job["done"]:
             problems.append(f"quest {name}: its job entry is still a placeholder")
     for quest_id in set(jobs) - set(quests):
@@ -293,7 +295,8 @@ def check(character):
     # --- scenes
     flag_notes = card.get("flagNotes", {})
     used_flags, scene_ids, granted = set(), set(), set()
-    hideout_scenes, cat_scenes, scav_scenes = {}, [], 0
+    hideout_scenes, cat_scenes, scav_scenes, item_scenes = {}, [], 0, {}
+    game_items = load(pathlib.Path(DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "items.json")
     for path in sorted((folder / "scenes").glob("*.json")):
         scene = load(path)
         label = f"scene {path.name}"
@@ -302,7 +305,7 @@ def check(character):
         if scene.get("start") not in nodes:
             problems.append(f"{label}: start node '{scene.get('start')}' doesn't exist")
         trigger = scene.get("trigger", {})
-        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire", "arrive"):
+        if trigger.get("on") not in ("firstMeeting", "questCompleted", "hideoutArea", "cat", "catPetted", "scavRun", "fire", "item", "arrive", "ask", "evening"):
             problems.append(f"{label}: unknown trigger '{trigger.get('on')}'")
         if trigger.get("on") in ("cat", "catPetted"):
             cat_scenes.append(trigger["on"])
@@ -316,6 +319,32 @@ def check(character):
                 problems.append(f"{label}: a fire scene's 'stage' and 'until' should be whole numbers, lowest first")
             if scene.get("at"):
                 problems.append(f"{label}: a fire scene plays in the evening it is asked for; it takes no 'at'")
+        elif trigger.get("on") == "item":
+            # By the fire, about a thing the player has: offered as its text, played once
+            lo, hi = trigger.get("stage", 0), trigger.get("until", 99)
+            if not isinstance(lo, int) or not isinstance(hi, int) or lo > hi:
+                problems.append(f"{label}: an item scene's 'stage' and 'until' should be whole numbers, lowest first")
+            if not trigger.get("items") or not str(trigger.get("text") or "").strip() or not isinstance(trigger.get("usedUp"), bool):
+                problems.append(f"{label}: an item scene needs 'items', the 'text' the player picks, and 'usedUp' true or false")
+            for tpl in trigger.get("items") or []:
+                if game_items and tpl not in game_items:
+                    problems.append(f"{label}: item '{tpl}' isn't in the game")
+                if tpl in item_scenes:
+                    problems.append(f"{label}: item '{tpl}' already has a scene ({item_scenes[tpl]})")
+                item_scenes[tpl] = path.name
+            if scene.get("at"):
+                problems.append(f"{label}: an item scene plays when it is picked by the fire; it takes no 'at'")
+        elif trigger.get("on") == "ask":
+            # Brought up by the player at home while they hold the flag; an ending has to be able to take it away
+            for key in ("flag", "label", "text"):
+                if not str(trigger.get(key) or "").strip():
+                    problems.append(f"{label}: an ask scene needs '{key}' (the flag held, what the button says, what the player says)")
+            if trigger.get("flag") not in flag_notes:
+                problems.append(f"{label}: waits for the flag '{trigger.get('flag')}', which has no sentence under flagNotes")
+            if not any(trigger.get("flag") in (n.get("effects") or {}).get("forgets", []) for n in nodes.values()):
+                problems.append(f"{label}: no ending forgets '{trigger.get('flag')}', so the button would never go away")
+            if scene.get("at"):
+                problems.append(f"{label}: an ask scene plays when the player brings it up; it takes no 'at'")
         elif trigger.get("on") == "arrive":
             # About a place, with her there: road.json's arrival or a raid's end brings them
             places = (load(folder / "travel.json") or {}).get("places") or {}
@@ -328,8 +357,19 @@ def check(character):
                 problems.append(f"{label}: after '{trigger['after']}' isn't a scene")
             if scene.get("at"):
                 problems.append(f"{label}: an arrive scene plays when they get there; it takes no 'at'")
+        elif trigger.get("on") == "evening":
+            # At home in the evening, picked by the player: once per save, one an evening, some only once a room is built
+            lo, hi = trigger.get("stage", 0), trigger.get("until", 99)
+            if not isinstance(lo, int) or not isinstance(hi, int) or lo > hi:
+                problems.append(f"{label}: an evening's 'stage' and 'until' should be whole numbers, lowest first")
+            if not str(trigger.get("text") or "").strip():
+                problems.append(f"{label}: an evening needs the 'text' the player starts it with")
+            if ("area" in trigger) != ("level" in trigger) or trigger.get("area", "Kitchen") not in HIDEOUT_AREAS:
+                problems.append(f"{label}: an evening that needs a room names a hideout 'area' and its 'level'")
+            if scene.get("at"):
+                problems.append(f"{label}: an evening plays when the player asks for it; it takes no 'at'")
         elif "stage" in trigger or "until" in trigger:
-            problems.append(f"{label}: 'stage' and 'until' are only for fire and arrive scenes")
+            problems.append(f"{label}: 'stage' and 'until' are only for fire, item, arrive and evening scenes")
         if trigger.get("on") != "arrive" and ("place" in trigger or "after" in trigger):
             problems.append(f"{label}: 'place' and 'after' are only for arrive scenes")
         # Spots in the map: an arrive scene whose every spot is marked is played in the raid, part by part
@@ -377,15 +417,25 @@ def check(character):
             if not hideout_texts.get(where[0], {}).get("levels", {}).get(str(where[1]), "").strip():
                 problems.append(f"{label}: card.json has no hideout text for {where[0]} level {where[1]}")
         effects = scene.get("effects", {})
-        for key in effects:
-            if key not in ("stage", "unlocks"):
-                problems.append(f"{label}: unknown effect '{key}'")
-        for unlock in effects.get("unlocks", []):
-            if unlock not in card.get("unlocks", {}):
-                problems.append(f"{label}: unlocks '{unlock}', which isn't declared under \"unlocks\" in card.json")
-        granted.update(effects.get("unlocks", []))
-        if "stage" in effects and not 0 < effects["stage"] < len(card.get("stages", [])):
-            problems.append(f"{label}: sets stage {effects['stage']}, which card.json doesn't have")
+        endings = {node_id: node["effects"] for node_id, node in nodes.items() if node.get("effects")}
+        for node_id in endings:
+            if nodes[node_id].get("choices") or nodes[node_id].get("next"):
+                problems.append(f"{label}: node '{node_id}' has effects, but the scene doesn't end there")
+        for where in [effects, *endings.values()]:
+            for key in where:
+                if key not in ("stage", "unlocks", "forgets", "minutes", "rests"):
+                    problems.append(f"{label}: unknown effect '{key}'")
+            if not isinstance(where.get("minutes", 0), int) or not 0 <= where.get("minutes", 0) <= 240 or not isinstance(where.get("rests", False), bool):
+                problems.append(f"{label}: 'minutes' is a whole number up to 240, and 'rests' true or false")
+            for unlock in where.get("unlocks", []):
+                if unlock not in card.get("unlocks", {}):
+                    problems.append(f"{label}: unlocks '{unlock}', which isn't declared under \"unlocks\" in card.json")
+            granted.update(where.get("unlocks", []))
+            for flag in where.get("forgets", []):
+                if flag not in flag_notes:
+                    problems.append(f"{label}: forgets the flag '{flag}', which has no sentence under flagNotes")
+            if "stage" in where and not 0 < where["stage"] < len(card.get("stages", [])):
+                problems.append(f"{label}: sets stage {where['stage']}, which card.json doesn't have")
 
         voices = set()
         reachable, todo = set(), [scene.get("start")]
@@ -422,6 +472,7 @@ def check(character):
         words = sum(len(n.get("text", "").split()) for n in nodes.values())
         notes.append(f"{label}: {len(nodes)} nodes, {words} words, trigger {trigger.get('on')}"
                      + (f", sets stage {effects['stage']}" if "stage" in effects else "")
+                     + "".join(f", sets stage {e['stage']} when it ends on '{n}'" for n, e in endings.items() if "stage" in e)
                      + (f", unlocks {', '.join(effects['unlocks'])}" if effects.get("unlocks") else "")
                      + (f", voices {', '.join(sorted(voices))}" if voices else ""))
 
@@ -1175,7 +1226,7 @@ def check_road_camp(camp, problems, notes):
     """road.json camp: the storage, a fire and bedding, what can be shared, and the raid-long conditions."""
     if camp is None:
         return
-    known = {"storage", "fire", "bedding", "share", "meal", "conditions", "talks", "lines", "talkMessages"}
+    known = {"storage", "fire", "bedding", "share", "meal", "conditions", "talks", "lines", "talkMessages", "offered"}
     for key in camp:
         if key not in known:
             problems.append(f"road.json camp: unknown key '{key}'")
@@ -1247,6 +1298,10 @@ def check_road_camp(camp, problems, notes):
         if not talk.get("id") or talk.get("id") in talk_ids or talk.get("id") == "scene":
             problems.append(f"road.json camp talk {i + 1}: needs an 'id' of its own (not 'scene'): each is had once on a save")
         talk_ids.add(talk.get("id"))
+        if not isinstance(talk.get("stage", 0), int) or talk.get("stage", 0) > talk.get("until", 99):
+            problems.append(f"road.json camp talk {i + 1}: 'stage' and 'until' should be whole numbers, lowest first")
+    if not isinstance(camp.get("offered", 4), int) or camp.get("offered", 4) < 1:
+        problems.append("road.json camp: 'offered' (things to talk about at once) should be 1 or more")
     lines = camp.get("lines") or {}
     for key in ("pitched", "struck", "storage", "her", "herWatch", "yourWatch", "morningWithHer", "herWatchTold", "yourWatchTold", "awayTold", "campTold", "fireTold", "fireScene", "fireDone"):
         if not lines.get(key):
@@ -1406,6 +1461,19 @@ def check_work(card, problems):
         missing = [p for p in DAY_PARTS if not entry.get("lines", {}).get(p)]
         if missing:
             problems.append(f"{label}: nothing for {', '.join(missing)}")
+    # Lines that hold only while an area stands at some level, added to the routine's own
+    for i, entry in enumerate(work.get("home", [])):
+        label = f"work home line {i + 1} ({entry.get('area')})"
+        if set(entry) - {"area", "level", "until", "stage", "untilStage", "lines"}:
+            problems.append(f"{label}: unknown keys")
+        if entry.get("area") not in HIDEOUT_AREAS:
+            problems.append(f"{label}: not a hideout area")
+        if entry.get("level", 0) > entry.get("until", 99) or entry.get("stage", 0) > entry.get("untilStage", 99) or not {"level", "until"} & set(entry):
+            problems.append(f"{label}: needs 'level' (from) or 'until' (the last level it holds at), lowest first, and the same for its stages")
+        for part, lines in entry.get("lines", {}).items():
+            if part not in DAY_PARTS:
+                problems.append(f"{label}: '{part}' is not a part of the day ({', '.join(DAY_PARTS)})")
+            check_lines(f"{label} {part}", lines, problems)
     for name, area in areas.items():
         for part, lines in area.get("at", {}).items():
             if part not in DAY_PARTS:
@@ -1419,6 +1487,23 @@ def check_work(card, problems):
             problems.append(f"{label}: names an area that isn't under work.areas ('{boost.get('area')}')")
         if not 0 < boost.get("add", 0) < 1:
             problems.append(f"{label}: add must be a share above 0")
+
+
+def idle_lines(card, stage, levels):
+    """What she may be doing with nothing to do, at a relationship stage and with the hideout at `levels` (area name -> level)."""
+    work = card.get("work", {})
+    routine = work.get("routine", {})
+    at = max((int(k) for k in routine if int(k) <= stage), default=None)
+    groups = [routine[str(at)]["lines"]] if at is not None else []
+    groups += [h["lines"] for h in work.get("home", []) if h.get("level", 0) <= levels.get(h["area"], 0) <= h.get("until", 99)
+               and h.get("stage", 0) <= stage <= h.get("untilStage", 99)]
+    return {line for lines in groups for part in lines.values() for line in part}
+
+
+def hideout_levels(pmc):
+    """Area name -> level, from a profile."""
+    built = {a["type"]: a.get("level") or 0 for a in pmc["Hideout"]["Areas"]}
+    return {name: built.get(number, 0) for name, number in HIDEOUT_AREAS.items()}
 
 
 def check_runs(runs, card, problems, notes):

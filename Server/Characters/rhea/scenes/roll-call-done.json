@@ -14,7 +14,7 @@
   "start": "photo",
   "nodes": {
     "photo": {
-      "text": "*There is no work on the crate tonight. No dressings, no pistol, no list. Two cups, and a photograph lying face down between them. She waits until {{user}} has sat.* \"You stood there.\" *It isn't a question. She nods slowly.* \"Then that's somebody. That's one more than there's been.\"\n\n*She turns the photograph over. Four people in USEC kit in front of a helicopter, squinting into the sun: a broad man with a sergeant's tabs and a grin, a tall one holding a steel mug up to the camera like a trophy, a kid whose helmet is too big for him. And her, at the edge, younger, almost smiling.* \"It lives in the lining of my vest. Nobody's seen it since it was taken.\"",
+      "text": "*There is no work on the table tonight. No dressings, no pistol, no list. Two cups, and a photograph lying face down between them. She waits until {{user}} has sat.* \"You stood there.\" *It isn't a question. She nods slowly.* \"Then that's somebody. That's one more than there's been.\"\n\n*She turns the photograph over. Four people in USEC kit in front of a helicopter, squinting into the sun: a broad man with a sergeant's tabs and a grin, a tall one holding a steel mug up to the camera like a trophy, a kid whose helmet is too big for him. And her, at the edge, younger, almost smiling.* \"It lives in the lining of my vest. Nobody's seen it since it was taken.\"",
       "choices": [
         {
           "text": "\"Tell me about them.\"",
@@ -46,7 +46,7 @@
       "next": "names"
     },
     "names": {
-      "text": "*She touches the broad man with one fingertip.* \"Sergeant Marcus Woods. Yes. Woods, on Woods. He thought it was the funniest thing he'd ever heard, the day they handed out the maps. He gave me the callsign. Said a rook is the piece that sits in the corner doing nothing until the end of the game, and then it's the one that finishes it.\"\n\n*Her finger moves to the man with the mug.* \"Tobias Okafor. Okie. He made the coffee. Every morning, anywhere, on anything that would burn. I haven't finished a hot cup since.\"\n\n*Her finger moves toward the kid in the helmet, stops a centimetre short, and comes back to the crate.* \"Four of us.\"",
+      "text": "*She touches the broad man with one fingertip.* \"Sergeant Marcus Woods. Yes. Woods, on Woods. He thought it was the funniest thing he'd ever heard, the day they handed out the maps. He gave me the callsign. Said a rook is the piece that sits in the corner doing nothing until the end of the game, and then it's the one that finishes it.\"\n\n*Her finger moves to the man with the mug.* \"Tobias Okafor. Okie. He made the coffee. Every morning, anywhere, on anything that would burn. I haven't finished a hot cup since.\"\n\n*Her finger moves toward the kid in the helmet, stops a centimetre short, and comes back to the table.* \"Four of us.\"",
       "next": "ambush"
     },
     "ambush": {
@@ -54,7 +54,7 @@
       "next": "left"
     },
     "left": {
-      "text": "\"When I got back, Marcus was awake. He looked at my hands and he knew. He told me to go. I said no. He made it an order, and then he said it again as a favour, which was worse.\" *Her voice does not shake. Her hands are flat on the crate, pressed down.* \"They were alive when I walked out of that bunker. All three. That's the part. Not that they died. That I know exactly how long it took, because I know what I'd have needed, and I know I didn't have it.\"",
+      "text": "\"When I got back, Marcus was awake. He looked at my hands and he knew. He told me to go. I said no. He made it an order, and then he said it again as a favour, which was worse.\" *Her voice does not shake. Her hands are flat on the table, pressed down.* \"They were alive when I walked out of that bunker. All three. That's the part. Not that they died. That I know exactly how long it took, because I know what I'd have needed, and I know I didn't have it.\"",
       "choices": [
         {
           "text": "\"He gave you an order.\"",
@@ -68,7 +68,7 @@
           ]
         },
         {
-          "text": "*Put your hand over hers on the crate.*",
+          "text": "*Put your hand over hers.*",
           "next": "hand",
           "flags": [
             "held_her_hand"
@@ -89,7 +89,7 @@
       "next": "packs"
     },
     "packs": {
-      "text": "*She reaches into her vest and sets two packs of cigarettes on the crate beside the photograph. Cheap ones, the cellophane gone soft with handling. There is a name on each in black marker, in small square capitals: WOODS. OKAFOR.* \"These ones I don't smoke. I write the name and I carry it. It's the only grave they've got.\"\n\n*She takes out a third pack, the Strike, still sealed. There is nothing written on it. She turns it over twice and puts it back in her pocket without setting it down.*",
+      "text": "*She reaches into her vest and sets two packs of cigarettes on the table beside the photograph. Cheap ones, the cellophane gone soft with handling. There is a name on each in black marker, in small square capitals: WOODS. OKAFOR.* \"These ones I don't smoke. I write the name and I carry it. It's the only grave they've got.\"\n\n*She takes out a third pack, the Strike, still sealed. There is nothing written on it. She turns it over twice and puts it back in her pocket without setting it down.*",
       "choices": [
         {
           "text": "\"There are three of them in the photograph.\"",
@@ -121,7 +121,7 @@
       "next": "end"
     },
     "end": {
-      "text": "*She slides the photograph back into the lining of her vest and presses the seam flat with her thumb. The two packs go in after it. When she looks up, something has been put down that she has been carrying for a long time.* \"That's the how. You're the only one who has it.\"\n\n*She stands, and it's easy now, the leg just a leg.* \"I'm going out tomorrow. Not there. Three streets and back, and I'll bring something home to prove it. I couldn't walk past that door while nobody knew what I was carrying through it.\"\n\n*She stops beside {{user}} on her way to the cot, and for a second her hand rests on their shoulder, checking they're solid.* \"Come back tomorrow too. That's not an order.\" *A pause.* \"It's a favour. Which is worse.\""
+      "text": "*She slides the photograph back into the lining of her vest and presses the seam flat with her thumb. The two packs go in after it. When she looks up, something has been put down that she has been carrying for a long time.* \"That's the how. You're the only one who has it.\"\n\n*She stands, and it's easy now, the leg just a leg.* \"I'm going out tomorrow. Not there. Three streets and back, and I'll bring something home to prove it. I couldn't walk past that door while nobody knew what I was carrying through it.\"\n\n*She stops beside {{user}} on her way to bed, and for a second her hand rests on their shoulder, checking they're solid.* \"Come back tomorrow too. That's not an order.\" *A pause.* \"It's a favour. Which is worse.\""
     }
   }
 }

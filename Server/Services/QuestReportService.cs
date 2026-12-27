@@ -53,7 +53,7 @@ public class QuestReportService(
     /// The story characters' quests the player can't take yet (level too low, or an earlier quest
     /// still open). The character must not talk about these: they are later parts of the story.
     /// </summary>
-    public IReadOnlySet<string> NotYetOffered(string sessionId)
+    public IReadOnlySet<string> NotYetOffered(string sessionId, int storyStage)
     {
         var locked = new HashSet<string>();
         try
@@ -71,6 +71,12 @@ public class QuestReportService(
 
                 if (!templateTable.Quests.TryGetValue(job.QuestId, out var quest))
                 {
+                    continue;
+                }
+
+                if (job.Stage > storyStage)
+                {
+                    locked.Add(job.QuestId);
                     continue;
                 }
 
@@ -97,6 +103,35 @@ public class QuestReportService(
         }
 
         return locked;
+    }
+
+    /// <summary>
+    /// Takes out of the list the game is about to be sent the quests that wait for a stage of her story the player
+    /// hasn't reached (the card's jobs, <c>stage</c>). One the player already has stays. The game asks for the list
+    /// again after every raid. Never throws.
+    /// </summary>
+    public void HoldBack(string sessionId, List<Quest>? offered)
+    {
+        try
+        {
+            var states = Snapshot(sessionId);
+            var staged = characters.All.SelectMany(c => c.Jobs.Where(j => j.Stage != null && !states.ContainsKey(j.QuestId)).Select(j => (Card: c.Id, Job: j)))
+                .Where(s => offered?.Any(q => q.Id.ToString() == s.Job.QuestId) == true).ToList();
+            if (staged.Count == 0)
+            {
+                return;
+            }
+
+            var stages = store.WithProfileAsync(sessionId, scope =>
+                scope.Data.Companions.Where(c => c.BuiltIn != null).GroupBy(c => c.BuiltIn!).ToDictionary(g => g.Key, g => g.Max(c => c.StoryStage)))
+                .GetAwaiter().GetResult();
+            var waiting = staged.Where(s => s.Job.Stage > stages.GetValueOrDefault(s.Card)).Select(s => s.Job.QuestId).ToHashSet();
+            offered!.RemoveAll(q => waiting.Contains(q.Id.ToString()));
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not work out which of her tasks wait for the story: {ex.Message}");
+        }
     }
 
     private static IEnumerable<string> Targets(QuestCondition condition) =>

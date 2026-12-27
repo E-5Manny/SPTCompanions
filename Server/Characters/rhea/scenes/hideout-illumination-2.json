@@ -8,7 +8,7 @@
   "start": "light",
   "nodes": {
     "light": {
-      "text": "*The bulbs come on all at once, bare glass on a run of cable along the ceiling, and the candle on the crate is suddenly a small yellow thing in a bright room. She stands in the middle of the floor with her face turned up and her eyes narrowed, the flashlight still in her hand, forgotten.* \"Huh.\" *She looks around the bunker as if someone has swapped it for a different one: the corners, the ceiling, the state of the floor.* \"It's worse than I thought. I've been living in this.\"",
+      "text": "*The bulbs come on all at once, bare glass on a run of cable along the ceiling, and the candle beside her is suddenly a small yellow thing in a bright room. She stands in the middle of the floor with her face turned up and her eyes narrowed, the flashlight still in her hand, forgotten.* \"Huh.\" *She looks around the bunker as if someone has swapped it for a different one: the corners, the ceiling, the state of the floor.* \"It's worse than I thought. I've been living in this.\"",
       "choices": [
         {
           "text": "\"We can clean it.\"",
@@ -40,7 +40,7 @@
       "next": "switch"
     },
     "switch": {
-      "text": "*She walks the room once, slowly, looking at what the candles never showed her.* \"They only burn while the generator does. Tank runs dry and we're back to candles, so they go off when nobody's using them.\" *She pinches out the candle on the crate and keeps the stub.* \"Last one out of a room kills the light.\" *She looks up at the bulbs a moment longer.* \"Not yet, though.\""
+      "text": "*She walks the room once, slowly, looking at what the candles never showed her.* \"They only burn while the generator does. Tank runs dry and we're back to candles, so they go off when nobody's using them.\" *She pinches out the candle and keeps the stub.* \"Last one out of a room kills the light.\" *She looks up at the bulbs a moment longer.* \"Not yet, though.\""
     }
   }
 }

@@ -203,6 +203,7 @@
         "told": "Before they slept {{char}} checked {{user}} over like a patient, without asking, and fixed what she found."
       }
     ],
+    "offered": 4,
     "talkMessages": 3,
     "talks": [
       {
@@ -224,7 +225,16 @@
         "id": "talk-before",
         "you": "\"You ever miss it? Before all this?\"",
         "her": "\"Hot showers.\" *She thinks about it.* \"Mostly hot showers. Ask me again when I've had one.\""
-      }
+      },
+      {"id": "talk-whistle", "stage": 2, "you": "\"Tell me something nobody needs to know.\"", "her": "\"I can whistle with two fingers. Really loud. It's the only thing I ever did that Marcus was jealous of.\" *She looks out at the dark.* \"You'll have to take my word for it until people stop shooting at us.\""},
+      {"id": "talk-boots", "stage": 2, "you": "\"What was it like, on your own?\"", "her": "\"I talked to my boots. The left one was the better listener.\" *She pushes a stick further into the fire.* \"I stopped when I moved in with you. It was about a week before I noticed.\""},
+      {"id": "talk-soot", "stage": 2, "until": 4, "you": "\"You're staring.\"", "her": "*She was.* \"There's soot on your face. Left. Your other left.\" *You wipe it. Your hand comes away clean.* \"Got it,\" *she tells the fire.*"},
+      {"id": "talk-duty", "stage": 3, "until": 4, "you": "\"Do you ever go off duty?\"", "her": "\"I count the exits. Everywhere, first thing.\" *She thinks about it.* \"It used to be the exits first. Now it's you, and then the exits.\" *She hears that.* \"The exits don't wander off.\""},
+      {"id": "talk-bandages", "stage": 3, "you": "\"What do you do when I'm out on a raid?\"", "her": "\"Count the bandages. There's never one more or one less than last time.\" *She doesn't look up.* \"I count them again anyway, until I hear the door stick.\""},
+      {"id": "talk-blanket", "stage": 3, "until": 4, "you": "*Put the blanket round her.*", "her": "\"I'm not cold.\" *She pulls it tighter.* \"It smells of you.\" *You can see her hear that come out.* \"Gun oil, I mean. And smoke. It's an observation.\""},
+      {"id": "talk-smiling", "stage": 4, "you": "\"What are you smiling at?\"", "her": "\"Nothing.\" *She doesn't stop.* \"I was working out what I'd save if the bunker caught fire. The photograph. Both coffee cans. Then I got to you, and you were already carrying the other end of the shelf.\""},
+      {"id": "talk-cold", "stage": 4, "you": "\"Cold tonight.\"", "her": "*She takes your hand, looks it over, and puts it in her pocket along with her own.* \"There,\" *she says.* \"That's better.\" *She doesn't say who for.*"},
+      {"id": "talk-happy", "stage": 4, "you": "\"Are you happy?\"", "her": "*She starts to say something dry. You watch her decide not to.* \"Yes,\" *she says.* \"Tonight, yes. I'd like that on the record.\""}
     ],
     "lines": {
       "pitched": "You pitch camp at {{to}}: a dry corner, a tarp, somewhere to leave what you don't need to carry.",

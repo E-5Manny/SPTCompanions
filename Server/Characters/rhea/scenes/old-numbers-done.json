@@ -7,7 +7,7 @@
   "start": "call",
   "nodes": {
     "call": {
-      "text": "*She has a handset radio propped against the flashlight, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n[Tower] \"Rook. I had you down as dead again. That's twice this year.\"\n\n\"Paperwork error. I've got Strike and I've got batteries. What have you got?\"\n\n[Tower] \"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where I always leave it. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
+      "text": "*She has a handset radio propped against the coffee tin, its antenna wired to a length of cable that runs up into the vent shaft. She holds up one finger at {{user}}: wait. Then she keys it.* \"Tower, Rook.\" *Static. She says it again, the same two words, no impatience in them. On the third try a man's voice comes up out of the noise, unhurried, amused.*\n\n[Tower] \"Rook. I had you down as dead again. That's twice this year.\"\n\n\"Paperwork error. I've got Strike and I've got batteries. What have you got?\"\n\n[Tower] \"For Strike? Sympathy.\" *A dry chuckle through the hiss.* \"For you, something better. I'll leave it where I always leave it. And Rook. It's good to hear the callsign.\"\n\n*She clicks off without answering that, and sets the handset down very carefully.* \"Victor. Dispatch.\"",
       "choices": [
         {
           "text": "\"Who is he?\"",
@@ -39,7 +39,7 @@
       "next": "line"
     },
     "line": {
-      "text": "*She squares the two packs of Strike together on the crate, looks at them, then slides one off the pile and puts it in her vest pocket.* \"Commission.\" *She doesn't explain it, and she doesn't open it.* \"Line's open. You'll see better kit on the shelf inside the week, and you're the one collecting it. Two streets. I'll draw you a map.\" *She taps the bad leg with two fingers.* \"I said a week or two for this. I lied to both of us. Soon.\""
+      "text": "*She squares the two packs of Strike together on the table, looks at them, then slides one off the pile and puts it in her vest pocket.* \"Commission.\" *She doesn't explain it, and she doesn't open it.* \"Line's open. You'll see better kit on the shelf inside the week, and you're the one collecting it. Two streets. I'll draw you a map.\" *She taps the bad leg with two fingers.* \"I said a week or two for this. I lied to both of us. Soon.\""
     }
   }
 }

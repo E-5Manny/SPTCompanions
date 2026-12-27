@@ -1495,7 +1495,7 @@ public class RoadService(
         profileHelper.GetPmcProfile(new MongoId(sessionId)) ?? throw new ChatException("No character loaded.", "no_profile");
 
     /// <summary>An empty item event output of our own, for the trade helpers to write into.</summary>
-    private static ItemEventRouterResponse Output(string sessionId, PmcData pmc)
+    internal static ItemEventRouterResponse Output(string sessionId, PmcData pmc)
     {
         var id = new MongoId(sessionId);
         return new ItemEventRouterResponse

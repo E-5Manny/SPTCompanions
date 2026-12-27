@@ -718,6 +718,12 @@ public partial class PresenceService(
             Line = working ? presence.Line : null,
             Held = presence.Held.Count,
             Debriefable = presence.State != PresenceStates.Resting && (presence.Held.Count > 0 || presence.HeldHideout.Count > 0 || presence.Trip.Count > 1 || presence.Roads.Count > 0),
+            Asks = AtHome(here) && presence.State != PresenceStates.Resting
+                ? scenes.ToAsk(here.Scope, here.Companion).Select(s => new SceneChoiceView { Id = s.Id, Text = s.Trigger.Label }).ToList()
+                : [],
+            Evening = AtHome(here) && Evening(here.Scope, here.Companion) is { } evening
+                ? new SceneChoiceView { Id = evening.Id, Text = "Spend the evening with her" }
+                : null,
             WorkEnabled = config.EnableHerWork && here.Card.Work is { Areas.Count: > 0 },
             Areas = config.EnableHerWork ? Areas(here) : [],
             CraftArea = speed > 1 && area != null ? (int)area.Value : -1,
@@ -725,6 +731,57 @@ public partial class PresenceService(
             Message = message,
         };
     }
+
+    /// <summary>The evening the player can spend with her now: it is evening, she is up, and they haven't had one today. Null otherwise.</summary>
+    public StoryScene? Evening(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (companion.BuiltIn == null)
+        {
+            return null;
+        }
+
+        var presence = Of(scope, companion.BuiltIn);
+        var now = Clock(presence);
+        return presence.State != PresenceStates.Resting && presence.EveningDay != StoryClock.DayNumber(now)
+               && StoryClock.Part(now) is DayParts.Evening or DayParts.LateEvening
+            ? scenes.NextEvening(scope, companion, presence.Built)
+            : null;
+    }
+
+    /// <summary>They spend this evening together: the next one is another day's.</summary>
+    public void SpendEvening(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        var presence = Of(scope, companion.BuiltIn!);
+        presence.EveningDay = StoryClock.DayNumber(Clock(presence));
+        scope.MarkDataDirty();
+    }
+
+    /// <summary>She has fallen asleep, by herself: up again with the next morning or homecoming, like any night.</summary>
+    public void FallAsleep(CompanionStore.ProfileScope scope, Companion companion)
+    {
+        if (companion.BuiltIn == null)
+        {
+            return;
+        }
+
+        var presence = Of(scope, companion.BuiltIn);
+        if (presence.State == PresenceStates.Working)
+        {
+            presence.ResumeArea = presence.Area;
+            presence.Area = null;
+        }
+
+        presence.State = PresenceStates.Resting;
+        presence.OwnHours = true;
+        presence.Line = "";
+        presence.Since = Now();
+        Refresh(scope, companion);
+        scope.MarkDataDirty();
+    }
+
+    /// <summary>The two of them are both at the hideout: the player isn't away or on a road, with her or without.</summary>
+    private bool AtHome(Here here) =>
+        here.Presence.With == null && (!config.EnableTravel || here.Scope.Data.Travel is null or { At: null, Road: null });
 
     /// <summary>Every area she knows that the story has opened, with how much she speeds it up and whether she can go there now.</summary>
     private List<WorkAreaView> Areas(Here here)
@@ -909,6 +966,7 @@ public partial class PresenceService(
         {
             PresenceStates.Working => Pick(AreaLines(card, presence.Area, part), presence.Line) ?? "busy",
             PresenceStates.Awake => Pick([.. card.Work?.RoutineAt(stage)?.Lines.GetValueOrDefault(part) ?? [],
+                .. (card.Work?.Home ?? []).Where(h => h.Holds(presence.Built, stage)).SelectMany(h => h.Lines.GetValueOrDefault(part) ?? []),
                 .. card.Outfits.Where(o => o.Has(presence.Unlocks)).SelectMany(o => o.Lines.GetValueOrDefault(part) ?? [])], presence.Line) ?? "",
             _ => "",
         };
@@ -1047,7 +1105,7 @@ public partial class PresenceService(
         }
     }
 
-    private static Presence Of(CompanionStore.ProfileScope scope, string cardId)
+    private Presence Of(CompanionStore.ProfileScope scope, string cardId)
     {
         if (!scope.Data.Presence.TryGetValue(cardId, out var presence))
         {
@@ -1055,6 +1113,7 @@ public partial class PresenceService(
         }
 
         presence.Unlocks = scope.Data.Story.GetValueOrDefault(cardId)?.Unlocks ?? [];
+        presence.Built = AreaLevels(scope.ProfileId).ToDictionary(a => a.Key.ToString(), a => a.Value, StringComparer.OrdinalIgnoreCase);
         return presence;
     }
 

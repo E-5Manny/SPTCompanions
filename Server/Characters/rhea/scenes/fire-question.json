@@ -1,0 +1,72 @@
+{
+  "id": "fire-question",
+  "trigger": {
+    "on": "fire",
+    "stage": 3,
+    "until": 4
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She's lying on her back with her cap over her eyes. You'd think she was asleep, if she were any good at pretending.* \"One question each,\" *she says from under it.* \"Proper answers. You go first. I'm still working up to mine.\"",
+      "choices": [
+        {
+          "text": "\"What did you think of me, the day we met?\"",
+          "next": "met"
+        },
+        {
+          "text": "\"What are you afraid of?\"",
+          "next": "afraid"
+        },
+        {
+          "text": "\"Why do you hate being thanked?\"",
+          "next": "thanked"
+        }
+      ]
+    },
+    "met": {
+      "text": "\"That you'd drop me.\" *She lifts the cap an inch.* \"I was working out how far I'd get on my own after that. It wasn't far. I was still doing the sums when you got the door open.\"",
+      "next": "hers"
+    },
+    "afraid": {
+      "text": "\"Stairwells. Dogs that don't bark.\" *It's a while before the rest.* \"That door of yours. The noise it makes when it sticks. I'm afraid of the day I sit there and don't hear it.\"",
+      "next": "hers"
+    },
+    "thanked": {
+      "text": "\"Because people only say it when it went right.\" *She shrugs, which doesn't work very well lying down.* \"The others never got the chance. So it always sounds like half of something.\"",
+      "next": "hers"
+    },
+    "hers": {
+      "text": "*She sits up for hers, and takes the cap off to do it.* \"You didn't know me. You had two good legs and a clear road home, and I was bleeding on your boots. Why didn't you leave me there?\"",
+      "choices": [
+        {
+          "text": "\"We were on the same side by then.\"",
+          "next": "side"
+        },
+        {
+          "text": "\"It didn't cross my mind.\"",
+          "next": "mind"
+        },
+        {
+          "text": "\"You were a good shot. I wasn't wasting that.\"",
+          "next": "shot"
+        }
+      ]
+    },
+    "side": {
+      "text": "\"That's all it took?\" *She turns it over.* \"I've known people for years and not been sure of that.\"",
+      "next": "end"
+    },
+    "mind": {
+      "text": "*She looks at you until a stick falls over in the fire.* \"No,\" *she says slowly.* \"I don't think it did.\"",
+      "next": "end"
+    },
+    "shot": {
+      "text": "*She laughs, much too loud for a camp, and claps a hand over her mouth.* \"Best reference I ever had.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "\"I've been the one who left. I know what that takes, and what it costs after. So I know what you did.\" *She goes on looking at you for longer than the sentence needs. Then she lies down and puts the cap back over her face.* \"You've got terrible judgement,\" *she says from under it.* \"I've been meaning to tell you.\""
+    }
+  }
+}

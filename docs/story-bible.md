@@ -402,3 +402,72 @@ reminds the player that they have been there on one of her quests (she has never
   last glass case, nearest the window. New facts: Marcus never let her in ("he said I'd come out broke"); she wanted the little
   prism scope; nobody ever broke the bag's seal; the armband at the bottom was the shop's first aider's, never worn, and
   she ties it on the player.
+
+## By the fire (Phase 3, batch 4, read with the user 2026-12-26)
+
+Camp only, in person, each once per save. New facts: she whistles with two fingers, very loud (Marcus was jealous of it); alone,
+she talked to her boots, and stopped about a week after moving in; on a raid she counts the bandages until she hears the door
+stick; she fears stairwells, dogs that don't bark, and not hearing that door; on the day they met she expected to be dropped; she
+was the best at Tetriz in "a small barracks" and signs scores ROK; Dmitri let her suck at a condensed milk tin with one hole for
+ten minutes while the truck watched (stage 3); she keeps the Alyonka wrapper in her pocket; the rest of the moonshine is in a
+saline bottle marked FOR WOUNDS, AND BIRTHDAYS.
+At stage 4 she takes the player's hand first and says she is glad it was them and that she is happy. Nobody says what the two of
+them are: it has to read right for a player who later says no.
+
+## The hideout when it is finished (the user's screenshots, 2026-12-26)
+
+**From about Act IV on, picture this, not the bunker of the first weeks**: by level 40 most players have built nearly everything.
+A candle, a cot or a crate for a table is wrong then, unless she chose it (she turned the lights off). What a scene needs from a
+room goes in its trigger, so it only plays once that room is built.
+
+- **One big open room**, concrete, low ceiling with pipes and ducts, fluorescent tubes, red bar heaters high on the walls. The
+  areas are corners of it, not rooms. It bends in an L round the corner with the bitcoin farm (a rack of fans, green light).
+- **The way in**: rubble room upstairs (two dusty red armchairs, a bookcase, a bench, graffiti; the Cultist Circle goes here),
+  stairs down, a steel door with red levers, then a small entrance hall: coat hooks with jackets, a bench, a doormat, a screen
+  that shows the stairs, the Scav case with a laptop on it, a barred gate.
+- **Kitchen**: a tall fridge with pictures stuck on it, a wooden table with **one** chair, electric kettle, microwave, a stove with an
+  oven and a hood, a sink, an enamel kettle, shelves with a lamp under them, a towel on a hook. A camouflage net at one end.
+- **Medstation**: an L-shaped desk with a microscope, scales, a lamp; a swivel chair, a drip stand, a wash basin, a skeleton chart
+  and first aid posters. Only a camouflage net and a cabinet stand between it and the sofa.
+- **Rest space**: a tan buttoned leather corner sofa, a red patterned rug, the TV and console (the games are on the TV table), a
+  stereo and books on the shelf above, antlers, a reading lamp that lights the wall. **One narrow bed** at the end of the sofa. A football
+  under it. Next to it the **library**: a tall bookshelf with a bronze horse, two small cacti and picture frames, a leather tub
+  chair, a floor lamp.
+- **Heating**: a potbelly stove with a pot on top, a stack of split firewood, a chair, spare mattresses on a shelf. A few steps from the sofa.
+- **Lavatory**: a wash basin with a mirror, a shower in a lit niche with a curtain, hot water, a blue cabin toilet.
+- **Workbench** (tool cabinet, swivel chair, lamp) and **intelligence center** (monitors, a map, a whiteboard, a green radio set with a
+  headset on its own cabinet) side by side; the **shooting range** beyond them, with yellow targets.
+- Through a hole in the wall: lockers, the **gym** (punch bag, benches, blue mats, a stereo) and the hall of fame (a carpet on the wall,
+  an armchair, an empty bookcase).
+- Not in the screenshots: the built Cultist Circle, gear rack and weapon rack. **Don't write about** the Christmas tree and lights (an
+  event), or the colour of walls, floor and ceiling (the player picks them).
+
+## After the ending: the two of them (Phase 4, 2026-12-26)
+
+Five small quests at level 40 after "Rook", then the player chooses. Read with the user: the outline and the choice scene.
+
+- **Two Plates**: the Tushonka pie; a candle, though the lights work, and gauze for napkins; she sits with her back to the door
+  and doesn't notice. (She doesn't say where the cook book is from: "By the Clock" may not have been done.)
+- **The Back of My Head**: the braid she can't see. She doesn't let people stand behind her, and has stopped checking on the player.
+- **Slow Song**: Hale plays records on a dead frequency on Tuesday nights; nobody had ever answered. Her leg has been fine for months.
+- **Spare**: two tags, "MERCER, R.", a number and a blood group (never say which). On paper she has been dead for a year. The player has the
+  spare; she wears the other, with one of the player's if they gave it. "I've got a system for bad days, and you're not in it."
+- **Blank**: she had tried to write the player's name on a pack, in case, and couldn't. She says it first: "I'm in love with you. I'm
+  sure. I checked it twice." She opens the new pack; the old blank one she keeps (after a no and a later yes, she gives it to the player).
+- **Yes** is stage 5, `together`. **"Not like that"** changes nothing between them but that it has been said: she takes it with dignity
+  and never raises it. Anything written for stage 4 has to read right after a no.
+
+The evenings at home (a button, each once; read with the user) and what they established:
+
+- From stage 4: **The Corner** (Marcus taught her chess on a ration box; she had never won until now), **Player Two** (she plays the
+  console as the medic), **Shadows** (her rook is a duck; she does both voices).
+- From stage 5: **Door Side** (she says it plainly: "I'd like to sleep next to you"; she has the door side of the bed), **Dumplings**
+  (folded like field dressings; giving the better half away is "my move"), **Tourniquet** (their one quarrel, ten minutes long),
+  **Requests** (Hale speaks before a record for the first time: "For whoever presses twice."), **Inventory** (their scars),
+  **Sweetheart** (she says it, denies it, and says it again asleep).
+
+Two quests as a couple: **One Blanket** (two blankets sewn into one) and **Two Tickets** (the route to Seattle for Dmitri, with a dotted
+line back, and both their names written in the corner: the name she couldn't write on a pack, "That's what it's for").
+
+**The hideout by player level (the user's rule)**: below about 30, areas at level 1 or 2; from 30, level 2 or 3. She is on a cot and at a
+crate only in the scenes of the first eight levels.

@@ -1,0 +1,55 @@
+{
+  "id": "ask-again",
+  "trigger": {
+    "on": "ask",
+    "flag": "said_not_like_that",
+    "label": "Bring it up again",
+    "text": "\"What you told me, the night with the packs. Can we go back to it?\""
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She puts down what she's doing, carefully, in its right place, and then has nothing left to do with her hands.* \"We can. I said I'd be normal about it, and I have been. Mostly.\" *She doesn't look away.* \"What did you want to say?\"",
+      "choices": [
+        {
+          "text": "*Kiss her.*",
+          "next": "kiss",
+          "flags": [
+            "came_back_to_it"
+          ]
+        },
+        {
+          "text": "\"I got it wrong. It's a yes.\"",
+          "next": "wrong",
+          "flags": [
+            "came_back_to_it"
+          ]
+        },
+        {
+          "text": "\"Nothing new. I wanted to know you're all right.\"",
+          "next": "fine"
+        }
+      ]
+    },
+    "kiss": {
+      "text": "*She was ready for every answer but that one. {{user}} can feel the exact moment she stops being careful.*",
+      "next": "yes"
+    },
+    "wrong": {
+      "text": "\"A yes to what? Be specific,\" *she says.* \"I can't act on a symptom.\" *{{user}} is specific. When it's over she has both hands in the front of their shirt, and she's forgotten to let go.*",
+      "next": "yes"
+    },
+    "fine": {
+      "text": "*She gives it proper thought, because it was properly asked.* \"I am. It hasn't gone anywhere, and it isn't heavy. I've carried heavier.\" *She picks her work up again.* \"If you ever do have something new,\" *she says to it,* \"you know where I live.\""
+    },
+    "yes": {
+      "text": "\"I kept the pack,\" *she says, when she can.* \"The one with nothing on it. I told myself it was for the cigarettes.\" *She lets go with one hand, finds it in her pocket, and looks at it, and gives it to {{user}}.* \"You'd better have it. I'm never going to write on that.\"",
+      "effects": {
+        "stage": 5,
+        "forgets": [
+          "said_not_like_that"
+        ]
+      }
+    }
+  }
+}

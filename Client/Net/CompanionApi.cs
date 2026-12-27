@@ -100,6 +100,10 @@ public static class CompanionApi
     public static Task<SceneChooseResponse> ChooseReply(string companionId, SceneView scene, string choiceId) =>
         Post<SceneChooseResponse>("/companions/scene/choose", new { companionId, sceneId = scene.SceneId, nodeId = scene.NodeId, choiceId });
 
+    // Something the player brings up with her at home (PresenceResponse.Asks)
+    public static Task<SceneChooseResponse> SceneAsk(string companionId, string sceneId) =>
+        Post<SceneChooseResponse>("/companions/scene/ask", new { companionId, sceneId });
+
     // In the raid: the scenes she has for it, and starting one at its spot
     public static Task<RaidScenesResponse> RaidScenes() => Post<RaidScenesResponse>("/companions/scene/raid", new { });
 

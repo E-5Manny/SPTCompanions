@@ -1,0 +1,47 @@
+{
+  "id": "item-soldier",
+  "trigger": {
+    "on": "item",
+    "stage": 3,
+    "items": [
+      "655c663a6689c676ce57af85"
+    ],
+    "usedUp": false,
+    "text": "*Stand the little soldier by the fire.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She gets right down on her elbows to look him in the eye.* \"That's meant to be us? His sleeves are clean. And look at his face. He's slept.\" *She turns him round to check the back.* \"They never made one of the medic.\"",
+      "choices": [
+        {
+          "text": "\"What would yours come with?\"",
+          "next": "with"
+        },
+        {
+          "text": "\"They couldn't get the scowl right.\"",
+          "next": "scowl"
+        },
+        {
+          "text": "\"I'd have bought it.\"",
+          "next": "bought"
+        }
+      ]
+    },
+    "with": {
+      "text": "\"One cold coffee. One box of dressings, not to scale. You pull the string, and it asks when you last drank any water.\"",
+      "next": "end"
+    },
+    "scowl": {
+      "text": "\"I don't scowl.\" *She's doing it now. She puts a hand up and checks.* \"That's just where my face goes.\"",
+      "next": "end"
+    },
+    "bought": {
+      "text": "*She looks up so fast that she nearly puts her elbow in the fire.* \"You'd have been overcharged,\" *she says, to the soldier.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "\"He can't be out here on his own.\" *She finds an empty cartridge case in the dirt and stands it up next to him.* \"There. That's me.\" *She moves it a little closer, and sits back to look at the two of them with the light on them.* \"They look all right,\" *she says.* \"Don't they?\""
+    }
+  }
+}

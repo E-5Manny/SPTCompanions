@@ -336,8 +336,53 @@ public partial class ChatService(
         {
             var companion = scope.Find(request.CompanionId) ?? throw new CompanionNotFoundException();
             var play = scenes.Choose(scope, companion, scope.Chat(companion.Id), player, request);
-            presence.Advance(scope, companion, MinutesPerExchange);
+            presence.Advance(scope, companion, MinutesPerExchange + play.Ended.Sum(e => e.Minutes));
+            if (play.Ended.Any(e => e.Rests))
+            {
+                presence.FallAsleep(scope, companion);
+            }
+
             return new SceneChooseResponse { Messages = play.Messages, Spots = play.Spots, Scene = scenes.Current(scope, companion) };
+        });
+    }
+
+    /// <summary>The player brings something up with her at home (a button in her chat): their own line, then the scene it starts.</summary>
+    public async Task<SceneChooseResponse> AskAsync(string sessionId, SceneAskRequest request)
+    {
+        var player = await GetPlayerAsync(sessionId);
+        var questStates = quests.Snapshot(sessionId);
+        return await store.WithProfileAsync(sessionId, scope =>
+        {
+            var companion = scope.Find(request.CompanionId) ?? throw new CompanionNotFoundException();
+            RequireNoScene(scope, companion);
+            if (travel.IsAway(scope) || travel.Together(scope) || scope.Data.Travel?.Road != null)
+            {
+                throw new ChatException("That's for when you're both home.", "away");
+            }
+
+            if (presence.IsResting(scope, companion))
+            {
+                throw new ChatException($"{companion.Name} is asleep.", "resting");
+            }
+
+            var evening = presence.Evening(scope, companion);
+            var scene = scenes.ToAsk(scope, companion).Append(evening).FirstOrDefault(s => s != null && s.Id == request.SceneId)
+                        ?? throw new ChatException("That moment has passed.", "scene_stale");
+            if (scene == evening)
+            {
+                presence.SpendEvening(scope, companion);
+            }
+
+            var chat = scope.Chat(companion.Id);
+            var before = chat.Messages.Count;
+            var said = NewMessage(ChatRoles.User, PromptBuilder.Fill(scene.Trigger.Text, companion, player));
+            said.Scripted = true;
+            chat.Messages.Add(said);
+            scenes.QueuePicked(scope, characters.Get(companion.BuiltIn)!, scene);
+            scenes.Begin(scope, companion, chat, player, questStates);
+            scope.MarkChatDirty(companion.Id);
+            presence.Advance(scope, companion, MinutesPerExchange);
+            return new SceneChooseResponse { Messages = chat.Messages.Skip(before).ToList(), Scene = scenes.Current(scope, companion) };
         });
     }
 
@@ -551,10 +596,6 @@ public partial class ChatService(
         });
     }
 
-    /// <summary>
-    /// A talk by the fire at camp, with her there: the next fire scene for her stage is lined up (it plays when
-    /// her chat is opened), or, when none is left, a written exchange is posted. The evening counts as talked.
-    /// </summary>
     /// <summary>Sits down by the fire with her: her chat offers the fire talks this evening.</summary>
     public Task<OkResponse> SitAsync(string sessionId) =>
         store.WithProfileAsync(sessionId, scope =>
@@ -564,8 +605,8 @@ public partial class ChatService(
         });
 
     /// <summary>
-    /// A talk by the fire, picked from what the chat offers: her fire scene begins (its first lines come back, and
-    /// the replies to pick), or a written talk is said, the player's line and hers.
+    /// A talk by the fire, picked from what the chat offers: her fire scene or one about a thing the player has begins
+    /// (its first lines come back, and the replies to pick), or a written talk is said, the player's line and hers.
     /// </summary>
     public async Task<FireTalkResponse> FireTalkAsync(string sessionId, string id)
     {
@@ -588,9 +629,18 @@ public partial class ChatService(
                 chat.Messages.Add(her);
                 scope.MarkChatDirty(companion.Id);
                 presence.Advance(scope, companion, MinutesPerExchange);
-            });
+            }, out var changes);
             if (scene != null)
             {
+                if (characters.Get(companion.BuiltIn)?.Scenes.GetValueOrDefault(scene) is { Trigger.On: SceneTriggers.Item } about)
+                {
+                    // Taking the thing out is the player's own line
+                    var taken = NewMessage(ChatRoles.User, PromptBuilder.Fill(about.Trigger.Text, companion, player));
+                    taken.Scripted = true;
+                    chat.Messages.Add(taken);
+                    scope.MarkChatDirty(companion.Id);
+                }
+
                 scenes.Begin(scope, companion, chat, player, questStates, together: true);
             }
 
@@ -599,6 +649,7 @@ public partial class ChatService(
                 Messages = chat.Messages.Skip(before).ToList(),
                 Scene = scenes.Current(scope, companion),
                 Fire = camps.Fire(scope),
+                Changes = changes,
             };
         });
     }
@@ -651,7 +702,7 @@ public partial class ChatService(
         try
         {
             var player = await GetPlayerAsync(job.SessionId);
-            var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId), quests.NotYetOffered(job.SessionId));
+            var world = new WorldState(hideout.Snapshot(job.SessionId), quests.Snapshot(job.SessionId), new HashSet<string>());
             List<LlmMessage>? messages = null;
             Companion? snapshot = null;
             var onRadio = false;
@@ -663,6 +714,7 @@ public partial class ChatService(
                 onRadio = !together && travel.RadioOpen(scope);
                 world = world with
                 {
+                    LockedQuests = quests.NotYetOffered(job.SessionId, companion.StoryStage),
                     Runs = runs.Describe(scope, job.SessionId, companion),
                     Presence = presence.Describe(scope, companion, onRadio),
                     Clock = presence.ClockOf(scope, companion),

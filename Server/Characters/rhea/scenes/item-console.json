@@ -1,0 +1,47 @@
+{
+  "id": "item-console",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "5c12620d86f7743f8b198b72"
+    ],
+    "usedUp": false,
+    "text": "*Show her the game console.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She takes it the way she'd take a grenade. Then it plays four notes, and her whole face changes.* \"I was the best in the barracks at this.\" *She thinks about it.* \"It was a small barracks.\"",
+      "choices": [
+        {
+          "text": "\"Prove it.\"",
+          "next": "prove"
+        },
+        {
+          "text": "\"Loser cleans both rifles.\"",
+          "next": "loser"
+        },
+        {
+          "text": "*Sit close enough to see the screen.*",
+          "next": "close"
+        }
+      ]
+    },
+    "prove": {
+      "text": "\"Don't talk to me,\" *she says, and for eleven minutes nobody does. She plays the way she operates: elbows in, no expression at all.*",
+      "next": "end"
+    },
+    "loser": {
+      "text": "*She pops her knuckles, one hand and then the other.* \"I hope you like cleaning rifles.\"",
+      "next": "end"
+    },
+    "close": {
+      "text": "\"You're breathing on my neck.\" *Three more blocks land.* \"I didn't say move.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It ends the way it always ends. It wants a name for the score, and there's only room for three letters. She puts ROK, and says something under her breath about whoever designed it.* \"Your go,\" *she says, and holds it out.* \"I'll keep watch.\" *She doesn't look at the dark once.*"
+    }
+  }
+}

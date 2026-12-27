@@ -1,0 +1,43 @@
+{
+  "id": "two-tickets-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "34fa35d329511593bb6189c2"
+  },
+  "at": "evening",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*The maps cover the whole table. A pencil line goes out of the city, along the coast and off the edge of the paper.* \"After that we'll need a bigger map.\"",
+      "choices": [
+        {
+          "text": "\"What are the little crosses?\"",
+          "next": "crosses"
+        },
+        {
+          "text": "\"When do we leave?\"",
+          "next": "when"
+        },
+        {
+          "text": "*Follow the line with your finger.*",
+          "next": "finger"
+        }
+      ]
+    },
+    "crosses": {
+      "text": "\"Places to sleep. One every twenty kilometres. You get short with people after twenty.\"",
+      "next": "end"
+    },
+    "when": {
+      "text": "\"When it opens. I just want to be packed.\"",
+      "next": "end"
+    },
+    "finger": {
+      "text": "*She starts from the other end. They meet somewhere past the port.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*There's a second line, a dotted one. It takes {{user}} a moment to see that it comes back.* \"I've planned a lot of routes,\" *she says.* \"I've never drawn that one before.\" *She writes two names in the corner, small and straight, hers and {{user}}'s. They've never seen her write theirs.* \"That's what it's for,\" *she says.*"
+    }
+  }
+}

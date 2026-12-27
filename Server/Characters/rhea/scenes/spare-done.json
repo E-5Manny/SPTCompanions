@@ -1,0 +1,74 @@
+{
+  "id": "spare-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "c1456296a950f8fd9f34e7c1"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She has a chain across her palm that's mostly suture thread by now, with two steel tags on it, worn smooth at the edges. She works one of them off with her thumbnail.* \"They give you two. Do you know what they're for?\"",
+      "choices": [
+        {
+          "text": "\"One stays with you. One goes home.\"",
+          "next": "home"
+        },
+        {
+          "text": "\"In case you lose one?\"",
+          "next": "lose"
+        },
+        {
+          "text": "*Wait for her to say it.*",
+          "next": "wait"
+        }
+      ]
+    },
+    "home": {
+      "text": "\"One stays with the body. One goes in an envelope.\" *She nods, as if {{user}} had got a dose right.*",
+      "next": "used"
+    },
+    "lose": {
+      "text": "\"In case they lose you.\" *It's an old joke, and not one of hers. She lets it go past.* \"One stays with the body. One goes in an envelope.\"",
+      "next": "used"
+    },
+    "wait": {
+      "text": "\"One stays with the body,\" *she says.* \"The other goes back, so somebody knows.\"",
+      "next": "used"
+    },
+    "used": {
+      "text": "\"Mine have been used. On paper I've been dead for a year. Confirmed, filed, four of four.\" *She threads the loose one onto the first of the new chains. MERCER, R. A number. Her blood group.* \"The spare's supposed to go to whoever ought to be told. I never had a good answer for that one.\" *She holds it out to {{user}} by the chain, so it turns.* \"I've got one now. If you want it.\"",
+      "choices": [
+        {
+          "text": "\"I'll wear it.\"",
+          "next": "wear"
+        },
+        {
+          "text": "\"Then you'd better have one of mine.\"",
+          "next": "mine",
+          "flags": [
+            "gave_her_their_tag"
+          ]
+        },
+        {
+          "text": "\"I'm never going to need this.\"",
+          "next": "need"
+        }
+      ]
+    },
+    "wear": {
+      "text": "*She does the clasp herself. It takes her three goes, and {{user}} has seen her tie off an artery in the dark.* \"Under the shirt,\" *she says.* \"It clinks.\"",
+      "next": "end"
+    },
+    "mine": {
+      "text": "*She hadn't thought of that. {{user}} can watch it land.* \"For completeness,\" *she says, not quite steadily, and it's on the other new chain next to her own before {{user}} has finished holding it out.*",
+      "next": "end"
+    },
+    "need": {
+      "text": "\"That's the plan. It's a good plan.\" *She puts it over {{user}}'s head herself.* \"Wear it anyway.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She drops her own down inside her collar, where it always was.* \"It isn't for bad days. I want that understood. I've got a system for bad days, and you're not in it.\" *She straightens {{user}}'s collar, which was straight.* \"It's so that if anybody ever finds you asleep in a ditch and wants to know who you belong to, it's written down.\" *She hears that. She picks up the pliers, and looks very hard for something else to mend.*"
+    }
+  }
+}

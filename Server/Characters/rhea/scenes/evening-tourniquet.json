@@ -1,0 +1,46 @@
+{
+  "id": "evening-tourniquet",
+  "trigger": {
+    "on": "evening",
+    "text": "*Go and find her.*",
+    "stage": 5
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She isn't shouting. That's how {{user}} knows. She has their rig on her knees and she's going through the pouches for the second time.* \"You went out without a tourniquet.\"",
+      "choices": [
+        {
+          "text": "\"I forgot. I'm sorry.\"",
+          "next": "forgot"
+        },
+        {
+          "text": "\"I came back, didn't I?\"",
+          "next": "back"
+        },
+        {
+          "text": "*Sit down next to her.*",
+          "next": "sit"
+        }
+      ]
+    },
+    "forgot": {
+      "text": "\"I know you forgot. If you'd done it on purpose I'd know what to say.\"",
+      "next": "end"
+    },
+    "back": {
+      "text": "\"So did I, once.\" *It comes out before she can stop it. She shakes her head.* \"That wasn't fair. It's still true.\"",
+      "next": "end"
+    },
+    "sit": {
+      "text": "*She doesn't move away. She doesn't stop looking through the pouches, either.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She fixes a new one to the front of the rig, where nobody could miss it, and tugs it twice.* \"I'm still angry,\" *she says. She leans against {{user}} to say it.* \"It's going to take me about ten more minutes. Don't go anywhere.\""
+    }
+  },
+  "effects": {
+    "minutes": 20
+  }
+}

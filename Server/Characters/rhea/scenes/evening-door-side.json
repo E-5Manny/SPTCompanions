@@ -1,0 +1,49 @@
+{
+  "id": "evening-door-side",
+  "trigger": {
+    "on": "evening",
+    "text": "*Call it a night.*",
+    "stage": 5,
+    "area": "RestSpace",
+    "level": 3
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She's standing at the end of the sofa with her blanket under her arm.* \"It's cold over there.\" *There's a heater on the wall right above her. They both look at it.* \"That's a medical observation.\"",
+      "choices": [
+        {
+          "text": "\"What does the medic recommend?\"",
+          "next": "medic"
+        },
+        {
+          "text": "\"You can just say it, Rhea.\"",
+          "next": "say"
+        },
+        {
+          "text": "*Move over.*",
+          "next": "over"
+        }
+      ]
+    },
+    "medic": {
+      "text": "\"Shared warmth. It's in the manual. There's a drawing.\"",
+      "next": "end"
+    },
+    "say": {
+      "text": "\"I'd like to sleep next to you.\" *She breathes out.* \"That was much shorter.\"",
+      "next": "end"
+    },
+    "over": {
+      "text": "*There isn't much over to move to. She'd prepared two more arguments, and looks almost sorry to lose them.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "\"I get the door side,\" *she says.* \"That isn't up for discussion.\" *She puts the pistol where she can reach it, and lies down very straight, like somebody waiting for a scan. Then she turns over, puts her cold feet on {{user}}, and is asleep before they've finished complaining.*"
+    }
+  },
+  "effects": {
+    "minutes": 20,
+    "rests": true
+  }
+}

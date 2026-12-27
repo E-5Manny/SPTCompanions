@@ -1,0 +1,75 @@
+{
+  "id": "two-plates-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "7ae3a09c369e2e868087e37f"
+  },
+  "at": "evening",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*There are two plates on the table with a candle between them, two squares of gauze folded into triangles, and a second chair she's carried over from somewhere.* \"Don't say anything about the candle. The lights work. I turned them off.\" *She hears how that sounds.* \"It's for the pie. It looks better in the dark.\"",
+      "choices": [
+        {
+          "text": "\"Are those napkins?\"",
+          "next": "napkins"
+        },
+        {
+          "text": "\"This looks like a date.\"",
+          "next": "date",
+          "flags": [
+            "called_it_a_date"
+          ]
+        },
+        {
+          "text": "*Sit down and pick up a fork.*",
+          "next": "fork"
+        }
+      ]
+    },
+    "napkins": {
+      "text": "\"Gauze. Sterile.\" *She moves one of them a centimetre to the left.* \"It's the best-dressed table in the city.\"",
+      "next": "pie"
+    },
+    "date": {
+      "text": "\"It isn't a date. It's a protocol with a candle.\" *The back of her neck has gone pink. She turns round to look for the pie, which is right in front of her.*",
+      "next": "pie"
+    },
+    "fork": {
+      "text": "*She looks at the fork, and then at who's holding it.* \"You haven't seen it yet,\" *she says.* \"That's either trust or hunger. I'll take either.\"",
+      "next": "pie"
+    },
+    "pie": {
+      "text": "*She's been at it since noon. The pie is black along one side and very flat.* \"Forty minutes in a moderate oven. It took me three goes to find moderate. This is the survivor.\" *She cuts it in half, gives {{user}} the half that isn't burnt, and doesn't touch her own. She's watching their fork.*",
+      "choices": [
+        {
+          "text": "\"It's good. I mean it.\"",
+          "next": "good"
+        },
+        {
+          "text": "\"It's terrible. Is there any more?\"",
+          "next": "terrible"
+        },
+        {
+          "text": "\"You're not eating.\"",
+          "next": "eating"
+        }
+      ]
+    },
+    "good": {
+      "text": "*She looks for the lie. She takes her time over it, and she can't find one.* \"Write down the date,\" *she says.* \"No. I'll write down the date.\"",
+      "next": "end"
+    },
+    "terrible": {
+      "text": "*She laughs with her mouth full, which she'd have a word with anybody else about.* \"There's the black bit.\"",
+      "next": "end"
+    },
+    "eating": {
+      "text": "\"I'm collecting data.\" *Then she tries it, and stops chewing, and starts again faster.* \"Oh,\" *she says.* \"That's food. That's actual food.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*They eat until there's nothing left but the smell. She doesn't get up to clear the plates. She has her chin on her hand and her back to the door, and she hasn't noticed.* \"I used to eat standing up. It's quicker to leave.\" *She slides the candle a little to one side, so it isn't in the way of {{user}}'s face.* \"There's a page on dumplings,\" *she says.* \"If you're free.\""
+    }
+  }
+}

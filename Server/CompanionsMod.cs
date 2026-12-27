@@ -17,6 +17,7 @@ public class CompanionsMod(
     EndLocalRaidPatch endRaidPatch,
     HideoutUpgradePatch hideoutPatch,
     QuestCompletePatch questPatch,
+    QuestStagePatch questStagePatch,
     GameStartPatch gameStartPatch,
     CraftSpeedPatch craftSpeedPatch,
     RaidStartPatch raidStartPatch,
@@ -51,6 +52,15 @@ public class CompanionsMod(
         catch (Exception ex)
         {
             logger.Warning($"[Companions] Task notes disabled, could not hook quest completion: {ex.Message}");
+        }
+
+        try
+        {
+            questStagePatch.Enable();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Her later tasks won't wait for the story, could not hook the task list: {ex.Message}");
         }
 
         try

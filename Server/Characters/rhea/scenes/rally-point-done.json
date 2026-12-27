@@ -7,7 +7,7 @@
   "start": "drawing",
   "nodes": {
     "drawing": {
-      "text": "*She has a pencil and the back of a ration box, and she has drawn the camp from memory before {{user}} has sat down: tents in a row, a square for the generator, a line for the comms mast. She turns it round on the crate.* \"That's how it was laid out. You've just walked through it, so look at this and tell me I've got it right.\" *She watches {{user}} look, and after a moment she adds, more quietly than the rest:* \"The medical tent's the second one in, on the left. There was meant to be a red box under the cot.\"",
+      "text": "*She has a pencil and the back of a ration box, and she has drawn the camp from memory before {{user}} has sat down: tents in a row, a square for the generator, a line for the comms mast. She turns it round on the table.* \"That's how it was laid out. You've just walked through it, so look at this and tell me I've got it right.\" *She watches {{user}} look, and after a moment she adds, more quietly than the rest:* \"The medical tent's the second one in, on the left. There was meant to be a red box under the cot.\"",
       "choices": [
         {
           "text": "\"You've been there.\"",
@@ -39,7 +39,7 @@
       "next": "fold"
     },
     "fold": {
-      "text": "*She folds the ration box along the line of the tents, once, twice, and puts it inside her vest instead of throwing it away.* \"That's enough. You'd have led with it if anyone was home. So it's there, it's empty, and it's exactly as far away as it always was.\" *She gets up to pour coffee, and the leg takes it without a hitch.* \"Pay's on the crate. And {{user}}: you walked into a USEC camp on my say-so and didn't ask what for. I'm going to owe you an explanation. I know I am. Not today.\""
+      "text": "*She folds the ration box along the line of the tents, once, twice, and puts it inside her vest instead of throwing it away.* \"That's enough. You'd have led with it if anyone was home. So it's there, it's empty, and it's exactly as far away as it always was.\" *She gets up to pour coffee, and the leg takes it without a hitch.* \"Pay's on the table. And {{user}}: you walked into a USEC camp on my say-so and didn't ask what for. I'm going to owe you an explanation. I know I am. Not today.\""
     }
   }
 }

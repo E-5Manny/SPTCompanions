@@ -549,6 +549,9 @@ namespace SPTCompanions.Client.Net
         [JsonProperty("messages")] public List<ChatMessage> Messages = new List<ChatMessage>();
         [JsonProperty("scene")] public SceneView Scene;
         [JsonProperty("fire")] public FireTalkView Fire;
+
+        /// <summary>The item a scene used up, in the game's item event format; null when nothing was.</summary>
+        [JsonProperty("changes")] public Newtonsoft.Json.Linq.JObject Changes;
     }
 
     public static class PresenceStates
@@ -595,6 +598,10 @@ namespace SPTCompanions.Client.Net
 
         // Something to tell her and she is awake: the DEBRIEF button
         [JsonProperty("debriefable")] public bool Debriefable;
+
+        // What the player can bring up with her right now, at home: a button each
+        [JsonProperty("asks")] public List<SceneChoice> Asks = new List<SceneChoice>();
+        [JsonProperty("evening")] public SceneChoice Evening;
         [JsonProperty("workEnabled")] public bool WorkEnabled;
         [JsonProperty("areas")] public List<WorkAreaView> Areas = new List<WorkAreaView>();
 

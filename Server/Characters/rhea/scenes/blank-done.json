@@ -1,0 +1,124 @@
+{
+  "id": "blank-done",
+  "trigger": {
+    "on": "questCompleted",
+    "quest": "a4a2672b883db129e09f12f5"
+  },
+  "at": "late-evening",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*There are two packs of Strike on the table: the one {{user}} brought, and an older one with the cellophane gone soft. The black marker is next to them with its cap off. She doesn't look up.* \"Sit down a minute. I owe you an explanation, and I've only rehearsed the first half.\"",
+      "choices": [
+        {
+          "text": "\"Whose name is it?\"",
+          "next": "whose"
+        },
+        {
+          "text": "*Sit down.*",
+          "next": "sit"
+        },
+        {
+          "text": "\"What about the second half?\"",
+          "next": "half"
+        }
+      ]
+    },
+    "whose": {
+      "text": "\"Nobody's. That's the explanation.\"",
+      "next": "pack"
+    },
+    "sit": {
+      "text": "*She waits until {{user}} has stopped moving.* \"Good. It's harder if you're standing up.\"",
+      "next": "pack"
+    },
+    "half": {
+      "text": "\"I kept stopping before I got to it.\"",
+      "next": "pack"
+    },
+    "pack": {
+      "text": "*She turns the old pack round, all four sides, so {{user}} can see there's nothing on it.* \"The others I wrote afterwards, when it was the only thing left to do for them. So I thought, this time be ready. Do it in good light, while they're only out for the afternoon.\" *She touches it with one finger.* \"This one was going to be you.\"",
+      "choices": [
+        {
+          "text": "\"In case.\"",
+          "next": "case"
+        },
+        {
+          "text": "\"That's grim, Rhea.\"",
+          "next": "grim"
+        },
+        {
+          "text": "\"You couldn't write Dmitri's, either.\"",
+          "next": "dmitri"
+        }
+      ]
+    },
+    "case": {
+      "text": "\"In case. I'm a medic. Everything I own is in case.\"",
+      "next": "marker"
+    },
+    "grim": {
+      "text": "\"It's preparation.\" *She hears how that sounds.* \"It's grim.\"",
+      "next": "marker"
+    },
+    "dmitri": {
+      "text": "\"That was different. Writing his was admitting it. You were out getting batteries.\"",
+      "next": "marker"
+    },
+    "marker": {
+      "text": "\"I sat there with the cap off until I heard the door stick. By then the marker had dried out, so I decided it was the marker. I found another one. Then I decided it was the pack, and I sent you out for a new one.\" *She looks at the new one, clean and sealed.* \"It isn't the pack.\"",
+      "next": "says"
+    },
+    "says": {
+      "text": "*She puts both hands flat on the table, the way she does before she sets a bone.* \"So I looked at the rest of it. I count bandages when you're out. I know your boots on the stairs. You said something funny last week, and I had to go and stand in the other room. I ruled out tiredness. I ruled out the coffee.\" *She makes herself look at {{user}}.* \"I'm in love with you. I'm sure. I checked it twice.\"",
+      "next": "choice"
+    },
+    "choice": {
+      "text": "*Nobody says anything for a second, and she can't stand it.* \"If it's no, say no. I'll still patch you up tomorrow, and I'll still complain about your boots. I'd just rather know.\"",
+      "choices": [
+        {
+          "text": "*Kiss her.*",
+          "next": "kiss",
+          "flags": [
+            "kissed_her_first"
+          ]
+        },
+        {
+          "text": "\"I was hoping it wasn't the coffee.\"",
+          "next": "coffee",
+          "flags": [
+            "hoped_it_wasnt_the_coffee"
+          ]
+        },
+        {
+          "text": "\"Not like that, Rhea. But you're not losing me.\"",
+          "next": "no",
+          "flags": [
+            "said_not_like_that"
+          ]
+        }
+      ]
+    },
+    "kiss": {
+      "text": "*She has started another sentence, and it goes nowhere. For a second she holds perfectly still. Then her hand closes on the front of {{user}}'s shirt and she kisses them back, hard and not very well, and then again, much better.*",
+      "next": "yes"
+    },
+    "coffee": {
+      "text": "*It takes a moment to reach her. {{user}} can watch it arrive.* \"That's a yes,\" *she says.* \"That sounded like a yes.\" *She comes round the table, knocks the marker on the floor, and stops an inch short, suddenly shy of it.* \"Can I?\" *She doesn't wait for the whole answer.*",
+      "next": "yes"
+    },
+    "yes": {
+      "text": "*Her forehead is against {{user}}'s, and two of her fingers have found the side of their neck.* \"A hundred and ten,\" *she says. Then she takes {{user}}'s hand and puts it on her own pulse, to be fair.* \"Don't tell me mine. I can hear it.\"\n\n*Much later she picks up the new pack, runs her thumbnail round the cellophane, and opens it. She has never opened one of hers in front of {{user}}.* \"There. Now it's only cigarettes.\" *She takes one out, looks at it, and puts it back. She'd have to move to light it.*",
+      "effects": {
+        "stage": 5
+      }
+    },
+    "no": {
+      "text": "*She nods. {{user}} can see it go in, and see her let it.* \"All right.\" *Her voice is nearly level.* \"I've had worse news from people who liked me less.\" *She puts the cap back on the marker. It takes her two goes.*",
+      "next": "still"
+    },
+    "still": {
+      "text": "\"I'm still your medic. This is still where I live. None of that was riding on it.\" *She picks up the new pack, runs her thumbnail round the cellophane, and opens it. She has never opened one of hers in front of {{user}}.* \"And you're still not getting your name on one. That part stands, whatever you said.\" *She holds the pack out.* \"They're only cigarettes now. Sit with me while I have one. Tomorrow I'll be normal.\" *She thinks about it.* \"Normal for me.\""
+    }
+  }
+}

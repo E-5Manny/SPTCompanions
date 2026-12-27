@@ -1,0 +1,46 @@
+{
+  "id": "evening-requests",
+  "trigger": {
+    "on": "evening",
+    "text": "*Turn the set up for her.*",
+    "stage": 5
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*Tuesday. The hiss, the click, the needle. Then, for the first time, a voice, quiet and flat.*\n\n[Lantern] \"For whoever presses twice.\"\n\n*And the record starts. It's a fast one.*",
+      "choices": [
+        {
+          "text": "\"He's talking to you.\"",
+          "next": "you"
+        },
+        {
+          "text": "\"I can't dance to that.\"",
+          "next": "dance"
+        },
+        {
+          "text": "*Hold out a hand.*",
+          "next": "hand"
+        }
+      ]
+    },
+    "you": {
+      "text": "\"He's talking to whoever presses twice.\" *She's grinning at the set.* \"That could be anybody.\"",
+      "next": "end"
+    },
+    "dance": {
+      "text": "\"Nobody can. Get up.\"",
+      "next": "end"
+    },
+    "hand": {
+      "text": "*She's already got it.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It isn't dancing. It's mostly not falling over. When it's finished she's out of breath, with her hair coming down on one side, and she presses the key twice, and then, after a look at {{user}}, twice more.* \"That's from you,\" *she says.* \"He should know there's two of us.\""
+    }
+  },
+  "effects": {
+    "minutes": 30
+  }
+}

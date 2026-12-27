@@ -8,7 +8,7 @@ shared with her).
 ONLY use a throwaway test profile (tools/new_profile.py) on a TEST server, with travel on and plain, quiet
 roads in the mod's config.json:
     "debugUnlockRuns": true, "enableTravel": true, "debugPlainRoads": true, "debugRoadEncounter": "quiet,camp-quiet"
-For the fire scene, set the companion's "storyStage" to 2 in the profile's companions.json while the test
+For the fire scenes, and those about things the player has, set the companion's "storyStage" to 2 in the profile's companions.json while the test
 server is stopped (after /companions/bootstrap has written it once); with stage 0 the talk is a written one.
 The camp's things (fleece, matches, dry fuel, vodka, food) come home from the test's fake raids, as if found.
 With --mock, also "apiBaseUrl": "http://127.0.0.1:8089/v1", "model": "mock", and tools/mock_llm.py running: a
@@ -29,6 +29,8 @@ STORAGE_TPL = ROAD["storage"]["id"]
 RAID_PACK = "5df8a4d786f77412672a1e3b"  # 6Sh118, a 6x8 main grid
 FLEECE, MATCHES, FUEL = "5e2af47786f7746d404f3aaa", "57347b8b24597737dd42e192", "590a373286f774287540368b"
 VODKA, STEW, WATER = "5d40407c86f774318526545a", "57347da92459774491567cf5", "60098b1705871270cd5352a1"
+WHISKEY, HORSE = "5d403f9186f7743cac3f229b", "573478bc24597738002c6175"  # a scene that uses the thing up, one that doesn't
+SCENES = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((pathlib.Path(__file__).resolve().parent.parent / "Server/Characters/rhea/scenes").glob("*.json"))]
 
 
 def new_id():
@@ -195,7 +197,7 @@ def main():
     asked = call("/companions/runs/start", {"companionId": companion, "type": "along"})
     check("asked along at home", asked.get("pending") == "along", asked.get("said") or "")
     ok, came = raid(add=[(MATCHES, 0, 1, False), (MATCHES, 1, 1, False), (MATCHES, 2, 1, False), (FUEL, 3, 1, False), (FUEL, 4, 1, False),
-                         (VODKA, 5, 1, True)], her=True)
+                         (VODKA, 5, 1, True), (WHISKEY, 0, 3, True), (HORSE, 2, 3, True)], her=True)
     check("she came; at Customs together", ok and came and travel().get("together") and travel().get("at") == "customs")
     now = camp()
     check("the camp is here and still holds the water", now.get("here") and now.get("stored") == 1 and travel().get("campHere"),
@@ -219,34 +221,70 @@ def main():
     check("sat down by the fire", sat.get("ok") is not False, json.dumps(sat)[:200])
     fire = history().get("fire") or {}
     options = [o["id"] for o in fire.get("options") or []]
-    talk_ids = [t["id"] for t in ROAD["talks"]]
     stage = json.loads((server / f"user/profiles/companions/{args.session}/companions.json").read_text(encoding="utf-8"))["companions"][0].get("storyStage", 0)
-    if stage >= 2:
-        check("the options: her fire scene first, then every written talk", options == ["scene"] + talk_ids, str(options))
-        check("the scene's option reads as the card says", fire["options"][0]["text"] == ROAD["lines"]["fireScene"], fire["options"][0]["text"])
-        talk = call("/companions/camp/talk", {"id": "scene"})
-        scene = talk.get("scene")
-        check("a fire scene begins, in person", scene and scene["sceneId"].startswith("fire-"), json.dumps(scene)[:200])
-        check("its opening lines come back with it, to show one at a time", len(talk.get("messages") or []) >= 1
-              and all(m.get("scripted") for m in talk["messages"]), f"{len(talk.get('messages') or [])} message(s)")
-        check("the scene is no longer offered", "scene" not in [o["id"] for o in (talk.get("fire") or {}).get("options") or []],
-              json.dumps(talk.get("fire"))[:200])
+    fits = lambda thing: thing.get("stage", 0) <= stage <= thing.get("until", 99)
+    talk_ids = [talk["id"] for talk in ROAD["talks"] if fits(talk)]
+    fires = sorted((s for s in SCENES if s["trigger"]["on"] == "fire" and fits(s["trigger"])), key=lambda s: (s["trigger"].get("stage", 0), s["id"]))
+    things = [s for s in SCENES if s["trigger"]["on"] == "item" and fits(s["trigger"]) and {WHISKEY, HORSE} & set(s["trigger"]["items"])]
+    offered = lambda left: ([f"item:{s['id']}" for s in left[0]] + (["scene"] if left[1] else []) + left[2])[:ROAD["offered"]]
+    ids = lambda talk: [o["id"] for o in (talk.get("fire") or {}).get("options") or []]
+    left = [list(things), list(fires), list(talk_ids)]
+    check(f"at stage {stage}: {len(things)} thing(s) she has a scene about, {len(fires)} fire scene(s), {len(talk_ids)} talks", len(things) == (2 if stage >= 2 else 0))
+    check(f"the options: things first, then her fire scene, then talks, {ROAD['offered']} at most", options == offered(left), str(options))
+
+    def play(scene):
         steps = 0
         while scene and steps < 20:
             result = call("/companions/scene/choose", {"companionId": companion, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
                                                        "choiceId": scene["choices"][0]["id"]})
             scene = result.get("scene")
             steps += 1
-        check("played to its end", scene is None and steps > 0, f"{steps} step(s)")
-        again = call("/companions/camp/talk", {"id": "scene"})
-        check("the scene can't be asked for twice", again.get("ok") is False and again.get("code") == "fire_gone", json.dumps(again)[:200])
-    else:
-        check("the options: every written talk, no scene", options == talk_ids, str(options))
+        return scene is None and steps > 0
+
+    for about in things:
+        trigger = about["trigger"]
+        tpl = trigger["items"][0]
+        option = next((o for o in (history().get("fire") or {}).get("options") or [] if o["id"] == f"item:{about['id']}"), None)
+        check(f"{about['id']}: offered in the card's words", option and option["text"] == trigger["text"], json.dumps(option))
+        had = count(tpl)
+        talk = call("/companions/camp/talk", {"id": f"item:{about['id']}"})
+        said = talk.get("messages") or []
+        check("  it begins: taking it out is your line, then hers", (talk.get("scene") or {}).get("sceneId") == about["id"] and len(said) >= 2
+              and said[0]["role"] == "user" and said[0]["text"] == trigger["text"] and said[1]["role"] == "companion"
+              and all(m.get("scripted") for m in said), json.dumps(talk)[:300])
+        gone = ((talk.get("changes") or {}).get("items") or {}).get("del") or []
+        if trigger["usedUp"]:
+            check("  it is used up, and the game is told", count(tpl) == had - 1 and len(gone) == 1, f"{had} -> {count(tpl)}, {json.dumps(talk.get('changes'))[:200]}")
+        else:
+            check("  it is kept", count(tpl) == had and not talk.get("changes"), f"{had} -> {count(tpl)}")
+        check("  played to its end", play(talk.get("scene")))
+        left[0].remove(about)
+        check("  not offered again", [o["id"] for o in (history().get("fire") or {}).get("options") or []] == offered(left), str(offered(left)))
+        again = call("/companions/camp/talk", {"id": f"item:{about['id']}"})
+        check("  nor had again", again.get("ok") is False and again.get("code") == "fire_gone", json.dumps(again)[:200])
+    if stage >= 2:
+        missing = next(s["id"] for s in SCENES if s["trigger"]["on"] == "item" and s not in things)
+        refused = call("/companions/camp/talk", {"id": f"item:{missing}"})
+        check("a scene about a thing you don't have is refused", refused.get("ok") is False and refused.get("code") == "fire_gone", json.dumps(refused)[:200])
+
+    for about in fires:
+        option = next(o for o in (history().get("fire") or {}).get("options") or [] if o["id"] == "scene")
+        check("the scene's option reads as the card says", option["text"] == ROAD["lines"]["fireScene"], option["text"])
+        talk = call("/companions/camp/talk", {"id": "scene"})
+        scene = talk.get("scene")
+        check(f"{about['id']} begins, in person", scene and scene["sceneId"] == about["id"], json.dumps(scene)[:200])
+        check("  its opening lines come back with it, to show one at a time", len(talk.get("messages") or []) >= 1
+              and all(m.get("scripted") for m in talk["messages"]), f"{len(talk.get('messages') or [])} message(s)")
+        check("  played to its end", play(scene))
+        left[1].remove(about)
+    again = call("/companions/camp/talk", {"id": "scene"})
+    check("no fire scene is left to ask for", again.get("ok") is False and again.get("code") == "fire_gone", json.dumps(again)[:200])
     talk = call("/companions/camp/talk", {"id": talk_ids[0]})
     said = talk.get("messages") or []
     check("a written talk: your line and hers, scripted", [m["role"] for m in said] == ["user", "companion"] and all(m.get("scripted") for m in said),
           json.dumps(said)[:300])
-    check("the written talk is no longer offered", talk_ids[0] not in [o["id"] for o in (talk.get("fire") or {}).get("options") or []])
+    left[2].remove(talk_ids[0])
+    check("the written talk is no longer offered, the next one is", ids(talk) == offered(left), str(ids(talk)))
     again = call("/companions/camp/talk", {"id": talk_ids[0]})
     check("nor can it be had again", again.get("ok") is False and again.get("code") == "fire_gone", json.dumps(again)[:200])
     for rest in talk_ids[1:]:

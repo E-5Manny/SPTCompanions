@@ -1,0 +1,47 @@
+{
+  "id": "item-chocolate",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "57505f6224597709a92585a9"
+    ],
+    "usedUp": true,
+    "text": "*Break out the chocolate.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She lays the squares out on the wrapper in two rows and counts them.* \"Fifteen.\" *She counts them again, in case that helps.* \"You can't halve fifteen.\"",
+      "choices": [
+        {
+          "text": "\"You have it.\"",
+          "next": "have"
+        },
+        {
+          "text": "\"Cut it in half.\"",
+          "next": "cut"
+        },
+        {
+          "text": "\"Toss a coin for it.\"",
+          "next": "coin"
+        }
+      ]
+    },
+    "have": {
+      "text": "*She pushes it over to your side. You push it back. It crosses the wrapper four times, and by then it's mostly on her fingers.*",
+      "next": "end"
+    },
+    "cut": {
+      "text": "*The scalpel's out before you've finished saying it.* \"Yours is bigger,\" *she says afterwards.* \"By about a gram. I saw it while I was cutting.\"",
+      "next": "end"
+    },
+    "coin": {
+      "text": "*She wins. She looks at the square, and then at you.* \"Best of three,\" *she says, and loses the next two. You can't lose a coin toss on purpose. She manages it.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She makes hers last half an hour.* \"I used to keep one of these back for bad days.\" *She folds the wrapper flat, with the little girl on the outside, and puts it in her top pocket.* \"It's better on a good one,\" *she says, to the pocket.*"
+    }
+  }
+}

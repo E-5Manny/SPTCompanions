@@ -1,0 +1,48 @@
+{
+  "id": "evening-player-two",
+  "trigger": {
+    "on": "evening",
+    "text": "*Go and see who's shooting.*",
+    "stage": 4,
+    "area": "RestSpace",
+    "level": 3
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She's on the very edge of the sofa with the controller held like something that might go off.* \"He's been shot eleven times,\" *she says.* \"He's running.\"",
+      "choices": [
+        {
+          "text": "\"He'll be fine. Get behind the wall.\"",
+          "next": "wall"
+        },
+        {
+          "text": "\"There's a med kit on the left.\"",
+          "next": "kit"
+        },
+        {
+          "text": "*Pick up the other controller.*",
+          "next": "two"
+        }
+      ]
+    },
+    "wall": {
+      "text": "*She does. The screen clears.* \"He sat down for four seconds. That's not treatment. That's a rest.\"",
+      "next": "end"
+    },
+    "kit": {
+      "text": "\"He walked over it. He didn't even open it.\" *She's genuinely upset.* \"What did it do?\"",
+      "next": "end"
+    },
+    "two": {
+      "text": "\"Good. You shoot. I'll see to him.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*They finish the level. She hasn't fired once. She has followed {{user}}'s soldier through a whole war, standing slightly behind him.* \"Nobody died,\" *she says, and puts the controller down very carefully.* \"Is there another one?\""
+    }
+  },
+  "effects": {
+    "minutes": 60
+  }
+}

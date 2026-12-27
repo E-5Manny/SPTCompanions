@@ -1011,6 +1011,9 @@ public partial class RunService(
 
     // ---------- the numbers ----------
 
+    /// <summary>The stage her own story ends on ("Rook").</summary>
+    private const int StoryEnd = 4;
+
     /// <summary>
     /// The chance she comes back hurt, and the chance she finds nothing when she isn't.
     /// <paramref name="kit"/> is the kit's score from 0 to 1.
@@ -1018,7 +1021,9 @@ public partial class RunService(
     private (double Hurt, double Empty) Chances(Run run, RunPlace place, RunType type, double kit, int loyalty, bool keyed)
     {
         var odds = run.Rules.Odds;
-        var experience = odds.PerLoyalty * (loyalty - 1) + odds.PerStage * Math.Max(0, run.Companion.StoryStage - UnlockStage(run.Card));
+        // Counted up to the end of her story: what the two of them are to each other after it is no help out there
+        var stage = Math.Min(run.Companion.StoryStage, StoryEnd);
+        var experience = odds.PerLoyalty * (loyalty - 1) + odds.PerStage * Math.Max(0, stage - UnlockStage(run.Card));
         var hurt = type.Danger * place.Danger * (keyed ? run.Rules.KeyDanger : 1) * (1 - odds.KitShare * kit) * (1 - experience);
         var empty = odds.EmptyBase + (odds.EmptyBare - odds.EmptyBase) * (1 - kit);
         return (Math.Clamp(hurt, 0, 1), Math.Clamp(empty, 0, 1));

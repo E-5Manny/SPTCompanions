@@ -1,0 +1,42 @@
+{
+  "id": "fire-saturday",
+  "trigger": {
+    "on": "fire",
+    "stage": 4
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "\"What day is it?\" *Neither of you knows. She gives this some thought.* \"Then it's Saturday. I'm calling it. I haven't had one in four years.\" *She looks at you.* \"What do people do on a Saturday?\"",
+      "choices": [
+        {
+          "text": "\"Nothing. All day, if you do it right.\"",
+          "next": "nothing"
+        },
+        {
+          "text": "\"Go to the market. Then lunch, for three hours.\"",
+          "next": "market"
+        },
+        {
+          "text": "\"Fix something that isn't broken.\"",
+          "next": "fix"
+        }
+      ]
+    },
+    "nothing": {
+      "text": "\"Is there a technique?\" *She lies back with her hands behind her head. She lasts nearly a minute.* \"Do I have to do it on my own, or can you help?\"",
+      "next": "end"
+    },
+    "market": {
+      "text": "\"Three hours? What's left to talk about after the first one?\" *Then she looks at the fire, which was twice that size when the two of you sat down.* \"Oh,\" *she says.* \"I see how it happens.\"",
+      "next": "end"
+    },
+    "fix": {
+      "text": "\"That's allowed?\" *She already has your pack in her lap and is doing something to the strap.* \"I've been having Saturdays for years. Nobody told me.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She laughs, and it goes on for longer than the joke did. When it's over she reaches across and takes your hand, and she isn't checking it for anything.* \"I'm glad it was you,\" *she says.* \"That day. If it had to be somebody.\" *You wait for the dry bit. There isn't one.* \"That's all. That's the whole sentence.\""
+    }
+  }
+}

@@ -32,6 +32,9 @@ public record CampRules
     /// <summary>A talk by the fire when no fire scene is left: lines the player and she say, one pair picked.</summary>
     [JsonPropertyName("talks")] public List<CampTalk> Talks { get; set; } = [];
 
+    /// <summary>How many things to talk about her chat offers at once by the fire; the rest follow as these are had.</summary>
+    [JsonPropertyName("offered")] public int Offered { get; set; } = 4;
+
     /// <summary>The page's lines, and hers.</summary>
     [JsonPropertyName("lines")] public CampLines Lines { get; set; } = new();
 

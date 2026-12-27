@@ -1,0 +1,47 @@
+{
+  "id": "item-horse",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "573478bc24597738002c6175"
+    ],
+    "usedUp": false,
+    "text": "*Stand the horse by the fire.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "\"That's the ugliest thing I've ever held, and I've held a spleen.\" *She stands it on a flat stone all the same, and scratches a few squares in the dirt around it.* \"Knight. It's the only one that can't go in a straight line. It jumps over everybody and lands somewhere stupid, and then it turns out that was the plan.\"",
+      "choices": [
+        {
+          "text": "\"And the rook?\"",
+          "next": "rook"
+        },
+        {
+          "text": "\"Are you saying that's me?\"",
+          "next": "me"
+        },
+        {
+          "text": "*Move it. Two forward, one across.*",
+          "next": "move"
+        }
+      ]
+    },
+    "rook": {
+      "text": "\"Sits in the corner. You know this one.\" *She puts her thumb in the corner square and leaves a print.* \"But when it does move, it goes all the way across.\"",
+      "next": "end"
+    },
+    "me": {
+      "text": "\"I'm saying I've seen the way you come home.\"",
+      "next": "end"
+    },
+    "move": {
+      "text": "*She studies where it's landed.* \"Legal,\" *she admits.* \"Stupid. But legal.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She won't have it put away. It spends the evening on its square, facing the dark.* \"Somebody's got to,\" *she says. Much later, when she thinks you've stopped looking, she moves it next to the corner.*"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "item-moonshine",
+  "trigger": {
+    "on": "item",
+    "stage": 2,
+    "items": [
+      "5d1b376e86f774252519444e"
+    ],
+    "usedUp": true,
+    "text": "*Take out the moonshine.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She unscrews it, smells it, and moves it further away from the fire.* \"Seventy-nine percent. I've cleaned instruments with less.\"",
+      "choices": [
+        {
+          "text": "\"Is it safe?\"",
+          "next": "safe"
+        },
+        {
+          "text": "\"You first.\"",
+          "next": "you"
+        },
+        {
+          "text": "*Take a swallow.*",
+          "next": "swallow"
+        }
+      ]
+    },
+    "safe": {
+      "text": "\"If it came out of our still, yes. If it came out of somebody's bathtub, you'll go blind, and I'll have to read you things.\"",
+      "next": "end"
+    },
+    "you": {
+      "text": "\"If I go down, you've got no medic. If you go down, I've got a patient.\" *She holds it out to you.* \"It's only logic.\"",
+      "next": "end"
+    },
+    "swallow": {
+      "text": "*She has your wrist before you've put the bottle down.* \"How many of me are there?\" *She waits for the answer with real interest.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*She has one herself, and then sits perfectly still for several seconds.* \"I can hear my hair,\" *she says. The rest goes into an empty saline bottle. She writes on it: FOR WOUNDS. She thinks, and adds underneath, smaller: AND BIRTHDAYS.*"
+    }
+  }
+}

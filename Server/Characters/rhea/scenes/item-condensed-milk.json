@@ -1,0 +1,47 @@
+{
+  "id": "item-condensed-milk",
+  "trigger": {
+    "on": "item",
+    "stage": 3,
+    "items": [
+      "5734773724597737fd047c14"
+    ],
+    "usedUp": true,
+    "text": "*Take out the condensed milk.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She punches a hole in the lid with the point of her knife. She stops, looks at you, and punches another one straight across from it.* \"One to drink from, and one to let the air in. With only one you can suck at it all night and get nothing. I know, because he let me.\"",
+      "choices": [
+        {
+          "text": "\"Dmitri.\"",
+          "next": "dmitri"
+        },
+        {
+          "text": "\"How long did he let you?\"",
+          "next": "long"
+        },
+        {
+          "text": "*Try it.*",
+          "next": "try"
+        }
+      ]
+    },
+    "dmitri": {
+      "text": "\"Dmitri.\" *It doesn't cost her what it used to.* \"He told me I wasn't trying hard enough.\"",
+      "next": "end"
+    },
+    "long": {
+      "text": "\"Ten minutes. The whole truck was watching. Okie had to get out and walk about.\" *She's laughing.* \"I thought it was frozen.\"",
+      "next": "end"
+    },
+    "try": {
+      "text": "*It's thick and slow and far too sweet. She watches you get the hang of it, very closely, the way somebody must once have watched her.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*The tin goes back and forth until it only gurgles.* \"I was going to do it to you. I had the one hole in it, and I thought, no. I like this one.\" *She looks into the tin, as if somebody in there had said it.* \"The tin,\" *she says.* \"It's a good tin.\""
+    }
+  }
+}

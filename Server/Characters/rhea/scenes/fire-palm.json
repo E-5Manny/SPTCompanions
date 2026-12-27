@@ -1,0 +1,43 @@
+{
+  "id": "fire-palm",
+  "trigger": {
+    "on": "fire",
+    "stage": 2,
+    "until": 3
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She holds out her hand, flat, and waits until you give her yours.* \"Splinter. Off that firewood. I could see you picking at it.\" *It takes her about four seconds to get it out. She doesn't let go, though. She's frowning at your palm.*",
+      "choices": [
+        {
+          "text": "\"What does it say?\"",
+          "next": "say"
+        },
+        {
+          "text": "\"Is it serious, doctor?\"",
+          "next": "serious"
+        },
+        {
+          "text": "*Leave your hand where it is.*",
+          "next": "leave"
+        }
+      ]
+    },
+    "say": {
+      "text": "\"Fortune-tellers have it all wrong. That isn't a life line, it's where your thumb folds.\" *She follows the next one with a finger.* \"And that isn't love. It's four tendons and a nerve.\" *Her finger has got as far as your wrist.* \"I always liked the real version better.\"",
+      "next": "end"
+    },
+    "serious": {
+      "text": "\"You'll play the piano again.\" *She bends each finger and straightens it, one after the other. Only one of them had a splinter anywhere near it.* \"All five. Good.\"",
+      "next": "end"
+    },
+    "leave": {
+      "text": "*She could give it back now. You can see it cross her mind.* \"Warm hands,\" *she says, as if she were writing it down.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*Two of her fingers have settled on the inside of your wrist, and she's counting, with her eyes on her watch.* \"Slow and steady. That's you all over.\" *Out of habit she tries her own, to compare. She stops almost at once and gives the watch a shake.* \"Broken,\" *she says.*"
+    }
+  }
+}

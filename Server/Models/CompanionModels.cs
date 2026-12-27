@@ -116,6 +116,12 @@ public record Presence
     /// <summary>What her story has opened up, put here when her presence is read: some of her lines wait for it.</summary>
     [JsonIgnore] public ICollection<string> Unlocks { get; set; } = [];
 
+    /// <summary>The hideout as it stands (area name -> level), put here the same way: her lines and evenings fit what is built.</summary>
+    [JsonIgnore] public IReadOnlyDictionary<string, int> Built { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>The story day the player last spent an evening with her: there is one an evening.</summary>
+    [JsonPropertyName("eveningDay")] public int? EveningDay { get; set; }
+
     [JsonPropertyName("state")] public string State { get; set; } = PresenceStates.Awake;
 
     /// <summary>The hideout area she works at (HideoutAreas name) while working.</summary>

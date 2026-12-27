@@ -1,0 +1,48 @@
+{
+  "id": "evening-shadows",
+  "trigger": {
+    "on": "evening",
+    "text": "*Go and see what the lamp is doing.*",
+    "stage": 4,
+    "area": "RestSpace",
+    "level": 3
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She has turned the reading lamp round to face the wall over the sofa, and put her hand in front of it.* \"Rook,\" *she says.*",
+      "choices": [
+        {
+          "text": "\"That's a duck.\"",
+          "next": "duck"
+        },
+        {
+          "text": "\"Do another one.\"",
+          "next": "another"
+        },
+        {
+          "text": "*Put your own hand up next to it.*",
+          "next": "dog"
+        }
+      ]
+    },
+    "duck": {
+      "text": "\"It's a rook. It's sitting down.\" *She looks at it for longer than she wants to.* \"It's a duck.\"",
+      "next": "end"
+    },
+    "another": {
+      "text": "\"There isn't another one. I trained as a medic.\"",
+      "next": "end"
+    },
+    "dog": {
+      "text": "*{{user}}'s is meant to be a dog. She studies it.* \"Has it been seen by anybody?\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "*By the time they give up there are two ducks on the wall, and they've had an argument and made up. She did both voices.* \"If you tell Hale about this,\" *she says,* \"I'll say you were feverish.\""
+    }
+  },
+  "effects": {
+    "minutes": 45
+  }
+}

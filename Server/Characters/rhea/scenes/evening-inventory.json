@@ -1,0 +1,47 @@
+{
+  "id": "evening-inventory",
+  "trigger": {
+    "on": "evening",
+    "text": "*Let her look at your back.*",
+    "stage": 5
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*She has a finger on the back of {{user}}'s shoulder.* \"That one's mine. Four stitches, bad light.\" *The finger moves.* \"Mine. Mine. That was a good day, look how straight it is.\" *It stops.* \"Who did this one?\"",
+      "choices": [
+        {
+          "text": "\"I did.\"",
+          "next": "did"
+        },
+        {
+          "text": "\"Before your time.\"",
+          "next": "before"
+        },
+        {
+          "text": "\"What about yours?\"",
+          "next": "yours"
+        }
+      ]
+    },
+    "did": {
+      "text": "\"With what, a fork?\" *She puts her mouth on it, briefly, as if that might still help.*",
+      "next": "end"
+    },
+    "before": {
+      "text": "\"Everything on you is my time. I'm backdating it.\"",
+      "next": "end"
+    },
+    "yours": {
+      "text": "*She takes {{user}}'s hand and puts it on her thigh, through the cloth, where the round went in.* \"You know that one. You were there.\"",
+      "next": "end"
+    },
+    "end": {
+      "text": "\"I'll have to go over the rest,\" *she says.* \"For the records.\" *She reaches past {{user}} and turns off the light. The records aren't mentioned again until morning.*"
+    }
+  },
+  "effects": {
+    "minutes": 30,
+    "rests": true
+  }
+}

@@ -7,7 +7,7 @@
   "start": "sort",
   "nodes": {
     "sort": {
-      "text": "*She has the loose meds spread across a clean rag and is sorting them by hand, fast: blister packs by type, loose tablets by colour and then by the stamp on them, anything she can't identify into a tin with a skull drawn on the lid. There are two cups of coffee on the crate. One is in front of {{user}}'s usual seat.* \"Chain of custody. It means every hand a thing has passed through gets written down, so that when somebody dies you know whose fault it was.\" *She holds a tablet up to the light and bins it.* \"We had a supply officer who believed in it like a religion. Signed for four hundred tourniquets, in triplicate. Opened the crate in front of the whole company. Four hundred tambourines.\"",
+      "text": "*She has the loose meds spread across a clean rag and is sorting them by hand, fast: blister packs by type, loose tablets by colour and then by the stamp on them, anything she can't identify into a tin with a skull drawn on the lid. There are two cups of coffee on the table. One is in front of {{user}}'s usual seat.* \"Chain of custody. It means every hand a thing has passed through gets written down, so that when somebody dies you know whose fault it was.\" *She holds a tablet up to the light and bins it.* \"We had a supply officer who believed in it like a religion. Signed for four hundred tourniquets, in triplicate. Opened the crate in front of the whole company. Four hundred tambourines.\"",
       "choices": [
         {
           "text": "\"Tambourines.\"",

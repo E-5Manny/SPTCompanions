@@ -1,0 +1,49 @@
+{
+  "id": "item-ornament",
+  "trigger": {
+    "on": "item",
+    "stage": 4,
+    "items": [
+      "5df8a6a186f77412640e2e80",
+      "5df8a72c86f77412640e2e83",
+      "5df8a77486f77412672a1e3f"
+    ],
+    "usedUp": false,
+    "text": "*Show her what's in the bottom of your pack.*"
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*It's a glass ball off a Christmas tree, without a scratch on it. She doesn't laugh. She takes it in both hands.* \"How is this in one piece? Nothing here's in one piece.\"",
+      "choices": [
+        {
+          "text": "\"Where shall we hang it?\"",
+          "next": "hang"
+        },
+        {
+          "text": "\"It isn't Christmas.\"",
+          "next": "christmas"
+        },
+        {
+          "text": "\"I was careful with it.\"",
+          "next": "careful"
+        }
+      ]
+    },
+    "hang": {
+      "text": "\"There.\" *She doesn't even have to look. It's the end of the tarp, where the fire will catch it.*",
+      "next": "end"
+    },
+    "christmas": {
+      "text": "\"Prove it.\" *She's already looking for a bit of string.* \"I've missed four. I'm having one now.\"",
+      "next": "end"
+    },
+    "careful": {
+      "text": "*She looks at the ball, and at you, and at the state of your pack.* \"You were, weren't you,\" *she says.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "*It hangs from the tarp and turns. There's a very small fire in it, and two very small people. She watches it go round for a long time, and at some point she has hold of your hand.* \"Look at them,\" *she says.* \"They look warm.\""
+    }
+  }
+}

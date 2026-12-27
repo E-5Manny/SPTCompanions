@@ -92,6 +92,9 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<SceneChooseRequest>("/companions/scene/choose",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.ChooseAsync(sessionId, info))),
 
+            new RouteAction<SceneAskRequest>("/companions/scene/ask",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Chat.AskAsync(sessionId, info))),
+
             new RouteAction<EmptyRequestData>("/companions/scene/raid",
                 async (_, _, sessionId, _, _) => await cb.Run(() => cb.Chat.RaidScenesAsync(sessionId))),
 

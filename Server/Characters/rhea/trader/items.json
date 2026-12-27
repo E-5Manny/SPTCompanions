@@ -73,5 +73,13 @@
     "shortName": "KIBA",
     "description": "The trauma bag KIBA Arms had to keep for its customers. It has a service tag with a signature for every year, and the seal has never been broken. Rhea wants to do that part herself.",
     "questItem": true
+  },
+  {
+    "id": "0e660efddf98f8779e5683cc",
+    "copyOf": "573474f924597738002c6174",
+    "looksLike": "59f32c3b86f77472a31742f0",
+    "name": "Rhea's dog tag",
+    "shortName": "Mercer",
+    "description": "One of a pair, worn smooth at the edges, on a new chain. MERCER, R., a service number and a blood group. She wears the other one. As far as USEC is concerned it was used a year ago."
   }
 ]

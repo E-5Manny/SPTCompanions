@@ -1,0 +1,49 @@
+{
+  "id": "evening-sweetheart",
+  "trigger": {
+    "on": "evening",
+    "text": "*Sit down on the sofa next to her.*",
+    "stage": 5,
+    "area": "RestSpace",
+    "level": 3
+  },
+  "start": "start",
+  "nodes": {
+    "start": {
+      "text": "*They're both on the sofa, and she's supposed to be reading. The book has been on the same page for a quarter of an hour, and her head is on {{user}}'s shoulder.* \"Move your arm, sweetheart,\" *she says. Then she goes completely still.*",
+      "choices": [
+        {
+          "text": "\"What did you call me?\"",
+          "next": "what"
+        },
+        {
+          "text": "\"Yes, dear.\"",
+          "next": "dear"
+        },
+        {
+          "text": "*Move your arm.*",
+          "next": "arm"
+        }
+      ]
+    },
+    "what": {
+      "text": "\"Nothing. I said 'sweep the floor.'\"",
+      "next": "end"
+    },
+    "dear": {
+      "text": "*A long silence.* \"We'll never speak of this,\" *she says.*",
+      "next": "end"
+    },
+    "arm": {
+      "text": "*She waits for {{user}} to say something. They don't. It's much worse.*",
+      "next": "end"
+    },
+    "end": {
+      "text": "\"I was asleep,\" *she says.* \"People say all sorts of things. I had a man once who proposed to a drip stand.\" *She turns the page she hasn't read. A minute later her breathing has gone slow, and she says it again.*"
+    }
+  },
+  "effects": {
+    "minutes": 30,
+    "rests": true
+  }
+}
