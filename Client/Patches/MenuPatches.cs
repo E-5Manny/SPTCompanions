@@ -262,6 +262,15 @@ public class InputBlockPatch : ModulePatch
         if ((CompanionScreen.BlocksInput || RoadScreen.BlocksInput || SendHomeWindow.BlocksInput || ShareWindow.BlocksInput || OrderWindow.BlocksInput) && commands != null && IsInputTree(__instance))
         {
             commands.Clear();
+
+            // Her chat open in the hideout: the player stands still and the view stays where it is
+            if (World.HideoutRhea.Talking && axes != null)
+            {
+                for (var i = 0; i < axes.Length; i++)
+                {
+                    axes[i] = 0f;
+                }
+            }
         }
 #if RHEA_IN_RAID
         else if (Raid.Talk.SwallowsInput && IsInputTree(__instance))
@@ -280,6 +289,16 @@ public class InputBlockPatch : ModulePatch
             Raid.CommandWheel.Filter(commands, axes);
         }
 #endif
+    }
+
+    /// <summary>Walking around the hideout the game keeps the mouse for looking: with her chat open it is a cursor again.</summary>
+    [PatchPostfix]
+    public static void Postfix(InputNodeAbstract __instance, ref ECursorResult shouldLockCursor)
+    {
+        if (World.HideoutRhea.Talking && CompanionScreen.IsOpen && IsInputTree(__instance))
+        {
+            shouldLockCursor = ECursorResult.ShowCursor;
+        }
     }
 
     /// <summary>Only act at the root of the input tree (InputTree), not on every child node.</summary>

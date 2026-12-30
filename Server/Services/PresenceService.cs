@@ -6,6 +6,7 @@ using SPTarkov.Server.Core.Helpers.InRaid;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Enums.Hideout;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
@@ -35,7 +36,9 @@ public partial class PresenceService(
     SceneService scenes,
     CatService cat,
     ProfileHelper profileHelper,
-    WeatherHelper weather)
+    WeatherHelper weather,
+    WardrobeService wardrobe,
+    TemplateTable templates)
 {
     // profile id -> the area her work speeds up, and by how much; read by the craft patch on every hideout tick
     private readonly ConcurrentDictionary<string, (HideoutAreas Area, double Speed)> _crafting = new();
@@ -44,8 +47,18 @@ public partial class PresenceService(
 
     // ---------- the routes ----------
 
-    public Task<PresenceResponse> StateAsync(string sessionId, string companionId) =>
-        With(sessionId, companionId, _ => null);
+    // Which of the places asked for in the config (debugHideoutPlace) she is at
+    private static int _tour;
+
+    public Task<PresenceResponse> StateAsync(string sessionId, string companionId, bool leftHideout = false)
+    {
+        if (leftHideout)
+        {
+            _tour++;
+        }
+
+        return With(sessionId, companionId, _ => null);
+    }
 
     public Task<PresenceResponse> RestAsync(string sessionId, string companionId) =>
         With(sessionId, companionId, here =>
@@ -741,9 +754,95 @@ public partial class PresenceService(
             Areas = config.EnableHerWork ? Areas(here) : [],
             CraftArea = speed > 1 && area != null ? (int)area.Value : -1,
             CraftSpeed = speed,
+            Body = Body(here),
             Message = message,
         };
     }
+
+    /// <summary>The first stage of her story at which she is on her feet for longer than it takes to change a dressing.</summary>
+    private const int OnHerFeet = 1;
+
+    /// <summary>
+    /// How she looks in the hideout and where she is, or null when she isn't to be found there. Her own head when it is
+    /// installed, otherwise the card's stand-in under its mask; the clothes she has on now.
+    /// </summary>
+    private HideoutBodyView? Body(Here here)
+    {
+        if (!config.EnableHideoutRhea || here.Card.Appearance is not { } look
+            || (!config.DebugHideoutRhea && (!AtHome(here) || Stage(here) < OnHerFeet)))
+        {
+            return null;
+        }
+
+        // Asleep she is in her bed, once there is one we have a place for; until then she is nowhere to be seen
+        var asleep = here.Presence.State == PresenceStates.Resting;
+        var stand = here.Card.Work?.StandAt(DoingAt(here), DoingLine(here), asleep, here.Presence.Built);
+        if (config.DebugHideoutPlace.Length > 0 && !asleep && here.Card.Work?.Tour(config.DebugHideoutPlace, here.Presence.Built) is { Count: > 0 } tour)
+        {
+            stand = tour[_tour % tour.Count];
+        }
+
+        if (asleep && stand == null)
+        {
+            if (!config.DebugHideoutRhea)
+            {
+                return null;
+            }
+
+            stand = here.Card.Work?.Usual;
+        }
+
+        var own = Known(look.Head);
+        var head = own ? look.Head : look.StandIn?.Head;
+        var worn = wardrobe.Worn(here.Scope, here.Companion, here.Card);
+        var (body, hands, feet) = (worn.Top?.Body ?? look.Body, worn.Top?.Hands ?? look.Hands, worn.Bottom?.Feet ?? look.Feet);
+        if (!Known(head) || !Known(body) || !Known(hands) || !Known(feet))
+        {
+            return null;
+        }
+
+        return new HideoutBodyView
+        {
+            CompanionId = here.Companion.Id,
+            Name = here.Companion.Name.Split(' ')[0],
+            Trader = here.Card.TraderId ?? "",
+            Head = head!,
+            Body = body,
+            Hands = hands,
+            Feet = feet,
+            FaceCover = own ? null : Item(look.StandIn?.FaceCover),
+            Headwear = own ? null : Item(look.StandIn?.Headwear),
+            Stand = stand,
+        };
+    }
+
+    /// <summary>The hideout area what she is doing belongs to: where she works, or the one her line is about. Null for neither, and on a bad day.</summary>
+    private string? DoingAt(Here here)
+    {
+        var presence = here.Presence;
+        if (LowToday(here) != null)
+        {
+            return null;
+        }
+
+        if (presence.State == PresenceStates.Working)
+        {
+            return presence.Area;
+        }
+
+        var part = StoryClock.Part(Clock(presence));
+        return here.Card.Work?.Home.FirstOrDefault(h => h.Holds(presence.Built, Stage(here))
+            && h.Lines.GetValueOrDefault(part)?.Any(l => l.Trim() == presence.Line) == true)?.Area;
+    }
+
+    /// <summary>What the chat bar says she is doing, a bad day's line included. Null while she works (the area says where she is).</summary>
+    private string? DoingLine(Here here) =>
+        LowToday(here) is { } low ? low.Trigger.Line
+        : here.Presence.State == PresenceStates.Working ? null : here.Presence.Line;
+
+    private bool Known(string? part) => MongoId.IsValidMongoId(part ?? "") && templates.Customization.ContainsKey(part!);
+
+    private string? Item(string? tpl) => MongoId.IsValidMongoId(tpl ?? "") && templates.Items.ContainsKey(tpl!) ? tpl : null;
 
     /// <summary>The evening the player can spend with her now: it is evening, she is up, and they haven't had one today. Null otherwise.</summary>
     public StoryScene? Evening(CompanionStore.ProfileScope scope, Companion companion)

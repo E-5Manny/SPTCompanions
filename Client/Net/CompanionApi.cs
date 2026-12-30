@@ -159,8 +159,8 @@ public static class CompanionApi
         Post<ApiResult>("/companions/cat/pet", new { });
 
     // An empty companion id means the story character
-    public static Task<PresenceResponse> PresenceState(string companionId) =>
-        Post<PresenceResponse>("/companions/presence/state", new { companionId });
+    public static Task<PresenceResponse> PresenceState(string companionId, bool leftHideout = false) =>
+        Post<PresenceResponse>("/companions/presence/state", new { companionId, leftHideout });
 
     public static Task<PresenceResponse> PresenceRest(string companionId) =>
         Post<PresenceResponse>("/companions/presence/rest", new { companionId });

@@ -10,6 +10,14 @@ public record CompanionIdRequest : IRequestData
     [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
 }
 
+public record PresenceStateRequest : IRequestData
+{
+    [JsonPropertyName("companionId")] public string? CompanionId { get; set; }
+
+    /// <summary>The player left the hideout for the main menu: with <c>debugHideoutPlace</c>, on to her next place.</summary>
+    [JsonPropertyName("leftHideout")] public bool LeftHideout { get; set; }
+}
+
 /// <summary>The game client says whether Tarkin's Hideout Cat is loaded, and the cat's coat in its settings.</summary>
 public record CatReportRequest : IRequestData
 {
@@ -845,11 +853,32 @@ public record PresenceResponse
     [JsonPropertyName("craftArea")] public int CraftArea { get; init; } = -1;
     [JsonPropertyName("craftSpeed")] public double CraftSpeed { get; init; } = 1;
 
+    /// <summary>How she looks standing in the hideout. Null while she isn't to be seen there: asleep, out, still laid up.</summary>
+    [JsonPropertyName("body")] public HideoutBodyView? Body { get; init; }
+
     /// <summary>What the player's last action did, for a message on screen.</summary>
     [JsonPropertyName("notice")] public string? Notice { get; init; }
 
     /// <summary>The note the action put in her chat, to show without reloading it. Null when none.</summary>
     [JsonPropertyName("message")] public ChatMessage? Message { get; init; }
+}
+
+/// <summary>Her body in the hideout: the four parts of it (customization ids) and what she has on her head (item ids, null for nothing).</summary>
+public record HideoutBodyView
+{
+    /// <summary>Whose chat F opens.</summary>
+    [JsonPropertyName("companionId")] public string CompanionId { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("trader")] public string Trader { get; init; } = "";
+    [JsonPropertyName("head")] public string Head { get; init; } = "";
+    [JsonPropertyName("body")] public string Body { get; init; } = "";
+    [JsonPropertyName("hands")] public string Hands { get; init; } = "";
+    [JsonPropertyName("feet")] public string Feet { get; init; } = "";
+    [JsonPropertyName("faceCover")] public string? FaceCover { get; init; }
+    [JsonPropertyName("headwear")] public string? Headwear { get; init; }
+
+    /// <summary>Where she stands, by what she is doing. Null when the card has no place for it.</summary>
+    [JsonPropertyName("stand")] public HideoutStand? Stand { get; init; }
 }
 
 /// <summary>Where the player is between raids (travel), and what is open to them there.</summary>

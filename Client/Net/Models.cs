@@ -609,10 +609,57 @@ namespace SPTCompanions.Client.Net
         // For the game's own craft timers: the area (EAreaType number) whose crafts run faster, and how much. -1 and 1 when none.
         [JsonPropertyName("craftArea")] public int CraftArea = -1;
         [JsonPropertyName("craftSpeed")] public double CraftSpeed = 1;
+
+        // How she looks standing in the hideout; null while she isn't to be seen there
+        [JsonPropertyName("body")] public HideoutBody Body;
         [JsonPropertyName("notice")] public string Notice;
 
         // The note the action put in her chat
         [JsonPropertyName("message")] public ChatMessage Message;
+    }
+
+    // Her body in the hideout: customization ids for the parts, item ids (or null) for what she has on her head
+    public class HideoutBody
+    {
+        [JsonPropertyName("companionId")] public string CompanionId = "";
+        [JsonPropertyName("name")] public string Name = "";
+        [JsonPropertyName("trader")] public string Trader = "";
+        [JsonPropertyName("head")] public string Head = "";
+        [JsonPropertyName("body")] public string Body = "";
+        [JsonPropertyName("hands")] public string Hands = "";
+        [JsonPropertyName("feet")] public string Feet = "";
+        [JsonPropertyName("faceCover")] public string FaceCover;
+        [JsonPropertyName("headwear")] public string Headwear;
+
+        // Where she is, by what she is doing; null when there is no place for it
+        [JsonPropertyName("stand")] public HideoutStand Stand;
+    }
+
+    public class HideoutStand
+    {
+        [JsonPropertyName("area")] public string Area = "";
+        [JsonPropertyName("x")] public float X;
+        [JsonPropertyName("y")] public float Y;
+        [JsonPropertyName("z")] public float Z;
+        [JsonPropertyName("facing")] public float Facing;
+        [JsonPropertyName("pose")] public string Pose = "standing";
+
+        // By their names in the hideout's scene: what she has in her hands (a copy), and what is out of sight while she sits there
+        [JsonPropertyName("holds")] public string Holds = "";
+        [JsonPropertyName("clears")] public List<string> Clears = new();
+        [JsonPropertyName("asleep")] public bool Asleep;
+
+        // A chair for her where there is none; null for none
+        [JsonPropertyName("chair")] public HideoutChair Chair;
+    }
+
+    public class HideoutChair
+    {
+        [JsonPropertyName("copy")] public string Copy = "";
+        [JsonPropertyName("x")] public float X;
+        [JsonPropertyName("y")] public float Y;
+        [JsonPropertyName("z")] public float Z;
+        [JsonPropertyName("facing")] public float Facing;
     }
 
     public class WorkAreaView

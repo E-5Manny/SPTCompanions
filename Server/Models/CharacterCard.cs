@@ -134,6 +134,37 @@ public record WorkRules
     /// </summary>
     [JsonPropertyName("home")] public List<HomeLines> Home { get; set; } = [];
 
+    /// <summary>Where she can be found in the hideout: places in its areas, and one with no area for everything else.</summary>
+    [JsonPropertyName("stands")] public List<HideoutStand> Stands { get; set; } = [];
+
+    /// <summary>
+    /// Her place as the hideout is built now. Asleep: where she sleeps, or null when there is no such place yet. Otherwise the first one that
+    /// names her <paramref name="line"/>, then the first of the <paramref name="area"/> what she does belongs to, then the one with no area.
+    /// </summary>
+    public HideoutStand? StandAt(string? area, string? line, bool asleep, IReadOnlyDictionary<string, int> built)
+    {
+        var fits = Stands.Where(s => s.Asleep == asleep && s.Area.Length > 0 && built.GetValueOrDefault(s.Area) is var level
+                                     && level >= s.Level && level <= (s.Until ?? int.MaxValue)).ToList();
+        return asleep
+            ? fits.FirstOrDefault()
+            : fits.FirstOrDefault(s => line != null && s.Lines.Contains(line))
+              ?? fits.FirstOrDefault(s => string.Equals(s.Area, area, StringComparison.OrdinalIgnoreCase))
+              ?? Usual;
+    }
+
+    /// <summary>For testing: every place awake that fits this hideout, or those with one of these poses, in the order they are asked for.</summary>
+    public List<HideoutStand> Tour(string poses, IReadOnlyDictionary<string, int> built)
+    {
+        var fits = Stands.Where(s => !s.Asleep && (s.Area.Length == 0 || (built.GetValueOrDefault(s.Area) is var level
+                                     && level >= s.Level && level <= (s.Until ?? int.MaxValue)))).ToList();
+        var asked = poses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return asked.SelectMany(pose => fits.Where(s => pose.Equals("all", StringComparison.OrdinalIgnoreCase)
+                                                        || pose.Equals(s.Pose, StringComparison.OrdinalIgnoreCase))).Distinct().ToList();
+    }
+
+    /// <summary>Where she is when no other place fits.</summary>
+    [JsonIgnore] public HideoutStand? Usual => Stands.FirstOrDefault(s => s.Area.Length == 0);
+
     /// <summary>The routine for a character at <paramref name="stage"/>. Null when there is none.</summary>
     public RoutineStage? RoutineAt(int stage) =>
         Routine.Where(r => r.Key <= stage).OrderByDescending(r => r.Key).Select(r => r.Value).FirstOrDefault();
@@ -167,6 +198,53 @@ public record HomeLines
         var level = built.GetValueOrDefault(Area);
         return level >= Level && level <= (Until ?? int.MaxValue) && stage >= Stage && stage <= (UntilStage ?? int.MaxValue);
     }
+}
+
+/// <summary>
+/// A place in the hideout, which way she faces there (degrees) and the pose she is in: one of the game's mannequin poses, or one of ours
+/// (HideoutPose in the client): "table", "arms", "mug", "counter", "chairback", "sit", "stool", "bench", "sofa", "desk", "radio", "read", "lie", "asleep". Standing, the place is where her feet are; sitting or lying,
+/// where her hips are, on the floor under them; lying, she faces the way her feet point.
+/// </summary>
+public record HideoutStand
+{
+    /// <summary>Hideout area (HideoutAreas name) and the levels the place is right for. Empty: where she is when no other place fits.</summary>
+    [JsonPropertyName("area")] public string Area { get; set; } = "";
+    [JsonPropertyName("level")] public int Level { get; set; }
+    [JsonPropertyName("until")] public int? Until { get; set; }
+
+    [JsonPropertyName("x")] public float X { get; set; }
+    [JsonPropertyName("y")] public float Y { get; set; }
+    [JsonPropertyName("z")] public float Z { get; set; }
+    [JsonPropertyName("facing")] public float Facing { get; set; }
+    [JsonPropertyName("pose")] public string Pose { get; set; } = "standing";
+
+    /// <summary>Something of the hideout's own she has in her hands: the name of the object in the game's scene. She gets a copy.</summary>
+    [JsonPropertyName("holds")] public string Holds { get; set; } = "";
+
+    /// <summary>Things lying where she sits, by their names in the game's scene: out of sight while she is there.</summary>
+    [JsonPropertyName("clears")] public List<string> Clears { get; set; } = [];
+
+    /// <summary>A chair for her where the hideout has none. Null when she needs none.</summary>
+    [JsonPropertyName("chair")] public HideoutChair? Chair { get; set; }
+
+    /// <summary>Where she is while she sleeps, and at no other time.</summary>
+    [JsonPropertyName("asleep")] public bool Asleep { get; set; }
+
+    /// <summary>Lines of hers that put her here, whatever area they are about: "checking the door, the way she does every morning".</summary>
+    [JsonPropertyName("lines")] public List<string> Lines { get; set; } = [];
+}
+
+/// <summary>A copy of one of the hideout's own chairs, and where it stands.</summary>
+public record HideoutChair
+{
+    /// <summary>The name of the chair in the game's scene.</summary>
+    [JsonPropertyName("copy")] public string Copy { get; set; } = "";
+    [JsonPropertyName("x")] public float X { get; set; }
+    [JsonPropertyName("y")] public float Y { get; set; }
+    [JsonPropertyName("z")] public float Z { get; set; }
+
+    /// <summary>The way somebody sitting on it faces (degrees).</summary>
+    [JsonPropertyName("facing")] public float Facing { get; set; }
 }
 
 public record WorkArea
@@ -333,4 +411,15 @@ public record CharacterAppearance
     [JsonPropertyName("hands")] public string Hands { get; set; } = "";
     [JsonPropertyName("feet")] public string Feet { get; set; } = "";
     [JsonPropertyName("voice")] public string Voice { get; set; } = "";
+
+    /// <summary>In the hideout, while her own head isn't installed: one of the game's, under a mask.</summary>
+    [JsonPropertyName("standIn")] public CharacterStandIn? StandIn { get; set; }
+}
+
+/// <summary>A head every install has, and what covers it: a customization id and two item ids.</summary>
+public record CharacterStandIn
+{
+    [JsonPropertyName("head")] public string Head { get; set; } = "";
+    [JsonPropertyName("faceCover")] public string FaceCover { get; set; } = "";
+    [JsonPropertyName("headwear")] public string Headwear { get; set; } = "";
 }

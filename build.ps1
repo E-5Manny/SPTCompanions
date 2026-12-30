@@ -46,7 +46,7 @@ Copy-Item "$root\Server\bin\Release\$modFolder\SPTCompanions.Server.dll" $server
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
 Copy-Item "$root\Server\db" $serverOut -Recurse
 # The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
-Copy-Item "$root\README.md" $serverOut
+Copy-Item "$root\README.md", "$root\THIRD-PARTY-NOTICES.md" $serverOut
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
 
 $zip = Join-Path $root "Release\$modFolder-$version-$spt.zip"

@@ -3,6 +3,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using Il2CppInterop.Runtime.Attributes;
 using SPTushonka.Reflection.Patching;
 using SPTCompanions.Client.Patches;
 using SPTCompanions.Client.UI;
@@ -107,7 +108,8 @@ public class CompanionsPlugin : BasePlugin
             "Where she has something to say about a place, she comes over and you talk; the raid is paused meanwhile. Also in the menu when you look at her. With something else under the crosshair the key is the game's.");
 #endif
         SpotKey = Config.Bind("Debug", "Key: note this spot", new KeyboardShortcut(KeyCode.F9),
-            "In a raid: writes where you stand and which way you face to BepInEx/RheaSpots.log. For marking where her scenes happen.");
+            "In a raid or the hideout: writes where you stand and which way you face to BepInEx/RheaSpots.log. For marking where her scenes happen. "
+            + "In the hideout she comes to stand there, facing the way you did.");
 
         WinterDecalFix.Init();
         Hook(new MenuScreenAwakePatch(), "the main menu (the hotkey still opens her screen)");
@@ -115,6 +117,13 @@ public class CompanionsPlugin : BasePlugin
         Hook(new InputBlockPatch(), "the game's hotkeys (typing to her may trigger them)");
         Hook(new ProductionEnergyPatch(), "the hideout's craft timers (crafts keep their own speed)");
         Hook(new RaidStartedPatch(), "the start of a raid (the story's touches to the maps are lost)");
+
+        World.HideoutRhea.Pressable = Hook(new World.HideoutRheaPressPatch(), "talking to her in the hideout (she stands there, F does nothing)");
+        Hook(new World.HideoutRheaOfferPatch(), "F on her in the hideout (F may be the hideout area's when she is in front of it)");
+        if (Hook(new World.HideoutWorkoutEndPatch(), "the end of a workout (she stays where she is during one)"))
+        {
+            Hook(new World.HideoutWorkoutStartPatch(), "the start of a workout (she stays where she is during one)");
+        }
 
         // Travel: each hook on its own, so one the game has changed doesn't take the others with it
         Hook(new TraderScreenOpenPatch(), "the trader screen");
@@ -191,15 +200,17 @@ public class CompanionsPlugin : BasePlugin
         Log.LogInfo($"Companions {Version} loaded");
     }
 
-    private static void Hook(ModulePatch patch, string what)
+    private static bool Hook(ModulePatch patch, string what)
     {
         try
         {
             patch.Enable();
+            return true;
         }
         catch (Exception ex)
         {
             Log.LogWarning($"Couldn't hook {what}: {ex.Message}");
+            return false;
         }
     }
 
@@ -229,6 +240,7 @@ public class CompanionsPlugin : BasePlugin
         Travel.Tick();
         KitScreen.Tick();
         HideoutCatHooks.Tick();
+        World.HideoutRhea.Tick();
 #if RHEA_IN_RAID
         Raid.Along.Tick();
         Raid.TalkPause.Tick();
@@ -251,11 +263,17 @@ public class Heart : MonoBehaviour
     {
     }
 
-    private void Update()
+    private void Update() => Run(CompanionsPlugin.Tick);
+
+    // After the game's animators
+    private void LateUpdate() => Run(World.HideoutRhea.LateTick);
+
+    [HideFromIl2Cpp]
+    private void Run(Action tick)
     {
         try
         {
-            CompanionsPlugin.Tick();
+            tick();
         }
         catch (Exception ex)
         {

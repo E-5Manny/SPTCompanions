@@ -134,8 +134,8 @@ public class CompanionRouter(JsonUtil jsonUtil, CompanionCallbacks cb)
             new RouteAction<RunItemSearchRequest>("/companions/runs/items",
                 async (_, info, sessionId, _, _) => await cb.Run(() => Task.FromResult(cb.Runs.SearchItems(info.Query ?? "")))),
 
-            new RouteAction<CompanionIdRequest>("/companions/presence/state",
-                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.StateAsync(sessionId, info.CompanionId ?? ""))),
+            new RouteAction<PresenceStateRequest>("/companions/presence/state",
+                async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.StateAsync(sessionId, info.CompanionId ?? "", info.LeftHideout))),
 
             new RouteAction<CompanionIdRequest>("/companions/presence/rest",
                 async (_, info, sessionId, _, _) => await cb.Run(() => cb.Presence.RestAsync(sessionId, info.CompanionId ?? ""))),

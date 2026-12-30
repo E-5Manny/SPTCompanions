@@ -109,6 +109,24 @@ public record CompanionConfig
     public bool EnableHerWork { get; set; } = true;
 
     /// <summary>
+    /// She can be found standing in the hideout when you walk around it, and F on her opens her chat.
+    /// Off, she is only in the menus.
+    /// </summary>
+    [JsonPropertyName("enableHideoutRhea")]
+    public bool EnableHideoutRhea { get; set; } = true;
+
+    /// <summary>Show her in the hideout however early the story is and whatever she is doing (for testing).</summary>
+    [JsonPropertyName("debugHideoutRhea")]
+    public bool DebugHideoutRhea { get; set; }
+
+    /// <summary>
+    /// Her place in the hideout, whatever she is doing (for testing): poses of the card's places ("radio", "read"), several with commas, or
+    /// "all". Another one each time the hideout is left for the main menu.
+    /// </summary>
+    [JsonPropertyName("debugHideoutPlace")]
+    public string DebugHideoutPlace { get; set; } = "";
+
+    /// <summary>
     /// Travel: where you extract is where you are. Each trader keeps to their own map, home (Ground Zero
     /// and Streets) is where the hideout, the stash, the flea market and Rhea are, and away from it you
     /// trade from what you carry. Off, every map and trader is open from the menus as in the base game.

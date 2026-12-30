@@ -12,7 +12,12 @@
     "body": "675697b09fe31e6df7031b26",
     "hands": "675698339fe31e6df7031b28",
     "feet": "5cde95ef7d6c8b04713c4f2d",
-    "voice": "67a1c4f2e8b3d5a09f12c7b4"
+    "voice": "67a1c4f2e8b3d5a09f12c7b4",
+    "standIn": {
+      "head": "5cde96047d6c8b20b577f016",
+      "faceCover": "5ab8f4ff86f77431c60d91ba",
+      "headwear": "69ce8fa8579d5d18300a1fd3"
+    }
   },
 
   "outfits": [
@@ -709,6 +714,40 @@
         }
       }
     },
+    "stands": [
+      {"x": 14.75, "y": 0.01, "z": -2.75, "facing": 217, "pose": "arms"},
+      {"area": "MedStation", "level": 3, "x": 10.79, "y": 0.03, "z": -1.03, "facing": 42, "pose": "table",
+        "lines": ["going down the stock list with a pencil", "going down the stock list, humming, and not aware of it", "counting the bandages, for no reason she'll admit to"]},
+      {"area": "Workbench", "level": 3, "x": 0.04, "y": 0.01, "z": 5.33, "facing": 180, "pose": "table",
+        "lines": ["cleaning her pistol"]},
+      {"area": "Kitchen", "level": 3, "x": 3.85, "y": 0.01, "z": -5.45, "facing": 298, "pose": "counter", "holds": "cup_red (2)",
+        "lines": ["boiling the day's water", "making coffee she will let go cold", "drinking her coffee while it is still hot", "making two coffees, and drinking hers while it is hot", "counting what is left of the week's food", "eating out of a can, standing up", "putting the better half of dinner on the other plate"]},
+      {"area": "Kitchen", "level": 3, "x": 5.15, "y": 0.01, "z": -4.98, "facing": 80, "pose": "desk",
+        "lines": ["eating at the kitchen table, like a person", "sitting at the table with her boots laced, not doing anything"]},
+      {"area": "Heating", "level": 3, "x": 16.08, "y": 0.01, "z": -4.24, "facing": 214, "pose": "chairback"},
+      {"area": "Security", "level": 3, "x": -8.11, "y": 0.0, "z": -6.37, "facing": 74, "pose": "arms",
+        "lines": ["checking the door, the way she does every morning", "checking the door on her way back to bed", "sitting up by the door with her pistol in her lap"]},
+      {"area": "IntelligenceCenter", "level": 3, "x": 0.124, "y": 0.01, "z": 1.421, "facing": 350, "pose": "radio",
+        "chair": {"copy": "chair2", "x": 0.1, "y": 0.0, "z": 1.559, "facing": 350},
+        "lines": ["listening to the dead frequency, in case it's Tuesday"]},
+      {"area": "Stash", "level": 4, "x": -6.0, "y": 0.01, "z": -3.1, "facing": 270, "pose": "arms",
+        "lines": ["going through the stash shelf by shelf, sitting down for the low ones", "writing up what the stock is short of", "standing at the shelf with an open dressing in her hand"]},
+      {"area": "EquipmentPresetsStand", "level": 3, "x": 4.2, "y": 0.01, "z": 3.07, "facing": 225, "pose": "arms"},
+      {"area": "Library", "level": 1, "x": 16.3, "y": 0.01, "z": -2.7, "facing": 90, "pose": "arms"},
+      {"area": "Library", "level": 1, "x": 16.21, "y": 0.01, "z": -3.45, "facing": 315, "pose": "read", "holds": "book_open_02", "clears": ["book_open_02", "magazine_11"],
+        "lines": ["reading whatever has print on it", "reading the page she was on yesterday", "reading, with her boots off", "reading under a real light, because she can"]},
+      {"area": "RestSpace", "level": 3, "x": 14.57, "y": 0.01, "z": -0.58, "facing": 188, "pose": "sofa",
+        "lines": ["on her side of the sofa with her boots off", "watching a film with the sound down, so she can hear the door"]},
+      {"area": "RestSpace", "level": 3, "x": 14.57, "y": 0.01, "z": -0.58, "facing": 188, "pose": "read", "holds": "book_open_02",
+        "lines": ["on her side of the sofa with a book", "reading whatever has print on it", "reading the page she was on yesterday", "reading, with her boots off", "reading under a real light, because she can"]},
+      {"area": "RestSpace", "level": 3, "x": 16.06, "y": 0.01, "z": -0.5, "facing": 270, "pose": "lie",
+        "lines": ["awake, and not admitting it", "awake, and not minding it much"]},
+      {"area": "RestSpace", "level": 3, "x": 15.9, "y": 0.01, "z": -0.83, "facing": 180, "pose": "sit",
+        "lines": ["mending something that isn't hers", "sitting with her back to the wall, listening to the bunker", "sitting on the edge of the bed with one boot on"]},
+      {"area": "RestSpace", "level": 3, "x": 16.0, "y": 0.01, "z": -0.57, "facing": 270, "pose": "asleep", "asleep": true},
+      {"area": "ShootingRange", "level": 3, "x": -5.16, "y": 0.01, "z": 8.88, "facing": 0, "pose": "stool"},
+      {"area": "Gym", "level": 1, "x": 10.3, "y": 0.01, "z": 8.85, "facing": 180, "pose": "bench"}
+    ],
     "home": [
       {"area": "RestSpace", "until": 0, "untilStage": 0, "lines": {"night": ["watching the door from the cot"], "late-evening": ["lying on the cot with her leg up on a rolled jacket"]}},
       {"area": "Kitchen", "until": 1, "untilStage": 0, "lines": {"morning": ["boiling water over a fuel tablet, sitting on the floor"], "evening": ["eating out of a can with her leg up"]}},
@@ -722,8 +761,9 @@
       {"area": "MedStation", "level": 2, "stage": 1, "lines": {"afternoon": ["wiping down the medstation table, again"]}},
       {"area": "Security", "level": 3, "stage": 1, "lines": {"night": ["watching the camera by the door"], "morning": ["checking the camera, and then the door anyway"]}},
       {"area": "WaterCloset", "level": 3, "stage": 1, "lines": {"early-morning": ["fresh out of a two-minute shower, and pleased with the time"]}},
-      {"area": "RestSpace", "level": 3, "stage": 1, "lines": {"evening": ["on her side of the sofa with her boots off"], "late-evening": ["on her side of the sofa with a book"]}},
+      {"area": "RestSpace", "level": 3, "stage": 1, "lines": {"evening": ["on her side of the sofa with her boots off", "watching a film with the sound down, so she can hear the door"], "late-evening": ["on her side of the sofa with a book"]}},
       {"area": "Library", "level": 1, "stage": 1, "lines": {"afternoon": ["putting the library in an order only she understands"]}},
+      {"area": "EquipmentPresetsStand", "level": 3, "stage": 1, "lines": {"afternoon": ["looking over the gear on the mannequins, and disagreeing with most of it"]}},
       {"area": "Gym", "level": 1, "stage": 2, "lines": {"morning": ["in the gym, counting her leg exercises out loud"]}},
       {"area": "ShootingRange", "level": 1, "stage": 2, "lines": {"afternoon": ["on the shooting range, two rounds at a time"]}},
       {"area": "BoozeGenerator", "level": 1, "stage": 2, "lines": {"afternoon": ["giving the still the look she gives infections"]}},

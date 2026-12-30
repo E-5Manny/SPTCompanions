@@ -81,6 +81,7 @@ HIDEOUT_AREAS = {
     "MedStation": 7, "Kitchen": 8, "RestSpace": 9, "Workbench": 10, "IntelligenceCenter": 11, "ShootingRange": 12,
     "Library": 13, "ScavCase": 14, "Illumination": 15, "PlaceOfFame": 16, "AirFilteringUnit": 17, "SolarPower": 18,
     "BoozeGenerator": 19, "BitcoinFarm": 20, "Gym": 23, "WeaponStand": 24,
+    "EquipmentPresetsStand": 26,
 }
 
 
@@ -528,7 +529,7 @@ def check(character):
     if runs is not None:
         check_runs(runs, card, problems, notes)
     if card.get("work") is not None:
-        check_work(card, problems)
+        check_work(card, folder, problems)
     travel = load(folder / "travel.json")
     if travel is not None:
         check_travel(travel, folder, problems)
@@ -574,6 +575,24 @@ APPEARANCE = {
 }
 
 
+def check_stand_in(stand_in, table, runtime, problems):
+    """What she looks like in the hideout while her own head isn't installed: a head of the game's, a mask and a cap."""
+    where = "card.json appearance.standIn"
+    if not isinstance(stand_in, dict) or set(stand_in) != {"head", "faceCover", "headwear"}:
+        problems.append(f"{where}: must have head, faceCover and headwear")
+        return
+    head = table.get(stand_in["head"])
+    if table and (head is None or head.get("_parent") != APPEARANCE["head"][0]):
+        problems.append(f"{where}: head {stand_in['head']} isn't one of the game's heads")
+    items = load(runtime / "SPT_Data" / "database" / "templates" / "items.json") or {}
+    for key, parent in (("faceCover", "5a341c4686f77469e155819e"), ("headwear", "5a341c4086f77401f2541505")):
+        above = stand_in[key]
+        while above and above != parent:
+            above = (items.get(above) or {}).get("_parent")
+        if items and not above:
+            problems.append(f"{where}: {key} {stand_in[key]} isn't one of the game's items of that kind")
+
+
 def check_appearance(appearance, problems, notes, game=None):
     """Her 3D look in raid: customization ids from the game or from installed mods. A modded id the
     install doesn't have is a warning, not a problem: the mod may not be installed on this machine."""
@@ -582,8 +601,9 @@ def check_appearance(appearance, problems, notes, game=None):
     mods = runtime / "user" / "mods"
     found = []
     for key in appearance:
-        if key not in APPEARANCE:
-            problems.append(f"card.json appearance: unknown key '{key}' (expected {', '.join(APPEARANCE)})")
+        if key not in APPEARANCE and key != "standIn":
+            problems.append(f"card.json appearance: unknown key '{key}' (expected {', '.join(APPEARANCE)} or standIn)")
+    check_stand_in(appearance.get("standIn"), table, runtime, problems)
     for key, (parent, folder) in APPEARANCE.items():
         tpl = appearance.get(key)
         if not isinstance(tpl, str) or not re.fullmatch(r"[0-9a-f]{24}", tpl):
@@ -1457,7 +1477,11 @@ def check_lines(label, lines, problems):
             problems.append(f"{label}: '{line}' should read on after \"she is\": lower case, no placeholders, no full stop")
 
 
-def check_work(card, problems):
+# Poses of our own (HideoutPose.cs), and the game's mannequin poses that suit her (the rest are jokes)
+STAND_POSES = ("table", "arms", "mug", "counter", "chairback", "desk", "radio", "sit", "stool", "bench", "sofa", "read", "lie", "asleep", "standing", "preorder_1_right", "preorder_2_left", "preorder_3_center")
+
+
+def check_work(card, folder, problems):
     """card.json "work": where she can be put to work in the hideout, and how much faster crafts run there."""
     work = card["work"]
     unlocks = card.get("unlocks", {})
@@ -1510,6 +1534,56 @@ def check_work(card, problems):
             if part not in DAY_PARTS:
                 problems.append(f"{label}: '{part}' is not a part of the day ({', '.join(DAY_PARTS)})")
             check_lines(f"{label} {part}", lines, problems)
+    # Where she is in the hideout. A place naming her line goes first, then the first of the area her line is about, then the one with no area
+    stands = work.get("stands", [])
+    if sum(1 for s in stands if not s.get("area")) != 1:
+        problems.append("work stands: needs one place with no area, for when no other fits")
+    placed, reached = {}, set()
+    said = {line for entry in [*work.get("routine", {}).values(), *work.get("home", [])]
+            for lines in entry.get("lines", {}).values() for line in lines}
+    said |= {(load(path) or {}).get("trigger", {}).get("line") for path in (folder / "scenes").glob("low-*.json")}
+    for i, stand in enumerate(stands):
+        label = f"work stand {i + 1} ({stand.get('area') or 'anywhere else'})"
+        if set(stand) - {"area", "level", "until", "x", "y", "z", "facing", "pose", "lines", "holds", "clears", "chair", "asleep"}:
+            problems.append(f"{label}: unknown keys")
+        pose, asleep, lines = stand.get("pose", "standing"), stand.get("asleep", False), stand.get("lines", [])
+        if any(not isinstance(stand.get(k), (int, float)) for k in ("x", "y", "z", "facing")):
+            problems.append(f"{label}: needs x, y, z and facing, as F9 notes them")
+        if pose not in STAND_POSES:
+            problems.append(f"{label}: pose must be one of {', '.join(STAND_POSES)}")
+        if (pose == "asleep") != asleep:
+            problems.append(f"{label}: the pose \"asleep\" and \"asleep\": true go together")
+        if stand.get("holds") and pose not in ("mug", "counter", "read"):
+            problems.append(f"{label}: she only holds something in the poses mug, counter and read")
+        chair = stand.get("chair")
+        if chair is not None and (set(chair) != {"copy", "x", "y", "z", "facing"} or not chair["copy"]
+                                  or any(not isinstance(chair[k], (int, float)) for k in ("x", "y", "z", "facing"))
+                                  or max(abs(chair[k] - stand[k]) for k in ("x", "y", "z")) > 0.5):
+            problems.append(f"{label}: a chair needs copy (its name in the game's scene), x, y, z and facing, and stands where she sits")
+        if not stand.get("area"):
+            if lines or asleep or {"level", "until"} & set(stand):
+                problems.append(f"{label}: the usual place has no level, no lines of its own, and isn't where she sleeps")
+            continue
+        if stand["area"] not in HIDEOUT_AREAS:
+            problems.append(f"{label}: not a hideout area")
+        levels = set(range(stand.get("level", 0), stand.get("until", 9) + 1))
+        if not levels:
+            problems.append(f"{label}: its levels are empty")
+        if asleep and lines:
+            problems.append(f"{label}: asleep she has no line")
+        for line in lines:
+            if line not in said:
+                problems.append(f"{label}: '{line}' is no line of her routine, home or a bad day")
+            # In two areas is fine (a book: the armchair, or the sofa while there is none); twice in one, the second is never used
+            if levels & placed.setdefault((stand["area"], line), set()):
+                problems.append(f"{label}: '{line}' has a place in this area already")
+            placed[stand["area"], line] |= levels
+        # With no line of its own it can only be the area's first
+        for level in levels if not asleep else ():
+            if (stand["area"], level) in reached and not lines:
+                problems.append(f"{label}: never used, another place of this area comes first and this one names no line")
+                break
+            reached.add((stand["area"], level))
     for name, area in areas.items():
         for part, lines in area.get("at", {}).items():
             if part not in DAY_PARTS:
