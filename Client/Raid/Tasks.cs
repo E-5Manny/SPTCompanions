@@ -57,8 +57,7 @@ internal class TaskLogic : CustomLogic
 
     public override void Stop()
     {
-        BotOwner.PatrollingData?.Unpause();
-        BotOwner.Sprint(false);
+        Follow.HandOver(BotOwner);
         BotOwner.SetPose(1f);
     }
 

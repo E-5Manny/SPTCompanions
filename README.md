@@ -15,9 +15,12 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 
 > **Status on SPT 5.0: being moved over.** The mod is complete on SPT 4.1. On 5.0 her story, her
 > trader, the AI chat, her loot runs, the hideout, travel and the road are in. **Rhea coming into
-> your raids isn't yet**: that also needs SAIN and COD Head Pack 1, which have no 5.0 versions so
-> far. Until then she can't be asked along, so what needs her beside you (the road, the camp fire and
-> the places she knows with her) waits too. The scripts in `tools/` check the server on a real 5.0 one.
+> your raids is coming back in steps, and the first two are in**: asked along, she
+> spawns beside you, follows you, fights your enemies and goes home with you. She fights as support:
+> near you, from where she has a shot, never running ahead. It needs the mod **BigBrain 2.0.0**, and
+> **SAIN 5.0** for her to fight well; without BigBrain she can't come. She wears her balaclava and cap, as in the hideout.
+> Giving her orders, patching each other up and the talks she has at some places aren't in yet.
+> The scripts in `tools/` check the server on a real 5.0 one.
 
 ---
 
@@ -82,6 +85,8 @@ key. Between scenes, with an AI key, you can talk to her about anything.
   you to spots and things this mod adds to the maps (on Woods, Shoreline, Reserve and Lighthouse),
   and that library is what puts them there. Without the server half this mod doesn't load; without
   the client half those spots don't exist in the raid and those quests can't be finished.
+- **BigBrain 2.0.0** (client, optional): only for Rhea to come on raids with you. Everything else works without it.
+- **SAIN 5.0.0** (optional, tried with 5.0.0-rc5.1): how Rhea fights in a raid is built on it. Without it she fights as the game's own bots do.
 - Optional: [Tarkin's Hideout Cat](https://forge.sp-tarkov.com) (client mod), for Rhea's scenes and lines about the cat.
 - Optional: an API key for an OpenAI-compatible provider, for free chat between scenes.
   [OpenRouter](https://openrouter.ai) is the default. Everything else works without one.

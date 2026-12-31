@@ -172,6 +172,35 @@ public partial class RunService
     }
 
     /// <summary>
+    /// A raid starts: one she was still out on never ended (the game was closed or crashed in it), so it is
+    /// forgotten, her kit as she left with it. Otherwise the end of this raid would count her as having been on it,
+    /// even a Scav run. Whether she comes on this one is asked right after. Never throws.
+    /// </summary>
+    public void AlongRaidStarts(MongoId sessionId)
+    {
+        try
+        {
+            _alongReports.TryRemove(sessionId.ToString(), out _);
+            store.WithProfileAsync(sessionId.ToString(), scope =>
+            {
+                foreach (var (card, progress) in scope.Data.Runs)
+                {
+                    if (progress.Along is { } left)
+                    {
+                        progress.Along = null;
+                        scope.MarkDataDirty();
+                        logger.Info($"[Companions] The raid {card} was on ({RaidReportService.MapName(left.Map)}) never ended; it is forgotten, her kit is as she left with it.");
+                    }
+                }
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            logger.Warning($"[Companions] Could not clear her unfinished raid: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// The game's report on her as the raid ends, sent before the raid's own end. Kept until that end
     /// picks it up; nothing is changed yet.
     /// </summary>
@@ -234,7 +263,7 @@ public partial class RunService
         if (posted != null && posted.BotId == along.BotId && kit != null && posted.Items is { } items)
         {
             before = kit.All;
-            if (kits.ReplaceFromRaid(kit, items, along.Equipment, along.Ids))
+            if (kits.ReplaceFromRaid(kit, items, along.Equipment, along.Ids, along.Mask))
             {
                 kits.Compare(before, kit, report);
             }
@@ -361,7 +390,8 @@ public partial class RunService
 
         var look = run.Card.Appearance!;
         var customization = bot.Customization!;
-        customization.Head = Look(look.Head, customization.Head, "head");
+        var masked = !Known(look.Head);
+        customization.Head = Look(masked ? look.StandIn?.Head ?? look.Head : look.Head, customization.Head, "head");
         var clothes = wardrobe.Worn(run.Scope, run.Companion, run.Card);
         customization.Body = Look(clothes.Top?.Body ?? look.Body, customization.Body, "body");
         customization.Hands = Look(clothes.Top?.Hands ?? look.Hands, customization.Hands, "hands");
@@ -400,15 +430,40 @@ public partial class RunService
 
         inventory.Items!.RemoveAll(i => generated.Contains(i.Id.ToString()));
         inventory.Items.AddRange(kits.CopyForRaid(kit, equipment, raid.Ids));
+        if (masked)
+        {
+            Mask(inventory.Items, equipment, "FaceCover", look.StandIn?.FaceCover, raid);
+            Mask(inventory.Items, equipment, "Headwear", look.StandIn?.Headwear, raid);
+        }
+
         raid.BotId = bot.Id.ToString() ?? "";
         raid.Equipment = equipment;
         return bot;
     }
 
+    /// <summary>
+    /// While her own head isn't installed, one of the game's is under a mask: what her kit leaves uncovered is covered for
+    /// the raid. Noted by id, so it never comes home in her kit.
+    /// </summary>
+    private void Mask(List<Item> items, string equipment, string slot, string? tpl, AlongRaid raid)
+    {
+        if (!MongoId.IsValidMongoId(tpl ?? "") || !templates.Items.ContainsKey(tpl!)
+            || items.Any(i => i.ParentId == equipment && i.SlotId == slot))
+        {
+            return;
+        }
+
+        var item = new Item { Id = new MongoId(), Template = tpl!, ParentId = equipment, SlotId = slot };
+        items.Add(item);
+        (raid.Mask ??= []).Add(item.Id.ToString());
+    }
+
+    private bool Known(string? id) => MongoId.IsValidMongoId(id ?? "") && templates.Customization.ContainsKey(id!);
+
     /// <summary>A customization id from her card when the game has it, else what the generator picked (and a line in the log).</summary>
     private MongoId? Look(string id, MongoId? generated, string part)
     {
-        if (MongoId.IsValidMongoId(id) && templates.Customization.ContainsKey(id))
+        if (Known(id))
         {
             return id;
         }
@@ -476,14 +531,14 @@ public partial class RunService
             return "She has no look for a raid.";
         }
 
-        if (!MongoId.IsValidMongoId(look.Head) || !templates.Customization.ContainsKey(look.Head))
+        if (!Known(look.Head) && !Known(look.StandIn?.Head))
         {
             return "Her head isn't installed: she needs the mod DLC - COD Head Pack 1.";
         }
 
         foreach (var (part, id) in new[] { ("body", look.Body), ("hands", look.Hands), ("feet", look.Feet) })
         {
-            if (!MongoId.IsValidMongoId(id) || !templates.Customization.ContainsKey(id))
+            if (!Known(id))
             {
                 return $"Her {part} ({id}) isn't in the game.";
             }

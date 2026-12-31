@@ -627,7 +627,7 @@ public class RunKitService(
     /// its own id. Nothing found in raid comes of it: an item keeps the found-in-raid mark its kit item
     /// had. False, with the kit untouched, when the report doesn't hold her equipment.
     /// </summary>
-    public bool ReplaceFromRaid(Kit kit, List<Item> reported, string raidEquipment, Dictionary<string, string> ids)
+    public bool ReplaceFromRaid(Kit kit, List<Item> reported, string raidEquipment, Dictionary<string, string> ids, List<string>? mask = null)
     {
         var byParent = reported.Where(i => i.ParentId != null).ToLookup(i => i.ParentId!);
         if (reported.All(i => i.Id.ToString() != raidEquipment) && !byParent.Contains(raidEquipment))
@@ -644,7 +644,7 @@ public class RunKitService(
             var (raidParent, kitParent) = open.Dequeue();
             foreach (var item in byParent[raidParent])
             {
-                if (item.SlotId == "Dogtag" || !itemHelper.GetItem(item.Template).Key)
+                if (item.SlotId == "Dogtag" || mask?.Contains(item.Id.ToString()) == true || !itemHelper.GetItem(item.Template).Key)
                 {
                     continue; // never hers, or nothing this server knows: dropped with what is in it
                 }

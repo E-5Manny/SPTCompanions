@@ -14,8 +14,9 @@ namespace SPTCompanions.Client;
 [BepInPlugin(Guid, "Rhea Companion", Version)]
 [BepInDependency("com.sptushonka.core", BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(HideoutCatHooks.CatGuid, BepInDependency.DependencyFlags.SoftDependency)]
-#if RHEA_IN_RAID
 [BepInDependency(Raid.Follow.BigBrainGuid, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(Raid.Follow.SainGuid, BepInDependency.DependencyFlags.SoftDependency)]
+#if RHEA_TALKS
 [BepInDependency(Raid.MapMarks.MapGuid, BepInDependency.DependencyFlags.SoftDependency)]
 #endif
 public class CompanionsPlugin : BasePlugin
@@ -29,14 +30,13 @@ public class CompanionsPlugin : BasePlugin
     internal static ConfigEntry<bool> ShowTaskBarButton;
     internal static ConfigEntry<bool> ShowChatBubble;
     internal static ConfigEntry<KeyboardShortcut> SpotKey;
-#if RHEA_IN_RAID
-    internal static ConfigEntry<bool> RaidReshape;
-    internal static ConfigEntry<string> RaidReshapePreset;
-    internal static ConfigEntry<bool> RaidOrbit;
     internal static ConfigEntry<bool> RaidFollow;
     internal static ConfigEntry<bool> RaidTrace;
+#if RHEA_FIGHTS
     internal static ConfigEntry<bool> RaidCallouts;
     internal static ConfigEntry<Raid.HerAim> RaidAim;
+#endif
+#if RHEA_ORDERS
     internal static ConfigEntry<bool> RaidAutoHeal;
     internal static ConfigEntry<KeyboardShortcut> RaidHealKey;
     internal static ConfigEntry<KeyboardShortcut> RaidBagKey;
@@ -46,6 +46,8 @@ public class CompanionsPlugin : BasePlugin
     internal static ConfigEntry<KeyboardShortcut> RaidWheelKey;
     internal static ConfigEntry<bool> RaidStims;
     internal static ConfigEntry<bool> RaidHealPanel;
+#endif
+#if RHEA_TALKS
     internal static ConfigEntry<KeyboardShortcut> RaidTalkKey;
 #endif
 
@@ -63,24 +65,18 @@ public class CompanionsPlugin : BasePlugin
         ShowChatBubble = Config.Bind("General", "Show chat bubble", true,
             "Shows a chat bubble over the menus when a story character is waiting to talk to you. Click it to open the conversation.");
 
-#if RHEA_IN_RAID
-        RaidReshape = Config.Bind("Rhea in raid", "Fem Reshape her like a player", true,
-            "With Fem Reshape Everything: her body is reshaped like another player's, with the preset below. Off: Fem Reshape treats her as any PMC bot "
-            + "(reshaped only with its \"PMC bots\" switch on).");
-        RaidReshapePreset = Config.Bind("Rhea in raid", "Fem Reshape preset for her", "Rhea",
-            "With \"Fem Reshape her like a player\" on: the name of a preset saved in Fem Reshape's PRESETS page; her body takes its shape, "
-            + "whatever your own sliders are. Empty: she gets Fem Reshape's sliders, as your character does. Read each time she comes in.");
-        RaidOrbit = Config.Bind("Rhea in raid", "Keep her out of ORBIT", true,
-            "With ORBIT: she is kept out of its squads and never put to sleep. Off: ORBIT handles her as any bot.");
         RaidFollow = Config.Bind("Rhea in raid", "She follows you", true,
             "Off (for testing): she doesn't follow you and acts as any PMC bot on your side.");
         RaidTrace = Config.Bind("Rhea in raid", "Detailed log", true,
-            "Writes each step of her first 30 seconds in a raid to the log, to find out what went wrong if something does.");
+            "Writes what she does in a raid to the log (each step of her first 30 seconds, then every change), to find out what went wrong if something does.");
+#if RHEA_FIGHTS
         RaidCallouts = Config.Bind("Rhea in raid", "She calls out contacts", true,
             "When she spots an enemy she says where it is: a line on screen (direction from where you face, distance) and a voice line.");
         RaidAim = Config.Bind("Rhea in raid", "Her aim", Raid.HerAim.Marksman,
             "Marksman: a tight spread, quick aim, little recoil, sharp eyes, and she goes for the head or chest. "
             + "Sharp: better than a PMC bot, aiming where SAIN would. SAIN: as any impossible PMC. Read as she comes in.");
+#endif
+#if RHEA_ORDERS
         RaidAutoHeal = Config.Bind("Rhea in raid", "She patches you up by herself", true,
             "When you are bleeding, broken or hurt and it has been quiet for a while (no enemy, you standing still), she comes over and treats you with her own kit's meds.");
         RaidHealKey = Config.Bind("Rhea in raid", "Key: heal me", new KeyboardShortcut(KeyCode.Insert),
@@ -103,7 +99,8 @@ public class CompanionsPlugin : BasePlugin
             + "and engages. Mouse3 is the mouse's back side button. Clear it to switch the wheel off.");
         RaidHealPanel = Config.Bind("Rhea in raid", "Healing panel", true,
             "A small panel at the bottom of the screen while she treats you: what she is doing, with what, how far along, and what is next.");
-
+#endif
+#if RHEA_TALKS
         RaidTalkKey = Config.Bind("Rhea in raid", "Key: talk to her", new KeyboardShortcut(KeyCode.F),
             "Where she has something to say about a place, she comes over and you talk; the raid is paused meanwhile. Also in the menu when you look at her. With something else under the crosshair the key is the game's.");
 #endif
@@ -152,24 +149,34 @@ public class CompanionsPlugin : BasePlugin
         Hook(new RepairersTasksOnlyPatch(), "the repairers list");
 
         HideoutCatHooks.Init();
-#if RHEA_IN_RAID
-        Raid.MapMarks.Hook(new HarmonyLib.Harmony(Guid + ".map"));
 
-        // Rhea in raid: each hook on its own; without the death and raid-end hooks she isn't asked for
+        // Rhea in raid: each hook on its own; without the ones for a death and the raid's end she isn't asked for
         Raid.Follow.Register();
-        var raidHooks = HookRaid(new Raid.AlongKillPatch(), "her going down")
-                        & HookRaid(new Raid.AlongNoCreditPatch(), "nobody credited with her")
-                        & HookRaid(new Raid.AlongPatchUpPatch(), "patching her up")
+        var raidHooks = HookRaid(new Raid.AlongKilledPatch(), "nobody credited with her, and her kills")
                         & HookRaid(new Raid.AlongRaidStopPatch(), "the raid's end (her report)");
-        HookRaid(new Raid.AlongGroupEnemyPatch(), "her group's enemies");
-        HookRaid(new Raid.AlongMemoryEnemyPatch(), "her memory's enemies");
-        HookRaid(new Raid.AlongNewGroupPatch(), "bots that spawn after her");
         HookRaid(new Raid.AlongPreloadPatch(), "loading her while the raid loads");
-        HookRaid(new Raid.AlongSharedEnemyPatch(), "your enemies are hers");
-        HookRaid(new Raid.AlongKillCountPatch(), "her kill count");
-        HookRaid(new Raid.AlongHitCountPatch(), "her hit count");
-        HookRaid(new Raid.AlongAimPartPatch(), "her aiming for the head or chest");
+        HookRaid(new Raid.AlongYourShotPatch(), "your shots (she won't look where you are shooting)");
+        if (Raid.SainExtractPatch.Possible)
+        {
+            HookRaid(new Raid.SainExtractPatch(), "SAIN's extract (she might walk to an exit alone)");
+        }
+
+#if RHEA_FIGHTS
         HookRaid(new Raid.AlongAimSwingPatch(), "her aim not thrown off by turning onto a target");
+        if (Raid.SainFight.Present)
+        {
+            var (hooked, all) = (0, 0);
+            foreach (var (patch, what) in Raid.SainFight.Hooks())
+            {
+                all++;
+                hooked += HookRaid(patch, what) ? 1 : 0;
+            }
+
+            Log.LogInfo($"Rhea in raid: {hooked} of {all} hooks on SAIN in: how she fights beside you.");
+        }
+#endif
+#if RHEA_ORDERS
+        HookRaid(new Raid.AlongPatchUpPatch(), "patching her up");
         HookRaid(new Raid.SupportMenuOnHerPatch(), "the menu when you look at her");
         HookRaid(new Raid.SupportSearchBodyPatch(), "having her search a body");
         HookRaid(new Raid.SupportSearchContainerPatch(), "having her search a container");
@@ -178,21 +185,18 @@ public class CompanionsPlugin : BasePlugin
         HookRaid(new Raid.SupportHerGearKnownPatch(), "her gear known to you");
         HookRaid(new Raid.SupportHerContainersSearchedPatch(), "her containers searched");
         HookRaid(new Raid.SupportHerGearExaminedPatch(), "her gear examined");
+#endif
+#if RHEA_TALKS
+        Raid.MapMarks.Hook(new HarmonyLib.Harmony(Guid + ".map"));
         Raid.TalkPause.Hooked = HookRaid(new Raid.TalkPauseUpdatePatch(), "pausing the raid while you talk")
                                 & HookRaid(new Raid.TalkPauseFixedPatch(), "pausing the raid while you talk (physics)");
         HookRaid(new Raid.TalkPauseBotsPatch(), "pausing the bots while you talk");
         HookRaid(new Raid.TalkPausePosePatch(), "her hands on her gun while you talk");
-        HookRaid(new Raid.AlongHitErrorPatch(), "logging hits that throw");
-        HookRaid(new Raid.AlongDamageErrorPatch(), "catching her death throwing in the damage code");
-        HookRaid(new Raid.AlongGetHitErrorPatch(), "keeping a hit on her heard by SAIN even if her bot's reaction throws");
-        HookRaid(new Raid.AlongGameEndTracePatch(), "logging the way back from a raid");
-        HookRaid(new Raid.AlongSessionResultTracePatch(), "logging the results screens");
-        HookRaid(new Raid.AlongMainMenuTracePatch(), "logging the return to the menu");
+#endif
         if (!raidHooks)
         {
             Raid.Follow.Disable("a game hook she needs failed");
         }
-#endif
 
         // Everything that runs each frame: a plugin is no Unity component any more, so it has one of its own
         AddComponent<Heart>();
@@ -214,7 +218,6 @@ public class CompanionsPlugin : BasePlugin
         }
     }
 
-#if RHEA_IN_RAID
     private static bool HookRaid(ModulePatch patch, string what)
     {
         try
@@ -228,7 +231,6 @@ public class CompanionsPlugin : BasePlugin
             return false;
         }
     }
-#endif
 
     /// <summary>Runs every frame, from <see cref="Heart"/>.</summary>
     internal static void Tick()
@@ -241,8 +243,8 @@ public class CompanionsPlugin : BasePlugin
         KitScreen.Tick();
         HideoutCatHooks.Tick();
         World.HideoutRhea.Tick();
-#if RHEA_IN_RAID
         Raid.Along.Tick();
+#if RHEA_TALKS
         Raid.TalkPause.Tick();
 #endif
         Raid.SpotNotes.Tick();

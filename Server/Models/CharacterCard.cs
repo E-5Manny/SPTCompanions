@@ -412,7 +412,7 @@ public record CharacterAppearance
     [JsonPropertyName("feet")] public string Feet { get; set; } = "";
     [JsonPropertyName("voice")] public string Voice { get; set; } = "";
 
-    /// <summary>In the hideout, while her own head isn't installed: one of the game's, under a mask.</summary>
+    /// <summary>While her own head isn't installed: one of the game's, under a mask.</summary>
     [JsonPropertyName("standIn")] public CharacterStandIn? StandIn { get; set; }
 }
 

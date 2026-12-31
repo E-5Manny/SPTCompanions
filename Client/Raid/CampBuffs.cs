@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using Comfort.Common;
 using EFT;
 using SPTCompanions.Client.Patches;
 
@@ -21,9 +20,7 @@ internal static class CampBuffs
             var conditions = Travel.State?.Conditions;
             var main = world?.MainPlayer;
             if (conditions == null || conditions.Count == 0 || main == null || main.Side == EPlayerSide.Savage
-                || world is HideoutGameWorld || string.IsNullOrEmpty(world.LocationId)
-                || string.Equals(world.LocationId, "hideout", StringComparison.OrdinalIgnoreCase)
-                || !(Singleton<IBotGame>.Instantiated && Singleton<IBotGame>.Instance is LocalGame))
+                || !RaidWorld.OnRaid(world))
             {
                 return;
             }

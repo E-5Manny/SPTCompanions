@@ -18,12 +18,17 @@
     <BepInEx>$(EFTPath)\BepInEx</BepInEx>
 
     <!--
-      Rhea in raid (Raid/): not ported to SPT 5.0 yet. It is written against bot code the game no longer has in
-      that shape, and needs SAIN and COD Head Pack 1, which have no 5.0 versions. Left out of the build until then;
-      -p:RheaInRaid=true puts it back in (and defines RHEA_IN_RAID, which the rest of the client looks at).
+      Rhea in raid (Raid/) comes back to SPT 5.0 in steps, each tried in game before the next:
+        1  she comes along: spawns beside the player, follows, fights, goes home with them
+        2  how she fights: staying close, overwatch, her aim, callouts           (RHEA_FIGHTS)
+        3  orders, healing both ways, patching her up, her bag, searching        (RHEA_ORDERS)
+        4  talks at places, with the raid paused                                 (RHEA_TALKS)
+      The files of the steps still to come are as written for SPT 4.1 and left out of the build.
     -->
-    <RheaInRaid Condition="'$(RheaInRaid)' == ''">false</RheaInRaid>
-    <DefineConstants Condition="'$(RheaInRaid)' == 'true'">$(DefineConstants);RHEA_IN_RAID</DefineConstants>
+    <RaidStep Condition="'$(RaidStep)' == ''">2</RaidStep>
+    <DefineConstants Condition="$(RaidStep) &gt;= 2">$(DefineConstants);RHEA_FIGHTS</DefineConstants>
+    <DefineConstants Condition="$(RaidStep) &gt;= 3">$(DefineConstants);RHEA_ORDERS</DefineConstants>
+    <DefineConstants Condition="$(RaidStep) &gt;= 4">$(DefineConstants);RHEA_TALKS</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,13 +38,24 @@
     <PackageReference Include="SPTushonka.Modules" Version="5.0.0" IncludeAssets="compile" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(RheaInRaid)' != 'true'">
-    <Compile Remove="Raid/**/*.cs" />
-    <Compile Include="Raid/CampBuffs.cs" />
-    <Compile Include="Raid/SpotNotes.cs" />
+  <ItemGroup>
+    <!-- BigBrain (MIT, see THIRD-PARTY-NOTICES.md): only needed in the game for her to come on raids; never shipped -->
+    <Reference Include="DrakiaXYZ-BigBrain" HintPath="Libs/DrakiaXYZ-BigBrain.dll" Private="false" />
   </ItemGroup>
-  <ItemGroup Condition="'$(RheaInRaid)' == 'true'">
-    <Reference Include="DrakiaXYZ-BigBrain" HintPath="$(BepInEx)\plugins\DrakiaXYZ-BigBrain.dll" Private="false" />
+
+  <ItemGroup>
+    <!-- Still as written for 4.1, and not in the build at any step yet: what is left of the hooks on other mods (Fem Reshape,
+         ORBIT, marking an enemy for SAIN), and the gaps in a bots' map that came with a mod that is no more -->
+    <Compile Remove="Raid/SoftHooks.cs;Raid/Crossings.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="$(RaidStep) &lt; 2">
+    <Compile Remove="Raid/Along.Fight.cs;Raid/AlongPatches.Fight.cs;Raid/Overwatch.cs;Raid/SainFight.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="$(RaidStep) &lt; 3">
+    <Compile Remove="Raid/Along.PatchUp.cs;Raid/AlongPatches.PatchUp.cs;Raid/Command.cs;Raid/CommandWheel.cs;Raid/Support.cs;Raid/SupportPatches.cs;Raid/Tasks.cs;Raid/HealPanel.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="$(RaidStep) &lt; 4">
+    <Compile Remove="Raid/Talk.cs;Raid/TalkBox.cs;Raid/TalkPause.cs;Raid/MapMarks.cs" />
   </ItemGroup>
 
   <!-- Debug builds copy straight into the game's plugin folder for quick testing -->

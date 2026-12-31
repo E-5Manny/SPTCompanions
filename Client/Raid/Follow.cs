@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using DrakiaXYZ.BigBrain.Brains;
 using EFT;
 using EFT.Interactive;
@@ -10,21 +10,24 @@ using UnityEngine.AI;
 namespace SPTCompanions.Client.Raid;
 
 /// <summary>
-/// Her following, as BigBrain layers on the PMC brains, active only for her. Close: a layer just under
-/// SAIN's combat (20), so any fight wins and she stays near the player otherwise. Overwatch (21, just over
-/// SAIN's combat): an enemy she knows of but doesn't see, and the player not pushing: she takes a spot near the
-/// player with a line of sight to where it was, and watches it; the moment she sees it SAIN's combat shoots.
-/// Far: a layer above them (23, under SAIN's extract at 24), so she breaks off and catches up when the player has gone on.
-/// BigBrain is needed: without it she isn't asked for at all. The numbers are first guesses, to tune in game.
+/// Her following, as BigBrain layers on the PMC brains, active only for her. Close: just under whatever does the
+/// fighting, so any fight wins and she stays near the player otherwise. Far: just over it, so she breaks off and
+/// catches up when the player has gone on. BigBrain is needed: without it she isn't asked for at all.
+///
+/// The fighting is SAIN's when it is there (its combat layer is at 20, its extract at 24) and the game's own when it
+/// isn't (a USEC PMC's brain: fight requests 70, PmcUsec 60, AssaultHaveEnemy 50; below those only things she has
+/// no use for with the player around: peaceful requests 30, pursuit 25, patrols under 10).
 /// </summary>
 internal static class Follow
 {
     internal const string BigBrainGuid = "xyz.drakia.bigbrain";
-    internal const int ClosePriority = 19;
-    internal const int OverwatchPriority = 21;
-    internal const int FarPriority = 23;
-    internal const int TaskPriority = 26;
-    internal const int RecoverPriority = 95;
+    internal const string SainGuid = "me.sol.sain";
+
+    private static bool WithSain => IL2CPPChainloader.Instance.Plugins.ContainsKey(SainGuid);
+
+    private static int ClosePriority => WithSain ? 19 : 45;
+    private static int FarPriority => WithSain ? 23 : 65;
+    private static int WatchPriority => WithSain ? 21 : 64;
 
     private static readonly List<string> Brains = new List<string> { "PmcUsec", "PmcBear", "PMC" };
 
@@ -34,7 +37,7 @@ internal static class Follow
 
     internal static void Register()
     {
-        if (!Chainloader.PluginInfos.ContainsKey(BigBrainGuid))
+        if (!IL2CPPChainloader.Instance.Plugins.ContainsKey(BigBrainGuid))
         {
             CompanionsPlugin.Log.LogInfo("Rhea in raid: BigBrain isn't loaded, so she can't follow you; she won't come on raids.");
             return;
@@ -45,7 +48,7 @@ internal static class Follow
             Layers.Add(Brains);
             Ready = true;
             Missing = null;
-            CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join(", ", Brains)} ({ClosePriority}, overwatch {OverwatchPriority}, {FarPriority}, orders {TaskPriority}, getting up {RecoverPriority}).");
+CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join(", ", Brains)} (close {ClosePriority}, far {FarPriority}; {(WithSain ? "SAIN does the fighting" : "no SAIN, so the game's own bots' fighting")}).");
         }
         catch (Exception ex)
         {
@@ -100,10 +103,11 @@ internal static class Follow
         internal static void Add(List<string> brains)
         {
             BrainManager.AddCustomLayer(typeof(StayCloseLayer), brains, ClosePriority);
-            BrainManager.AddCustomLayer(typeof(OverwatchLayer), brains, OverwatchPriority);
             BrainManager.AddCustomLayer(typeof(CatchUpLayer), brains, FarPriority);
-            BrainManager.AddCustomLayer(typeof(TaskLayer), brains, TaskPriority);
-            BrainManager.AddCustomLayer(typeof(RecoverLayer), brains, RecoverPriority);
+#if RHEA_FIGHTS
+            // Between the two: over the fighting (SAIN's at 20), so an enemy she can't see is watched for and not walked after
+            BrainManager.AddCustomLayer(typeof(OverwatchLayer), brains, WatchPriority);
+#endif
         }
 
         internal static string Logic(BotOwner bot) => BrainManager.GetActiveLogic(bot)?.GetType().Name ?? "none";
@@ -180,6 +184,16 @@ internal static class Follow
         return eye + toward.normalized * Mathf.Max(distance, 20f);
     }
 
+    /// <summary>
+    /// As one of our orders ends and a fight begins. The bot's own patrol stays paused for the whole raid: unpausing
+    /// it sends the bot to its next patrol point, and she has none, so on 5.0 the game threw there and BigBrain never
+    /// finished the switch (seen 2026-12-30, each time she went from following to fighting).
+    /// </summary>
+    internal static void HandOver(BotOwner bot)
+    {
+        bot.Sprint(false);
+    }
+
     /// <summary>How far she is from the player, or infinity when either is gone.</summary>
     internal static float Distance(BotOwner bot)
     {
@@ -208,74 +222,6 @@ internal class StayCloseLayer : CustomLayer
     public override Action GetNextAction() => new Action(typeof(FollowLogic), "stay close");
 
     public override bool IsCurrentActionEnding() => false;
-}
-
-/// <summary>Just patched up: she lies where she fell for a few seconds before anything else (above every SAIN layer).</summary>
-internal class RecoverLayer : CustomLayer
-{
-    public RecoverLayer(BotOwner botOwner, int priority)
-        : base(botOwner, priority)
-    {
-    }
-
-    public override string GetName() => "RheaGettingUp";
-
-    public override bool IsActive() => Along.IsHer(BotOwner) && Time.time < Along.RecoverUntil;
-
-    public override Action GetNextAction() => new Action(typeof(RecoverLogic), "getting up");
-
-    public override bool IsCurrentActionEnding() => false;
-}
-
-/// <summary>Prone, still, looking at the player; up again when it ends.</summary>
-internal class RecoverLogic : CustomLogic
-{
-    public RecoverLogic(BotOwner botOwner)
-        : base(botOwner)
-    {
-    }
-
-    public override void Start()
-    {
-        Along.Trace("she lies there a moment");
-        try
-        {
-            BotOwner.BotLay.IsLay = true;
-        }
-        catch (Exception ex)
-        {
-            Along.Trace($"couldn't lay her down: {ex.Message}");
-        }
-    }
-
-    public override void Stop()
-    {
-        Along.Trace("she gets up");
-        try
-        {
-            BotOwner.BotLay.IsLay = false;
-        }
-        catch (Exception ex)
-        {
-            Along.Trace($"couldn't get her up: {ex.Message}");
-        }
-    }
-
-    public override void Update(CustomLayer.ActionData data)
-    {
-        SoftHooks.ReleaseSain(BotOwner);
-        if (BotOwner.Mover.HasPathAndNoComplete)
-        {
-            BotOwner.Mover.Stop();
-        }
-
-        BotOwner.Sprint(false);
-        var main = Along.Main;
-        if (main != null)
-        {
-            BotOwner.Steering.LookToPoint(main.Position + Vector3.up * 1.4f);
-        }
-    }
 }
 
 /// <summary>
@@ -336,7 +282,7 @@ internal class CatchUpLayer : CustomLayer
             _seenAt = Time.time;
         }
 
-        // Regroup: back to the player whatever is going on (23 is over SAIN's fight, 20)
+        // Regroup: back to the player whatever is going on (this layer is over the fighting)
         if (Command.Regrouping)
         {
             _far = true;
@@ -467,8 +413,7 @@ internal class FollowLogic : CustomLogic
 
     public override void Stop()
     {
-        BotOwner.PatrollingData?.Unpause();
-        BotOwner.Sprint(false);
+        Follow.HandOver(BotOwner);
     }
 
     public override void Update(CustomLayer.ActionData data)
@@ -479,11 +424,18 @@ internal class FollowLogic : CustomLogic
             return;
         }
 
-        SoftHooks.ReleaseSain(BotOwner);
+        Sain.Release(BotOwner);
         // Holding a spot, the spot is where she goes and stays; otherwise the player
         var hold = Command.Holding;
         var distance = hold ? Vector3.Distance(BotOwner.Position, Command.Spot) : Vector3.Distance(BotOwner.Position, main.Position);
         _moving = _moving ? distance > (hold ? SpotArrive : Arrive) : distance > (hold ? SpotLeave : Leave);
+        // Her path may end a little further off than that (3.3 m, seen 2026-12-31): then she is there too. She used to stand
+        // "stuck" for as long as the player stayed put, looking whichever way she had last walked.
+        if (_moving && !hold && _walking && distance <= Leave && Time.time - _progressAt > 1f)
+        {
+            _moving = false;
+        }
+
         if (!_traced)
         {
             _traced = true;
@@ -622,7 +574,39 @@ internal class FollowLogic : CustomLogic
         }
 
         Crossings.Walk(BotOwner, sprint);
-        BotOwner.Steering.LookToMovingDirection();
+        // Running she looks where she goes. Walking in a fight she keeps her eyes, and her gun, on it: coming back to the
+        // player she used to turn her back on the enemy.
+        if (!sprint && Fight(FightEyes, out var fight))
+        {
+            BotOwner.Steering.LookToPoint(fight);
+        }
+        else
+        {
+            BotOwner.Steering.LookToMovingDirection();
+        }
+    }
+
+    // Walking, only a fight this recent keeps her eyes off her way
+    private const float FightEyes = 12f;
+
+    /// <summary>Where the fight is, if there is one: an enemy she knows of (the player's target before one she has only heard), else the way the player is shooting.</summary>
+    private bool Fight(float within, out Vector3 look)
+    {
+        if (Follow.WatchPlace(BotOwner, out var place, out var age, out _) && age <= within)
+        {
+            look = Follow.LookOut(BotOwner, place + Vector3.up * 1.2f);
+            return true;
+        }
+
+        if (!Command.Holding && Along.YourAim(out var aim))
+        {
+            // Beside them, so the same way they shoot, not at a point close in front of them
+            look = Follow.LookOut(BotOwner, BotOwner.Position + Vector3.up * 1.5f + aim * 60f);
+            return true;
+        }
+
+        look = default;
+        return false;
     }
 
     /// <summary>
@@ -783,7 +767,15 @@ internal class FollowLogic : CustomLogic
 
         try
         {
-            var to = Along.Beside(main);
+            // The player can stand where the bots' map doesn't reach; put there, she would only be set back
+            if (!Along.TryBeside(main, out var to))
+            {
+                _cutOffFrom = now;
+                Doors.Line(BotOwner, $"you're off the bots' map, with none of it within {Along.NearMap:0} m; she can't join you there "
+                    + $"({distance:0.0} m from you)", always: true);
+                return false;
+            }
+
             var from = BotOwner.Position;
             BotOwner.Mover.Stop();
             BotOwner.Mover.Teleport(to);
@@ -795,7 +787,8 @@ internal class FollowLogic : CustomLogic
             _progressAt = now;
             _progressPos = to;
             Doors.Line(BotOwner, $"cut off for {waited:0} s: she joins you ({Vector3.Distance(from, to):0.0} m, "
-                + $"{(seen ? "while you could see her" : "out of your sight")}), {Vector3.Distance(to, main.Position):0.0} m from you", always: true);
+                + $"{(seen ? "while you could see her" : "out of your sight")}), {Vector3.Distance(to, main.Position):0.0} m from you; "
+                + $"she is now {Vector3.Distance(BotOwner.Position, to):0.0} m from that spot", always: true);
             return true;
         }
         catch (Exception ex)
@@ -922,11 +915,11 @@ internal class FollowLogic : CustomLogic
         // Holding a spot on her own she keeps low; with the player she matches their pose
         BotOwner.SetPose(Command.Holding ? HoldPose : Mathf.Clamp(main.PoseLevel, 0.3f, 1f));
 
-        // An enemy she knows of (the player's fight, a shot heard) is where she looks first; then a spot she was
-        // told to watch
-        if (Follow.WatchPlace(BotOwner, out var enemy, out _, out _))
+        // The fight is where she looks first (the player's, or an enemy she knows of); then a spot she was told to
+        // watch. She only scouts, and watches the player's back, when there is none.
+        if (Fight(float.MaxValue, out var fight))
         {
-            BotOwner.Steering.LookToPoint(Follow.LookOut(BotOwner, enemy + Vector3.up * 1.2f));
+            BotOwner.Steering.LookToPoint(fight);
             return;
         }
 
@@ -1051,438 +1044,4 @@ internal class FollowLogic : CustomLogic
 
         return length;
     }
-}
-
-/// <summary>
-/// Overwatch: an enemy she knows of but doesn't see (heard, or the player's fight), and the player isn't pushing
-/// toward it. She takes a spot near the player with a clear line to where it was, crouches and watches it, so she
-/// is the one who sees it first; SAIN's combat (20, under this) shoots the moment she does. Off when she has just
-/// been hit or is under fire (SAIN's cover takes her), and while the player pushes (she pushes with them).
-/// </summary>
-internal class OverwatchLayer : CustomLayer
-{
-    private const float KnownFor = 30f;
-    // Sight flickers in a fight: an enemy seen this recently is still SAIN's to shoot
-    private const float SeenFor = 2f;
-    // After a hit she is SAIN's to get to cover and patch up (its medical class now hears the hits): overwatch
-    // stays off this long
-    private const float HitFor = 15f;
-    private float _seenAt = -100f;
-    private bool _lined;
-    private float _nextLine;
-
-    public OverwatchLayer(BotOwner botOwner, int priority)
-        : base(botOwner, priority)
-    {
-    }
-
-    public override string GetName() => "RheaOverwatch";
-
-    public override bool IsActive()
-    {
-        var active = Check(out var why);
-        if (active != _lined && CompanionsPlugin.RaidTrace.Value && Along.IsHer(BotOwner) && Time.time >= _nextLine)
-        {
-            _lined = active;
-            _nextLine = Time.time + 1.5f;
-            CompanionsPlugin.Log.LogInfo($"Rhea in raid: overwatch {(active ? "on" : "off")}: {why}.");
-        }
-
-        return active;
-    }
-
-    private bool Check(out string why)
-    {
-        why = "";
-        if (!CompanionsPlugin.RaidFollow.Value || !Along.IsHer(BotOwner) || float.IsInfinity(Follow.Distance(BotOwner)))
-        {
-            why = "not following";
-            return false;
-        }
-
-        if (Command.Holding || Command.Regrouping)
-        {
-            why = Command.Holding ? "she holds her spot" : "she is regrouping on you";
-            return false;
-        }
-
-        if (Follow.SeesEnemy(BotOwner))
-        {
-            _seenAt = Time.time;
-        }
-
-        if (Time.time - _seenAt < SeenFor)
-        {
-            why = "she sees the enemy; SAIN's fight shoots";
-            return false;
-        }
-
-        if (!Follow.KnowsEnemy(BotOwner, KnownFor, out var place, out var age))
-        {
-            if (Command.Watching)
-            {
-                why = $"you told her to watch a spot {Vector3.Distance(Along.Main.Position, Command.Spot):0} m from you";
-                return !HitLately();
-            }
-
-            why = "no enemy known";
-            return false;
-        }
-
-        try
-        {
-            var memory = BotOwner.Memory;
-            if (memory != null && ((memory.LastTimeHit > 0f && Time.time - memory.LastTimeHit < HitFor) || memory.IsUnderFire))
-            {
-                why = "she's been hit or is under fire; SAIN's cover";
-                return false;
-            }
-        }
-        catch
-        {
-            // No memory yet: carry on
-        }
-
-        // 2026-12-23, the user: pushing a RUAF squad she trailed 5 m behind, saw nothing and never fired. While the
-        // player pushes she moves up beside them (never past them) to a spot that sees the enemy; once she sees
-        // them, SAIN's fight shoots.
-        OverwatchLogic.Pushing = !Command.Watching && Along.PlayerLeads(place);
-        why = OverwatchLogic.Pushing
-            ? $"you're pushing; she moves up beside you to get a line on them ({Vector3.Distance(Along.Main.Position, place):0} m from you)"
-            : $"enemy last known {Vector3.Distance(Along.Main.Position, place):0} m from you, {age:0} s ago";
-        return true;
-    }
-
-    private bool HitLately()
-    {
-        try
-        {
-            var memory = BotOwner.Memory;
-            return memory != null && ((memory.LastTimeHit > 0f && Time.time - memory.LastTimeHit < HitFor) || memory.IsUnderFire);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    public override Action GetNextAction() => new Action(typeof(OverwatchLogic), "overwatch");
-
-    public override bool IsCurrentActionEnding() => false;
-}
-
-/// <summary>Takes a spot near the player with a line of sight to the enemy's last known place, crouches and watches it.</summary>
-internal class OverwatchLogic : CustomLogic
-{
-    // How far from the player her post may be: near first, never past the fight range
-    private static readonly float[] Rings = { 3f, 6f, 9f, 12f };
-    private const int RingDirections = 12;
-    private const float MaxFromPlayer = 15f;
-    private const float RunFrom = 10f;
-
-    // While the player pushes: beside them, level or behind, never nearer the enemy than they are
-    internal static bool Pushing;
-    private static readonly float[] PushRings = { 2.5f, 4f, 6f };
-    private const float PushMaxFromPlayer = 7f;
-    private const float PushRunFrom = 4f;
-
-    private Vector3 _post;
-    // Watching a real enemy's place, not only a spot the player pointed at
-    private bool _real = true;
-    private bool _hasPost;
-    private bool _clear;
-    private bool _crouch;
-    private Vector3 _pickedFor;
-    private Vector3 _pickedAt;
-    private bool _pickedPushing;
-    private float _nextPick;
-    private float _nextPath;
-    private readonly NavMeshPath _path = new NavMeshPath();
-
-    public OverwatchLogic(BotOwner botOwner)
-        : base(botOwner)
-    {
-    }
-
-    public override void Start()
-    {
-        BotOwner.PatrollingData?.Pause();
-        _hasPost = false;
-        _nextPick = 0f;
-        _nextPath = 0f;
-    }
-
-    public override void Stop()
-    {
-        BotOwner.PatrollingData?.Unpause();
-        BotOwner.Sprint(false);
-    }
-
-    public override void Update(CustomLayer.ActionData data)
-    {
-        var main = Along.Main;
-        if (main == null || !Follow.WatchPlace(BotOwner, out var enemy, out _, out var real))
-        {
-            return;
-        }
-
-        _real = real;
-
-        SoftHooks.ReleaseSain(BotOwner);
-        var now = Time.time;
-        var pushing = Pushing && real;
-        var moved = pushing ? 6f : 25f;
-        if (!_hasPost || pushing != _pickedPushing || now >= _nextPick || (main.Position - _pickedAt).sqrMagnitude > moved
-            || (enemy - _pickedFor).sqrMagnitude > 25f)
-        {
-            _pickedPushing = pushing;
-            Pick(main, enemy);
-            _nextPick = now + (pushing ? 1.5f : 4f);
-            _nextPath = 0f;
-        }
-
-        var look = Follow.LookOut(BotOwner, enemy + Vector3.up * 1.2f);
-        var away = Vector3.Distance(BotOwner.Position, _post);
-        if (away > 1f)
-        {
-            try
-            {
-                BotOwner.DoorOpener.UpdateDoorInteractionStatus();
-            }
-            catch
-            {
-                // As in her following: the door opener is the game's
-            }
-
-            if (Doors.Busy(BotOwner))
-            {
-                BotOwner.Sprint(false);
-                return;
-            }
-
-            if (now >= _nextPath)
-            {
-                _nextPath = now + (pushing ? 1f : 2f);
-                Crossings.GoTo(BotOwner, _post, 0.8f);
-            }
-
-            var run = away > (pushing ? PushRunFrom : RunFrom);
-            Crossings.Walk(BotOwner, run);
-            if (run)
-            {
-                BotOwner.Steering.LookToMovingDirection();
-            }
-            else
-            {
-                // Walking the last few metres she keeps her eyes, and her gun, on where the enemy was
-                BotOwner.Steering.LookToPoint(look);
-            }
-
-            return;
-        }
-
-        if (BotOwner.Mover.HasPathAndNoComplete)
-        {
-            BotOwner.Mover.Stop();
-        }
-
-        BotOwner.Sprint(false);
-        // Pushing she stays on her feet, ready to move on with the player
-        BotOwner.SetPose(pushing ? 1f : _clear && _crouch ? 0.6f : _clear ? 1f : 0.8f);
-        BotOwner.Steering.LookToPoint(look);
-    }
-
-    /// <summary>
-    /// Her post, near the player (within 12 m where she stands, or on rings of 3 to 12 m round them, on their floor and
-    /// their side of any wall): one that sees the enemy's place, best with something solid in front at waist height
-    /// (a rock, a wall, a car) so she crouches behind it and shoots over it, and close to where she is. With none that
-    /// sees, the spot whose view gets furthest toward it.
-    /// </summary>
-    // An open post (nothing solid in front) only against an enemy this near
-    private const float OpenWithin = 50f;
-
-    private void Pick(Player main, Vector3 enemy)
-    {
-        _pickedFor = enemy;
-        _pickedAt = main.Position;
-        var target = enemy + Vector3.up * 1.2f;
-        if (!NavMesh.SamplePosition(main.Position, out var mine, 2f, NavMesh.AllAreas))
-        {
-            _post = BotOwner.Position;
-            _hasPost = true;
-            _clear = false;
-            _crouch = false;
-            return;
-        }
-
-        var here = BotOwner.Position;
-        var pushing = _pickedPushing;
-        var rings = pushing ? PushRings : Rings;
-        var maxFrom = pushing ? PushMaxFromPlayer : MaxFromPlayer;
-        var playerToEnemy = Vector3.Distance(main.Position, enemy);
-        var candidates = new List<(Vector3 spot, float score, bool crouch, bool covered, string how)>();
-        var bestPartial = here;
-        var bestReach = -1f;
-        if (pushing)
-        {
-            // With no spot that sees them, the fallback is beside the player, not wherever she stands
-            bestPartial = Beside(main, enemy, mine.position) ?? here;
-        }
-
-        void Consider(Vector3 spot, float ring, string how)
-        {
-            if (pushing && Vector3.Distance(spot, enemy) < playerToEnemy - 0.5f)
-            {
-                // Never nearer the enemy than the player: they take point
-                return;
-            }
-
-            var crouch = Sees(spot, 1.1f, target, out var reach);
-            var stand = crouch || Sees(spot, 1.5f, target, out reach);
-            if (!stand)
-            {
-                if (reach > bestReach)
-                {
-                    bestReach = reach;
-                    bestPartial = spot;
-                }
-
-                return;
-            }
-
-            var covered = Covered(spot, target);
-            if (_real && !pushing && !covered && Vector3.Distance(spot, enemy) > OpenWithin)
-            {
-                // A far rifle (a Scav marksman at 80 m) outshoots her in the open: watch from cover or not at all
-                return;
-            }
-
-            var score = Vector3.Distance(here, spot) + ring * 0.3f + (covered ? 0f : 6f) + (crouch ? 0f : 2f);
-            candidates.Add((spot, score, crouch, covered, how));
-        }
-
-        if (Vector3.Distance(here, main.Position) <= (pushing ? PushMaxFromPlayer : MaxFromPlayer * 0.6f))
-        {
-            Consider(here, Vector3.Distance(here, main.Position), "where she stands");
-        }
-
-        var offset = UnityEngine.Random.Range(0f, 360f / RingDirections);
-        foreach (var ring in rings)
-        {
-            for (var i = 0; i < RingDirections; i++)
-            {
-                var spot = main.Position + Quaternion.Euler(0f, offset + i * 360f / RingDirections, 0f) * Vector3.forward * ring;
-                if (NavMesh.SamplePosition(spot, out var hit, 1.5f, NavMesh.AllAreas)
-                    && Mathf.Abs(hit.position.y - mine.position.y) <= 1f
-                    && Vector3.Distance(hit.position, main.Position) <= maxFrom)
-                {
-                    Consider(hit.position, ring, $"{ring:0.#} m ring");
-                }
-            }
-        }
-
-        // The path test is the costly one: only the best few are walked out
-        candidates.Sort((a, b) => a.score.CompareTo(b.score));
-        var tried = 0;
-        foreach (var c in candidates)
-        {
-            if (tried++ >= 8)
-            {
-                break;
-            }
-
-            if ((c.spot - here).sqrMagnitude < 1f || OnTheirSide(mine.position, c.spot))
-            {
-                _crouch = c.crouch;
-                Chosen(c.spot, true, main, c.how + (c.covered ? ", cover in front" : ", in the open") + (c.crouch ? "" : ", standing to see"));
-                return;
-            }
-        }
-
-        _crouch = false;
-        Chosen(bestPartial, false, main, pushing ? "no clear line yet; beside you" : "no clear line; the best view toward it");
-    }
-
-    /// <summary>A NavMesh spot 3 m to one side of the player, square to the enemy, on their floor and their side of walls.</summary>
-    private Vector3? Beside(Player main, Vector3 enemy, Vector3 mine)
-    {
-        var toward = enemy - main.Position;
-        toward.y = 0f;
-        if (toward.sqrMagnitude < 0.01f)
-        {
-            return null;
-        }
-
-        var side = Vector3.Cross(Vector3.up, toward.normalized);
-        // Her own side of the player first, so she doesn't cross their line of fire
-        if (Vector3.Dot(BotOwner.Position - main.Position, side) < 0f)
-        {
-            side = -side;
-        }
-
-        foreach (var s in new[] { side, -side })
-        {
-            if (NavMesh.SamplePosition(main.Position + s * 3f, out var hit, 1.5f, NavMesh.AllAreas)
-                && Mathf.Abs(hit.position.y - mine.y) <= 1f && OnTheirSide(mine, hit.position))
-            {
-                return hit.position;
-            }
-        }
-
-        return null;
-    }
-
-    private void Chosen(Vector3 post, bool clear, Player main, string how)
-    {
-        var moved = !_hasPost || (post - _post).sqrMagnitude > 1f || clear != _clear;
-        _post = post;
-        _clear = clear;
-        _hasPost = true;
-        if (moved && CompanionsPlugin.RaidTrace.Value)
-        {
-            CompanionsPlugin.Log.LogInfo($"Rhea in raid: overwatch: post {Vector3.Distance(post, main.Position):0.0} m from you "
-                + $"({how}), {(clear ? "sightline" : "no sightline")} to {(_real ? "the enemy's last place" : "the spot you pointed at")} {Vector3.Distance(post, _pickedFor):0} m off.");
-        }
-    }
-
-    /// <summary>
-    /// A clear line from that eye height at the spot to the target, and how far the view gets when not. A hit near
-    /// the place (the enemy's own cover, the building they are in) counts as clear: 1.5 m, or 6% of the way when far.
-    /// </summary>
-    private static bool Sees(Vector3 spot, float height, Vector3 target, out float reach)
-    {
-        var eye = spot + Vector3.up * height;
-        var toward = target - eye;
-        var length = toward.magnitude;
-        if (length < 0.5f)
-        {
-            reach = length;
-            return true;
-        }
-
-        if (Physics.Raycast(eye, toward / length, out var hit, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-        {
-            reach = hit.distance;
-            return hit.distance >= length - Mathf.Max(1.5f, length * 0.06f);
-        }
-
-        reach = length;
-        return true;
-    }
-
-    /// <summary>Something solid between the spot and the enemy at waist height, within 2.5 m: cover to shoot over.</summary>
-    private static bool Covered(Vector3 spot, Vector3 target)
-    {
-        var low = spot + Vector3.up * 0.55f;
-        var toward = target - low;
-        toward.y = Mathf.Clamp(toward.y, -toward.magnitude * 0.3f, toward.magnitude * 0.3f);
-        return Physics.Raycast(low, toward.normalized, out var hit, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-               && hit.distance > 0.3f;
-    }
-
-    /// <summary>On the player's side of any wall: joined to where they stand by a path hardly longer than the straight line.</summary>
-    private bool OnTheirSide(Vector3 from, Vector3 spot) =>
-        NavMesh.CalculatePath(from, spot, NavMesh.AllAreas, _path)
-        && _path.status == NavMeshPathStatus.PathComplete
-        && Along.Length(_path) <= Vector3.Distance(from, spot) * 1.5f + 1f;
 }

@@ -29,16 +29,13 @@ public class RaidStartedPatch : ModulePatch
 
         Raid.CampBuffs.RaidStarted(__instance);
 
-#if RHEA_IN_RAID
         try
         {
-            Raid.SoftHooks.EnsureHooked();
             Raid.Along.RaidStarted(__instance);
         }
         catch (Exception ex)
         {
             CompanionsPlugin.Log.LogError($"Raid start (Rhea in raid): {ex}");
         }
-#endif
     }
 }

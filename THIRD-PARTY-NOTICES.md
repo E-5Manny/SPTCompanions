@@ -1,6 +1,6 @@
 # Third-party notices
 
-Rhea Companion uses code from the project below.
+Rhea Companion uses code from VisitAPI. Its source repository also holds a copy of BigBrain, to build against.
 
 ## VisitAPI
 
@@ -34,3 +34,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## BigBrain
+
+https://github.com/DrakiaXYZ/SPT-BigBrain, by DrakiaXYZ.
+
+Rhea following you in a raid (`Client/Raid/Follow.cs`) runs on it. `Client/Libs/DrakiaXYZ-BigBrain.dll` is an unchanged
+copy of its 2.0.0 release, there only so the client can be built without a game install, with its licence (MIT) beside it
+in `Client/Libs/DrakiaXYZ-BigBrain-LICENSE.txt`. It is not part of the mod's download: players install BigBrain themselves.

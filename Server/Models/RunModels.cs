@@ -473,6 +473,9 @@ public record AlongRaid
     /// <summary>The raid copy's item ids, each to the kit item it was made from.</summary>
     [JsonPropertyName("ids")] public Dictionary<string, string> Ids { get; set; } = [];
 
+    /// <summary>What covers her stand-in head in the raid (item ids): for her looks only, never part of her kit.</summary>
+    [JsonPropertyName("mask"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? Mask { get; set; }
+
     /// <summary>The location id of the raid.</summary>
     [JsonPropertyName("map")] public string Map { get; set; } = "";
     [JsonPropertyName("at")] public long At { get; set; }

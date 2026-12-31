@@ -272,7 +272,7 @@ public class InputBlockPatch : ModulePatch
                 }
             }
         }
-#if RHEA_IN_RAID
+#if RHEA_TALKS
         else if (Raid.Talk.SwallowsInput && IsInputTree(__instance))
         {
             // Talking with her, the raid paused: the keys and the mouse answer her, nothing reaches the player
@@ -282,6 +282,8 @@ public class InputBlockPatch : ModulePatch
                 System.Array.Clear(axes, 0, axes.Length);
             }
         }
+#endif
+#if RHEA_ORDERS
         else if (Raid.CommandWheel.BlocksInput && IsInputTree(__instance))
         {
             // Rhea's order wheel: the mouse picks an order, so the camera stays still and the gun doesn't fire; the

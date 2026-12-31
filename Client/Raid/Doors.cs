@@ -1,8 +1,6 @@
 using System;
-using System.Reflection;
 using EFT;
 using EFT.Interactive;
-using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -10,30 +8,11 @@ namespace SPTCompanions.Client.Raid;
 
 /// <summary>
 /// The game's door code as she uses it: whether it is busy with a door for her, the door nearest her, opening one
-/// through it, and letting go when it has stalled. Its private parts are reached by reflection, so a game update
-/// that renames them only costs the fallback, never her walking.
+/// through it, and letting go when it has stalled.
 /// </summary>
 internal static class Doors
 {
-    private static readonly AccessTools.FieldRef<BotDoorOpener, bool> Entering = Field<bool>("_enteringDoorSequence");
-    private static readonly AccessTools.FieldRef<BotDoorOpener, NavMeshDoorLink> Current = Field<NavMeshDoorLink>("_currentDoorLink");
-    private static readonly MethodInfo InteractMethod =
-        AccessTools.Method(typeof(BotDoorOpener), "Interact", new[] { typeof(Door), typeof(EInteractionType) });
-
     private static float _nextLine;
-
-    private static AccessTools.FieldRef<BotDoorOpener, T> Field<T>(string name)
-    {
-        try
-        {
-            return AccessTools.FieldRefAccess<BotDoorOpener, T>(name);
-        }
-        catch (Exception ex)
-        {
-            CompanionsPlugin.Log.LogWarning($"Rhea in raid: the door opener has no {name} ({ex.Message}); her door fallback is weaker.");
-            return null;
-        }
-    }
 
     /// <summary>The game is walking her to a door, working it, or taking her through it.</summary>
     internal static bool Busy(BotOwner bot)
@@ -44,7 +23,7 @@ internal static class Doors
             return false;
         }
 
-        return bot.Mover.CurrentState == EBotMoverState.NearDoor || opener.Interacting || (Entering != null && Entering(opener));
+        return bot.Mover.CurrentState == EBotMoverState.NearDoor || opener.Interacting || opener._enteringDoorSequence;
     }
 
     /// <summary>Hands the door back: the game's door steps stop and her own walking takes over.</summary>
@@ -56,11 +35,7 @@ internal static class Doors
             return;
         }
 
-        if (Entering != null)
-        {
-            Entering(opener) = false;
-        }
-
+        opener._enteringDoorSequence = false;
         opener.Interacting = false;
         bot.Mover.SetMoverState(EBotMoverState.Default);
     }
@@ -100,17 +75,17 @@ internal static class Doors
     internal static bool Open(BotOwner bot, NavMeshDoorLink link)
     {
         var opener = bot.DoorOpener;
-        if (opener == null || Current == null || InteractMethod == null)
+        if (opener == null)
         {
             return false;
         }
 
         try
         {
-            Current(opener) = link;
+            opener._currentDoorLink = link;
             // The game won't work a door a bot touched in the last second
             link.LastInteractByBotTime = Time.time - 2f;
-            InteractMethod.Invoke(opener, new object[] { link.Door, EInteractionType.Open });
+            opener.Interact(link.Door, EInteractionType.Open);
             return opener.Interacting;
         }
         catch (Exception ex)
@@ -126,7 +101,7 @@ internal static class Doors
         var flat = link.MidOpen - bot.Position;
         flat.y = 0f;
         return $"{link.Door.name} {link.Door.DoorState}, {flat.magnitude:0.0} m, mover {bot.Mover.CurrentState}, "
-            + $"interacting {opener?.Interacting}, going through {(opener != null && Entering != null && Entering(opener))}, "
+            + $"interacting {opener?.Interacting}, going through {opener?._enteringDoorSequence}, "
             + $"paused {bot.Mover.Pause}";
     }
 

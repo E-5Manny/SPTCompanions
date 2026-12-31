@@ -6,8 +6,9 @@ report on her at raid end applied to her kit, her part in the raid's note, and h
                                 [--mock http://127.0.0.1:8089]
 
 ONLY use a throwaway test profile (tools/new_profile.py) on a TEST server. The test server needs, in
-user/mods: WTT-ServerCommonLib, DLCCODHeadPack1 and FemalePMCVoice (their bundles folders can be left
-out: the server only needs the ids), and the mod's config.json with
+user/mods: WTT-ServerCommonLib and FemalePMCVoice, and with DLCCODHeadPack1 too she wears her own head
+instead of one of the game's under a mask (their bundles folders can be left out: the server only needs
+the ids), and the mod's config.json with
     "debugUnlockRuns": true, "enableTravel": false
 With --mock (tools/mock_llm.py, and "apiBaseUrl": "http://127.0.0.1:8089/v1", "model": "mock" in that
 config) it also checks what the AI is told about a raid she was on.
@@ -139,6 +140,15 @@ def main():
     def kit():
         return under(pmc()["Inventory"]["items"], equipment)
 
+    def play_scenes():
+        """Plays out whatever scene she has waiting, first reply each time, so she can answer a raid's note."""
+        scene = call("/companions/chat/history", {"companionId": companion, "limit": 5}).get("scene")
+        for _ in range(40):
+            if not scene:
+                break
+            scene = call("/companions/scene/choose", {"companionId": companion, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
+                                                       "choiceId": scene["choices"][0]["id"]}).get("scene")
+
     print("== asking her along")
     call("/client/game/start")
     companion = call("/companions/bootstrap")["companions"][0]["id"]
@@ -147,7 +157,7 @@ def main():
     equipment = next((i["_id"] for i in inventory["items"] if i.get("parentId") == stand and i.get("slotId") == "Stand1"), None)
     first = state()
     view = first.get("along") or {}
-    check("the page offers taking her along, with the head pack installed", view.get("open") and view.get("name") == along_rules["name"],
+    check("the page offers taking her along", view.get("open") and view.get("name") == along_rules["name"],
           json.dumps(view))
     refused = call("/companions/runs/start", {"companionId": companion, "type": "along"})
     check("with no kit she refuses, and nothing is asked", refused.get("status") == "ready" and refused.get("said") == first.get("blocker"),
@@ -195,8 +205,11 @@ def main():
     info, custom = bot.get("Info", {}), bot.get("Customization", {})
     check("a USEC PMC named Rhea", info.get("Nickname") == "Rhea" and info.get("Side") == "Usec" and info.get("Settings", {}).get("Role") == "pmcUSEC",
           f"{info.get('Nickname')} {info.get('Side')} {info.get('Settings', {}).get('Role')}")
-    check("her look from card.json: head, body, hands, feet, voice",
-          all(custom.get(k.capitalize()) == v for k, v in look.items()), json.dumps({k: custom.get(k.capitalize()) for k in look}))
+    stand_in = look.pop("standIn", None) or {}
+    masked = custom.get("Head") != look["head"]
+    expected = {**look, "head": stand_in.get("head")} if masked else look
+    check(f"her look from card.json: head{' (the stand-in, masked)' if masked else ''}, body, hands, feet, voice",
+          all(custom.get(k.capitalize()) == v for k, v in expected.items()), json.dumps({k: custom.get(k.capitalize()) for k in expected}))
     rules = json.loads((root / "runs.json").read_text(encoding="utf-8")).get("along", {})
     limb_health = rules.get("limbHealth", 0)
     head_health = rules.get("headHealth", 0)
@@ -211,8 +224,12 @@ def main():
     bot_eq = bot.get("Inventory", {}).get("equipment")
     worn = under(bot_items, bot_eq)
     player_ids = {i["_id"] for i in pmc()["Inventory"]["items"]}
-    check("she wears her kit, item for item", sorted(i["_tpl"] for i in worn) == sorted(i["_tpl"] for i in kit_before),
-          f"{len(worn)} on the bot, {len(kit_before)} in her kit")
+    covered = {i["slotId"] for i in kit_before if i.get("parentId") == equipment}
+    mask = {slot: stand_in[key] for slot, key in (("FaceCover", "faceCover"), ("Headwear", "headwear")) if masked and slot not in covered and stand_in.get(key)}
+    check("she wears her kit, item for item" + (", and what covers the stand-in head" if mask else ""),
+          sorted(i["_tpl"] for i in worn) == sorted([i["_tpl"] for i in kit_before] + list(mask.values()))
+          and all(any(i["_tpl"] == tpl and i.get("slotId") == slot and i.get("parentId") == bot_eq for i in worn) for slot, tpl in mask.items()),
+          f"{len(worn)} on the bot, {len(kit_before)} in her kit, {len(mask)} over her face")
     check("every item under a fresh id (none of the player's profile)", not ({i["_id"] for i in worn} & player_ids))
 
     # What the game would report: a med used up, rounds fired, the gun worn
@@ -257,6 +274,9 @@ def main():
     check("nothing of it is found in raid", not any((i.get("upd") or {}).get("SpawnedInSession") for i in after if i["_id"] not in kit_ids))
     page = state()
     last = page.get("last") or {}
+    if mask:
+        check("what covered her face isn't in her kit, nor in the report", not any(i["_tpl"] in mask.values() for i in after)
+              and not any(f["tpl"] in mask.values() for key in ("found", "used", "lost") for f in last.get(key) or []))
     check("she is home and ready, the report says she came along and walked out",
           page.get("status") == "ready" and page.get("pending") is None and last.get("type") == "along" and last.get("outcome") == "out"
           and last.get("line") in along_rules["lines"]["out"], f"{page.get('status')} {last.get('type')} {last.get('outcome')}: {last.get('line')}")
@@ -268,12 +288,7 @@ def main():
     check("no 'back from a run' bubble: she came home with the player", call("/companions/attention").get("kind") != "run")
 
     # A scene owed on a fresh save (the first meeting) is played out, so the raid's note can be answered
-    scene = call("/companions/chat/history", {"companionId": companion, "limit": 5}).get("scene")
-    for _ in range(40):
-        if not scene:
-            break
-        scene = call("/companions/scene/choose", {"companionId": companion, "sceneId": scene["sceneId"], "nodeId": scene["nodeId"],
-                                                   "choiceId": scene["choices"][0]["id"]}).get("scene")
+    play_scenes()
     notes = [m for m in call("/companions/chat/history", {"companionId": companion, "limit": 200})["messages"] if m["role"] == "event" and not m.get("divider")]
     raid_note = next((m for m in reversed(notes) if m["text"].startswith("Raid on Customs")), {})
     print(f"  note: {raid_note.get('text')}")
@@ -294,6 +309,26 @@ def main():
     page = state()
     check("she is home and ready", page.get("status") == "ready" and (page.get("last") or {}).get("type") == "along", page.get("status"))
 
+    # ---------- a raid that never ends ----------
+    print("\n== the game is closed in a raid with her; the next raid is a Scav run without her")
+    last_before = page.get("last")
+    call("/companions/runs/start", {"companionId": companion, "type": "along"})
+    start_raid()
+    got = call("/companions/along/profile", {"location": "bigmap", "scav": False})
+    check("she comes", got.get("along"))
+    call("/client/game/start")
+    check("the game started again: she is still asked along", state().get("pending") == "along")
+    server_id = start_raid(side="Savage")
+    scav = call("/companions/along/profile", {"location": "bigmap", "scav": True})
+    check("she isn't on the Scav run", not scav.get("along"))
+    check("raid end accepted by the server", end_raid(server_id))
+    page = state()
+    check("the Scav run's end doesn't count her as having been on it", page.get("pending") == "along" and page.get("last") == last_before,
+          f"pending {page.get('pending')}, last report at {(page.get('last') or {}).get('at')}")
+    check("her kit is still as she left with it", sorted((i["_id"], json.dumps(i.get("upd"), sort_keys=True)) for i in kit()) == before2)
+    call("/companions/runs/cancel", {"companionId": companion})
+    play_scenes()  # her first Scav run lines up the scene about Fence's man
+
     # ---------- 3. she goes down ----------
     print("\n== raid 3: she goes down and pulls out")
     call("/companions/runs/start", {"companionId": companion, "type": "along"})
@@ -310,6 +345,8 @@ def main():
     last = page.get("last") or {}
     check("she is benched, as after a hurt run", page.get("status") == "benched" and (page.get("injury") or {}).get("raidsLeft", 0) > 0,
           f"{page.get('status')}, {json.dumps(page.get('injury'))}")
+    if mask:
+        check("nothing of the mask after going down either", not any(i["_tpl"] in mask.values() for i in kit()))
     check("the report says she went down, with her line for it", last.get("outcome") == "withdrew" and last.get("injury")
           and last.get("line") in along_rules["lines"]["withdrew"], f"{last.get('outcome')} {last.get('injury')}: {last.get('line')}")
     benched = call("/companions/runs/start", {"companionId": companion, "type": "along"})
