@@ -131,6 +131,28 @@ internal static class Hostility
         }
     }
 
+    /// <summary>The player marked that bot: its whole squad and she are enemies from now on, whatever they were (their call).</summary>
+    internal static void MakeEnemies(BotOwner her, BotsGroup group, BotOwner marked)
+    {
+        var squad = marked?.BotsGroup;
+        var hers = group.BotGroupHostility?.InnerHostilityData?.EnemiesByPairLogic;
+        if (squad == null || hers == null || squad.Pointer == group.Pointer || PairId(her) is not { } herId)
+        {
+            return;
+        }
+
+        for (var i = 0; i < squad.MembersCount; i++)
+        {
+            var member = squad.Member(i)?.TryCast<BotOwner>();
+            if (member != null && !member.IsDead && PairId(member) is { } id)
+            {
+                hers.Add(id);
+            }
+        }
+
+        squad.BotGroupHostility?.InnerHostilityData?.EnemiesByPairLogic?.Add(herId);
+    }
+
     /// <summary>
     /// Someone she has no business shooting at: the player, Santa, and any bot whose group is after neither the player nor
     /// her. Asked each time, so one that turns on either of them is her enemy from then on.

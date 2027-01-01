@@ -15,11 +15,13 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 
 > **Status on SPT 5.0: being moved over.** The mod is complete on SPT 4.1. On 5.0 her story, her
 > trader, the AI chat, her loot runs, the hideout, travel and the road are in. **Rhea coming into
-> your raids is coming back in steps, and the first two are in**: asked along, she
+> your raids is coming back in steps, and the first three are in**: asked along, she
 > spawns beside you, follows you, fights your enemies and goes home with you. She fights as support:
 > near you, from where she has a shot, never running ahead. It needs the mod **BigBrain 2.0.0**, and
 > **SAIN 5.0** for her to fight well; without BigBrain she can't come. She wears her balaclava and cap, as in the hideout.
-> Giving her orders, patching each other up and the talks she has at some places aren't in yet.
+> You can give her orders (hold the mouse's back side button for the order wheel, tap it to mark an
+> enemy), treat each other's wounds, open her bag, have her search or pick things up, and patch her up
+> when she goes down. The talks she has at some places aren't in yet, and neither is **Where to?** on the wheel.
 > The scripts in `tools/` check the server on a real 5.0 one.
 
 ---

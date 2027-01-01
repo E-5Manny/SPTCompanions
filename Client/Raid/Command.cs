@@ -57,7 +57,8 @@ internal static class Command
     private const float WatchAtLeast = 5f;
     private const float HoldEndsAt = 80f;
     private const float WatchEndsAt = 40f;
-    private const float RegroupDone = 3f;
+    // Her path to a spot behind the player can end 3.6 m from them, so no nearer than this
+    private const float RegroupDone = 4f;
     private const float RegroupAtMost = 30f;
 
     internal static bool Holding => Current == Stance.Hold;
@@ -76,11 +77,13 @@ internal static class Command
         MarkerUntil = 0f;
         _marked = null;
         _markedSince = -100f;
+        _tellSainUntil = -1f;
         _arrived = false;
     }
 
     internal static void Tick()
     {
+        TellSain();
         var her = Along.Bot;
         var main = Along.Main;
         if (Current == Stance.Follow || her == null || main == null)
@@ -415,39 +418,19 @@ internal static class Command
 
         var place = target.Position;
         var distance = Vector3.Distance(main.Position, place);
-        var bot = Comfort.Common.Singleton<IBotGame>.Instance?.BotsController?.Bots?.BotOwners?
-            .FirstOrDefault(b => b != null && b.ProfileId == target.ProfileId);
+        var bot = target.IsAI ? target.AIData?.BotOwner : null;
         var role = target.Profile?.Info?.Settings?.Role;
-        var wasHers = bot != null ? Along.Has(group, bot) : group.Enemies.ContainsKey(target);
-        var wasTheirs = bot?.BotsGroup != null && Along.Has(bot.BotsGroup, her);
-
-        if (bot != null && bot.BotsGroup != null && bot.BotsGroup != group)
+        if (role == WildSpawnType.gifter)
         {
-            // The whole squad: each member hers, and her theirs
-            var squad = bot.BotsGroup;
-            for (var i = 0; i < squad.MembersCount; i++)
-            {
-                var member = squad.Member(i);
-                if (member != null && !member.IsDead && !Along.IsHer(member) && !Along.Has(group, member))
-                {
-                    group.AddEnemy(member, EBotEnemyCause.initial);
-                }
-            }
-
-            if (!Along.Has(squad, her))
-            {
-                squad.AddEnemy(her, EBotEnemyCause.initial);
-            }
-
-            Along.ShareEnemies(squad, "you marked them");
-        }
-        else if (bot == null && !group.Enemies.ContainsKey(target))
-        {
-            group.AddEnemy(target, EBotEnemyCause.initial);
+            Say("That's Santa. No.");
+            return;
         }
 
-        // The group's enemies reach her memory through the group; SAIN keeps a list of its own
-        var sain = SoftHooks.SainMark(her, target, place);
+        var wasHers = group.IsEnemy(target);
+        var wasTheirs = bot?.BotsGroup?.IsEnemy(her.GetPlayer) == true;
+        Hostility.MakeEnemies(her, group, bot);
+        _tellSainUntil = Time.time + 5f;
+        _nextTellSain = 0f;
 
         _marked = target;
         _markedAt = place;
@@ -457,7 +440,36 @@ internal static class Command
         Say($"Marked. {Along.Kind(role, target.Side)}, {metres} m.");
         Voice(EPhraseTrigger.OnFirstContact);
         CompanionsPlugin.Log.LogInfo($"{Tag}: mark: {role} {distance:0} m, {angle:0.0}° off your aim; hostile both ways now "
-                                     + $"(was: hers {wasHers}, theirs {wasTheirs}); {(sain ? "SAIN told" : "SAIN not told")}.");
+                                     + $"(was: hers {wasHers}, theirs {wasTheirs}).");
+    }
+
+    // SAIN takes an enemy only once the game's own rules call it one, which they look at a moment after the mark
+    private static float _tellSainUntil = -1f;
+    private static float _nextTellSain;
+
+    private static void TellSain()
+    {
+        if (Time.time > _tellSainUntil || Time.time < _nextTellSain)
+        {
+            return;
+        }
+
+        _nextTellSain = Time.time + 0.25f;
+        var her = Along.Bot;
+        if (her == null || _marked == null || Along.Group?.IsEnemy(_marked) != true)
+        {
+            return;
+        }
+
+        if (Sain.Mark(her, _marked, _markedAt))
+        {
+            CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN has your mark ({Time.time - _markedSince:0.0} s after it).");
+            _tellSainUntil = -1f;
+        }
+        else if (!Sain.TakesMarks)
+        {
+            _tellSainUntil = -1f;
+        }
     }
 
     private static void Hold(Vector3 spot, Vector3 facing)

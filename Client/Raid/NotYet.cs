@@ -8,6 +8,7 @@ namespace SPTCompanions.Client.Raid;
 // What her following asks of the parts that aren't back on SPT 5.0 yet, answered as if they weren't used. Each goes
 // away when its own file comes back into the build (see the project file).
 
+#if !RHEA_ORDERS
 /// <summary>Orders (Command.cs, step 3): until then she always just follows.</summary>
 internal static class Command
 {
@@ -27,6 +28,7 @@ internal static class Command
         return false;
     }
 }
+#endif
 
 /// <summary>Gaps in the bots' map (Crossings.cs, written for a map mod that no longer exists): until then only the game's own paths.</summary>
 internal static class Crossings

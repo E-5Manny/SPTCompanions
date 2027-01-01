@@ -25,7 +25,7 @@
         4  talks at places, with the raid paused                                 (RHEA_TALKS)
       The files of the steps still to come are as written for SPT 4.1 and left out of the build.
     -->
-    <RaidStep Condition="'$(RaidStep)' == ''">2</RaidStep>
+    <RaidStep Condition="'$(RaidStep)' == ''">3</RaidStep>
     <DefineConstants Condition="$(RaidStep) &gt;= 2">$(DefineConstants);RHEA_FIGHTS</DefineConstants>
     <DefineConstants Condition="$(RaidStep) &gt;= 3">$(DefineConstants);RHEA_ORDERS</DefineConstants>
     <DefineConstants Condition="$(RaidStep) &gt;= 4">$(DefineConstants);RHEA_TALKS</DefineConstants>
@@ -52,7 +52,7 @@
     <Compile Remove="Raid/Along.Fight.cs;Raid/AlongPatches.Fight.cs;Raid/Overwatch.cs;Raid/SainFight.cs" />
   </ItemGroup>
   <ItemGroup Condition="$(RaidStep) &lt; 3">
-    <Compile Remove="Raid/Along.PatchUp.cs;Raid/AlongPatches.PatchUp.cs;Raid/Command.cs;Raid/CommandWheel.cs;Raid/Support.cs;Raid/SupportPatches.cs;Raid/Tasks.cs;Raid/HealPanel.cs" />
+    <Compile Remove="Raid/Along.PatchUp.cs;Raid/Command.cs;Raid/CommandWheel.cs;Raid/Support.cs;Raid/SupportPatches.cs;Raid/Tasks.cs;Raid/HealPanel.cs" />
   </ItemGroup>
   <ItemGroup Condition="$(RaidStep) &lt; 4">
     <Compile Remove="Raid/Talk.cs;Raid/TalkBox.cs;Raid/TalkPause.cs;Raid/MapMarks.cs" />

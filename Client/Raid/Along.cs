@@ -77,6 +77,13 @@ internal static partial class Along
     private static Il2CppSystem.Threading.Tasks.Task _loading;
     private static Il2CppSystem.Threading.Tasks.Task _bringing;
     private static Profile _profile;
+
+    /// <summary>Her bot as the server answered it: what she is made from again when she is patched up.</summary>
+    private static JsonNode _answer;
+
+    // Patching her up (Along.PatchUp.cs): where she fell, while her bot is made again
+    private static bool _reviving;
+    private static Vector3? _backAt;
     private static AlongReportRequest _down;
     private static Corpse _corpse;
     private static bool _reported;
@@ -213,6 +220,13 @@ internal static partial class Along
         {
             CompanionsPlugin.Log.LogError($"{Tag}: couldn't bring her into the raid ({_step}): {ex}");
             _raid++;
+#if RHEA_ORDERS
+            if (_reviving)
+            {
+                StaysDown();
+                return;
+            }
+#endif
             Reset();
             _refusal = null;
         }
@@ -237,11 +251,17 @@ internal static partial class Along
 
         _botId = answer.BotId ?? (string)answer.Profile["_id"];
         _name = string.IsNullOrEmpty(answer.Nickname) ? "Rhea" : answer.Nickname;
+        _answer = answer.Profile;
         _profile = new Profile(answer.Profile.ToJsonString().ParseJsonTo<ProfileDescriptor>());
+        Load("she's coming");
+    }
+
+    private static void Load(string why)
+    {
         var paths = new Il2CppSystem.Collections.Generic.List<ResourceKey>(_profile.GetAllPrefabPaths(false));
         _loading = Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
             paths.Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(), Diz.Jobs.JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
-        CompanionsPlugin.Log.LogInfo($"{Tag}: she's coming; loading her look and kit ({paths.Count} thing(s)).");
+        CompanionsPlugin.Log.LogInfo($"{Tag}: {why}; loading her look and kit ({paths.Count} thing(s)).");
         Go(Step.Loading);
     }
 
@@ -266,7 +286,7 @@ internal static partial class Along
         ProfileId = _profile.Id;
         TracedOnce.Clear();
 
-        var position = Beside(Main);
+        var position = _backAt ?? Beside(Main);
         var zone = spawner.GetClosestZone(position, out _);
         var corePoint = NearestCorePoint(game.BotsController, position);
         _traceFrom = Time.time;
@@ -343,6 +363,13 @@ internal static partial class Along
 #endif
             CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is in the raid (bot {bot.ProfileId}, {bot.Profile.Info.Settings.Role}, "
                                          + $"{bot.Profile.Info.Settings.BotDifficulty}, a group of her own, {Took:0.0} s).");
+#if RHEA_ORDERS
+            if (_reviving)
+            {
+                BackUp(bot);
+                return;
+            }
+#endif
             EFT.Communications.NotificationManager.DisplayMessageNotification($"{_name} is with you.");
         }
         catch (Exception ex)
@@ -785,7 +812,14 @@ internal static partial class Along
         CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is down ({player.LastDamageType}); {_down.Items?.Count ?? 0} item(s) on her, "
                                      + $"{Kills} kill(s){(_corpse == null ? "; the game made no body" : "")}. "
                                      + $"Limbs: {string.Join(", ", _down.Limbs.Select(l => $"{l.Part} {l.Current:0}/{l.Max:0}"))}{By(player)}.");
+#if RHEA_ORDERS
+        Command.Reset();
+        EFT.Communications.NotificationManager.DisplayMessageNotification(_corpse == null
+            ? $"{_name} is down. She'll get herself home once the raid is over."
+            : $"{_name} is down. Patch her up with a med kit, or she'll get herself home once the raid is over.");
+#else
         EFT.Communications.NotificationManager.DisplayMessageNotification($"{_name} is down. She'll get herself home once the raid is over.");
+#endif
         if (_corpse != null)
         {
             return;
@@ -842,10 +876,16 @@ internal static partial class Along
             HitTrace();
             Watch();
             Hostility.Tick();
+            OffMap.Tick();
 #if RHEA_FIGHTS
             Callouts();
             CountHits();
             KeepAim();
+#endif
+#if RHEA_ORDERS
+            Command.Tick();
+            CommandWheel.Tick();
+            Support.Tick();
 #endif
             FightTrace();
             StateTrace();
@@ -1033,6 +1073,7 @@ internal static partial class Along
 
     private static void Reset()
     {
+        OffMap.Reset();
         _deadSince = -1f;
         _limbsKnown = false;
         _trailCount = 0;
@@ -1049,6 +1090,9 @@ internal static partial class Along
         _loading = null;
         _bringing = null;
         _profile = null;
+        _answer = null;
+        _reviving = false;
+        _backAt = null;
         ProfileId = null;
         Bot = null;
         Group = null;
@@ -1065,6 +1109,12 @@ internal static partial class Along
         ResetYourFight();
 #if RHEA_FIGHTS
         ResetFight();
+#endif
+#if RHEA_ORDERS
+        RecoverUntil = 0f;
+        Support.Reset();
+        Command.Reset();
+        CommandWheel.Close();
 #endif
     }
 }

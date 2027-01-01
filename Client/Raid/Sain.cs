@@ -98,6 +98,57 @@ internal static class Sain
         }
     }
 
+    private static bool _markLooked;
+    private static PropertyInfo _enemies;
+    private static MethodInfo _checkAdd;
+    private static PropertyInfo _knownPlaces;
+    private static MethodInfo _seenPlace;
+
+    /// <summary>False once SAIN's enemy list wasn't found: a mark then only makes the target her enemy.</summary>
+    internal static bool TakesMarks => !_markLooked || _seenPlace != null;
+
+    /// <summary>
+    /// The player's mark, for SAIN: the target in its list of her enemies with that place as her last sighting of it, so
+    /// her fight turns her toward it. False without SAIN, or when SAIN wouldn't take it.
+    /// </summary>
+    internal static bool Mark(BotOwner bot, IPlayer target, Vector3 place)
+    {
+        try
+        {
+            if (!_markLooked)
+            {
+                _markLooked = true;
+                var component = AccessTools.TypeByName("SAIN.Components.BotComponent");
+                _enemies = component == null ? null : AccessTools.Property(component, "EnemyController");
+                _checkAdd = _enemies == null ? null : AccessTools.Method(_enemies.PropertyType, "CheckAddEnemy", new[] { typeof(IPlayer) });
+                _knownPlaces = _checkAdd == null ? null : AccessTools.Property(_checkAdd.ReturnType, "KnownPlaces");
+                _seenPlace = _knownPlaces == null ? null : AccessTools.Method(_knownPlaces.PropertyType, "UpdateSeenPlace", new[] { typeof(Vector3), typeof(float) });
+                if (_seenPlace == null)
+                {
+                    CompanionsPlugin.Log.LogInfo($"{Tag}: SAIN's enemy list not found; a mark only makes the target her enemy.");
+                }
+            }
+
+            var sain = _seenPlace == null ? null : Of(bot);
+            var enemies = sain == null ? null : _enemies.GetValue(sain);
+            var known = enemies == null ? null : _checkAdd.Invoke(enemies, new object[] { target });
+            var where = known == null ? null : _knownPlaces.GetValue(known);
+            if (where == null)
+            {
+                return false;
+            }
+
+            _seenPlace.Invoke(where, new object[] { place, Time.time });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _seenPlace = null;
+            CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't tell SAIN about your mark: {ex.Message}");
+            return false;
+        }
+    }
+
     /// <summary>
     /// Clears SAIN's mark that one of its layers has her. A SAIN layer takes its mark back only when the brain asks it
     /// again, and the brain stops asking lower layers once a higher one (our catch-up, over its combat) is on. Left

@@ -176,11 +176,8 @@ public class CompanionsPlugin : BasePlugin
         }
 #endif
 #if RHEA_ORDERS
-        HookRaid(new Raid.AlongPatchUpPatch(), "patching her up");
         HookRaid(new Raid.SupportMenuOnHerPatch(), "the menu when you look at her");
-        HookRaid(new Raid.SupportSearchBodyPatch(), "having her search a body");
-        HookRaid(new Raid.SupportSearchContainerPatch(), "having her search a container");
-        HookRaid(new Raid.SupportHandsGuardPatch(), "keeping the gun in her hands hers");
+        HookRaid(new Raid.SupportMenusPatch(), "patching her up, and having her search or take something");
         HookRaid(new Raid.SupportHerGearSearchedPatch(), "her gear open to you, nothing hidden");
         HookRaid(new Raid.SupportHerGearKnownPatch(), "her gear known to you");
         HookRaid(new Raid.SupportHerContainersSearchedPatch(), "her containers searched");

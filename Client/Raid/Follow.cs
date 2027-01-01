@@ -108,6 +108,11 @@ CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join
             // Between the two: over the fighting (SAIN's at 20), so an enemy she can't see is watched for and not walked after
             BrainManager.AddCustomLayer(typeof(OverwatchLayer), brains, WatchPriority);
 #endif
+#if RHEA_ORDERS
+            // Over her following and SAIN's fighting, under SAIN's grenades and flashes; getting up is over everything
+            BrainManager.AddCustomLayer(typeof(TaskLayer), brains, WithSain ? 26 : 68);
+            BrainManager.AddCustomLayer(typeof(RecoverLayer), brains, 95);
+#endif
         }
 
         internal static string Logic(BotOwner bot) => BrainManager.GetActiveLogic(bot)?.GetType().Name ?? "none";
@@ -385,9 +390,21 @@ internal class FollowLogic : CustomLogic
     // can be; while they watch her, only after longer. Static, so a switch between her two follow layers keeps the count.
     private const float CutOffFrom = 4f;
     private const float CutOffShort = 2.5f;
-    private const float CutOffWait = 6f;
-    private const float CutOffWaitSeen = 20f;
+    private const float CutOffWait = 4f;
+    private const float CutOffWaitSeen = 12f;
     private static float _cutOffFrom = -1f;
+
+    // Near them with no way there, she goes as near as the map takes her. The game would send her by its own points
+    // about the map instead, wherever those are (46 m off and back, 2026-12-31). Further off that is still the best there is.
+    private const float NearestWithin = 40f;
+
+    // Going the long way round, or stuck on her way: she joins them too, once she is out of their sight this long
+    private const float RoundUnseen = 5f;
+    private const float StuckFor = 8f;
+    private const float StuckLeast = 1.5f;
+    private Vector3 _stuckPos;
+    private float _stuckAt;
+    private float _unseenFrom = -1f;
     private bool _routeShort;
     private float _shortBy;
 
@@ -407,6 +424,8 @@ internal class FollowLogic : CustomLogic
         _through.Clear();
         _waiting = false;
         _goingRound = false;
+        _stuckAt = Time.time;
+        _unseenFrom = -1f;
         _nextRoute = 0f;
         _nextBehind = -1f;
     }
@@ -461,6 +480,8 @@ internal class FollowLogic : CustomLogic
             _walking = true;
             _progressPos = BotOwner.Position;
             _progressAt = now;
+            _stuckPos = BotOwner.Position;
+            _stuckAt = now;
         }
 
         if ((BotOwner.Position - _progressPos).sqrMagnitude > 0.25f)
@@ -518,7 +539,7 @@ internal class FollowLogic : CustomLogic
         if (!Command.Holding)
         {
             Route(main, now);
-            if (CutOff(main, distance, now))
+            if (CutOff(main, distance, now) || LeftBehind(main, distance, now))
             {
                 return;
             }
@@ -543,6 +564,15 @@ internal class FollowLogic : CustomLogic
         }
 
         var target = Command.Holding ? Command.Spot : Behind(main);
+        if (!Command.Holding && _routeShort && distance < NearestWithin)
+        {
+            if (!NearestTo(target, out target))
+            {
+                // As near as she gets: she waits there, watching, until there is a way or she joins them
+                Hold(main);
+                return;
+            }
+        }
         if (now >= _nextPath || (target - _lastTarget).sqrMagnitude > 4f)
         {
             _nextPath = now + 2f;
@@ -765,14 +795,59 @@ internal class FollowLogic : CustomLogic
             return false;
         }
 
+        if (Join(main, now, $"cut off for {waited:0} s", seen))
+        {
+            return true;
+        }
+
+        _cutOffFrom = now;
+        return false;
+    }
+
+    /// <summary>
+    /// There is a way, but it is a long one round, or she has stopped getting anywhere on it: out of their sight for a
+    /// few seconds, she joins them instead.
+    /// </summary>
+    private bool LeftBehind(Player main, float distance, float now)
+    {
+        if ((BotOwner.Position - _stuckPos).sqrMagnitude > StuckLeast * StuckLeast || Doors.Busy(BotOwner))
+        {
+            _stuckPos = BotOwner.Position;
+            _stuckAt = now;
+        }
+
+        // Behind them is only a little further than the player, so this is measured to them
+        var round = _route > Mathf.Max(distance * RoundFactor, distance + RoundExtra);
+        var stuck = !_waiting && distance > Leave && now - _stuckAt > StuckFor;
+        if (_routeShort || !(round || stuck) || Along.SeenBy(main, BotOwner.GetPlayer))
+        {
+            _unseenFrom = -1f;
+            return false;
+        }
+
+        if (_unseenFrom < 0f)
+        {
+            _unseenFrom = now;
+        }
+
+        if (now - _unseenFrom < (round ? RoundUnseen : 1f))
+        {
+            return false;
+        }
+
+        _unseenFrom = now;
+        return Join(main, now, round ? $"the way to you is {_route:0} m round for {distance:0.0} m straight" : $"stuck for {now - _stuckAt:0} s", false);
+    }
+
+    /// <summary>She is put beside them; false when they stand where the bots' map doesn't reach (there she would only be set back).</summary>
+    private bool Join(Player main, float now, string why, bool seen)
+    {
         try
         {
-            // The player can stand where the bots' map doesn't reach; put there, she would only be set back
             if (!Along.TryBeside(main, out var to))
             {
-                _cutOffFrom = now;
-                Doors.Line(BotOwner, $"you're off the bots' map, with none of it within {Along.NearMap:0} m; she can't join you there "
-                    + $"({distance:0.0} m from you)", always: true);
+                Doors.Line(BotOwner, $"{why}, but you're off the bots' map, with none of it within {Along.NearMap:0} m; she can't join you there "
+                    + $"({Vector3.Distance(BotOwner.Position, main.Position):0.0} m from you)", always: true);
                 return false;
             }
 
@@ -780,23 +855,48 @@ internal class FollowLogic : CustomLogic
             BotOwner.Mover.Stop();
             BotOwner.Mover.Teleport(to);
             _cutOffFrom = -1f;
+            _unseenFrom = -1f;
             _routeShort = false;
+            _waiting = false;
+            _goingRound = false;
+            _route = -1f;
             _nextPath = 0f;
             _nextRoute = 0f;
             _through.Clear();
             _progressAt = now;
             _progressPos = to;
-            Doors.Line(BotOwner, $"cut off for {waited:0} s: she joins you ({Vector3.Distance(from, to):0.0} m, "
+            _stuckAt = now;
+            _stuckPos = to;
+            Doors.Line(BotOwner, $"{why}: she joins you ({Vector3.Distance(from, to):0.0} m, "
                 + $"{(seen ? "while you could see her" : "out of your sight")}), {Vector3.Distance(to, main.Position):0.0} m from you; "
                 + $"she is now {Vector3.Distance(BotOwner.Position, to):0.0} m from that spot", always: true);
             return true;
         }
         catch (Exception ex)
         {
-            _cutOffFrom = now;
             Along.TraceOnce($"couldn't bring her to you: {ex.Message}");
             return false;
         }
+    }
+
+    /// <summary>The end of the way as far as the map takes her toward a spot it doesn't reach; false when she is there, or it is no nearer.</summary>
+    private bool NearestTo(Vector3 target, out Vector3 end)
+    {
+        end = target;
+        if (!NavMesh.CalculatePath(BotOwner.Position, target, NavMesh.AllAreas, _routePath) || _routePath.status == NavMeshPathStatus.PathInvalid)
+        {
+            return false;
+        }
+
+        var corners = _routePath.corners;
+        if (corners.Length == 0)
+        {
+            return false;
+        }
+
+        end = corners[corners.Length - 1];
+        return Vector3.Distance(BotOwner.Position, end) > 1.5f
+            && Vector3.Distance(end, target) < Vector3.Distance(BotOwner.Position, target) - 1f;
     }
 
     /// <summary>

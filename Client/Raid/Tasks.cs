@@ -44,6 +44,10 @@ internal class TaskLogic : CustomLogic
     private Vector3 _treatFrom;
     private float _searchFor;
 
+    // Where she stands for a search: null until worked out, and she goes by the thing itself when there is no such place
+    private bool _spotSought;
+    private Vector3? _spot;
+
     public TaskLogic(BotOwner botOwner)
         : base(botOwner)
     {
@@ -68,6 +72,8 @@ internal class TaskLogic : CustomLogic
         _walkFrom = Time.time;
         _nextPath = 0f;
         _goalSet = false;
+        _spotSought = false;
+        _spot = null;
         Along.Trace($"her order starts: {order?.Kind}");
     }
 
@@ -85,7 +91,7 @@ internal class TaskLogic : CustomLogic
             Begin(order);
         }
 
-        SoftHooks.ReleaseSain(BotOwner);
+        Sain.Release(BotOwner);
         switch (order.Kind)
         {
             case Support.Kind.Heal:
@@ -96,9 +102,11 @@ internal class TaskLogic : CustomLogic
             case Support.Kind.Bag:
                 Bag(main);
                 break;
+#if RHEA_TALKS
             case Support.Kind.Talk:
                 ComeAndTalk(main);
                 break;
+#endif
             case Support.Kind.Search:
             case Support.Kind.Pickup:
                 Search(order, main);
@@ -158,6 +166,7 @@ internal class TaskLogic : CustomLogic
         }
     }
 
+#if RHEA_TALKS
     /// <summary>She comes over, lowers her gun and turns to the player; then the talk starts and the raid pauses.</summary>
     private void ComeAndTalk(Player main)
     {
@@ -201,9 +210,12 @@ internal class TaskLogic : CustomLogic
             Talk.SheIsHere();
         }
     }
+#endif
 
     private void Bag(Player main)
     {
+        // Her gun goes away while they are in her things: taken out of her hands it would leave them stuck
+        Support.HandsAway(BotOwner);
         BotOwner.Mover.Stop();
         BotOwner.Sprint(false);
         BotOwner.SetPose(1f);
@@ -239,17 +251,31 @@ internal class TaskLogic : CustomLogic
             return;
         }
 
-        var where = order.Where;
+        var where = order.Seen;
         var distance = Vector3.Distance(BotOwner.Position, where);
-        var flat = where - BotOwner.Position;
-        flat.y = 0f;
         if (_arrivedAt < 0f)
         {
-            // Close enough across the floor, or as close as she gets to something on a shelf or a desk
-            var there = flat.magnitude <= SearchReach || (distance <= SearchReachHigh && Time.time - _walkFrom > 4f && BotOwner.Mover.IsMoving == false);
+            if (!_spotSought)
+            {
+                _spotSought = true;
+                if (Reach.Spot(BotOwner, main, where, out var spot, out var why))
+                {
+                    _spot = spot;
+                }
+
+                CompanionsPlugin.Log.LogInfo($"Rhea in raid: {order.What}: " + (_spot == null ? $"no place to stand in front of it ({why}); she goes as near as she can."
+                    : $"she'll stand {Reach.Flat(spot - where):0.0} m from it, on your side by {Vector3.Angle(Level(main.Position - where), Level(spot - where)):0} degrees ({why})."));
+            }
+
+            // Close enough across the floor, or as close as she gets to something on a shelf or a desk; never through a wall
+            var near = Reach.Flat(where - BotOwner.Position) <= SearchReach
+                || (distance <= SearchReachHigh && Time.time - _walkFrom > 4f && BotOwner.Mover.IsMoving == false);
+            var there = _spot is { } at
+                ? Reach.Flat(at - BotOwner.Position) <= 0.5f && Mathf.Abs(at.y - BotOwner.Position.y) < 1f || near && Reach.Clear(BotOwner.Position, where)
+                : near;
             if (!there)
             {
-                if (!Walk(where, distance, order.What))
+                if (!Walk(_spot ?? where, distance, order.What))
                 {
                     EFT.Communications.NotificationManager.DisplayMessageNotification($"{Along.Name}: Can't get there.");
                     Support.Done("couldn't reach it");
@@ -274,7 +300,7 @@ internal class TaskLogic : CustomLogic
 
         BotOwner.Sprint(false);
         BotOwner.SetPose(0.3f);
-        BotOwner.Steering.LookToPoint(where + Vector3.up * 0.3f);
+        BotOwner.Steering.LookToPoint(where);
         if (Time.time - _arrivedAt >= _searchFor)
         {
             if (order.Kind == Support.Kind.Pickup)
@@ -288,6 +314,12 @@ internal class TaskLogic : CustomLogic
                 Support.Done("searched");
             }
         }
+    }
+
+    private static Vector3 Level(Vector3 v)
+    {
+        v.y = 0f;
+        return v;
     }
 
     /// <summary>Walks her toward a point; false when she has been at it too long without getting there.</summary>

@@ -5,6 +5,7 @@ using BepInEx.Configuration;
 using EFT;
 using EFT.InputSystem;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SPTCompanions.Client.Patches;
 using SPTCompanions.Client.UI;
 using TMPro;
@@ -120,7 +121,7 @@ internal static class CommandWheel
     };
 
     /// <summary>From the input patch: what the game must not do while the wheel is up.</summary>
-    internal static void Filter(List<ECommand> commands, float[] axes)
+    internal static void Filter(Il2CppSystem.Collections.Generic.List<ECommand> commands, Il2CppStructArray<float> axes)
     {
         if (axes != null && axes.Length > (int)EAxis.LookY)
         {
@@ -131,7 +132,13 @@ internal static class CommandWheel
             axes[(int)EAxis.LookY] = 0f;
         }
 
-        commands?.RemoveAll(Dropped.Contains);
+        for (var i = (commands?.Count ?? 0) - 1; i >= 0; i--)
+        {
+            if (Dropped.Contains(commands[i]))
+            {
+                commands.RemoveAt(i);
+            }
+        }
     }
 
     // BepInEx's own IsDown refuses while Shift is held (sprinting): read the main key alone unless modifiers are set
@@ -148,7 +155,9 @@ internal static class CommandWheel
         try
         {
             Marker();
+#if RHEA_TALKS
             GoalMarker();
+#endif
             var key = CompanionsPlugin.RaidWheelKey.Value;
             if (_mode == Mode.Closed)
             {
@@ -348,7 +357,12 @@ internal static class CommandWheel
 
         Set(MedsSlot, "Meds  ›", null, Icons.Heal, OpenMeds);
 
+#if RHEA_TALKS
         Set(WaySlot, "Where to?", Talk.WayRefusal(), Icons.Way, Talk.AskTheWay);
+#else
+        // Her places come back with her talks: until then this slice is a short way to her injectors
+        Set(WaySlot, "Stim me  ›", StimWhy(), Icons.Stim, OpenStims);
+#endif
 
         var bagWhy = distance > Support.BagReach ? $"she's {distance:0} m off: get closer" : Support.BagRefusal(distance);
         Set(6, "Open her bag", bagWhy, Icons.Bag, Support.OpenBag);
@@ -397,6 +411,14 @@ internal static class CommandWheel
             return;
         }
 
+#if !RHEA_TALKS
+        if (picked == WaySlot)
+        {
+            OpenStims();
+            return;
+        }
+#endif
+
         Close();
         give?.Invoke();
     }
@@ -425,10 +447,12 @@ internal static class CommandWheel
         }
 
         Set(1, $"Treat {Along.Name}", Support.TreatRefusal(), Icons.Heal, Support.TreatRhea);
-        var stimWhy = Support.StimRefusal() ?? (Along.Bot == null || Support.Stims(Along.Bot).Count == 0 ? "she has no injectors" : null);
-        Set(StimEntry, "Stim me  ›", stimWhy, Icons.Stim, OpenStims);
+        Set(StimEntry, "Stim me  ›", StimWhy(), Icons.Stim, OpenStims);
         _medsCount = 3;
     }
+
+    private static string StimWhy() =>
+        Support.StimRefusal() ?? (Along.Bot == null || Support.Stims(Along.Bot).Count == 0 ? "she has no injectors" : null);
 
     private static void GiveMed()
     {
@@ -441,7 +465,8 @@ internal static class CommandWheel
         var slot = Current[_picked];
         if (slot.Why != null)
         {
-            CompanionsPlugin.Log.LogInfo($"{Tag}: wheel: {slot.Label} not given ({slot.Why}).");
+            CompanionsPlugin.Log.LogInfo($"{Tag}: wheel: {slot.Label} not given ({slot.Why})."
+                + (slot.Label.StartsWith("Treat") && slot.Why.StartsWith("nothing") ? $" Meds: {Support.WhyNot(true)}." : ""));
             Close();
             return;
         }
@@ -613,6 +638,7 @@ internal static class CommandWheel
         }
     }
 
+#if RHEA_TALKS
     /// <summary>
     /// Over the place she wants to stop at, for a while after "Where to?": a diamond with the metres left. Off to a side,
     /// above or behind the player it sits at the edge of the screen on that side.
@@ -658,6 +684,7 @@ internal static class CommandWheel
         _goalText.text = $"{Vector3.Distance(place, main.Position):0} m";
         _goal.gameObject.SetActive(true);
     }
+#endif
 
     private static void Build()
     {

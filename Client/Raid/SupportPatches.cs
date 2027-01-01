@@ -44,134 +44,94 @@ public class SupportMenuOnHerPatch : ModulePatch
     }
 }
 
-/// <summary>"Have her search it" on a body's menu (not her own), "Have her take it" on something lying on the ground.</summary>
-public class SupportSearchBodyPatch : ModulePatch
+/// <summary>
+/// The menu of whatever the player looks at: "Patch her up" first on her own body, "Have her search it" on another's and
+/// on a container, "Have her take it" on something lying on the ground. On the game's one way in for all of them: its
+/// menus for each kind are copied into that on 5.0, so a patch on those never runs.
+/// </summary>
+public class SupportMenusPatch : ModulePatch
 {
     private static bool _sawBodyOnHer;
 
     protected override MethodBase GetTargetMethod() =>
-        AccessTools.Method(typeof(InteractionContextHelper), nameof(InteractionContextHelper.GetAvailableActions), new[] { typeof(GamePlayerOwner), typeof(LootItem) });
+        AccessTools.Method(typeof(InteractionContextHelper), nameof(InteractionContextHelper.GetAvailableActions), new[] { typeof(GamePlayerOwner), typeof(IInteractive) });
 
     [PatchPostfix]
-    public static void Postfix(GamePlayerOwner owner, LootItem lootItem, ref AvailableInteractionState __result)
+    public static void Postfix(GamePlayerOwner owner, IInteractive interactive, ref AvailableInteractionState __result)
     {
         try
         {
-            if (__result == null || !Along.Active || lootItem == null || owner?.Player == null)
+            if (!Along.Active || interactive == null || owner?.Player == null || !Along.IsMain(owner.Player))
             {
                 return;
             }
 
-            if (!(lootItem is Corpse body))
+            if (interactive.As<Corpse>() is { } body)
+            {
+                Body(owner.Player, body, ref __result);
+            }
+            else if (__result != null && interactive.As<LootItem>() is { } loose)
             {
                 // Something lying on the ground: she can pick it up
-                var why = Support.PickUpRefusal(lootItem);
-                if (why == "no")
+                var why = Support.PickUpRefusal(loose);
+                if (why != "no")
                 {
-                    return;
+                    Add(__result, $"Have {Along.Name} take it", why, () => Support.PickUp(loose));
                 }
-
-                __result.Actions.Add(new InteractionAction
-                {
-                    Name = why == null ? $"Have {Along.Name} take it" : $"Have {Along.Name} take it ({why})",
-                    Disabled = why != null,
-                    Action = () => Support.PickUp(lootItem),
-                });
-                return;
             }
-
-            if (Along.IsHerBody(body))
+            else if (__result != null && interactive.As<LootableContainer>() is { } container)
             {
-                return;
+                Add(__result, $"Have {Along.Name} search it", Support.SearchRefusal(container, null), () => Support.Search(container, null));
             }
-
-            // A body left on the object her living bot now wears (see Along.NoOldBody): not loot
-            if (Along.IsHer(body.GetComponent<Player>()))
-            {
-                __result = null;
-                if (!_sawBodyOnHer)
-                {
-                    _sawBodyOnHer = true;
-                    CompanionsPlugin.Log.LogWarning("Rhea in raid: you looked at her and the game saw a body; its menu is left out.");
-                }
-
-                return;
-            }
-
-            var refusal = Support.SearchRefusal(null, body);
-            if (refusal == "no")
-            {
-                return;
-            }
-
-            __result.Actions.Add(new InteractionAction
-            {
-                Name = refusal == null ? $"Have {Along.Name} search it" : $"Have {Along.Name} search it ({refusal})",
-                Disabled = refusal != null,
-                Action = () => Support.Search(null, body),
-            });
         }
         catch (Exception ex)
         {
-            CompanionsPlugin.Log.LogWarning($"Rhea in raid: a body's menu: {ex.Message}");
+            CompanionsPlugin.Log.LogWarning($"Rhea in raid: the menu of what you look at: {ex.Message}");
         }
     }
-}
 
-/// <summary>"Have her search it" on a container's menu, shut or open.</summary>
-public class SupportSearchContainerPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod() =>
-        AccessTools.Method(typeof(InteractionContextHelper), nameof(InteractionContextHelper.GetAvailableActions), new[] { typeof(GamePlayerOwner), typeof(LootableContainer) });
-
-    [PatchPostfix]
-    public static void Postfix(GamePlayerOwner owner, LootableContainer container, ref AvailableInteractionState __result)
+    private static void Body(Player player, Corpse body, ref AvailableInteractionState state)
     {
-        try
+        if (Along.IsHerBody(body))
         {
-            if (__result == null || !Along.Active || container == null || owner?.Player == null)
+            var kit = Along.FindKit(player);
+            state ??= new AvailableInteractionState();
+            Add(state, $"Patch {Along.Name} up", kit == null ? "you need a med kit" : null, () => Along.PatchUp(player), first: true);
+            return;
+        }
+
+        // A body left on the object her living bot now wears (see Along.NoOldBody): not loot
+        if (Along.IsHer(body.GetComponent<Player>()))
+        {
+            state = null;
+            if (!_sawBodyOnHer)
             {
-                return;
+                _sawBodyOnHer = true;
+                CompanionsPlugin.Log.LogWarning("Rhea in raid: you looked at her and the game saw a body; its menu is left out.");
             }
 
-            var refusal = Support.SearchRefusal(container, null);
-            __result.Actions ??= new System.Collections.Generic.List<InteractionAction>();
-            __result.Actions.Add(new InteractionAction
-            {
-                Name = refusal == null ? $"Have {Along.Name} search it" : $"Have {Along.Name} search it ({refusal})",
-                Disabled = refusal != null,
-                Action = () => Support.Search(container, null),
-            });
+            return;
         }
-        catch (Exception ex)
+
+        var refusal = Support.SearchRefusal(null, body);
+        if (state != null && refusal != "no")
         {
-            CompanionsPlugin.Log.LogWarning($"Rhea in raid: a container's menu: {ex.Message}");
+            Add(state, $"Have {Along.Name} search it", refusal, () => Support.Search(null, body));
         }
     }
-}
 
-/// <summary>While her bag is open: the gun in her hands, and what is on it, can't be taken.</summary>
-public class SupportHandsGuardPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod() =>
-        AccessTools.Method(typeof(ItemController), nameof(ItemController.CheckItemAction), new[] { typeof(Item), typeof(ItemAddress) });
-
-    [PatchPrefix]
-    public static bool Prefix(ItemController __instance, Item item, ref Option __result)
+    private static void Add(AvailableInteractionState state, string name, string refusal, Action action, bool first = false)
     {
-        try
+        state.Actions ??= new Il2CppSystem.Collections.Generic.List<InteractionAction>();
+        var entry = new InteractionAction { Name = refusal == null ? name : $"{name} ({refusal})", Disabled = refusal != null, Action = action };
+        if (first)
         {
-            if (!Along.Active || !Support.InHerHands(__instance, item))
-            {
-                return true;
-            }
-
-            __result = new PlayerIsBusyError(item, item);
-            return false;
+            state.Actions.Insert(0, entry);
+            state.InitSelected();
         }
-        catch
+        else
         {
-            return true;
+            state.Actions.Add(entry);
         }
     }
 }
