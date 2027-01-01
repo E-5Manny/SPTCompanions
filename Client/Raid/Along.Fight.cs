@@ -111,7 +111,8 @@ internal static partial class Along
 
     /// <summary>
     /// Her hits, for the log: the enemy she is after losing health at once with her as the last to hurt them. Looked at five
-    /// times a second, so two rounds of a burst can count as one.
+    /// times a second, so two rounds of a burst can count as one. A round stopped by armour costs a few points, so little
+    /// counts too; the round that kills is counted by <see cref="Killed"/>.
     /// </summary>
     private static void CountHits()
     {
@@ -122,14 +123,14 @@ internal static partial class Along
 
         _nextHitCheck = Time.time + 0.2f;
         var enemy = Bot.Memory?.GoalEnemy?.Person?.TryCast<Player>();
-        if (enemy == null || enemy.HealthController == null)
+        if (enemy == null || enemy.HealthController == null || !enemy.HealthController.IsAlive)
         {
             _hitId = null;
             return;
         }
 
         var health = enemy.HealthController.GetBodyPartHealth(EBodyPart.Common, true).Current;
-        if (enemy.ProfileId == _hitId && _hitHealth - health >= 5f && IsHer(enemy.LastAggressor))
+        if (enemy.ProfileId == _hitId && _hitHealth - health >= 1f && IsHer(enemy.LastAggressor))
         {
             Hits++;
             if (CompanionsPlugin.RaidTrace.Value)
@@ -140,6 +141,14 @@ internal static partial class Along
 
         _hitId = enemy.ProfileId;
         _hitHealth = health;
+    }
+
+    /// <summary>She put somebody down: a kill, and the hit that made it.</summary>
+    internal static void Killed()
+    {
+        Kills++;
+        Hits++;
+        _hitId = null;
     }
 
     private static void ResetFight()

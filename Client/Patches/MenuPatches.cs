@@ -279,7 +279,11 @@ public class InputBlockPatch : ModulePatch
             commands?.Clear();
             if (axes != null)
             {
-                System.Array.Clear(axes, 0, axes.Length);
+                // One by one: handed over as an array of ours it would be a copy
+                for (var i = 0; i < axes.Length; i++)
+                {
+                    axes[i] = 0f;
+                }
             }
         }
 #endif

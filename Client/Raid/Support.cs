@@ -2166,7 +2166,7 @@ internal static class Support
 #if RHEA_TALKS
         if (Raid.Talk.Offered)
         {
-            state.Actions.Add(new InteractionAction { Name = $"Talk to {Along.Name}", Disabled = false, Action = Raid.Talk.Start });
+            state.Actions.Add(new InteractionAction { Name = $"Talk to {Along.Name}", Disabled = false, Action = new Action(Raid.Talk.Start) });
         }
 #endif
 

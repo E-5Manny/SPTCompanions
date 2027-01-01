@@ -184,7 +184,7 @@ public class CompanionsPlugin : BasePlugin
         HookRaid(new Raid.SupportHerGearExaminedPatch(), "her gear examined");
 #endif
 #if RHEA_TALKS
-        Raid.MapMarks.Hook(new HarmonyLib.Harmony(Guid + ".map"));
+        Raid.MapMarks.Hook();
         Raid.TalkPause.Hooked = HookRaid(new Raid.TalkPauseUpdatePatch(), "pausing the raid while you talk")
                                 & HookRaid(new Raid.TalkPauseFixedPatch(), "pausing the raid while you talk (physics)");
         HookRaid(new Raid.TalkPauseBotsPatch(), "pausing the bots while you talk");
@@ -265,7 +265,17 @@ public class Heart : MonoBehaviour
     private void Update() => Run(CompanionsPlugin.Tick);
 
     // After the game's animators
-    private void LateUpdate() => Run(World.HideoutRhea.LateTick);
+    private void LateUpdate() => Run(LateTick);
+
+    [HideFromIl2Cpp]
+    private static void LateTick()
+    {
+#if RHEA_TALKS
+        // The keepalive's answer is taken after everything's Update: set right here, nothing that counts time sees it
+        Raid.TalkPause.KeepClock();
+#endif
+        World.HideoutRhea.LateTick();
+    }
 
     [HideFromIl2Cpp]
     private void Run(Action tick)

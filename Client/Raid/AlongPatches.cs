@@ -32,7 +32,7 @@ public class AlongKilledPatch : ModulePatch
 
             if (Along.IsHer(aggressor))
             {
-                Along.Kills++;
+                Along.Killed();
                 if (CompanionsPlugin.RaidTrace.Value)
                 {
                     CompanionsPlugin.Log.LogInfo($"Rhea in raid: she put down a {__instance.Profile?.Info?.Settings?.Role} ({Along.Kills} so far).");

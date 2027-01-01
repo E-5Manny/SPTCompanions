@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
 using System.Reflection;
+using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using SPTCompanions.Client.UI;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SPTCompanions.Client.Raid;
@@ -25,10 +27,9 @@ internal static class MapMarks
     private static bool _failed;
 
     /// <summary>From the plugin's start: that mod is loaded by then (a soft dependency).</summary>
-    internal static void Hook(Harmony harmony)
+    internal static void Hook()
     {
-        var quests = AccessTools.TypeByName("DynamicMaps.Utils.QuestUtils");
-        if (quests == null)
+        if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(MapGuid, out var map) || map.Instance == null)
         {
             CompanionsPlugin.Log.LogInfo($"{Tag}: Dynamic Maps isn't loaded; her spots are only told and marked on screen.");
             return;
@@ -36,14 +37,7 @@ internal static class MapMarks
 
         try
         {
-            var provider = AccessTools.TypeByName("DynamicMaps.QuestMarkerProvider") ?? throw new MissingMemberException("QuestMarkerProvider");
-            _mark = AccessTools.TypeByName("DynamicMaps.Data.MapMarkerDef") ?? throw new MissingMemberException("MapMarkerDef");
-            _toMap = AccessTools.Method(AccessTools.TypeByName("DynamicMaps.Utils.MathUtils"), "ConvertToMapPosition", new[] { typeof(Vector3) })
-                     ?? throw new MissingMethodException("ConvertToMapPosition");
-            _refresh = AccessTools.Method(provider, "RefreshMarkers") ?? throw new MissingMethodException("RefreshMarkers");
-            var marks = AccessTools.Method(quests, "GetMarkerDefsForPlayer") ?? throw new MissingMethodException("GetMarkerDefsForPlayer");
-            harmony.Patch(_refresh, prefix: new HarmonyMethod(AccessTools.Method(typeof(MapMarks), nameof(RefreshPrefix))));
-            harmony.Patch(marks, postfix: new HarmonyMethod(AccessTools.Method(typeof(MapMarks), nameof(MarksPostfix))));
+            Hook(map.Instance.GetType().Assembly);
             CompanionsPlugin.Log.LogInfo($"{Tag}: Dynamic Maps found; the places she wants to stop at are marked on it.");
         }
         catch (Exception ex)
@@ -52,6 +46,21 @@ internal static class MapMarks
             CompanionsPlugin.Log.LogWarning($"{Tag}: Dynamic Maps has changed, so her spots aren't on its map: {(ex.InnerException ?? ex).Message}");
         }
     }
+
+    internal static void Hook(Assembly maps)
+    {
+        Type Of(string name) => maps.GetType(name) ?? throw new MissingMemberException(name);
+        _mark = Of("DynamicMaps.Data.MapMarkerDef");
+        _toMap = AccessTools.Method(Of("DynamicMaps.Utils.MathUtils"), "ConvertToMapPosition", new[] { typeof(Vector3) })
+                 ?? throw new MissingMethodException("ConvertToMapPosition");
+        _refresh = AccessTools.Method(Of("DynamicMaps.QuestMarkerProvider"), "RefreshMarkers") ?? throw new MissingMethodException("RefreshMarkers");
+        Marks = AccessTools.Method(Of("DynamicMaps.Utils.QuestUtils"), "GetMarkerDefsForPlayer") ?? throw new MissingMethodException("GetMarkerDefsForPlayer");
+        new MapMarksRefreshPatch().Enable();
+        new MapMarksListPatch().Enable();
+    }
+
+    internal static MethodInfo Refresh => _refresh;
+    internal static MethodInfo Marks { get; private set; }
 
     /// <summary>Where she wants to go has changed: the map draws its quest marks again, hers among them.</summary>
     internal static void Changed()
@@ -72,12 +81,12 @@ internal static class MapMarks
         }
     }
 
-    private static void RefreshPrefix(object __instance) => _provider = __instance;
+    internal static void Drawn(object provider) => _provider = provider;
 
-    private static void MarksPostfix(object __result)
+    internal static void Add(object marks)
     {
         var spots = Talk.OnMap;
-        if (_failed || spots.Count == 0 || __result is not IList list || list.IsReadOnly)
+        if (_failed || spots.Count == 0 || marks is not IList list || list.IsReadOnly)
         {
             return;
         }
@@ -111,4 +120,22 @@ internal static class MapMarks
 
     private static void Set(object mark, string name, object value) =>
         (AccessTools.Property(_mark, name) ?? throw new MissingMemberException(name)).SetValue(mark, value);
+}
+
+/// <summary>Which of its objects draws the quest marks, kept so it can be asked to draw them again.</summary>
+public class MapMarksRefreshPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => MapMarks.Refresh;
+
+    [PatchPrefix]
+    public static void Prefix(object __instance) => MapMarks.Drawn(__instance);
+}
+
+/// <summary>The list of quest marks for the map, with hers added.</summary>
+public class MapMarksListPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => MapMarks.Marks;
+
+    [PatchPostfix]
+    public static void Postfix(object __result) => MapMarks.Add(__result);
 }

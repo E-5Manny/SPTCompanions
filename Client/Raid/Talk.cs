@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using EFT;
 using EFT.CameraControl;
 using EFT.UI;
@@ -43,7 +44,9 @@ internal static class Talk
     }
 
     private static State _state = State.Idle;
-    private static int _raid;
+
+    // The server's answers still to come, looked at each frame: what follows touches the game, so it runs from here
+    private static readonly List<(Task Task, Action Then)> Waiting = new List<(Task, Action)>();
     private static bool _asked;
     private static bool _answered;
     private static float _askAt;
@@ -66,8 +69,7 @@ internal static class Talk
     private static float _whyUntil;
     private static string _whyLogged;
 
-    // The game's own HUD and Dynamic Maps' minimap (a canvas of its own), out of sight while they talk
-    private const string MinimapCanvas = "DynamicMapsRaidCanvas";
+    // The game's own HUD, and whatever other mods draw over the screen (a minimap, a radar), out of sight while they talk
     private static readonly List<KeyValuePair<CanvasGroup, float>> Hidden = new List<KeyValuePair<CanvasGroup, float>>();
 
     // The camera on her face
@@ -78,6 +80,15 @@ internal static class Talk
     private static Vector3 _keptPosition;
     private static Quaternion _keptRotation;
     private static bool _moved;
+
+    // The player's own head, gear and gun. The camera is at arm's length from her, which can be inside the player's head:
+    // in third person that is drawn, glasses and all. Out of the picture only while it is drawn, as the camera is moved
+    private static readonly List<Renderer> You = new List<Renderer>();
+    private static readonly List<Renderer> Unseen = new List<Renderer>();
+
+    // Kept: taking a callback off again needs the very one that was put on
+    private static readonly Camera.CameraCallback Before = (Action<Camera>)BeforeDrawing;
+    private static readonly Camera.CameraCallback After = (Action<Camera>)AfterDrawing;
 
     /// <summary>The raid is paused and the box is up: the player's input is hers.</summary>
     internal static bool BlocksInput => _state == State.Speaking || _state == State.Sending;
@@ -99,6 +110,7 @@ internal static class Talk
     {
         try
         {
+            Answers();
             Run();
             MarkOnMap();
         }
@@ -108,6 +120,33 @@ internal static class Talk
             Leave("an error");
             _live = false;
             _due.Clear();
+        }
+    }
+
+    private static void When<T>(Task<T> task, Action<T> then, Action<Exception> failed) =>
+        Waiting.Add((task, () =>
+        {
+            if (task.IsFaulted || task.IsCanceled)
+            {
+                failed(task.Exception?.GetBaseException() ?? new OperationCanceledException());
+            }
+            else
+            {
+                then(task.Result);
+            }
+        }));
+
+    private static void Answers()
+    {
+        for (var i = 0; i < Waiting.Count; i++)
+        {
+            if (Waiting[i].Task.IsCompleted)
+            {
+                var then = Waiting[i].Then;
+                Waiting.RemoveAt(i);
+                then();
+                return;
+            }
         }
     }
 
@@ -138,6 +177,12 @@ internal static class Talk
             }
 
             return;
+        }
+
+        if (_askAt < 0f)
+        {
+            // She has only just come in: a moment before she says where she wants to go
+            _askAt = Time.time + 15f;
         }
 
         if (!_asked && Time.time >= _askAt)
@@ -223,7 +268,7 @@ internal static class Talk
     }
 
     /// <summary>What she has for this raid. Asked once she is in it, and again after each scene.</summary>
-    private static async void Ask()
+    private static void Ask()
     {
         _asked = true;
         if (!TalkPause.Hooked)
@@ -232,15 +277,8 @@ internal static class Talk
             return;
         }
 
-        var raid = _raid;
-        try
+        When(CompanionApi.RaidScenes(), answer =>
         {
-            var answer = await CompanionApi.RaidScenes();
-            if (raid != _raid)
-            {
-                return;
-            }
-
             _answered = true;
             _companionId = answer.CompanionId;
             _due = answer.Scenes.Where(s => Marked(s.Spot)).ToList();
@@ -248,14 +286,19 @@ internal static class Talk
             {
                 Announced.Add(scene.Id);
                 CompanionsPlugin.Log.LogInfo($"{Tag}: she has the scene {scene.Id} here, at {scene.Spot.Label} "
-                                             + $"({scene.Spot.X:0.0}, {scene.Spot.Y:0.0}, {scene.Spot.Z:0.0}){(scene.Resume ? ", left half-way" : "")}.");
+                                             + $"({scene.Spot.X.Value:0.0}, {scene.Spot.Y.Value:0.0}, {scene.Spot.Z.Value:0.0}){(scene.Resume ? ", left half-way" : "")}.");
                 Tell($"{Along.Name} wants to stop at {scene.Spot.Label}.{HowToAsk}");
             }
-        }
-        catch (Exception ex)
+
+            if (_due.Count == 0)
+            {
+                CompanionsPlugin.Log.LogInfo($"{Tag}: she has no place to talk about on this map now.");
+            }
+        }, ex =>
         {
+            _answered = true;
             CompanionsPlugin.Log.LogWarning($"{Tag}: couldn't ask for her scenes: {ex.Message}");
-        }
+        });
     }
 
     private static bool Marked(SceneSpot spot) => spot?.X != null && spot.Y != null && spot.Z != null;
@@ -398,7 +441,7 @@ internal static class Talk
     }
 
     /// <summary>From her order: she stands in front of the player. The scene starts, or goes on.</summary>
-    internal static async void SheIsHere()
+    internal static void SheIsHere()
     {
         if (_state != State.Coming)
         {
@@ -419,15 +462,8 @@ internal static class Talk
         }
 
         _state = State.Opening;
-        var raid = _raid;
-        try
+        When(CompanionApi.RaidSceneBegin(scene.Id), answer =>
         {
-            var answer = await CompanionApi.RaidSceneBegin(scene.Id);
-            if (raid != _raid)
-            {
-                return;
-            }
-
             _due.Remove(scene);
             _live = true;
             _where = scene.Spot;
@@ -437,16 +473,12 @@ internal static class Talk
             {
                 Open();
             }
-        }
-        catch (Exception ex)
+        }, ex =>
         {
-            if (raid == _raid)
-            {
-                CompanionsPlugin.Log.LogWarning($"{Tag}: the scene couldn't start: {ex.Message}");
-                _due.Remove(scene);
-                CallOff(null);
-            }
-        }
+            CompanionsPlugin.Log.LogWarning($"{Tag}: the scene couldn't start: {ex.Message}");
+            _due.Remove(scene);
+            CallOff(null);
+        });
     }
 
     /// <summary>Before it began: she drops it and goes back to what she was doing.</summary>
@@ -524,10 +556,10 @@ internal static class Talk
     internal static void Reset()
     {
         Leave("the raid is over");
-        _raid++;
+        Waiting.Clear();
         _asked = false;
         _answered = false;
-        _askAt = Time.time + 15f;
+        _askAt = -1f;
         Goal = null;
         GoalUntil = 0f;
         Marks.Clear();
@@ -662,19 +694,12 @@ internal static class Talk
         Draw();
     }
 
-    private static async void Choose(int index)
+    private static void Choose(int index)
     {
         _state = State.Sending;
         TalkBox.Pick(index);
-        var raid = _raid;
-        try
+        When(CompanionApi.ChooseReply(_companionId, _replies, _replies.Choices[index].Id), answer =>
         {
-            var answer = await CompanionApi.ChooseReply(_companionId, _replies, _replies.Choices[index].Id);
-            if (raid != _raid)
-            {
-                return;
-            }
-
             _picked = 0;
             Pages.Clear();
             // A page of nothing in front, so moving on checks where her next line belongs
@@ -685,19 +710,15 @@ internal static class Talk
                 _state = State.Speaking;
                 Next();
             }
-        }
-        catch (Exception ex)
+        }, ex =>
         {
-            if (raid == _raid)
-            {
-                CompanionsPlugin.Log.LogWarning($"{Tag}: your reply didn't go through: {ex.Message}");
-                Leave("the reply didn't go through");
-                Tell("Your reply didn't go through. The rest is in her chat.");
-                _live = false;
-                Pages.Clear();
-                _replies = null;
-            }
-        }
+            CompanionsPlugin.Log.LogWarning($"{Tag}: your reply didn't go through: {ex.Message}");
+            Leave("the reply didn't go through");
+            Tell("Your reply didn't go through. The rest is in her chat.");
+            _live = false;
+            Pages.Clear();
+            _replies = null;
+        });
     }
 
     // ---------- the camera ----------
@@ -730,8 +751,18 @@ internal static class Talk
             _fov = camera.fieldOfView;
             _camera = true;
             _moved = false;
-            Camera.onPreCull += BeforeDrawing;
-            Camera.onPostRender += AfterDrawing;
+            You.Clear();
+            Unseen.Clear();
+            foreach (var part in main.gameObject.GetComponentsInChildren<Renderer>())
+            {
+                You.Add(part);
+            }
+
+            var apart = main.PlayerBones.Head.position - head;
+            apart.y = 0f;
+            CompanionsPlugin.Log.LogInfo($"{Tag}: the camera is {distance:0.00} m from her face, your head {apart.magnitude:0.00} m; {You.Count} part(s) of you left out of the picture.");
+            Camera.onPreCull += Before;
+            Camera.onPostRender += After;
         }
     }
 
@@ -764,7 +795,14 @@ internal static class Talk
         {
             var screen = CommonUI.Instance?.EftBattleUIScreen;
             HideUi(screen != null ? screen.gameObject : null);
-            HideUi(GameObject.Find(MinimapCanvas));
+            foreach (var canvas in UnityEngine.Object.FindObjectsOfType<Canvas>())
+            {
+                // Ours are all under something called Companions...
+                if (canvas.isRootCanvas && canvas.renderMode != RenderMode.WorldSpace && !canvas.transform.root.name.StartsWith("Companions"))
+                {
+                    HideUi(canvas.gameObject);
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -810,14 +848,18 @@ internal static class Talk
         }
 
         _camera = false;
-        Camera.onPreCull -= BeforeDrawing;
-        Camera.onPostRender -= AfterDrawing;
+        Camera.onPreCull -= Before;
+        Camera.onPostRender -= After;
         var camera = CameraManager.Instance?.Camera;
         if (camera != null)
         {
             Restore(camera);
             camera.fieldOfView = _fov;
         }
+
+        // Also with the camera gone
+        ShowYou();
+        You.Clear();
     }
 
     // Only while it is drawn: the game's own code finds the camera where it left it
@@ -831,8 +873,11 @@ internal static class Talk
                 _keptRotation = camera.transform.rotation;
             }
 
+            // Last of all before it is drawn: a mod with a camera of its own (Third Person Overhaul) has placed it by now
             camera.transform.SetPositionAndRotation(_eye, _look);
+            camera.fieldOfView = FaceFov;
             _moved = true;
+            HideYou();
         }
     }
 
@@ -850,6 +895,38 @@ internal static class Talk
         {
             camera.transform.SetPositionAndRotation(_keptPosition, _keptRotation);
             _moved = false;
+            ShowYou();
         }
+    }
+
+    private static void HideYou()
+    {
+        if (Unseen.Count > 0)
+        {
+            return;
+        }
+
+        foreach (var part in You)
+        {
+            // Left alone when something else has hidden it already
+            if (part != null && !part.forceRenderingOff)
+            {
+                part.forceRenderingOff = true;
+                Unseen.Add(part);
+            }
+        }
+    }
+
+    private static void ShowYou()
+    {
+        foreach (var part in Unseen)
+        {
+            if (part != null)
+            {
+                part.forceRenderingOff = false;
+            }
+        }
+
+        Unseen.Clear();
     }
 }

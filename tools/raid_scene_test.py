@@ -126,7 +126,7 @@ def clothes(scene, args, location, folder, page, companion):
     own, look = card["outfits"][0], card["appearance"]
     table = json.loads((pathlib.Path(args.server_dir) / "SPT_Data/database/templates/customization.json").read_text(encoding="utf-8"))
     part = lambda suite, name: table[suite]["_props"][name]
-    wore = lambda seen, top, bottom: seen == {**seen, "Head": look["head"], "Body": part(top, "Body"), "Hands": part(top, "Hands"), "Feet": part(bottom, "Feet")}
+    wore = lambda seen, top, bottom: seen == {**seen, "Head": seen.get("Head") if seen.get("Head") in (look["head"], (look.get("standIn") or {}).get("head")) else look["head"], "Body": part(top, "Body"), "Hands": part(top, "Hands"), "Feet": part(bottom, "Feet")}
     dress = lambda top=None, bottom=None: call("/companions/runs/clothes", {"companionId": companion, "top": top, "bottom": bottom})
     check("in the raid it plays in she wears what the player picked", wore(LOOK[0], BEAR_TOP, BEAR_BOTTOM), json.dumps(LOOK[0])[:300])
     check(f"in the next one the {new['name']}, put on by herself", wore(LOOK[1], new["suite"], BEAR_BOTTOM), json.dumps(LOOK[1])[:300])

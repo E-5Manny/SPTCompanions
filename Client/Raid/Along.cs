@@ -864,6 +864,15 @@ internal static partial class Along
             return;
         }
 
+#if RHEA_TALKS
+        if (_step == Step.In && Talk.BlocksInput)
+        {
+            // The raid stands still while they talk: nothing else of hers runs
+            Talk.Tick();
+            return;
+        }
+#endif
+
         Come();
         if (_step != Step.In)
         {
@@ -886,6 +895,9 @@ internal static partial class Along
             Command.Tick();
             CommandWheel.Tick();
             Support.Tick();
+#endif
+#if RHEA_TALKS
+            Talk.Tick();
 #endif
             FightTrace();
             StateTrace();
@@ -1073,6 +1085,10 @@ internal static partial class Along
 
     private static void Reset()
     {
+#if RHEA_TALKS
+        // First: it lets go of the pause and of the camera
+        Talk.Reset();
+#endif
         OffMap.Reset();
         _deadSince = -1f;
         _limbsKnown = false;

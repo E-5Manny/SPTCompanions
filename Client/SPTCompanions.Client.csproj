@@ -25,7 +25,7 @@
         4  talks at places, with the raid paused                                 (RHEA_TALKS)
       The files of the steps still to come are as written for SPT 4.1 and left out of the build.
     -->
-    <RaidStep Condition="'$(RaidStep)' == ''">3</RaidStep>
+    <RaidStep Condition="'$(RaidStep)' == ''">4</RaidStep>
     <DefineConstants Condition="$(RaidStep) &gt;= 2">$(DefineConstants);RHEA_FIGHTS</DefineConstants>
     <DefineConstants Condition="$(RaidStep) &gt;= 3">$(DefineConstants);RHEA_ORDERS</DefineConstants>
     <DefineConstants Condition="$(RaidStep) &gt;= 4">$(DefineConstants);RHEA_TALKS</DefineConstants>
