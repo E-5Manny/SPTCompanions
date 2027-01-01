@@ -72,14 +72,16 @@ internal class OverwatchLayer : CustomLayer
             return false;
         }
 
+        if (Command.Watching && Follow.WatchPlace(BotOwner, out _, out _, out var someone) && !someone)
+        {
+            OverwatchLogic.Pushing = false;
+            why = HitLately() ? "she's been hit or is under fire; SAIN's cover"
+                : $"you told her to watch a spot {Vector3.Distance(Along.Main.Position, Command.Spot):0} m from you";
+            return !HitLately();
+        }
+
         if (!Follow.KnowsEnemy(BotOwner, KnownFor, out var place, out var age))
         {
-            if (Command.Watching)
-            {
-                why = $"you told her to watch a spot {Vector3.Distance(Along.Main.Position, Command.Spot):0} m from you";
-                return !HitLately();
-            }
-
             why = "no enemy known";
             return false;
         }
@@ -134,6 +136,8 @@ internal class OverwatchLogic : CustomLogic
     private const int RingDirections = 12;
     private const float MaxFromPlayer = 15f;
     private const float RunFrom = 10f;
+    // Watching a spot she walks to her post with her eyes on it, and runs only when she is this far off
+    private const float WatchRunFrom = 18f;
 
     // While the player pushes: beside them, level or behind, never nearer the enemy than they are
     internal static bool Pushing;
@@ -144,6 +148,10 @@ internal class OverwatchLogic : CustomLogic
     private Vector3 _post;
     // Watching a real enemy's place, not only a spot the player pointed at
     private bool _real = true;
+    // An enemy she knows of while she watches a spot: her post is never in front of the player toward them
+    private bool _knows;
+    private Vector3 _known;
+    private float _nextWatchLine;
     private bool _hasPost;
     private bool _clear;
     private bool _crouch;
@@ -180,13 +188,15 @@ internal class OverwatchLogic : CustomLogic
             return;
         }
 
+        var turned = _hasPost && real != _real;
         _real = real;
+        _knows = Follow.KnowsEnemy(BotOwner, 30f, out _known, out _);
 
         Sain.Release(BotOwner);
         var now = Time.time;
         var pushing = Pushing && real;
         var moved = pushing ? 6f : 25f;
-        if (!_hasPost || pushing != _pickedPushing || now >= _nextPick || (main.Position - _pickedAt).sqrMagnitude > moved
+        if (!_hasPost || turned || pushing != _pickedPushing || now >= _nextPick || (main.Position - _pickedAt).sqrMagnitude > moved
             || (enemy - _pickedFor).sqrMagnitude > 25f)
         {
             _pickedPushing = pushing;
@@ -195,7 +205,8 @@ internal class OverwatchLogic : CustomLogic
             _nextPath = 0f;
         }
 
-        var look = Follow.LookOut(BotOwner, enemy + Vector3.up * 1.2f);
+        var look = Follow.EyesOn(BotOwner, enemy, real);
+        WatchLine(enemy);
         var away = Vector3.Distance(BotOwner.Position, _post);
         if (away > 1f)
         {
@@ -220,7 +231,7 @@ internal class OverwatchLogic : CustomLogic
                 Crossings.GoTo(BotOwner, _post, 0.8f);
             }
 
-            var run = away > (pushing ? PushRunFrom : RunFrom);
+            var run = away > (pushing ? PushRunFrom : real ? RunFrom : WatchRunFrom);
             Crossings.Walk(BotOwner, run);
             if (run)
             {
@@ -254,12 +265,13 @@ internal class OverwatchLogic : CustomLogic
     /// </summary>
     // An open post (nothing solid in front) only against an enemy this near
     private const float OpenWithin = 50f;
+    private const float KeepWithin = 10f;
 
     private void Pick(Player main, Vector3 enemy)
     {
         _pickedFor = enemy;
         _pickedAt = main.Position;
-        var target = enemy + Vector3.up * 1.2f;
+        var target = _real ? enemy + Vector3.up * 1.2f : Command.SpotEyes;
         if (!NavMesh.SamplePosition(main.Position, out var mine, 2f, NavMesh.AllAreas))
         {
             _post = BotOwner.Position;
@@ -270,6 +282,18 @@ internal class OverwatchLogic : CustomLogic
         }
 
         var here = BotOwner.Position;
+        // Told to watch, a post that still sees the spot is kept while the player is near: changing it every few seconds
+        // she was on the move, and looking elsewhere, as much as she was watching (2027-01-01)
+        if (!_real && _hasPost && _clear && Vector3.Distance(_post, main.Position) <= KeepWithin
+            && Mathf.Abs(_post.y - mine.position.y) <= 1f && !(_knows && Along.IsAhead(_post, _known, NotAhead)))
+        {
+            _crouch = Sees(_post, 1.1f, target, out _);
+            if (_crouch || Sees(_post, 1.5f, target, out _))
+            {
+                return;
+            }
+        }
+
         var pushing = _pickedPushing;
         var rings = pushing ? PushRings : Rings;
         var maxFrom = pushing ? PushMaxFromPlayer : MaxFromPlayer;
@@ -301,11 +325,17 @@ internal class OverwatchLogic : CustomLogic
                 return;
             }
 
+            if (!_real && _knows && Along.IsAhead(spot, _known, NotAhead))
+            {
+                return;
+            }
+
             var crouch = Sees(spot, 1.1f, target, out var reach);
             var stand = crouch || Sees(spot, 1.5f, target, out reach);
             if (!stand)
             {
-                if (!stays && reach > bestReach)
+                // For a spot she can't see from anywhere, only a clearly longer view is worth the walk
+                if (!stays && reach > (_real ? bestReach : bestReach * 1.25f + 3f))
                 {
                     bestReach = reach;
                     bestPartial = spot;
@@ -370,6 +400,25 @@ internal class OverwatchLogic : CustomLogic
             : (bestPartial - here).sqrMagnitude < 0.01f ? "no clear line; she stays where she is" : "no clear line; back beside you");
     }
 
+    /// <summary>For the log, while she watches a spot: where her eyes are against it.</summary>
+    private void WatchLine(Vector3 spot)
+    {
+        if (_real || !CompanionsPlugin.RaidTrace.Value || Time.time < _nextWatchLine)
+        {
+            return;
+        }
+
+        // Once she has had time to turn to it, then now and again
+        var first = Time.time - Command.Since < 2f;
+        _nextWatchLine = Time.time + (first ? 2f : 8f);
+        if (!first)
+        {
+            CompanionsPlugin.Log.LogInfo($"Rhea in raid: she watches your spot, {Vector3.Distance(BotOwner.Position, spot):0} m from her, looking "
+                + $"{Vector3.Angle(BotOwner.LookDirection, Command.SpotEyes - (BotOwner.Position + Vector3.up * 1.5f)):0}° off it, "
+                + $"{Vector3.Distance(BotOwner.Position, _post):0.0} m from her post{(_clear ? "" : ", which doesn't see it")}{(_knows ? "; she knows of an enemy and keeps to your spot" : "")}.");
+        }
+    }
+
     // How much nearer the enemy than the player a post may be when they aren't pushing: hardly at all
     private const float NotAhead = 1.5f;
 
@@ -427,8 +476,10 @@ internal class OverwatchLogic : CustomLogic
     /// A clear line from that eye height at the spot to the target, and how far the view gets when not. A hit near
     /// the place (the enemy's own cover, the building they are in) counts as clear: 1.5 m, or 6% of the way when far.
     /// </summary>
-    private static bool Sees(Vector3 spot, float height, Vector3 target, out float reach)
+    private bool Sees(Vector3 spot, float height, Vector3 target, out float reach)
     {
+        // A spot the player pointed at counts as seen through what they pointed through: a fence, a bush
+        int solid = _real ? Physics.DefaultRaycastLayers : LayersMaskController.HighPolyWithTerrainMask;
         var eye = spot + Vector3.up * height;
         var toward = target - eye;
         var length = toward.magnitude;
@@ -438,7 +489,7 @@ internal class OverwatchLogic : CustomLogic
             return true;
         }
 
-        if (Physics.Raycast(eye, toward / length, out var hit, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(eye, toward / length, out var hit, length, solid, QueryTriggerInteraction.Ignore))
         {
             reach = hit.distance;
             return hit.distance >= length - Mathf.Max(1.5f, length * 0.06f);

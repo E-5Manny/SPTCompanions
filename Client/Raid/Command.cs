@@ -36,6 +36,13 @@ internal static class Command
 
     // Where the player stood when they told her to watch: a watch ends once they have moved on from there
     private static Vector3 _orderedFrom;
+
+    /// <summary>Watching: where her eyes go, the spot itself on a wall or in a window, chest height over open ground.</summary>
+    internal static Vector3 SpotEyes { get; private set; }
+
+    /// <summary>The player marked an enemy after telling her to watch: their latest word.</summary>
+    internal static bool MarkedSince => _markedSince > Since && Time.time - _markedSince <= MarkFresh;
+
     private static bool _arrived;
 
     // A marker on screen at a Go there / Watch there spot, for a few seconds after the order
@@ -54,6 +61,7 @@ internal static class Command
 
     internal const float GoAtMost = 60f;
     internal const float AimFar = 150f;
+    private const float WatchFar = 300f;
     private const float WatchAtLeast = 5f;
     private const float HoldEndsAt = 80f;
     private const float WatchEndsAt = 40f;
@@ -238,16 +246,32 @@ internal static class Command
         CompanionsPlugin.Log.LogInfo($"{Tag}: order: Go there, {Vector3.Distance(spot, main.Position):0} m from you (path {route:0} m).");
     }
 
-    internal static string WatchRefusal(out Vector3 point)
+    internal static string WatchRefusal(out Vector3 point) => WatchRefusal(out point, out _, out _);
+
+    private static string WatchRefusal(out Vector3 point, out bool ground, out string on)
     {
         point = default;
+        ground = false;
+        on = "";
         var main = Along.Main;
         if (Along.Bot == null || main == null)
         {
             return "she can't";
         }
 
-        if (!Aim(main, AimFar, out point))
+        // What stops a bullet first: pointing at a house through a fence or a bush, the house is meant
+        if (Physics.Raycast(View.Aim(main), out var hit, WatchFar, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore))
+        {
+            point = hit.point;
+            ground = hit.normal.y > 0.6f;
+            on = hit.collider != null ? hit.collider.name : "";
+        }
+        else if (Aim(main, WatchFar, out point))
+        {
+            ground = true;
+            on = "something a bullet goes through";
+        }
+        else
         {
             return "point at something";
         }
@@ -259,7 +283,7 @@ internal static class Command
     internal static void WatchThere()
     {
         var main = Along.Main;
-        if (WatchRefusal(out var point) != null || main == null)
+        if (WatchRefusal(out var point, out var ground, out var on) != null || main == null)
         {
             Say("Watch what? Point at it.");
             return;
@@ -267,12 +291,14 @@ internal static class Command
 
         Current = Stance.Watch;
         Spot = point;
+        SpotEyes = ground ? point + Vector3.up * 1.2f : point;
         Since = Time.time;
         _orderedFrom = main.Position;
         Pin(point, red: false);
         Say("Eyes on it.");
         Voice(EPhraseTrigger.Covering);
-        CompanionsPlugin.Log.LogInfo($"{Tag}: order: Watch there, {Vector3.Distance(point, main.Position):0} m from you.");
+        CompanionsPlugin.Log.LogInfo($"{Tag}: order: Watch there, {Vector3.Distance(point, main.Position):0} m from you, on {(ground ? "the ground" : "a side")} ({on}); "
+                                     + $"{(View.ThirdPerson(main) ? $"third person, {Vector3.Angle(main.InteractionRay.direction, point - main.InteractionRay.origin):0.0}° off the reaching ray" : "first person")}.");
     }
 
     internal static void FollowMe()
@@ -346,7 +372,7 @@ internal static class Command
             return "she can't";
         }
 
-        var ray = main.InteractionRay;
+        var ray = View.Aim(main);
         var mask = LayerMask.GetMask("HighPolyCollider", "Terrain");
         foreach (var someone in world.AllAlivePlayersList)
         {
@@ -494,7 +520,7 @@ internal static class Command
         point = default;
         try
         {
-            var ray = main.InteractionRay;
+            var ray = View.Aim(main);
             foreach (var hit in Physics.RaycastAll(ray, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
             {
                 if (hit.collider.GetComponentInParent<Player>() is { } someone && (someone == main || Along.IsHer(someone)))

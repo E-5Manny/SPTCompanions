@@ -19,6 +19,9 @@ internal static class Command
     internal static bool Watching => false;
     internal static bool Regrouping => false;
     internal static Vector3 Spot => default;
+    internal static Vector3 SpotEyes => default;
+    internal static bool MarkedSince => false;
+    internal static float Since => 0f;
     internal static Vector3 Facing => Vector3.forward;
 
     internal static bool FreshMark(out Vector3 place, out float age)

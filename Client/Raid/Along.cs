@@ -364,6 +364,7 @@ internal static partial class Along
             CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is in the raid (bot {bot.ProfileId}, {bot.Profile.Info.Settings.Role}, "
                                          + $"{bot.Profile.Info.Settings.BotDifficulty}, a group of her own, {Took:0.0} s).");
 #if RHEA_ORDERS
+            View.Start();
             if (_reviving)
             {
                 BackUp(bot);
@@ -1127,6 +1128,7 @@ internal static partial class Along
         ResetFight();
 #endif
 #if RHEA_ORDERS
+        View.Stop();
         RecoverUntil = 0f;
         Support.Reset();
         Command.Reset();

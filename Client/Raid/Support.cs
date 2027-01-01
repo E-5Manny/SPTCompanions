@@ -1662,7 +1662,7 @@ internal static class Support
         {
             try
             {
-                var ray = main.InteractionRay;
+                var ray = View.Aim(main);
                 foreach (var hit in Physics.RaycastAll(ray, SearchFrom, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
                 {
                     if (hit.collider.GetComponentInParent<Player>() is { } someone && (someone == main || Along.IsHer(someone)))

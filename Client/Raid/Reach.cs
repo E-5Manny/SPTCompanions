@@ -26,7 +26,7 @@ internal static class Reach
         }
 
         // Its own side is in the way, or something it stands in: what they point at, else what the eye meets first
-        if (Physics.Raycast(main.InteractionRay, out var aimed, 40f, mask) && Vector3.Distance(aimed.point, thing) < 2.2f)
+        if (Physics.Raycast(View.Aim(main), out var aimed, 40f, mask) && Vector3.Distance(aimed.point, thing) < 2.2f)
         {
             return aimed.point + aimed.normal * 0.08f;
         }

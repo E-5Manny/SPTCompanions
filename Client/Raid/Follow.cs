@@ -65,13 +65,21 @@ CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join
         CompanionsPlugin.Log.LogWarning($"Rhea in raid: she won't come on raids: {why}.");
     }
 
+    private static float _sawAt = -100f;
+
     /// <summary>She has an enemy in sight right now (SAIN keeps the game's goal enemy up to date).</summary>
     internal static bool SeesEnemy(BotOwner bot)
     {
         try
         {
             var enemy = bot?.Memory?.GoalEnemy;
-            return enemy != null && enemy.IsVisible;
+            if (enemy == null || !enemy.IsVisible)
+            {
+                return false;
+            }
+
+            _sawAt = Time.time;
+            return true;
         }
         catch
         {
@@ -148,26 +156,31 @@ CompanionsPlugin.Log.LogInfo($"Rhea in raid: follow layers added to {string.Join
     }
 
     /// <summary>
-    /// What overwatch keeps her eyes on: an enemy she knows of (within 30 s), or else the spot the player told her to
-    /// watch. <paramref name="enemy"/> says which.
+    /// What overwatch keeps her eyes on: the spot the player told her to watch, or else an enemy she knows of (within
+    /// 30 s). <paramref name="enemy"/> says which. Told to watch, she used to turn to any enemy she had only heard of, or
+    /// the one the player was shooting at, so in a fight the order did nothing (2027-01-01). Now only one she saw herself
+    /// a moment ago, or one the player marked after the order, comes before the spot.
     /// </summary>
     internal static bool WatchPlace(BotOwner bot, out Vector3 place, out float age, out bool enemy)
     {
         enemy = KnowsEnemy(bot, 30f, out place, out age);
-        if (enemy)
+        if (!Command.Watching || (enemy && (Time.time - _sawAt < SawFor || Command.MarkedSince)))
         {
-            return true;
+            return enemy;
         }
 
-        if (Command.Watching)
-        {
-            place = Command.Spot;
-            age = 0f;
-            return true;
-        }
-
-        return false;
+        enemy = false;
+        place = Command.Spot;
+        age = 0f;
+        return true;
     }
+
+    // One who ducked out of her sight this recently still has her eyes
+    private const float SawFor = 6f;
+
+    /// <summary>Where to point her eyes for what <see cref="WatchPlace"/> gave: an enemy's chest, or the very spot the player pointed at.</summary>
+    internal static Vector3 EyesOn(BotOwner bot, Vector3 place, bool enemy) =>
+        LookOut(bot, enemy ? place + Vector3.up * 1.2f : Command.SpotEyes);
 
     /// <summary>
     /// Where to point her eyes and gun to watch a place: along the direction to it, well out (20 m at least), and not
@@ -312,7 +325,8 @@ internal class CatchUpLayer : CustomLayer
         _leash = !known && (_leash ? distance > LeashTo : distance > LeashAt);
         // The player pulling back from a fight takes her with them: in the Scav base the user fell back inside
         // and she stayed out in the snow, crouched, taking a sniper's rounds
-        _back = knows && Along.PlayerFallsBack(place) && (_back ? distance > BackTo : distance > BackAt);
+        // (told to watch a spot she keeps near them anyway, with her eyes on it)
+        _back = knows && !Command.Watching && Along.PlayerFallsBack(place) && (_back ? distance > BackTo : distance > BackAt);
         return _far || _leash || _back;
     }
 
@@ -622,9 +636,9 @@ internal class FollowLogic : CustomLogic
     /// <summary>Where the fight is, if there is one: an enemy she knows of (the player's target before one she has only heard), else the way the player is shooting.</summary>
     private bool Fight(float within, out Vector3 look)
     {
-        if (Follow.WatchPlace(BotOwner, out var place, out var age, out _) && age <= within)
+        if (Follow.WatchPlace(BotOwner, out var place, out var age, out var enemy) && age <= within)
         {
-            look = Follow.LookOut(BotOwner, place + Vector3.up * 1.2f);
+            look = Follow.EyesOn(BotOwner, place, enemy);
             return true;
         }
 
