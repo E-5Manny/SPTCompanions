@@ -62,6 +62,8 @@
   -->
   <ItemGroup>
     <Content Remove="db\**\*" />
+    <!-- Her head's bundle and its manifest: packed by build.ps1 / build.sh, together or not at all -->
+    <Content Remove="bundles.json;bundles\**\*" />
     <None Include="db\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

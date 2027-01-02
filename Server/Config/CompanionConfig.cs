@@ -87,7 +87,7 @@ public record CompanionConfig
 
     /// <summary>
     /// Taking her along: once loot runs are open she can come on your next raid from home, as a friendly
-    /// bot in her kit. Needs DLC - COD Head Pack 1 (her head) and the game client's part of this mod.
+    /// bot in her kit. Needs BigBrain and the game client's part of this mod.
     /// Off hides the choice.
     /// </summary>
     [JsonPropertyName("enableRaidCompanion")]

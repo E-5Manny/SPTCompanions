@@ -1,0 +1,12 @@
+{
+  "manifest": [
+    {
+      "key": "heads/mw4_valen_default_head_eft_head.bundle",
+      "dependencyKeys": [
+        "shaders",
+        "cubemaps",
+        "assets/commonassets/physics/physicsmaterials.bundle"
+      ]
+    }
+  ]
+}

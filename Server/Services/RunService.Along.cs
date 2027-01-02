@@ -442,7 +442,7 @@ public partial class RunService
     }
 
     /// <summary>
-    /// While her own head isn't installed, one of the game's is under a mask: what her kit leaves uncovered is covered for
+    /// Without her own head (its bundle isn't in the mod's folder), one of the game's is under a mask: what her kit leaves uncovered is covered for
     /// the raid. Noted by id, so it never comes home in her kit.
     /// </summary>
     private void Mask(List<Item> items, string equipment, string slot, string? tpl, AlongRaid raid)
@@ -533,7 +533,7 @@ public partial class RunService
 
         if (!Known(look.Head) && !Known(look.StandIn?.Head))
         {
-            return "Her head isn't installed: she needs the mod DLC - COD Head Pack 1.";
+            return "Her head isn't installed: put this mod's whole folder back in the server's user/mods.";
         }
 
         foreach (var (part, id) in new[] { ("body", look.Body), ("hands", look.Hands), ("feet", look.Feet) })

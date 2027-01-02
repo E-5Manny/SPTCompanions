@@ -1,6 +1,18 @@
 # Third-party notices
 
-Rhea Companion uses code from VisitAPI. Its source repository also holds a copy of BigBrain, to build against.
+Rhea Companion uses code from VisitAPI, and its download holds a character head by TRAPPUSS. Its source repository also
+holds a copy of BigBrain, to build against.
+
+## Rhea's head, from DLC - COD Head Pack 1
+
+https://github.com/trappuss/SPT-Mods-Release, by TRAPPUSS.
+
+`bundles/heads/mw4_valen_default_head_eft_head.bundle` is the "Valen" head of that pack, unchanged. TRAPPUSS gave
+permission on 30 December 2026 for this mod to include that one head while the pack has no version for SPT 5.0. Once it
+has one, this copy goes and the pack is required instead.
+
+It is not under this mod's licence, and the permission is for this mod only: ask TRAPPUSS before using or sharing the
+head anywhere else. The character model it was made from belongs to Activision (Call of Duty).
 
 ## VisitAPI
 

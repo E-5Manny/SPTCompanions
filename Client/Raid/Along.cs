@@ -84,6 +84,14 @@ internal static partial class Along
     // Patching her up (Along.PatchUp.cs): where she fell, while her bot is made again
     private static bool _reviving;
     private static Vector3? _backAt;
+
+    // Where she was put as she came in, and until when it is watched that she stays near it
+    private const float PutWatch = 10f;
+    private const float PutSlack = 25f;
+    private static Vector3 _putAt;
+    private static float _putUntil = -1f;
+    private static float _nextPlace;
+    private static bool _waitsForMap;
     private static AlongReportRequest _down;
     private static Corpse _corpse;
     private static bool _reported;
@@ -282,24 +290,82 @@ internal static partial class Along
             return;
         }
 
+        // Never off the bots' map: the game puts a bot that stands there somewhere else, 185 m away on Interchange
+        if (Time.time < _nextPlace)
+        {
+            return;
+        }
+
+        if (!Place(out var position))
+        {
+            _nextPlace = Time.time + 0.5f;
+            if (!_waitsForMap)
+            {
+                _waitsForMap = true;
+                CompanionsPlugin.Log.LogInfo($"{Tag}: you came in at {Main.Position} on {_world.LocationId}, with none of the bots' map within {NearMap:0} m; "
+                                             + "she comes in once you reach it.");
+                EFT.Communications.NotificationManager.DisplayMessageNotification($"{_name} catches up with you further in.");
+            }
+
+            return;
+        }
+
         var raid = _raid;
         ProfileId = _profile.Id;
         TracedOnce.Clear();
-
-        var position = _backAt ?? Beside(Main);
+        _putAt = position;
         var zone = spawner.GetClosestZone(position, out _);
         var corePoint = NearestCorePoint(game.BotsController, position);
         _traceFrom = Time.time;
         _traceUntil = CompanionsPlugin.RaidTrace.Value ? Time.time + 30f : -1f;
         _nextLook = Time.time + 1f;
         CompanionsPlugin.Log.LogInfo($"{Tag}: bringing {_name} in on {_world.LocationId}, {Vector3.Distance(position, Main.Position):0.0} m from you "
-                                     + $"(zone {zone?.name}, core point {corePoint}).");
+                                     + $"at {position}{(_waitsForMap ? $", after {Took:0} s off the bots' map" : "")} (zone {zone?.name}, core point {corePoint}).");
 
         _makeGroup = new Func<BotOwner, BotZone, BotSpawnBossAndGroupParams, BotsGroup>((bot, botZone, _) => MakeGroup(spawner, bot, botZone));
         _spawned = new Action<BotOwner>(bot => Spawned(spawner, bot, raid));
         Go(Step.Bringing);
         _bringing = creator.ActivateBot(_profile, new PositionNote(position, corePoint, false), zone, new BotSpawnBossAndGroupParams(),
             _makeGroup, _spawned, Il2CppSystem.Threading.CancellationToken.None);
+    }
+
+    /// <summary>Where she is put: on the bots' map, beside the player, or where she fell when she gets back up. False when there is none near.</summary>
+    private static bool Place(out Vector3 position)
+    {
+        if (_backAt is { } fell)
+        {
+            if (NavMesh.SamplePosition(fell, out var near, NearMap, NavMesh.AllAreas) && Mathf.Abs(near.position.y - fell.y) < 3f)
+            {
+                position = near.position;
+                return true;
+            }
+        }
+
+        return TryBeside(Main, out position);
+    }
+
+    /// <summary>
+    /// Her first seconds in: if the game has moved her far from where she was put, and from the player, she is put
+    /// beside them again. Once: the log says from where to where.
+    /// </summary>
+    private static void KeepPut()
+    {
+        if (Time.time > _putUntil || Bot == null || Bot.IsDead || IsDown)
+        {
+            return;
+        }
+
+        var at = Bot.Position;
+        if (Vector3.Distance(at, _putAt) < PutSlack || Vector3.Distance(at, Main.Position) < PutSlack || !TryBeside(Main, out var to))
+        {
+            return;
+        }
+
+        _putUntil = -1f;
+        Bot.Mover.Stop();
+        Bot.Mover.Teleport(to);
+        CompanionsPlugin.Log.LogWarning($"{Tag}: the game moved her {Vector3.Distance(at, _putAt):0} m, from {_putAt} to {at} (zone {Bot.BotsGroup?.BotZone?.name}); "
+                                        + $"put back beside you, now {Vector3.Distance(Bot.Position, Main.Position):0.0} m from you.");
     }
 
     /// <summary>A group of her own, as the spawner makes one for a boss: no other bot joins it. The player is its ally from the start.</summary>
@@ -342,6 +408,7 @@ internal static partial class Along
             }
 
             Bot = bot;
+            _putUntil = Time.time + PutWatch;
             Go(Step.In);
 
             // What the spawner does for its own bots, so its count and its despawn stay right
@@ -363,6 +430,7 @@ internal static partial class Along
 #endif
             CompanionsPlugin.Log.LogInfo($"{Tag}: {_name} is in the raid (bot {bot.ProfileId}, {bot.Profile.Info.Settings.Role}, "
                                          + $"{bot.Profile.Info.Settings.BotDifficulty}, a group of her own, {Took:0.0} s).");
+            World.HeadCheck.Log(Tag, bot.GetPlayer.PlayerBody);
 #if RHEA_ORDERS
             View.Start();
             if (_reviving)
@@ -885,6 +953,7 @@ internal static partial class Along
             TrackPlayer();
             HitTrace();
             Watch();
+            KeepPut();
             Hostility.Tick();
             OffMap.Tick();
 #if RHEA_FIGHTS
@@ -1110,6 +1179,9 @@ internal static partial class Along
         _answer = null;
         _reviving = false;
         _backAt = null;
+        _putUntil = -1f;
+        _nextPlace = 0f;
+        _waitsForMap = false;
         ProfileId = null;
         Bot = null;
         Group = null;

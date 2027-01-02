@@ -620,11 +620,13 @@ def check_appearance(appearance, problems, notes, game=None):
             continue
         modded = None
         if folder and mods.is_dir():
-            for path in sorted(mods.glob(f"*/db/{folder}/*.json")):
+            # This mod's own first (Server/db), then what other mods declare
+            own = pathlib.Path(__file__).resolve().parent.parent / "Server" / "db" / folder
+            for path in sorted(own.glob("*.json")) + sorted(mods.glob(f"*/db/{folder}/*.json")):
                 declared = load(path) or {}
                 if tpl in declared:
                     name = (declared[tpl].get("locales") or {}).get("en") or declared[tpl].get("name") or tpl
-                    modded = f"{key} {name} ({path.relative_to(mods).parts[0]})"
+                    modded = f"{key} {name} ({'this mod' if path.is_relative_to(own) else path.relative_to(mods).parts[0]})"
                     break
         if modded:
             found.append(modded)

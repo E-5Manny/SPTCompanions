@@ -38,6 +38,15 @@ mkdir -p "$SERVER_OUT" "$CLIENT_OUT"
 cp "$ROOT/Server/bin/Release/$MOD_FOLDER/SPTCompanions.Server.dll" "$SERVER_OUT/"
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
 cp -r "$ROOT/Server/db" "$SERVER_OUT/"
+# Her own head, which isn't in the repository. The manifest only goes with it: naming a bundle that isn't there is an error
+HEAD="heads/mw4_valen_default_head_eft_head.bundle"
+if [[ -f "$ROOT/Server/bundles/$HEAD" ]]; then
+  mkdir -p "$SERVER_OUT/bundles/heads"
+  cp "$ROOT/Server/bundles/$HEAD" "$SERVER_OUT/bundles/$HEAD"
+  cp "$ROOT/Server/bundles.json" "$SERVER_OUT/"
+else
+  echo "!! Server/bundles/$HEAD isn't there: this build has Rhea masked" >&2
+fi
 # The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
 cp "$ROOT/README.md" "$ROOT/THIRD-PARTY-NOTICES.md" "$SERVER_OUT/"
 cp "$ROOT/Client/bin/Release/SPTCompanions.Client.dll" "$CLIENT_OUT/"

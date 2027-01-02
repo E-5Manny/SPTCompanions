@@ -6,12 +6,13 @@ report on her at raid end applied to her kit, her part in the raid's note, and h
                                 [--mock http://127.0.0.1:8089]
 
 ONLY use a throwaway test profile (tools/new_profile.py) on a TEST server. The test server needs, in
-user/mods: WTT-ServerCommonLib and FemalePMCVoice, and with DLCCODHeadPack1 too she wears her own head
-instead of one of the game's under a mask (their bundles folders can be left out: the server only needs
-the ids), and the mod's config.json with
+user/mods: WTT-ServerCommonLib and FemalePMCVoice, and the mod itself: with its bundles folder and bundles.json
+she wears her own head, without them one of the game's under a mask. And the mod's config.json with
     "debugUnlockRuns": true, "enableTravel": false
 With --mock (tools/mock_llm.py, and "apiBaseUrl": "http://127.0.0.1:8089/v1", "model": "mock" in that
 config) it also checks what the AI is told about a raid she was on.
+That part wants "raidsInContext": 4 there too: it plays four raids within a second or two, and with the usual three
+which of them the AI is told about is a matter of luck.
 
 What it does: starts a game session, checks the page offers her coming along, that she refuses with no
 kit, kits her out from the starting stash the way the game client moves items, asks her along, checks
@@ -206,7 +207,7 @@ def main():
     check("a USEC PMC named Rhea", info.get("Nickname") == "Rhea" and info.get("Side") == "Usec" and info.get("Settings", {}).get("Role") == "pmcUSEC",
           f"{info.get('Nickname')} {info.get('Side')} {info.get('Settings', {}).get('Role')}")
     stand_in = look.pop("standIn", None) or {}
-    masked = custom.get("Head") != look["head"]
+    masked = not (pathlib.Path(args.server_dir) / "user/mods/e4manny-rhea-companion/bundles/heads/mw4_valen_default_head_eft_head.bundle").is_file()
     expected = {**look, "head": stand_in.get("head")} if masked else look
     check(f"her look from card.json: head{' (the stand-in, masked)' if masked else ''}, body, hands, feet, voice",
           all(custom.get(k.capitalize()) == v for k, v in expected.items()), json.dumps({k: custom.get(k.capitalize()) for k in expected}))

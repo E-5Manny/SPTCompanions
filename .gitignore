@@ -6,6 +6,9 @@ Release/
 *.user
 *.local.md
 
+# Rhea's head (22 MB, TRAPPUSS's): packed by the build scripts when it is there
+Server/bundles/
+
 # Python caches from tools/
 __pycache__/
 

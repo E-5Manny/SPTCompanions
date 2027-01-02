@@ -912,6 +912,7 @@ internal static class HideoutRhea
                 AddPoint();
             }
 
+            HeadCheck.Log("Rhea in the hideout", model.GetComponentInChildren<PlayerBody>(true));
             Log($"she is there ({(_point != null ? "F opens her chat" : _aside != null ? "watching you work out" : "no F point")}).");
         }
         catch (Exception ex)

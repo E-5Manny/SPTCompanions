@@ -18,7 +18,8 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 > your raids again**: asked along, she
 > spawns beside you, follows you, fights your enemies and goes home with you. She fights as support:
 > near you, from where she has a shot, never running ahead. It needs the mod **BigBrain 2.0.0**, and
-> **SAIN 5.0** for her to fight well; without BigBrain she can't come. She wears her balaclava and cap, as in the hideout.
+> **SAIN 5.0** for her to fight well; without BigBrain she can't come. She has her own face, in the hideout
+> and in raids (the head is by TRAPPUSS, see Credits).
 > You can give her orders (hold the mouse's back side button for the order wheel, tap it to mark an
 > enemy), treat each other's wounds, open her bag, have her search or pick things up, and patch her up
 > when she goes down. Her talks at the places she knows, and **Where to?** on the wheel, are in and still being tried out.
@@ -38,7 +39,7 @@ key. Between scenes, with an AI key, you can talk to her about anything.
 | **Her time**: a bar above the chat says what she is doing. **Let her rest** and she sleeps: no scene, no comment of hers and no chat bubble until you wake her, and if you talk to her she only stirs. **Put her to work** at an area she knows (the Medstation first, the Workbench and Nutrition unit later in her story) and crafts there take less time, 10% at first and up to 35% as side quests earn it. **Skip time** (a while later, that evening, the next morning) tells her time has passed. News of what you did while out (other traders' tasks, hideout upgrades) waits and reaches her together when you come home from a raid or skip time. No AI key needed | client + server |
 | **Her bad days**: her loss is fresh when you meet, and some days it catches up with her. She won't call you: the bar in her chat only says what she is doing, and **Go to her** appears beside it. If you don't go, the day passes. A few days apart, each scene once. No AI key needed | client + server |
 | **Evenings with her**: after the ending, **Spend the evening with her** appears in her chat when it is evening at home: nine short scenes, one an evening, each once. Three are for the two of you as friends, six for the two of you together, and some wait for the finished rest space or kitchen. No AI key needed | client + server |
-| **Rhea in the hideout**: walk around your hideout and she is there once her leg allows it, where the line above her chat says she is: at a table, in the kitchen with a mug, on the sofa, in the armchair with a book, asleep in her bed. Most of these need the area built to level 3. If you work out on the bench she is sitting on, she gets up and stands by. **F** on her opens her chat. Her own face needs a head mod that has no version for SPT 5.0 yet, so for now she wears her balaclava and cap | client + server |
+| **Rhea in the hideout**: walk around your hideout and she is there once her leg allows it, where the line above her chat says she is: at a table, in the kitchen with a mug, on the sofa, in the armchair with a book, asleep in her bed. Most of these need the area built to level 3. If you work out on the bench she is sitting on, she gets up and stands by. **F** on her opens her chat. | client + server |
 | **Her clock**: the hideout has a time of day, and the raids you play set it. A night raid on Factory brings you home in the small hours; a day raid after that, the next afternoon. Talking moves it a little. A rule in the chat ("Day 12 · 21:40") marks each jump. She keeps her own hours (asleep after midnight, up in the morning and back at her work) and does different things at different times of day, at different points of her story and with what you have built (she eats from a can until there is a kitchen, and has a side of the sofa once there is one): on her back with her leg up while she is hurt (and asleep from ten at night until eight), light work once she walks with the splint, everything once she is back on her feet. Scenes set "tonight" wait for the evening. She is told the time of day, never the day number. Her chat bubbles show the story's day and time | client + server |
 | **Debrief**: tasks you hand in to other traders and hideout work you finish after a raid count as part of that trip home. **Debrief her** tells her all of it in one card (which jobs for which traders, how the raid went in brief), and she answers once. What you never tell her comes in with your next raid or time skip | client + server |
 | **Travel** (on by default): you no longer pick any map from the menu. Your hideout is between Ground Zero and the Streets, and every other trader lives on a map of their own (Skier on Customs, Jaeger on Woods, Prapor on Reserve...). Where you extract is where you are: you trade and hand in tasks only with the trader there, from what you carry, and the next raid starts on that map or a neighbouring one; transits carry you on. The stash, the hideout, Rhea and the flea market are at home. Dying brings you home. A trip of several raids is one homecoming for her, and she hears about it all in one debrief. You can also walk on foot from map to map, as often as you have the food, water and rest for (the story clock in the taskbar shows the hours go by; sleep in a camp or a trader's bed, and at night a light or night vision makes the road safer), and something may happen on the road: a Fence post to rest and restock at, the BTR driver, friendly PMCs, finds, traders' people, locals to trade with, and trouble that can hurt or rob you. A map's own trader can send what you carry home for you. As you build up the hideout and earn Fence's trust the road gets easier: cheaper walks, roads scouted before you set out, a taxi, orders from traders away delivered home, and their tasks taken from home. Take Rhea along from home and she stays with you for the whole trip, raid after raid and road after road, and you talk in person on the way; you can send her home any time | client + server |
@@ -113,6 +114,11 @@ already installed in it: the server mod is compiled against that DLL (if it is s
 its path with `-WttServerLib`, or `WTT_SERVER_LIB=...` on Linux). The script builds
 both projects and writes `Release/e4manny-rhea-companion-1.0.0-spt5.0.zip`. Add `-Install` (`--install` on
 Linux) to also copy the files into your game folder.
+
+Her head's model isn't in this repository: it is TRAPPUSS's (see Credits). To build with it, put
+`mw4_valen_default_head_eft_head.bundle` in `Server/bundles/heads/` (it is in the mod's download, under
+`SPT_Runtime/user/mods/e4manny-rhea-companion/bundles/heads/`). Without it everything builds and works, and she
+wears a balaclava and a cap over one of the game's own heads.
 
 If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
 (`SERVER_FOLDER=YourFolderName ./build.sh ...` on Linux).
@@ -593,8 +599,9 @@ Server/                      C# server mod (.NET 10, SPTushonka.* NuGet packages
   Characters/rhea/           the shipped character: card.json (stages, hideout scene, jobs) + long texts
   Characters/rhea/scenes/    scripted scenes: her lines, the replies you can pick, the flags they set
   Characters/rhea/trader/    her trader in the game's own formats: base, assort, quests, locale, avatar
-  db/                        her places and quest items in the maps, read by WTT-ServerCommonLib:
-                             CustomQuestZones (spots for a quest objective), CustomLootspawns (a quest item lying in a map)
+  db/                        read by WTT-ServerCommonLib: CustomQuestZones (spots for a quest objective),
+                             CustomLootspawns (a quest item lying in a map), CustomHeads (her own head)
+  bundles.json, bundles/     her head's model, from TRAPPUSS's head pack. The model isn't in this repository
   Config/                    config.json + SIC config editor registration
   Models/                    stored data and API contracts
   Routes/CompanionRouter.cs  /companions/* HTTP routes
@@ -627,6 +634,16 @@ Client/                      BepInEx 6 plugin (IL2CPP, net10.0)
 tools/                       server test scripts and a mock AI provider
 build.ps1 / build.sh         build both and package the release zip (Windows / Linux)
 ```
+
+## Credits
+
+- **TRAPPUSS**: Rhea's head, "Valen" from
+  [DLC - COD Head Pack 1](https://github.com/trappuss/SPT-Mods-Release), included here with their permission until
+  the pack has a version for SPT 5.0.
+- **TricolourSky**: [VisitAPI](https://github.com/TricolourSky/VisitAPI), which Rhea standing in the hideout is adapted from.
+- **WTT** for WTT-CommonLib, **DrakiaXYZ** for BigBrain and **Solarint** for SAIN, which the mod runs on.
+
+Licences and details are in `THIRD-PARTY-NOTICES.md`.
 
 ## Roadmap
 

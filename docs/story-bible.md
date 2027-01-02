@@ -11,7 +11,8 @@ and the zones. Anything new (side quests, hideout scenes, run lines) has to fit 
 
 ## How she looks (her pictures and her 3D model, 2026-12-14)
 
-On 2026-12-13/14 her look was changed to match her in-raid 3D model (COD Head Pack 1's "Valen" head,
+On 2026-12-13/14 her look was changed to match her in-raid 3D model (the "Valen" head of TRAPPUSS's COD Head Pack 1,
+shipped with the mod on SPT 5.0 with their permission,
 see CLAUDE.md, "Rhea in raid"), and every picture was remade by the user in the same anime/cel-shaded
 style (originals in `/home/manny/Pictures/rhea_/NEW REAH/`). **This is canon now and is in her card**
 (`personality.md`, card version 5):

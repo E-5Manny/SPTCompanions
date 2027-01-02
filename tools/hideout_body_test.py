@@ -85,9 +85,19 @@ def main():
     if seen is None:
         return 1
     check("F opens her chat", seen["companionId"] == companion and seen["trader"] == card["traderId"], f"{seen['companionId']} {seen['trader']}")
-    check("every part of her is the game's own", all(seen[part] in table for part in ("head", "body", "hands", "feet")), seen)
-    check("without her own head installed, the stand-in under its mask and cap",
-          look["head"] not in table and {k: seen[k] for k in look["standIn"]} == look["standIn"], seen["head"])
+    mod = pathlib.Path(args.server_dir) / "user/mods/e4manny-rhea-companion"
+    own = (mod / "bundles/heads/mw4_valen_default_head_eft_head.bundle").is_file()
+    check("her body, hands and feet are the game's own", all(seen[part] in table for part in ("body", "hands", "feet")), seen)
+    if own:
+        known = post("/client/customization")["data"]
+        check("her own head, and nothing over it", seen["head"] == look["head"] and not seen.get("faceCover") and not seen.get("headwear"), seen["head"])
+        check("the game is told where that head's model is", known.get(look["head"], {}).get("_props", {}).get("Prefab", {}).get("path", "").endswith("mw4_valen_default_head_eft_head.bundle"),
+              known.get(look["head"]))
+        bundles = post("/singleplayer/bundles")
+        check("and the model is offered to the game", "mw4_valen_default_head_eft_head.bundle" in json.dumps(bundles))
+    else:
+        check("without her own head's model, the stand-in under its mask and cap",
+              look["head"] not in table and {k: seen[k] for k in look["standIn"]} == look["standIn"], seen["head"])
 
     tops = {(s["_props"].get("Body"), s["_props"].get("Hands")): s for s in table.values() if s.get("_props", {}).get("Hands")}
     check("a top of the game's on her, with the hands that go with it", (seen["body"], seen["hands"]) in tops, seen["body"])

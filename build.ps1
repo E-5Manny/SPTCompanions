@@ -45,6 +45,15 @@ New-Item -ItemType Directory -Force -Path $serverOut, $clientOut | Out-Null
 Copy-Item "$root\Server\bin\Release\$modFolder\SPTCompanions.Server.dll" $serverOut
 # Her places and quest items in the maps, read from the mod's folder by WTT-ServerCommonLib
 Copy-Item "$root\Server\db" $serverOut -Recurse
+# Her own head, which isn't in the repository. The manifest only goes with it: naming a bundle that isn't there is an error
+$head = "heads\mw4_valen_default_head_eft_head.bundle"
+if (Test-Path "$root\Server\bundles\$head") {
+    New-Item -ItemType Directory -Force -Path "$serverOut\bundles\heads" | Out-Null
+    Copy-Item "$root\Server\bundles\$head" "$serverOut\bundles\$head"
+    Copy-Item "$root\Server\bundles.json" $serverOut
+} else {
+    Write-Warning "Server\bundles\$head isn't there: this build has Rhea masked"
+}
 # The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
 Copy-Item "$root\README.md", "$root\THIRD-PARTY-NOTICES.md" $serverOut
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut

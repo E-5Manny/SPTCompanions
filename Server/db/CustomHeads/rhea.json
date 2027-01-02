@@ -1,0 +1,11 @@
+{
+  "5b128efd024542875c67412d": {
+    "path": "heads/mw4_valen_default_head_eft_head.bundle",
+    "addHeadToPlayer": false,
+    "availableAsDefault": false,
+    "side": ["Usec", "Bear"],
+    "locales": {
+      "en": "Valen Default [MW4]"
+    }
+  }
+}

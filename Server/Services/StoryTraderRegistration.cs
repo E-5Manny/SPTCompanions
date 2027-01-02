@@ -10,6 +10,7 @@ using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Modding.Custom;
 using SPTarkov.Server.Core.Utils;
+using SPTCompanions.Server.Config;
 using SPTCompanions.Server.Models;
 
 namespace SPTCompanions.Server.Services;
@@ -90,6 +91,7 @@ public class StoryTraderRegistration(
         }
 
         await AddPlaces();
+        await AddHeads();
     }
 
     /// <summary>
@@ -108,6 +110,42 @@ public class StoryTraderRegistration(
         catch (Exception ex)
         {
             logger.Error($"[Companions] Could not add the story's places to the maps: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Her own head (db/CustomHeads), when its bundle is in the mod's folder. It comes from COD Head Pack 1 but has an
+    /// id of ours: Female PMC Voice gives any head of that pack it finds, by id, to the other USEC bots with her voice.
+    /// Without it she wears the card's stand-in under a mask, so the head must not be known to the game when there is
+    /// nothing to draw it with.
+    /// </summary>
+    private async Task AddHeads()
+    {
+        try
+        {
+            var folder = CompanionConfigRegistration.ModFolder;
+            foreach (var file in Directory.Exists(System.IO.Path.Combine(folder, "db", "CustomHeads"))
+                         ? Directory.GetFiles(System.IO.Path.Combine(folder, "db", "CustomHeads"), "*.json") : [])
+            {
+                var heads = await jsonUtil.DeserializeFromFileAsync<Dictionary<string, WTTServerCommonLib.Models.CustomHeadConfig>>(file) ?? [];
+                if (heads.Values.FirstOrDefault(head => !File.Exists(System.IO.Path.Combine(folder, "bundles", head.Path))) is { } missing)
+                {
+                    logger.Warning($"[Companions] Her own head isn't in the mod's folder (bundles/{missing.Path}); she wears a mask.");
+                    return;
+                }
+            }
+
+            await wtt.CustomHeadService.CreateCustomHeads(Assembly.GetExecutingAssembly());
+            foreach (var card in characters.All.Where(c => c.Appearance != null))
+            {
+                logger.Info(templateTable.Customization.ContainsKey(card.Appearance!.Head)
+                    ? $"[Companions] {card.Name} has her own head."
+                    : $"[Companions] {card.Name}'s own head wasn't added; she wears a mask.");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[Companions] Could not add her head, so she wears a mask: {ex}");
         }
     }
 
