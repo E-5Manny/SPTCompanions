@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $modFolder = "e4manny-rhea-companion"
-$version = "1.0.0"
+$version = "1.1.0"
 $spt = "spt5.0"
 
 if (-not (Test-Path (Join-Path $GamePath "GameAssembly.dll"))) {
@@ -54,8 +54,8 @@ if (Test-Path "$root\Server\bundles\$head") {
 } else {
     Write-Warning "Server\bundles\$head isn't there: this build has Rhea masked"
 }
-# The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
-Copy-Item "$root\README.md", "$root\THIRD-PARTY-NOTICES.md" $serverOut
+# The README and licences go in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
+Copy-Item "$root\README.md", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $serverOut
 Copy-Item "$root\Client\bin\Release\SPTCompanions.Client.dll" $clientOut
 
 $zip = Join-Path $root "Release\$modFolder-$version-$spt.zip"

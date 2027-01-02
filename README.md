@@ -1,4 +1,4 @@
-# Rhea Companion — v1.0.0
+# Rhea Companion — v1.1.0
 
 A story companion for **Single Player Tushonka 5.0.x**. (For SPT 4.1, use the 4.1 download: neither version loads on the other.)
 
@@ -13,21 +13,28 @@ Her story is told in **scripted scenes**: at the moments that matter she speaks 
 pick your reply from a few options, so the story plays the same for everyone and works with no AI
 key. Between scenes, with an AI key, you can talk to her about anything.
 
-> **Status on SPT 5.0: being moved over.** The mod is complete on SPT 4.1. On 5.0 her story, her
-> trader, the AI chat, her loot runs, the hideout, travel and the road are in. **Rhea comes into
-> your raids again**: asked along, she
-> spawns beside you, follows you, fights your enemies and goes home with you. She fights as support:
-> near you, from where she has a shot, never running ahead. It needs the mod **BigBrain 2.0.0**, and
-> **SAIN 5.0** for her to fight well; without BigBrain she can't come. She has her own face, in the hideout
-> and in raids (the head is by TRAPPUSS, see Credits).
-> You can give her orders (hold the mouse's back side button for the order wheel, tap it to mark an
-> enemy), treat each other's wounds, open her bag, have her search or pick things up, and patch her up
-> when she goes down. Her talks at the places she knows, and **Where to?** on the wheel, are in and still being tried out.
-> The scripts in `tools/` check the server on a real 5.0 one.
+> The move to SPT 5.0 is finished: everything in this README is in this version, raids with Rhea beside you included.
+
+**Good to know first:** make a copy of `SPT_Runtime\user\profiles` before you try the mod on a save you care about, and read
+[Before you uninstall](#before-you-uninstall) before you take it out. Her story has strong language, death and grief, and, late and only if you
+choose it, a romance (kisses, nothing explicit).
 
 ---
 
-## What's in v1
+## Install in short
+
+1. Close the game and the server.
+2. Install **WTT-CommonLib 4.0.0** or newer, both halves (server and client). The mod doesn't load without it.
+3. For Rhea to come on raids with you, install **BigBrain 2.0.0**, **SAIN 5.0** and **FemalePMCVoice 2.0.0** too (see Requirements for
+   what each is for).
+4. Extract this mod's zip into your SPT game folder, the one with `EscapeFromTarkov.exe` in it, and let it merge with the folders there.
+5. Start the server, then the game. In the main menu press **COMPANIONS** (or F7): Rhea's first scene starts.
+
+That is all: no AI key is needed for her story. To talk to her freely between scenes as well, see [Configure the AI](#configure-the-ai).
+
+---
+
+## What's in it
 
 | Feature | Where it lives |
 |---|---|
@@ -88,58 +95,18 @@ key. Between scenes, with an AI key, you can talk to her about anything.
   you to spots and things this mod adds to the maps (on Woods, Shoreline, Reserve and Lighthouse),
   and that library is what puts them there. Without the server half this mod doesn't load; without
   the client half those spots don't exist in the raid and those quests can't be finished.
-- **BigBrain 2.0.0** (client, optional): only for Rhea to come on raids with you. Everything else works without it.
-- **SAIN 5.0.0** (optional, tried with 5.0.0-rc5.1): how Rhea fights in a raid is built on it. Without it she fights as the game's own bots do.
-- Optional: [Tarkin's Hideout Cat](https://forge.sp-tarkov.com) (client mod), for Rhea's scenes and lines about the cat.
+  ([GitHub](https://github.com/WelcomeToThursday/WTT-CommonLib/releases))
+- For Rhea in your raids (everything else works without these three):
+  - **BigBrain 2.0.0** (client; by [DrakiaXYZ](https://github.com/DrakiaXYZ/SPT-BigBrain)): she can't come along without it.
+  - **SAIN 5.0** (client and server; tried with 5.0.0-rc5.1, take the download for SPT 5.0 from
+    [GitHub](https://github.com/Chazut/SAIN/releases)): how she fights beside you is built on it. Without it she fights as the
+    game's own bots do.
+  - **FemalePMCVoice 2.0.0** (client and server): her voice. Without it she comes along with one of the game's own USEC voices, picked at random.
+- Optional: **Dynamic Maps**, which then marks the places she wants to show you.
+- Optional: **Tarkin's Hideout Cat** (client mod), for Rhea's scenes and lines about the cat. It had no version for SPT 5.0 when this was released.
 - Optional: an API key for an OpenAI-compatible provider, for free chat between scenes.
   [OpenRouter](https://openrouter.ai) is the default. Everything else works without one.
 - To build from source: the **.NET 10 SDK** (`dotnet --version` should print 10.x).
-
----
-
-## Build
-
-From this folder, in PowerShell (Windows) or a terminal (Linux):
-
-```powershell
-.\build.ps1 -GamePath "C:\Games\SPT"
-```
-
-```bash
-./build.sh "$HOME/Games/SPT"
-```
-
-The path is your SPT game folder (the one containing `EscapeFromTarkov.exe`), with WTT-ServerCommonLib
-already installed in it: the server mod is compiled against that DLL (if it is somewhere else, give
-its path with `-WttServerLib`, or `WTT_SERVER_LIB=...` on Linux). The script builds
-both projects and writes `Release/e4manny-rhea-companion-1.0.0-spt5.0.zip`. Add `-Install` (`--install` on
-Linux) to also copy the files into your game folder.
-
-Her head's model isn't in this repository: it is TRAPPUSS's (see Credits). To build with it, put
-`mw4_valen_default_head_eft_head.bundle` in `Server/bundles/heads/` (it is in the mod's download, under
-`SPT_Runtime/user/mods/e4manny-rhea-companion/bundles/heads/`). Without it everything builds and works, and she
-wears a balaclava and a cap over one of the game's own heads.
-
-If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
-(`SERVER_FOLDER=YourFolderName ./build.sh ...` on Linux).
-
-**Building the parts separately**
-
-```powershell
-# Server mod (pulls SPTushonka.* packages from NuGet; SptPath is where it finds WTT-ServerCommonLib,
-# or pass -p:WttServerLib="<path>\WTT-ServerCommonLib.dll")
-dotnet build Server\SPTCompanions.Server.csproj -c Release -p:SptPath="C:\Games\SPT"
-
-# Client plugin (needs no game install: its references come from SPT's package feed, see nuget.config)
-dotnet build Client\SPTCompanions.Client.csproj -c Release
-```
-
-Debug builds copy themselves into the game for quick iteration (the server one includes its `db` folder):
-
-```powershell
-dotnet build Server\SPTCompanions.Server.csproj -p:SptPath="C:\Games\SPT"
-dotnet build Client\SPTCompanions.Client.csproj -p:EFTPath="C:\Games\SPT"
-```
 
 ---
 
@@ -150,15 +117,17 @@ game folder. You should end up with:
 
 ```
 <game>\SPT_Runtime\user\mods\e4manny-rhea-companion\SPTCompanions.Server.dll
+<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\bundles.json
+<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\bundles\
 <game>\SPT_Runtime\user\mods\e4manny-rhea-companion\db\
-<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\README.md
+<game>\SPT_Runtime\user\mods\e4manny-rhea-companion\README.md, LICENSE, THIRD-PARTY-NOTICES.md
 <game>\BepInEx\plugins\e4manny-rhea-companion\SPTCompanions.Client.dll
 ```
 
 Start the server once. It creates `config.json` and `traits.json` next to the server DLL and logs:
 
 ```
-[Companions] 1.0.0 loaded, but AI chat is off: No API key set...
+[Companions] 1.1.0 loaded, but AI chat is off: No API key set...
 ```
 
 ### Before you uninstall
@@ -242,8 +211,24 @@ launcher), or directly in `SPT_Runtime\user\mods\e4manny-rhea-companion\config.j
 | `debugRunOutcome` | empty | Force every loot run to end as `haul`, `empty` or `hurt` (for testing). A forced haul also finds everything on the wish list |
 | `debugLogPrompts` | false | Print full prompts in the server console (for tuning characters) |
 
-**Privacy note:** chat messages, your PMC nickname, level and faction, what you wrote on your profile, her character card, and
-what she saw of your raids (the map, roughly how long, how it ended, one item you brought back) are sent to the AI provider you configure.
+### What the AI chat sends, and where
+
+As it comes, the mod sends nothing anywhere: the game only talks to your own SPT server.
+
+With a key and a model set, your SPT server sends requests to **one address, the `apiBaseUrl` in your config**
+(`https://openrouter.ai/api/v1/chat/completions` unless you change it) and to nowhere else. That happens when you write to her, when you press
+Regenerate, when you open her chat and there is something new for her to comment on (`reactToEvents`), and when older chat is summarised into her memory
+(`enableLongTermMemory`). Each request holds:
+
+- your API key, as the login, the model's name, and this mod's name for the provider's statistics ("SPT Companions", sp-mod.com);
+- your recent chat with her, and her memory of the older chat;
+- the name you go by (your profile's, or your PMC's nickname), your side and level, and whatever you filled in on the PROFILE tab;
+- her character text, with your `rhea.local.md` if you made one, how far her story is and the replies you picked in it, and her quests with where you are in them;
+- what she knows of your game: your hideout's areas and levels, your last few raids as she could see them (the map, roughly how long, the state you came back in,
+  something you carried), Scav runs, where you are and the roads you walked, her own loot runs, and the story's time of day.
+
+It doesn't send your save, your account, or anything about your computer. What the provider does with what it gets is up to the provider: read its
+terms. A model running on your own machine works too: point `apiBaseUrl` at it.
 
 ---
 
@@ -496,6 +481,52 @@ profiles.
 
 ---
 
+## Build
+
+From this folder, in PowerShell (Windows) or a terminal (Linux):
+
+```powershell
+.\build.ps1 -GamePath "C:\Games\SPT"
+```
+
+```bash
+./build.sh "$HOME/Games/SPT"
+```
+
+The path is your SPT game folder (the one containing `EscapeFromTarkov.exe`), with WTT-ServerCommonLib
+already installed in it: the server mod is compiled against that DLL (if it is somewhere else, give
+its path with `-WttServerLib`, or `WTT_SERVER_LIB=...` on Linux). The script builds
+both projects and writes `Release/e4manny-rhea-companion-1.1.0-spt5.0.zip`. Add `-Install` (`--install` on
+Linux) to also copy the files into your game folder.
+
+Her head's model isn't in this repository: it is TRAPPUSS's (see Credits). To build with it, put
+`mw4_valen_default_head_eft_head.bundle` in `Server/bundles/heads/` (it is in the mod's download, under
+`SPT_Runtime/user/mods/e4manny-rhea-companion/bundles/heads/`). Without it everything builds and works, and she
+wears a balaclava and a cap over one of the game's own heads.
+
+If your server folder isn't `SPT_Runtime`, pass `-ServerFolder "YourFolderName"`
+(`SERVER_FOLDER=YourFolderName ./build.sh ...` on Linux).
+
+**Building the parts separately**
+
+```powershell
+# Server mod (pulls SPTushonka.* packages from NuGet; SptPath is where it finds WTT-ServerCommonLib,
+# or pass -p:WttServerLib="<path>\WTT-ServerCommonLib.dll")
+dotnet build Server\SPTCompanions.Server.csproj -c Release -p:SptPath="C:\Games\SPT"
+
+# Client plugin (needs no game install: its references come from SPT's package feed, see nuget.config)
+dotnet build Client\SPTCompanions.Client.csproj -c Release
+```
+
+Debug builds copy themselves into the game for quick iteration (the server one includes its `db` folder):
+
+```powershell
+dotnet build Server\SPTCompanions.Server.csproj -p:SptPath="C:\Games\SPT"
+dotnet build Client\SPTCompanions.Client.csproj -p:EFTPath="C:\Games\SPT"
+```
+
+---
+
 ## Testing the server without the game
 
 The scripts in `tools/` talk to a running SPT server directly (Python 3, no extra packages). Use a
@@ -641,9 +672,10 @@ build.ps1 / build.sh         build both and package the release zip (Windows / L
   [DLC - COD Head Pack 1](https://github.com/trappuss/SPT-Mods-Release), included here with their permission until
   the pack has a version for SPT 5.0.
 - **TricolourSky**: [VisitAPI](https://github.com/TricolourSky/VisitAPI), which Rhea standing in the hideout is adapted from.
-- **WTT** for WTT-CommonLib, **DrakiaXYZ** for BigBrain and **Solarint** for SAIN, which the mod runs on.
+- **WTT** for WTT-CommonLib, **DrakiaXYZ** for BigBrain and **Solarint** for SAIN, which the mod runs on, and the makers of
+  FemalePMCVoice for her voice.
 
-Licences and details are in `THIRD-PARTY-NOTICES.md`.
+The mod itself is under the MIT licence (`LICENSE`), all but Rhea's head, which is TRAPPUSS's. Details are in `THIRD-PARTY-NOTICES.md`.
 
 ## Roadmap
 

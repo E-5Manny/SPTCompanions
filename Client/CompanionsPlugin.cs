@@ -11,7 +11,8 @@ using UnityEngine;
 
 namespace SPTCompanions.Client;
 
-[BepInPlugin(Guid, "Rhea Companion", Version)]
+// The name is in the Forge's form: username, one dash, mod name
+[BepInPlugin(Guid, "e4manny-RheaCompanion", Version)]
 [BepInDependency("com.sptushonka.core", BepInDependency.DependencyFlags.HardDependency)]
 [BepInDependency(HideoutCatHooks.CatGuid, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(Raid.Follow.BigBrainGuid, BepInDependency.DependencyFlags.SoftDependency)]
@@ -22,7 +23,7 @@ namespace SPTCompanions.Client;
 public class CompanionsPlugin : BasePlugin
 {
     public const string Guid = "com.e4manny.rheacompanion";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     internal static new ManualLogSource Log;
     internal static ConfigEntry<KeyboardShortcut> OpenShortcut;
@@ -67,7 +68,7 @@ public class CompanionsPlugin : BasePlugin
 
         RaidFollow = Config.Bind("Rhea in raid", "She follows you", true,
             "Off (for testing): she doesn't follow you and acts as any PMC bot on your side.");
-        RaidTrace = Config.Bind("Rhea in raid", "Detailed log", true,
+        RaidTrace = Config.Bind("Rhea in raid", "Detailed log", false,
             "Writes what she does in a raid to the log (each step of her first 30 seconds, then every change), to find out what went wrong if something does.");
 #if RHEA_FIGHTS
         RaidCallouts = Config.Bind("Rhea in raid", "She calls out contacts", true,
@@ -104,8 +105,8 @@ public class CompanionsPlugin : BasePlugin
         RaidTalkKey = Config.Bind("Rhea in raid", "Key: talk to her", new KeyboardShortcut(KeyCode.F),
             "Where she has something to say about a place, she comes over and you talk; the raid is paused meanwhile. Also in the menu when you look at her. With something else under the crosshair the key is the game's.");
 #endif
-        SpotKey = Config.Bind("Debug", "Key: note this spot", new KeyboardShortcut(KeyCode.F9),
-            "In a raid or the hideout: writes where you stand and which way you face to BepInEx/RheaSpots.log. For marking where her scenes happen. "
+        SpotKey = Config.Bind("Debug", "Key: note this spot", KeyboardShortcut.Empty,
+            "Not set; for making the mod. In a raid or the hideout: writes where you stand and which way you face to BepInEx/RheaSpots.log. For marking where her scenes happen. "
             + "In the hideout she comes to stand there, facing the way you did.");
 
         WinterDecalFix.Init();

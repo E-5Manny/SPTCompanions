@@ -8,12 +8,13 @@ public record ModMetadata : IModMetadata
     public const string DisplayName = "Rhea Companion";
 
     public string ModGuid { get; init; } = Guid;
-    public string Name { get; init; } = DisplayName;
+    // The Forge wants letters and numbers only here; DisplayName is what people read
+    public string Name { get; init; } = "RheaCompanion";
     public string Author { get; init; } = "e4manny";
     public List<string>? Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("1.0.0");
+    public SemanticVersioning.Version Version { get; init; } = new("1.1.0");
 
-    // Matches the NuGet package version we compile against; ~ allows any 4.1.x at or above it.
+    // Matches the NuGet package version we compile against; ~ allows any 5.0.x at or above it.
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
 
     public List<string>? Incompatibilities { get; init; }
@@ -25,7 +26,7 @@ public record ModMetadata : IModMetadata
         ["com.wtt.commonlib"] = new SemanticVersioning.Range("^4.0.0"),
     };
 
-    public string? Url { get; init; }
+    public string? Url { get; init; } = "https://github.com/E-5Manny/SPTCompanions";
     public string License { get; init; } = "MIT";
     public bool HasPrepatcher { get; init; } = false;
 }

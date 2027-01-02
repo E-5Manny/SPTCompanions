@@ -13,7 +13,7 @@ INSTALL="${2:-}"
 SERVER_FOLDER="${SERVER_FOLDER:-SPT_Runtime}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 MOD_FOLDER="e4manny-rhea-companion"
-VERSION="1.0.0"
+VERSION="1.1.0"
 SPT="spt5.0"
 
 if [[ ! -f "$GAME_PATH/GameAssembly.dll" ]]; then
@@ -47,8 +47,8 @@ if [[ -f "$ROOT/Server/bundles/$HEAD" ]]; then
 else
   echo "!! Server/bundles/$HEAD isn't there: this build has Rhea masked" >&2
 fi
-# The README goes in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
-cp "$ROOT/README.md" "$ROOT/THIRD-PARTY-NOTICES.md" "$SERVER_OUT/"
+# The README and licences go in the mod's own folder, so extracting into the game folder leaves nothing loose at its root
+cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-NOTICES.md" "$SERVER_OUT/"
 cp "$ROOT/Client/bin/Release/SPTCompanions.Client.dll" "$CLIENT_OUT/"
 
 ZIP="$ROOT/Release/$MOD_FOLDER-$VERSION-$SPT.zip"
