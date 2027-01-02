@@ -37,6 +37,7 @@ public class RoadService(
     CampService camps,
     SceneService scenes,
     PaymentService payment,
+    MailSendService mail,
     ProfileHelper profileHelper,
     ItemHelper itemHelper,
     TraderHelper traderHelper,
@@ -51,6 +52,8 @@ public class RoadService(
     private const string Fracture = "Fracture";
 
     private const string Trouble = "trouble";
+
+    private const long MailKeptSeconds = 60L * 24 * 3600;
 
     /// <summary>The shortest a road can take on her clock, however many shortcuts: half its length, and never more than this.</summary>
     private const int LeastMinutes = 30;
@@ -482,6 +485,7 @@ public class RoadService(
 
                     // The evening, then the night's cost in food and water (a meal pays it and more), then
                     // whatever the first node does (a dog at the tent flap), then what the night earned
+                    evening.Watched(encounter?.Watch == true);
                     var results = new List<RoadResultLine>(evening.Lines);
                     road.Told.AddRange(evening.Told);
                     var health = false;
@@ -1464,12 +1468,42 @@ public class RoadService(
             }
 
             var what = count > 1 ? $"{count} × {name}" : name;
-            lines.Add(carry.GiveCarried(new MongoId(sessionId), pmc, groups, output)
-                ? $"Got {what}."
+            lines.Add(carry.GiveCarried(new MongoId(sessionId), pmc, groups, output) ? $"Got {what}."
+                : Mailed(sessionId, gift, groups) ? $"No room on you for {what}. It's in your messages."
                 : $"No room on you for {what}.");
         }
 
         return lines;
+    }
+
+    /// <summary>A gift that comes only once and didn't fit: sent by her in the game's messenger. False when it isn't one, or the message failed.</summary>
+    private bool Mailed(string sessionId, RoadGift gift, List<List<Item>> groups)
+    {
+        if (gift.Mail.Length == 0 || characters.All.FirstOrDefault(c => c.Travel == travel.Rules)?.TraderId is not { Length: > 0 } sender)
+        {
+            return false;
+        }
+
+        // The mail takes its items beside each other only when they share a parent: a made-up one
+        var stash = new MongoId();
+        foreach (var root in groups.Select(g => g[0]))
+        {
+            root.ParentId = stash;
+            root.SlotId = "hideout";
+            root.Location = null;
+        }
+
+        try
+        {
+            mail.SendDirectNpcMessageToPlayer(sessionId, sender, MessageType.MessageWithItems, gift.Mail,
+                groups.SelectMany(g => g).ToList(), MailKeptSeconds, null, null);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[Companions] Road: a gift that didn't fit couldn't be sent: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>The ammunition of the gun the player carries: the main gun's, else the sidearm's.</summary>

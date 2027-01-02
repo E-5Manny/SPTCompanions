@@ -81,5 +81,13 @@
     "name": "Rhea's dog tag",
     "shortName": "Mercer",
     "description": "One of a pair, worn smooth at the edges, on a new chain. MERCER, R., a service number and a blood group. She wears the other one. As far as USEC is concerned, it has already been used."
+  },
+  {
+    "id": "e6c0a10ef5ddfc8b40adddb1",
+    "copyOf": "573474f924597738002c6174",
+    "looksLike": "68d2f4aff8817df4690db3d1",
+    "name": "Photograph of Rhea",
+    "shortName": "Rhea",
+    "description": "A photograph in an opened envelope. One finger up, mouth open, halfway through \"absolutely not\". The old man got the light right. EVIDENCE is written across the envelope in small square capitals."
   }
 ]

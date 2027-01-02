@@ -529,8 +529,38 @@ public class CampService(
         : ids.Select(id => rules.Conditions.FirstOrDefault(c => c.Id == id)).OfType<CampCondition>()
             .Select(c => new CampConditionView { Id = c.Id, Name = c.Name, Blurb = c.Blurb, Buff = c.Buff, Needs = c.Needs, Ready = true }).ToList();
 
-    /// <summary>What a camp night brought, for the card and for her.</summary>
-    public sealed record Night(List<RoadResultLine> Lines, List<string> Told, bool HerWatch, bool Meal);
+    /// <summary>
+    /// What a camp night brought, for the card and for her. Who kept watch comes on its own, because a night
+    /// about the watch (<see cref="RoadEncounter.Watch"/>) tells that itself: see <see cref="Watched"/>.
+    /// </summary>
+    public sealed record Night(List<RoadResultLine> Lines, List<string> Told, bool HerWatch, bool Meal,
+        string? WatchLine = null, string? WatchTold = null, bool Mended = false)
+    {
+        /// <summary>Adds how the watch went to the lines and to what she is told.</summary>
+        public void Watched(bool toldByTheCard)
+        {
+            if (!toldByTheCard)
+            {
+                if (WatchLine is { Length: > 0 })
+                {
+                    Lines.Add(new RoadResultLine { Text = WatchLine });
+                }
+
+                if (WatchTold is { Length: > 0 })
+                {
+                    Told.Add(WatchTold);
+                }
+            }
+
+            if (Mended)
+            {
+                Lines.Add(new RoadResultLine
+                {
+                    Text = toldByTheCard ? "Her wound is a little better for the rest." : "She slept the night through. Her wound is a little better for it.",
+                });
+            }
+        }
+    }
 
     /// <summary>
     /// The evening before a camp night: the fire lit and bedding laid (Rested), something shared or a talk with
@@ -589,19 +619,14 @@ public class CampService(
 
         // Who keeps watch: she does, and nothing comes; or the player does, and she sleeps, and her injury mends a little
         var herWatch = together && watch == "her";
+        string? watchLine = null, watchTold = null;
+        var mended = false;
         if (together && watch is "her" or "you")
         {
             var said = herWatch ? rules.Lines.HerWatch : rules.Lines.YourWatch;
-            if (said.Count > 0)
-            {
-                lines.Add(new RoadResultLine { Text = said[random.Next(said.Count)] });
-            }
-
-            told.Add(herWatch ? rules.Lines.HerWatchTold : rules.Lines.YourWatchTold);
-            if (!herWatch && runs.RestAtCamp(scope, sessionId.ToString()))
-            {
-                lines.Add(new RoadResultLine { Text = "She slept the night through. Her wound is a little better for it." });
-            }
+            watchLine = said.Count > 0 ? said[random.Next(said.Count)] : null;
+            watchTold = herWatch ? rules.Lines.HerWatchTold : rules.Lines.YourWatchTold;
+            mended = !herWatch && runs.RestAtCamp(scope, sessionId.ToString());
         }
 
         // The conditions for the next raid: tonight's, in place of any earlier night's
@@ -622,7 +647,7 @@ public class CampService(
         logger.Info($"[Companions] Camp: the evening at {travel.PlaceName(state.At)}: fire {fire.Ok}, bedding {bedding.Ok}"
                     + $"{(sharedName != null ? $", shared {sharedName}" : "")}{(meal != null ? $", ate {meal.Name}" : "")}"
                     + $"{(together ? $", {watch ?? "nobody"} on watch" : "")}; earned {(state.Conditions.Count == 0 ? "nothing" : string.Join(", ", state.Conditions))}.");
-        return new Night(lines, told, herWatch, meal != null);
+        return new Night(lines, told, herWatch, meal != null, watchLine, watchTold, mended);
     }
 
     /// <summary>The morning card's lines for what the night earned.</summary>

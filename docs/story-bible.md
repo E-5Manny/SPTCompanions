@@ -522,5 +522,16 @@ The evenings at home (a button, each once; read with the user) and what they est
 Two quests as a couple: **One Blanket** (two blankets sewn into one) and **Two Tickets** (the route to Seattle for Dmitri, with a dotted
 line back, and both their names written in the corner: the name she couldn't write on a pack, "That's what it's for").
 
+On the road as a couple (stage 5, each once; read with the user 2026-12-27 and 2027-01-01), and what they established:
+
+- **My turn**: the player carried her four streets the day they met, and she has been keeping count (three to go, or five).
+- **The locks**: a carabiner with two letters scratched into it hangs on a footbridge between Oleg and Sveta.
+- **One left**: an old photographer's last picture. Of both: she keeps it inside her vest, where the squad's photograph was. Of her alone:
+  the player has it (a real item, **Photograph of Rhea**), halfway through "absolutely not", with EVIDENCE on the envelope in her small square capitals.
+- **The bad shot**: a boy of about sixteen who pulls left. **Nobody on watch**: she slept in the open without dreaming; Hale never hears about the fox.
+- By the fire: she knew when the player came in with a bag of saline and she looked at them first (she took her temperature). Of the squad:
+  Marcus would have shaken their hand for too long, Okie made them a coffee, Dmitri wanted to know who said it first. It was her.
+- Turned down: "Two witnesses" (a street wedding, a clerk), too cartoonish. Keep the road grounded: no farcical strangers.
+
 **The hideout by player level (the user's rule)**: below about 30, areas at level 1 or 2; from 30, level 2 or 3. She is on a cot and at a
 crate only in the scenes of the first eight levels.

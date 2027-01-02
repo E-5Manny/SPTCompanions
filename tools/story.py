@@ -954,6 +954,7 @@ def check_road(road, travel, folder, problems, card):
         if not isinstance(cost.get(key), (int, float)) or not 0 <= cost[key] <= 100:
             problems.append(f"road.json cost: '{key}' should be a number from 0 to 100")
     game_items = load(pathlib.Path(DEFAULT_GAME) / "SPT_Runtime" / "SPT_Data" / "database" / "templates" / "items.json")
+    her_items = {i.get("id") for i in load(folder / "trader" / "items.json") or []}
     ids = set()
     has_post = False
     for encounter in road.get("encounters") or []:
@@ -967,6 +968,8 @@ def check_road(road, travel, folder, problems, card):
         if not isinstance(encounter.get("once", False), bool):
             problems.append(f"{label}: 'once' is true or left out")
         camp = bool(encounter.get("camp"))
+        if encounter.get("watch") and not camp:
+            problems.append(f"{label}: 'watch' (a night about the player's watch) is only for a camp encounter")
         if camp != (encounter.get("kind") == "camp"):
             problems.append(f"{label}: a camp encounter (\"camp\": true) has kind 'camp', and only a camp encounter has it")
         if camp:
@@ -1041,7 +1044,7 @@ def check_road(road, travel, folder, problems, card):
                     problems.append(f"{where}: bySide '{side}' isn't bear or usec")
             for key in sorted(set(node) - ROAD_NODE_KEYS):
                 problems.append(f"{where}: unknown key '{key}'")
-            check_road_outcome(where, node, game_items, problems)
+            check_road_outcome(where, node, game_items, problems, her_items)
             check_her_lines(where, node.get("her"), card, problems)
             choices = node.get("choices") or []
             if choices and all(c.get("needs") and (name in alone or c["needs"] != {"together": True}) for c in choices):
@@ -1077,7 +1080,7 @@ def check_road(road, travel, folder, problems, card):
                     for tpl in (take.get("tpl") or []) + ([take["parent"]] if take.get("parent") else []):
                         if game_items is not None and tpl not in game_items:
                             problems.append(f"{at}: take item '{tpl}' isn't in the game")
-                check_road_outcome(at, choice, game_items, problems)
+                check_road_outcome(at, choice, game_items, problems, her_items)
     if post and not has_post:
         problems.append("road.json: there's a post trader but no encounter has a 'post' node")
     # A card's own picture: road/images/<encounter id or kind>.jpg or .png
@@ -1140,7 +1143,7 @@ def area_levels(area):
     return level
 
 
-def check_road_outcome(at, outcome, game_items, problems):
+def check_road_outcome(at, outcome, game_items, problems, hers=frozenset()):
     """What a road choice or node does: gifts, wounds, robbery, bars, a patch-up, standing."""
     give = outcome.get("give")
     if give is not None:
@@ -1153,7 +1156,7 @@ def check_road_outcome(at, outcome, game_items, problems):
             tpl = gift.get("tpl")
             if bool(tpl) == bool(gift.get("ammo")):
                 problems.append(f"{at}: a gift is either 'tpl' (with 'count') or 'ammo'")
-            elif tpl and game_items is not None and tpl not in game_items:
+            elif tpl and game_items is not None and tpl not in game_items and tpl not in hers:
                 problems.append(f"{at}: item '{tpl}' isn't in the game")
     hurt = outcome.get("hurt")
     if hurt is not None:

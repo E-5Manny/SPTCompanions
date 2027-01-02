@@ -448,6 +448,9 @@ public record RoadEncounter
     /// <summary>Met once in a save: after that it isn't rolled again (see <see cref="TravelState.Met"/>).</summary>
     [JsonPropertyName("once")] public bool Once { get; set; }
 
+    /// <summary>A camp night about the player's own watch: it tells how that went, so the evening's usual lines on it are left out.</summary>
+    [JsonPropertyName("watch")] public bool Watch { get; set; }
+
     [JsonPropertyName("start")] public string Start { get; set; } = "start";
 
     /// <summary>The node it opens on when she is with the player (people who know her); null: <see cref="Start"/>.</summary>
@@ -606,6 +609,9 @@ public record RoadGift
 
     /// <summary>This many rounds of the player's main gun's own ammunition (a sidearm's without one).</summary>
     [JsonPropertyName("ammo")] public int Ammo { get; set; }
+
+    /// <summary>For something that comes only once: with no room on the player she sends it by messenger, with this line; empty: it is lost.</summary>
+    [JsonPropertyName("mail")] public string Mail { get; set; } = "";
 }
 
 /// <summary>The radio: open away from home once the story has given them both headsets.</summary>
